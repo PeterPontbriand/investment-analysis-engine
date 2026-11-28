@@ -1195,7 +1195,13 @@ It is the outcome of a run whose calculation status is [ok](#status-ok). It says
 ### Unavailable
 A run outcome meaning the analysis could not be calculated because an input it needs was not available.
 
-It is the outcome of a run whose calculation status is [input unavailable](#status-input-unavailable), which includes a run whose data source answered and had nothing for a required input, such as an unknown ticker. The run is saved so that it can be revisited; nothing is estimated or replaced by zero.
+It is the outcome of a run whose calculation status is [input unavailable](#status-input-unavailable), which includes a run whose data source answered and had nothing for a required input, such as an unknown ticker. The run is saved so that it can be revisited; nothing is estimated or replaced by zero. See [why a result can be unavailable](#unavailable-by-design).
+
+<a id="unavailable-by-design"></a>
+### Why a Result Can Be Unavailable
+An analysis gives no number rather than one built on a guess. An unavailable result tells you something about the company's data, and is not a fault.
+
+Each unavailable result explains itself in up to four parts: what the analysis needs, what was found, why there is no number, and what you can do. A missing value is never replaced by zero or an estimate, and information published after the analysis date is never used. Where an analysis accepts an override, entering a value you know can give a number. See [unavailable](#outcome-unavailable) and [not applicable](#not-applicable).
 
 <a id="outcome-failed"></a>
 ### Failed
@@ -1493,9 +1499,15 @@ The class comes from the as-filed SIC code. See [industry class](#industry-class
 
 <a id="reason-debt-not-visible"></a>
 ### Debt Not Visible
-Total debt cannot be determined from the filing: related debt is tagged but no usable component is shown, or the filing's debt mapping is not supported.
+Total debt cannot be determined from the filing: related debt is tagged but no usable component is shown.
 
 An absent debt component counts as zero only when nothing related to it is tagged. Otherwise total debt is unavailable. See [total debt](#total-debt).
+
+<a id="reason-unsupported-mapping"></a>
+### Not Supported for This Filing Basis
+This application cannot yet read the value from filings prepared under the company's reporting standard, such as IFRS. The figure is in the filing but is not read.
+
+Many companies outside the United States report under IFRS, whose statements are tagged differently from US filings. A value is read only where a reviewed mapping says which line holds it, so book value per share and long-term debt are not yet read from IFRS filings. Where the analysis accepts an override, you can enter the value yourself. See [why a result can be unavailable](#unavailable-by-design).
 
 <a id="quote-recent"></a>
 ### Recently Retrieved Quote

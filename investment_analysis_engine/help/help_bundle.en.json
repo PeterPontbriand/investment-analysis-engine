@@ -1045,6 +1045,7 @@
       "terms": [
         "outcome-completed",
         "outcome-unavailable",
+        "unavailable-by-design",
         "outcome-failed",
         "status-ok",
         "status-unavailable",
@@ -1094,6 +1095,7 @@
         "reason-security-not-applicable",
         "reason-industry-class-unknown",
         "reason-debt-not-visible",
+        "reason-unsupported-mapping",
         "quote-recent",
         "quote-expired",
         "quote-retrieval-unknown",
@@ -1984,7 +1986,7 @@
       "name": "Failed"
     },
     "outcome-unavailable": {
-      "body": "It is the outcome of a run whose calculation status is [input unavailable](help:terms/status-input-unavailable), which includes a run whose data source answered and had nothing for a required input, such as an unknown ticker. The run is saved so that it can be revisited; nothing is estimated or replaced by zero.",
+      "body": "It is the outcome of a run whose calculation status is [input unavailable](help:terms/status-input-unavailable), which includes a run whose data source answered and had nothing for a required input, such as an unknown ticker. The run is saved so that it can be revisited; nothing is estimated or replaced by zero. See [why a result can be unavailable](help:terms/unavailable-by-design).",
       "definition": "A run outcome meaning the analysis could not be calculated because an input it needs was not available.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Unavailable"
@@ -2153,7 +2155,7 @@
     },
     "reason-debt-not-visible": {
       "body": "An absent debt component counts as zero only when nothing related to it is tagged. Otherwise total debt is unavailable. See [total debt](help:terms/total-debt).",
-      "definition": "Total debt cannot be determined from the filing: related debt is tagged but no usable component is shown, or the filing's debt mapping is not supported.",
+      "definition": "Total debt cannot be determined from the filing: related debt is tagged but no usable component is shown.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Debt Not Visible"
     },
@@ -2252,6 +2254,12 @@
       "definition": "The market capitalization is not calculated: the newest annual report was overdue for replacement at the as-of date and none was filed.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Stale Anchor"
+    },
+    "reason-unsupported-mapping": {
+      "body": "Many companies outside the United States report under IFRS, whose statements are tagged differently from US filings. A value is read only where a reviewed mapping says which line holds it, so book value per share and long-term debt are not yet read from IFRS filings. Where the analysis accepts an override, you can enter the value yourself. See [why a result can be unavailable](help:terms/unavailable-by-design).",
+      "definition": "This application cannot yet read the value from filings prepared under the company's reporting standard, such as IFRS. The figure is in the filing but is not read.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Not Supported for This Filing Basis"
     },
     "reference-value": {
       "body": "The stored names are `maximum_indicated_price` for the Graham Number and `growth_value` for Graham Growth Value.",
@@ -2504,6 +2512,12 @@
       "definition": "Information with named fields and stated data types, such as a value together with its units, source and dates. It is the opposite of free-form text.",
       "group": "analysis-strategies-and-results",
       "name": "Typed Evidence"
+    },
+    "unavailable-by-design": {
+      "body": "Each unavailable result explains itself in up to four parts: what the analysis needs, what was found, why there is no number, and what you can do. A missing value is never replaced by zero or an estimate, and information published after the analysis date is never used. Where an analysis accepts an override, entering a value you know can give a number. See [unavailable](help:terms/outcome-unavailable) and [not applicable](help:terms/not-applicable).",
+      "definition": "An analysis gives no number rather than one built on a guess. An unavailable result tells you something about the company's data, and is not a fault.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Why a Result Can Be Unavailable"
     },
     "unavailable-test": {
       "body": "",
