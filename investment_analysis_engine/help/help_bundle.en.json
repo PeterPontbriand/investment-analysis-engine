@@ -271,7 +271,7 @@
           "heading": "EPS basis",
           "id": "eps-basis",
           "level": 3,
-          "markdown": "- Graham Number always uses three-year-average diluted EPS; it has no EPS-basis option.\n- Graham Growth uses three-year-average diluted EPS by default, for every data source. An explicit single completed fiscal-year EPS basis is also supported for reviewed workflows.\n\nAn unsupported basis is rejected rather than silently transformed into a different calculation.\n\nSEC IFRS support does not include BVPS or preferred-zero inference. Filing\nper-share values are compared with quotes only when ordinary-share 1:1 unit\nevidence and matching currencies are affirmative. ADR/ADS and currency\nconversion are not performed."
+          "markdown": "- Graham Number always uses three-year-average diluted EPS; it has no EPS-basis option.\n- Graham Growth uses three-year-average diluted EPS by default, for every data source. An explicit single completed fiscal-year EPS basis is also supported for reviewed workflows.\n\nAn unsupported basis is rejected rather than silently transformed into a different calculation.\n\nSEC IFRS support does not include BVPS or preferred-zero inference: for a company whose anchor filing is tagged in IFRS,\nbook value per share is `unavailable` with `unsupported_mapping`, and the stockholders' equity and preferred share count\nare not read. Filing\nper-share values are compared with quotes only when ordinary-share 1:1 unit\nevidence and matching currencies are affirmative. ADR/ADS and currency\nconversion are not performed."
         },
         {
           "heading": "Fiscal year of the EPS",
