@@ -14,7 +14,7 @@ from "not written" and the generated schema lists every key. Instants are
 from __future__ import annotations
 
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
@@ -59,6 +59,19 @@ class DocumentPart(BaseModel):
     """The base of every part: frozen, no undeclared keys, no NaN or infinity."""
 
     model_config = ConfigDict(frozen=True, extra="forbid", allow_inf_nan=False)
+
+
+class ExplanationPart(DocumentPart):
+    """Why a run has no number: what the analysis needs, what was found, why no number is right, what to do.
+
+    It is built from stored structure only. A part is null where there is nothing to say.
+    """
+
+    needs: str | None = Field(description="What the analysis needs, in words for an investor.")
+    found: str | None = Field(description="What the data source gave this analysis, never what the filings contain.")
+    why_no_number: str | None = Field(description="Why giving no number is the right outcome.")
+    you_can: str | None = Field(description="What the investor can do, or null when nothing can be done.")
+    term: Literal["unavailable-by-design"] = Field(description="The glossary term that explains the four parts.")
 
 
 class ListingVenuePart(DocumentPart):
