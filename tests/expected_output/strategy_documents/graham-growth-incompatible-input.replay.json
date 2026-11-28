@@ -48,7 +48,7 @@
   "explanation": {
     "needs": "Graham's growth formula starts from earnings per share, on the basis set in the strategy's settings.",
     "found": "SEC EDGAR answered in a form this application does not read, so its answer was not used.",
-    "why_no_number": "Using an answer that cannot be read reliably could give a wrong number.",
+    "why_no_number": "Using an answer that cannot be read reliably could give a wrong result.",
     "you_can": "Run the analysis again later. If it keeps happening, the data source may have changed its format.",
     "term": "unavailable-by-design"
   },

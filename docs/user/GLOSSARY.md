@@ -1209,9 +1209,9 @@ It is the outcome of a run whose calculation status is [input unavailable](#stat
 
 <a id="unavailable-by-design"></a>
 ### Why a Result Can Be Unavailable
-An analysis gives no number rather than one built on a guess. An unavailable result tells you something about the company's data, and is not a fault.
+An analysis gives no result rather than one built on a guess. An unavailable result tells you something about the company's data, and is not a fault.
 
-Each unavailable result explains itself in up to four parts: what the analysis needs, what was found, why there is no number, and what you can do. A missing value is never replaced by zero or an estimate, and information published after the analysis date is never used. Where an analysis accepts an override, entering a value you know can give a number. See [unavailable](#outcome-unavailable) and [not applicable](#not-applicable).
+Each unavailable result explains itself in up to four parts: what the analysis needs, what was found, why there is no result, and what you can do. A missing value is never replaced by zero or an estimate, and information published after the analysis date is never used. Where an analysis accepts an override, entering a value you know can give a result. See [unavailable](#outcome-unavailable) and [not applicable](#not-applicable).
 
 <a id="outcome-failed"></a>
 ### Failed

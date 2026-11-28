@@ -1,4 +1,4 @@
-"""What the Graham Growth says when a run has no number: its inputs, its cases and the case a stored run is."""
+"""What the Graham Growth says when a run has no result: its inputs, its cases and the case a stored run is."""
 
 from __future__ import annotations
 
@@ -112,7 +112,7 @@ def explanation_case(
     assembly: GrowthValueInputAssembly,
     profile: InstrumentProfile | None,
 ) -> ExplanationCase | None:
-    """Return the case of a run that has no number, or ``None`` for ``ok`` and ``invalid_input``.
+    """Return the case of a run that has no result, or ``None`` for ``ok`` and ``invalid_input``.
 
     It reads stored structure only: the status and reason code the document serves, the stored data-source failure,
     the stored inputs and the resolver's trace events by input name.

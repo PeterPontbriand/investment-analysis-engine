@@ -425,7 +425,7 @@ def _kind_detail_lines(profile: InstrumentProfile | None) -> list[str]:
 
 
 def _explanation(result: FCFEarningsGrowthResult, profile: InstrumentProfile | None) -> ExplanationPart | None:
-    """Return the explanation of a run that has no number, built from its stored structure."""
+    """Return the explanation of a run that has no result, built from its stored structure."""
     return explanation_part(explanation_case(result, profile), EXPLANATIONS)
 
 

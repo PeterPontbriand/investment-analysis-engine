@@ -1,4 +1,4 @@
-"""What Momentum says when a run has no number: its inputs, its cases and the case a stored run belongs to."""
+"""What Momentum says when a run has no result: its inputs, its cases and the case a stored run belongs to."""
 
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ def explanation_case(
     provider_failure: ProviderFailureRecord | None,
     profile: InstrumentProfile | None,
 ) -> ExplanationCase | None:
-    """Return the case of a run that has no number, or ``None`` for ``ok`` and ``invalid_input``.
+    """Return the case of a run that has no result, or ``None`` for ``ok`` and ``invalid_input``.
 
     It reads stored structure only: the status, the reason code, the stored data-source failure and the stored
     instrument profile.

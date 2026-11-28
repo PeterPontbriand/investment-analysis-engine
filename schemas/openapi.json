@@ -784,7 +784,7 @@
       },
       "ExplanationPart": {
         "additionalProperties": false,
-        "description": "Why a run has no number: what the analysis needs, what was found, why no number is right, what to do.\n\nIt is built from stored structure only. A part is null where there is nothing to say.",
+        "description": "Why a run has no result: what the analysis needs, what was found, why no result is right, what to do.\n\nIt is built from stored structure only. A part is null where there is nothing to say.",
         "properties": {
           "found": {
             "anyOf": [
@@ -825,7 +825,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why giving no number is the right outcome.",
+            "description": "Why giving no result is the right outcome.",
             "title": "Why No Number"
           },
           "you_can": {

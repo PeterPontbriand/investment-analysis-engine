@@ -295,7 +295,7 @@ def _growth_warning_lines(p: GrahamGrowthPresentation) -> list[str]:
 
 
 def _growth_explanation(p: GrahamGrowthPresentation) -> ExplanationPart | None:
-    """Return the explanation of a run that has no number, built from its stored structure."""
+    """Return the explanation of a run that has no result, built from its stored structure."""
     status, _ = effective_status_and_reason(
         p.assembly.status,
         p.assembly.reason,

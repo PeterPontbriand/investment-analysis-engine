@@ -62,14 +62,14 @@ class DocumentPart(BaseModel):
 
 
 class ExplanationPart(DocumentPart):
-    """Why a run has no number: what the analysis needs, what was found, why no number is right, what to do.
+    """Why a run has no result: what the analysis needs, what was found, why no result is right, what to do.
 
     It is built from stored structure only. A part is null where there is nothing to say.
     """
 
     needs: str | None = Field(description="What the analysis needs, in words for an investor.")
     found: str | None = Field(description="What the data source gave this analysis, never what the filings contain.")
-    why_no_number: str | None = Field(description="Why giving no number is the right outcome.")
+    why_no_number: str | None = Field(description="Why giving no result is the right outcome.")
     you_can: str | None = Field(description="What the investor can do, or null when nothing can be done.")
     term: Literal["unavailable-by-design"] = Field(description="The glossary term that explains the four parts.")
 

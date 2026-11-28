@@ -1,4 +1,4 @@
-"""What the Piotroski F-Score says when a run has no number: its inputs, its cases and the case a stored run is."""
+"""What the Piotroski F-Score says when a run has no result: its inputs, its cases and the case a stored run is."""
 
 from __future__ import annotations
 
@@ -113,7 +113,7 @@ EXPLANATIONS: Final = StrategyExplanations(
 
 
 def explanation_case(result: PiotroskiResult) -> ExplanationCase | None:
-    """Return the case of a run that has no number, or ``None`` for ``ok`` and ``invalid_input``.
+    """Return the case of a run that has no result, or ``None`` for ``ok`` and ``invalid_input``.
 
     It reads stored structure only: the status, the reason code, the stored input failure and whether an anchor
     filing was found.

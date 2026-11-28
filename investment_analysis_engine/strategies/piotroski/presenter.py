@@ -213,7 +213,7 @@ def _test_lines(result: PiotroskiResult) -> Iterator[str]:
 
 
 def _explanation(result: PiotroskiResult) -> ExplanationPart | None:
-    """Return the explanation of a run that has no number, built from its stored structure."""
+    """Return the explanation of a run that has no result, built from its stored structure."""
     return explanation_part(explanation_case(result), EXPLANATIONS)
 
 

@@ -1,4 +1,4 @@
-"""What $label says when a run has no number: its inputs and its cases."""
+"""What $label says when a run has no result: its inputs and its cases."""
 
 from types import MappingProxyType
 from typing import Final
@@ -18,7 +18,7 @@ every (status, reason code, input) case the strategy can produce in ``declared``
 
 
 def explanation_case(result: ${Class}Result) -> ExplanationCase | None:
-    """Return the case of a run that has no number, or ``None`` for ``ok`` and ``invalid_input``.
+    """Return the case of a run that has no result, or ``None`` for ``ok`` and ``invalid_input``.
 
     It reads stored structure only: the status, the reason code, the stored failure and the stored inputs.
     """

@@ -53,7 +53,7 @@
   "explanation": {
     "needs": "The Graham Number needs earnings per share: the average of diluted earnings per share over the last three fiscal years.",
     "found": "SEC EDGAR answered in a form this application does not read, so its answer was not used.",
-    "why_no_number": "Using an answer that cannot be read reliably could give a wrong number.",
+    "why_no_number": "Using an answer that cannot be read reliably could give a wrong result.",
     "you_can": "Run the analysis again later. If it keeps happening, the data source may have changed its format.",
     "term": "unavailable-by-design"
   },

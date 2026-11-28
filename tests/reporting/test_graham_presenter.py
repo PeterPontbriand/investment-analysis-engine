@@ -763,4 +763,4 @@ def test_a_missing_aaa_yield_is_explained_for_graham_growth() -> None:
     assert document["explanation"]["you_can"] == (
         "Enter the current AAA corporate bond yield and run the analysis again."
     )
-    assert "Why there is no number: No data source for the yield is connected yet" in text
+    assert "Why there is no result: No data source for the yield is connected yet" in text

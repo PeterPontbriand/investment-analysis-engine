@@ -2522,8 +2522,8 @@
       "name": "Structured Evidence"
     },
     "unavailable-by-design": {
-      "body": "Each unavailable result explains itself in up to four parts: what the analysis needs, what was found, why there is no number, and what you can do. A missing value is never replaced by zero or an estimate, and information published after the analysis date is never used. Where an analysis accepts an override, entering a value you know can give a number. See [unavailable](help:terms/outcome-unavailable) and [not applicable](help:terms/not-applicable).",
-      "definition": "An analysis gives no number rather than one built on a guess. An unavailable result tells you something about the company's data, and is not a fault.",
+      "body": "Each unavailable result explains itself in up to four parts: what the analysis needs, what was found, why there is no result, and what you can do. A missing value is never replaced by zero or an estimate, and information published after the analysis date is never used. Where an analysis accepts an override, entering a value you know can give a result. See [unavailable](help:terms/outcome-unavailable) and [not applicable](help:terms/not-applicable).",
+      "definition": "An analysis gives no result rather than one built on a guess. An unavailable result tells you something about the company's data, and is not a fault.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Why a Result Can Be Unavailable"
     },
