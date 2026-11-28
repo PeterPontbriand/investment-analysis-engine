@@ -2,14 +2,14 @@
 
 from typing import Final
 
-from investment_analysis_engine.reporting.documents.shared_parts import DocumentPart
+from investment_analysis_engine.reporting.documents.shared_parts import DocumentPart, ExplanationPart
 from investment_analysis_engine.reporting.documents.strategy_document import (
     StrategyDocumentHeader,
     StrategyDocumentTail,
 )
 from tests.specimen.vocabulary import AnalysisId, MethodId
 
-DOCUMENT_SCHEMA_VERSION: Final = 2
+DOCUMENT_SCHEMA_VERSION: Final = 3
 
 
 class SpecimenResultPart(DocumentPart):
@@ -23,6 +23,7 @@ class SpecimenResultPart(DocumentPart):
 class SpecimenBody(DocumentPart):
     """The keys only the specimen document writes."""
 
+    explanation: ExplanationPart | None
     result: SpecimenResultPart
 
 

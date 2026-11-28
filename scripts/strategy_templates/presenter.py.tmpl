@@ -21,7 +21,8 @@ def build_${module}_document(
     """Build the typed document of one $label result.
 
     The JSON mode writes it and a replay returns it. ``provider_check`` is what the provider check found; a replay
-    passes none.
+    passes none. Set ``explanation`` with ``explanation_part(explanation_case(result), EXPLANATIONS)`` from the
+    strategy's ``explanations`` file, and print ``explanation_lines`` of it under the reason line.
     """
     del result, identity_resolution, instrument_profile, provider_check
     unfilled_stub("presenter")

@@ -335,6 +335,13 @@ run was not saved), `document` (the strategy's own document, as its command's `-
 same run as `concise`, `details` and `diagnostics` text. A run that is unavailable or failed is still 200, because
 `document` reports it.
 
+A strategy document whose run has no number (its `status` is `input_unavailable`, `not_applicable` or `provider_error`)
+holds an `explanation` beside its `reason`: `needs`, `found`, `why_no_number` and `you_can`, each a sentence or `null`,
+and `term`, always `unavailable-by-design`, the help term that explains the four parts. `explanation` is `null` when the
+run has a number or its `status` is `invalid_input`. It is built from the stored run, so a run saved before it existed
+has one too. The documents' `schema_version` is 15 for Momentum, 16 for Graham Number, Graham Growth and FCF Growth, and
+7 for Piotroski.
+
 ### Refresh jobs
 
 A refresh runs for minutes, so it is a job: `POST /v1/refreshes` starts one and answers 202 at once, and the client

@@ -1,0 +1,26 @@
+"""What the $label strategy says when a run has no number: its inputs, its cases and the case a stored run is."""
+
+from types import MappingProxyType
+from typing import Final
+
+from investment_analysis_engine.core.strategy_stub import unfilled_stub
+from investment_analysis_engine.reporting.explanations import ExplanationCase, StrategyExplanations
+from investment_analysis_engine.strategies.$module.analyzer import ${Class}Result
+
+EXPLANATIONS: Final = StrategyExplanations(
+    inputs=MappingProxyType({}),
+    general_needs="$label needs ...",
+    cases=MappingProxyType({}),
+    declared=frozenset(),
+)
+"""The catalogue: one entry in ``inputs`` for each input a run can fail on, the cases that need their own texts, and
+every (status, reason code, input) case the strategy can produce in ``declared``."""
+
+
+def explanation_case(result: ${Class}Result) -> ExplanationCase | None:
+    """Return the case of a run that has no number, or ``None`` for ``ok`` and ``invalid_input``.
+
+    It reads stored structure only: the status, the reason code, the stored failure and the stored inputs.
+    """
+    del result
+    unfilled_stub("explanations")

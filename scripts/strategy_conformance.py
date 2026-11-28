@@ -2548,6 +2548,11 @@ def _replays(item: StrategyDescriptor, context: SiteContext) -> list[str]:
     )
 
 
+def site_explanations(names: StrategyNames, context: SiteContext = PRODUCTION) -> list[Gap]:
+    """The explanations file defines the catalogue and the function that derives a stored run's case."""
+    return _file_site("explanations", names, context)
+
+
 def site_presenter(names: StrategyNames, context: SiteContext = PRODUCTION) -> list[Gap]:
     """Row 11: the presenter file defines a renderer, and the stored run replays in every mode."""
     return _file_site("presenter", names, context, inspect_descriptor=lambda item: _replays(item, context))

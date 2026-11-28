@@ -32,6 +32,7 @@ def build_specimen_document(result: SpecimenResult) -> SpecimenDocument:
             resolved_at=None,
         ),
         instrument_kind=None,
+        explanation=None,
         result=SpecimenResultPart(value=result.value, multiplier=result.multiplier, scaled=result.scaled),
         warnings=(),
         limitations=(),

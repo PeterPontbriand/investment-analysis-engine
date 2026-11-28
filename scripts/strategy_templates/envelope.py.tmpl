@@ -5,7 +5,7 @@ It holds the document version and the typed model.
 
 from typing import Final
 
-from investment_analysis_engine.reporting.documents.shared_parts import DocumentPart
+from investment_analysis_engine.reporting.documents.shared_parts import DocumentPart, ExplanationPart
 from investment_analysis_engine.reporting.documents.strategy_document import (
     StrategyDocumentHeader,
     StrategyDocumentTail,
@@ -16,7 +16,12 @@ DOCUMENT_SCHEMA_VERSION: Final = 1
 
 
 class ${Class}Body(DocumentPart):
-    """The keys only the $label document writes."""
+    """The keys only the $label document writes.
+
+    ``explanation`` is null exactly when the run's status is ``ok`` or ``invalid_input``.
+    """
+
+    explanation: ExplanationPart | None
 
 
 class ${Class}Document(StrategyDocumentTail, ${Class}Body, StrategyDocumentHeader[AnalysisId, MethodId]):

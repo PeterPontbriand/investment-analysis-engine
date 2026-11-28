@@ -67,6 +67,7 @@ STUB_ROLES: Final = (
     "workspace",
     "application",
     "cli",
+    "explanations",
     "presenter",
     "envelope",
     "replay",

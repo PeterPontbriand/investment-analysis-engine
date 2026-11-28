@@ -197,7 +197,9 @@ This is a forecast-dependent growth-stock estimate. It is not the Graham Number.
 
 An unsupported basis is rejected rather than silently transformed into a different calculation.
 
-SEC IFRS support does not include BVPS or preferred-zero inference. Filing
+SEC IFRS support does not include BVPS or preferred-zero inference: for a company whose anchor filing is tagged in IFRS,
+book value per share is `unavailable` with `unsupported_mapping`, and the stockholders' equity and preferred share count
+are not read. Filing
 per-share values are compared with quotes only when ordinary-share 1:1 unit
 evidence and matching currencies are affirmative. ADR/ADS and currency
 conversion are not performed.

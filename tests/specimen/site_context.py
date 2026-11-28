@@ -73,6 +73,7 @@ _FILE_SITES: Final = (
     "workspace",
     "application",
     "cli",
+    "explanations",
     "presenter",
     "envelope",
     "replay",
