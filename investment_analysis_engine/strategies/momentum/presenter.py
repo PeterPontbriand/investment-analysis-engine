@@ -14,6 +14,7 @@ from investment_analysis_engine.core.provider_failure_kind import ProviderFailur
 from investment_analysis_engine.data.financial.resolution_trace import ResolutionTrace
 from investment_analysis_engine.data.instrument_profile import InstrumentProfile, profile_identity_resolution
 from investment_analysis_engine.data.market_data import HistoricalDataResolution, MarketDataContext
+from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.security_identity import SecurityIdentityResolution, security_display_label
 from investment_analysis_engine.reporting.documents.shared_parts import (
     DiagnosticPart,
@@ -32,7 +33,6 @@ from investment_analysis_engine.reporting.presentation import (
     format_datetime,
     format_money,
     format_number,
-    provider_display_name,
 )
 from investment_analysis_engine.strategies.momentum.analyzer import MomentumConfig, MomentumMetrics
 from investment_analysis_engine.strategies.momentum.envelope import (

@@ -381,7 +381,8 @@ def test_missing_preferred_share_data_is_not_assumed_to_be_zero() -> None:
     assert result.status is CalculationStatus.INPUT_UNAVAILABLE
     assert result.reason_code is ReasonCode.MISSING_FACT
     assert result.reason == (
-        "The preferred share count could not be resolved: Provider returned no data for the requested field. "
+        "The preferred share count could not be resolved: "
+        "provider-a gave no preferred shares outstanding for this company. "
         "Missing preferred-share data is not assumed to be zero."
     )
 

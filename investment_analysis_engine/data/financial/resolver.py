@@ -57,6 +57,7 @@ from investment_analysis_engine.data.financial.resolution_trace import (
     ResolutionTrace,
 )
 from investment_analysis_engine.data.provider_failure import failure_record
+from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.quality import QualityContext, QualityDecision, QualityOutcome
 from investment_analysis_engine.data.quality_reporting import publish_quality
 
@@ -606,7 +607,7 @@ class InputResolver:
         if not kept:
             label = FINANCIAL_FIELD_LABELS[request.field_name]
             if not facts and not left_out:
-                reason = "Provider returned no data for the requested field."
+                reason = f"{provider_display_name(request.provider_id)} gave no {label} for this company."
             elif left_out[0].why is LeftOutReason.EARLIER_BASIS:
                 reason = f"No {label} observation is on the latest basis: {left_out[0].reason}"
             elif left_out[0].why is LeftOutReason.CONFLICTING_VERSIONS:
@@ -1715,7 +1716,8 @@ class InputResolver:
             )
 
         if len(facts) == 0:
-            reason = "Provider returned no data for the requested field."
+            label = FINANCIAL_FIELD_LABELS[request.field_name]
+            reason = f"{provider_display_name(request.provider_id)} gave no {label} for this company."
             return InputResolutionResult(
                 status=CalculationStatus.INPUT_UNAVAILABLE,
                 reason=reason,

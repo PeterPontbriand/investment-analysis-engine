@@ -11,6 +11,7 @@ from investment_analysis_engine.core.metric_result import MetricResult, MetricSt
 from investment_analysis_engine.core.provider_check_element import ProviderCheckItem
 from investment_analysis_engine.data.financial.provenance import ResolvedInput
 from investment_analysis_engine.data.instrument_profile import InstrumentProfile, profile_identity_resolution
+from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD
 from investment_analysis_engine.data.security_identity import SecurityIdentityResolution, security_display_label
 from investment_analysis_engine.reporting.documents.shared_parts import (
@@ -31,7 +32,6 @@ from investment_analysis_engine.reporting.presentation import (
     format_date,
     format_datetime,
     format_money,
-    provider_display_name,
 )
 from investment_analysis_engine.strategies.fcf_growth.envelope import (
     DOCUMENT_SCHEMA_VERSION,

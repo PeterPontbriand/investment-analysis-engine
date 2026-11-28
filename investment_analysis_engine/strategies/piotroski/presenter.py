@@ -14,6 +14,7 @@ from investment_analysis_engine.core.failure_classification import provider_fail
 from investment_analysis_engine.core.provider_check_element import ProviderCheckItem
 from investment_analysis_engine.data.financial.provenance import ResolvedInput
 from investment_analysis_engine.data.instrument_profile import InstrumentProfile, profile_identity_resolution
+from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.security_identity import SecurityIdentityResolution, security_display_label
 from investment_analysis_engine.reporting.documents.shared_parts import (
     DiagnosticPart,
@@ -27,7 +28,7 @@ from investment_analysis_engine.reporting.documents.shared_parts import (
 )
 from investment_analysis_engine.reporting.documents.strategy_document import strategy_document_json
 from investment_analysis_engine.reporting.input_provenance import investor_value
-from investment_analysis_engine.reporting.presentation import PresentationMode, format_date, provider_display_name
+from investment_analysis_engine.reporting.presentation import PresentationMode, format_date
 from investment_analysis_engine.strategies.piotroski.analyzer import PiotroskiResult
 from investment_analysis_engine.strategies.piotroski.calculation import PiotroskiTestResult
 from investment_analysis_engine.strategies.piotroski.envelope import (

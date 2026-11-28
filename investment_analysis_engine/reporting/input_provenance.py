@@ -1,12 +1,8 @@
 """Financial input explanations preserving source, assumptions and nested lineage."""
 
 from investment_analysis_engine.data.financial.provenance import ResolvedInput, SourceKind
-from investment_analysis_engine.reporting.presentation import (
-    format_date,
-    format_number,
-    format_utc_minute,
-    provider_display_name,
-)
+from investment_analysis_engine.data.provider_names import provider_display_name
+from investment_analysis_engine.reporting.presentation import format_date, format_number, format_utc_minute
 
 
 def _basis_label(basis: str) -> str:

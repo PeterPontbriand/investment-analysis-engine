@@ -19,6 +19,7 @@ from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.data.financial.provenance import ResolvedInput, SourceKind
 from investment_analysis_engine.data.financial.resolution_trace import ResolutionTrace
 from investment_analysis_engine.data.instrument_profile import InstrumentProfile
+from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.security_identity import SecurityIdentityResolution, security_display_label
 from investment_analysis_engine.reporting.input_provenance import (
     financial_basis,
@@ -31,7 +32,6 @@ from investment_analysis_engine.reporting.presentation import (
     format_date,
     format_utc_minute,
     humanized_status,
-    provider_display_name,
 )
 
 # ---------------------------------------------------------------------------

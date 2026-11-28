@@ -271,7 +271,7 @@
       "field_name": "current_price",
       "stage": "provider",
       "outcome": "unavailable",
-      "message": "Provider returned no data for the requested field."
+      "message": "Yahoo Finance gave no current price for this company."
     },
     {
       "field_name": "security_identity",

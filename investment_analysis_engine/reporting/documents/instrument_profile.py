@@ -10,10 +10,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from investment_analysis_engine.data.instrument_profile import InstrumentKind
 from investment_analysis_engine.data.instrument_profile_cache import StoredInstrumentProfile
+from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.reporting.documents.shared_parts import ListingVenuePart, identity_listing_venue_part
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 from investment_analysis_engine.reporting.listing_venue_text import part_venue_text
-from investment_analysis_engine.reporting.presentation import provider_display_name
 
 _UNKNOWN = "unknown"
 _KIND_NAMES = {

@@ -98,7 +98,7 @@
       "field_name": "operating_cash_flow",
       "stage": "provider",
       "outcome": "unavailable",
-      "message": "Provider returned no data for the requested field."
+      "message": "SEC EDGAR gave no operating cash flow for this company."
     },
     {
       "field_name": "security_identity",
