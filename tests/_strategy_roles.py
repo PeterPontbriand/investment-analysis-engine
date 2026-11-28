@@ -16,6 +16,7 @@ ROLE_RANK: Final = {
     "selection": 1,
     "settings": 1,
     "codec": 1,
+    "explanations": 2,
     "tool": 2,
     "workspace": 2,
     "application": 4,
