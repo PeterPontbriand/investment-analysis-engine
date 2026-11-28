@@ -35,6 +35,7 @@ from investment_analysis_engine.data.financial.facts import (
     ProviderAmountSource,
     ProviderFact,
     ProviderShareSource,
+    UnsupportedMappingError,
 )
 from investment_analysis_engine.data.financial.provenance import (
     ComponentLineage,
@@ -1698,6 +1699,24 @@ class InputResolver:
                     )
                 ),
             )
+        except UnsupportedMappingError:
+            reason = (
+                f"This application does not yet read {FINANCIAL_FIELD_LABELS[request.field_name]} from IFRS filings."
+            )
+            return InputResolutionResult(
+                status=CalculationStatus.INPUT_UNAVAILABLE,
+                reason=reason,
+                reason_code=ReasonCode.UNSUPPORTED_MAPPING,
+                resolution_trace=trace.append(
+                    _event(
+                        field_name,
+                        ResolutionStage.PROVIDER,
+                        ResolutionOutcome.UNAVAILABLE,
+                        reason,
+                        now=self._clock(),
+                    )
+                ),
+            )
         except FinancialProviderError as exc:
             reason = f"Provider error: {exc}"
             return InputResolutionResult(
@@ -2106,6 +2125,8 @@ def _bvps_component_failure(
 ) -> InputResolutionResult:
     """Wrap a component-resolution failure with BVPS derivation context."""
     reason = f"{_BVPS_COMPONENT_LABELS[name]} could not be resolved: {result.reason}"
+    if result.reason_code is ReasonCode.UNSUPPORTED_MAPPING:
+        reason = "This application does not yet read book value from IFRS filings."
     if name == "preferred_shares_outstanding" and result.status is CalculationStatus.INPUT_UNAVAILABLE:
         reason += " Missing preferred-share data is not assumed to be zero."
     outcome = {

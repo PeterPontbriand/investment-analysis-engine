@@ -359,6 +359,24 @@ class FactsNotAvailableAsOf(Exception):  # noqa: N818 - a signal of unavailabili
     """
 
 
+class UnsupportedMappingError(Exception):
+    """A provider holds the filing but this application has no reviewed mapping for the field under its taxonomy.
+
+    It is not a ``FinancialProviderError``: the provider worked, so no provider failure is recorded and no provider
+    check runs. A resolver reports it as an unavailable input with the reason code ``unsupported_mapping``.
+
+    Attributes:
+        field_name: The field that is not mapped.
+        taxonomy: The taxonomy the filing is tagged in, such as ``ifrs-full``.
+    """
+
+    def __init__(self, field_name: FinancialField, taxonomy: str) -> None:
+        """Record the field and the taxonomy and build the message."""
+        super().__init__(f"{field_name.value} is not mapped for the {taxonomy} taxonomy.")
+        self.field_name = field_name
+        self.taxonomy = taxonomy
+
+
 # ---------------------------------------------------------------------------
 # FinancialFactRequest
 # ---------------------------------------------------------------------------
