@@ -67,7 +67,7 @@ class InputTexts:
     """What a strategy says about one of its inputs.
 
     Attributes:
-        label: The input in investor words, lower case mid-sentence.
+        label: The input in investor words, lower case so it reads inside a line of text.
         needs: What the analysis needs of this input.
         you_can: What the investor can do about it, or ``None``.
         source_id: The data source that supplies the input, or ``None`` when no data source does.
