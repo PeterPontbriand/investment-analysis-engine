@@ -12,7 +12,7 @@ A rule-based way of analyzing a security, with its own inputs, calculation and w
 
 A strategy never leaves a calculation to an AI model. This glossary and the guides call the idea an analysis strategy.
 
-Related terms: [method](#method), [typed evidence](#typed-evidence).
+Related terms: [method](#method), [structured evidence](#typed-evidence).
 
 <a id="method"></a>
 ### Method
@@ -62,7 +62,7 @@ Related terms: [analysis warning](#analysis-warning).
 ### As-Filed SIC Code
 The four-digit industry code that the SEC header of an annual filing assigns to the issuer on the filing date. It is read from the filing an analysis is anchored to.
 
-A historical analysis therefore sees the code the issuer had then. The code shown for an issuer on the SEC website today can differ, and is never used in its place. When the filing's header cannot be read, the [industry class](#industry-class) is unknown.
+SIC stands for Standard Industrial Classification. A historical analysis therefore sees the code the issuer had then. The code shown for an issuer on the SEC website today can differ, and is never used in its place. When the filing's header cannot be read, the [industry class](#industry-class) is unknown.
 
 <a id="industry-class"></a>
 ### Industry Class
@@ -260,7 +260,7 @@ How a resolved input value was obtained: you supplied it as an override, it came
 
 The source is kept with every input so that a saved run can show where each figure came from. See [override](#override), [cache](#cache) and [provenance](#provenance).
 
-Related terms: [resolution precedence](#resolution-precedence), [financial facts](#financial-facts), [macro series](#macro-series).
+Related terms: [source order](#resolution-precedence), [financial facts](#financial-facts), [macro series](#macro-series).
 
 <a id="period-kind"></a>
 ### Period Kind
@@ -714,7 +714,7 @@ The values are explained in [Bullish Crossover](#crossover-bullish), [Bearish Cr
 ### Bullish / Bearish / Unknown
 The trend a Momentum run reports: bullish when the short moving average is above the long one, bearish when it is not, unknown when they cannot be calculated.
 
-The run's status is then `input_unavailable`.
+The run's status is then [input unavailable](#status-input-unavailable).
 
 The values are explained in [Bullish Trend](#trend-bullish), [Bearish Trend](#trend-bearish), [Unknown Trend](#trend-unknown).
 
@@ -915,7 +915,7 @@ See [EPS Basis](#eps-basis) for the whole set of values.
 ### Free Cash Flow & Earnings Growth Strategy
 A historical screen asking whether free cash flow and diluted EPS both grew at positive, meaningful compound annual rates over one compatible period. It is not a valuation.
 
-It returns `PASS`, `FAIL`, or `INDETERMINATE`, and it is not an investment recommendation. It reads the company's financial statements from SEC filings; see [SEC EDGAR ticker list](#sec-ticker-list).
+It returns pass, fail or indeterminate, and it is not an investment recommendation. It reads the company's financial statements from SEC filings; see [SEC EDGAR ticker list](#sec-ticker-list).
 
 Related terms: [total-company FCF](#total-company-fcf), [FCF per diluted share](#fcf-per-diluted-share), [weighted-average diluted shares](#weighted-average-diluted-shares), [operating cash flow](#operating-cash-flow).
 
@@ -1247,7 +1247,7 @@ It is the calculation status that makes a run [failed](#outcome-failed), and the
 ### Data Source Error
 A data source failed in a way that is not an absent answer, so the analysis could not be calculated.
 
-It is the calculation status that makes a run [failed](#outcome-failed). The failure code `provider_error` is used when the data source's failure could not be classified; a classified failure has its own entry: [unreachable](#provider-unreachable), [rate-limited](#provider-rate-limited) or [unexpected response](#provider-unexpected-response). A data source that answered with nothing is not a data source error; see [no data](#provider-no-data).
+It is the calculation status that makes a run [failed](#outcome-failed). It also covers a failure of the data source that could not be classified; a classified failure has its own entry: [unreachable](#provider-unreachable), [rate-limited](#provider-rate-limited) or [unexpected response](#provider-unexpected-response). A data source that answered with nothing is not a data source error; see [no data](#provider-no-data).
 
 <a id="provider-unreachable"></a>
 ### Data Source Unreachable
@@ -1271,7 +1271,7 @@ The data source may have changed its format. Nothing in the answer is used.
 ### No Data from the Data Source
 The data source answered correctly and has nothing for this request.
 
-Unlike an unreachable data source, the data source worked; it holds no data for what was asked. A run it stops is [unavailable](#outcome-unavailable), not failed, with the reason code `provider_no_data`, and the data source is still checked, so a mistyped ticker can be told from a data source that is down. A ticker that is not in SEC EDGAR's ticker list is the common case for an analysis that reads SEC filings; see [SEC EDGAR ticker list](#sec-ticker-list).
+Unlike an unreachable data source, the data source worked; it holds no data for what was asked. A run it stops is [unavailable](#outcome-unavailable), not failed, with this entry as its reason, and the data source is still checked, so a mistyped ticker can be told from a data source that is down. A ticker that is not in SEC EDGAR's ticker list is the common case for an analysis that reads SEC filings; see [SEC EDGAR ticker list](#sec-ticker-list).
 
 <a id="provider-healthy"></a>
 ### Data Source Answering Normally
@@ -1339,7 +1339,7 @@ A saved run may be malformed or may not match its summary. A watchlist entry's s
 
 <a id="failure-unsupported-run-version"></a>
 ### Unsupported Run Version
-A saved run was stored under an older version of its shape or method than this version of the application reads.
+A saved run was stored under an older version of its format or method than this version of the application reads.
 
 The run stays in the database and is refused by its version; it is never read as if it were current.
 
