@@ -19,6 +19,7 @@ All are recorded verbatim in record A.26 (see "Record to add"); this spec makes 
 - U1 to U6: the usage rules. W1: they are the pilot's outcome, "adopt, with these changes". W2: CI on the pull
   request, ready-to-merge only when green. W3: a Handoff section in the spec. W4: the 15 KB target is not checked by a
   script. W5: a desktop issue for the regenerated help bundle. W6: Piotroski's repeated reason is fixed here too.
+- Size: over 15 KB because the spec carries the PR text and record A.26 verbatim, which this unit writes.
 - Issue 318's rewrites come from the issue (`gh issue view 318`), plus step 4's sweep.
 
 ## Out of scope
@@ -144,7 +145,11 @@ issue's number, and any extra test changed.
 
 ## Handoff
 
-Filled in step 8.
+The spec workflow is adopted in this repository; the desktop repository's own unit (branch `docs/spec-workflow-adopted`)
+adopts the same rules in its charter. Issue 318 and issue 314 close with this pull request. The desktop issue
+PeterPontbriand/investment-analysis-desktop#62 asks for the help bundle to be re-vendored at the next re-vendor after
+GUI.5a1. A.21's and A.22's links to the section "7. Pilot" still resolve through an anchor line kept above the renamed
+"7. Outcome". Issues 319 to 324 are untouched. The next unit starts from this section and the Step 3.5 plan's sequence table.
 
 ## PR text
 
@@ -175,7 +180,7 @@ read from SEC filings".
 
 ## Records
 
-- Step 3.5 plan: record A.26. Desktop re-vendor: the issue step 7 filed.
+- Step 3.5 plan: record A.26. Desktop re-vendor: PeterPontbriand/investment-analysis-desktop#62.
 
 Closes #318
 Closes #314
