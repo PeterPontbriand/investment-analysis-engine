@@ -98,6 +98,7 @@ Tests:
 - New `tests/reporting/test_explanations.py` and new `tests/test_explanation_conformance.py`.
 - `tests/data/test_financial_messages.py`, `tests/data/test_annual_series_resolver.py`, and a new
   `tests/data/test_sec_ifrs_book_value.py`.
+- `tests/analysis/fcf_earnings_growth/test_sec_edgar_ifrs_duration_facts.py`: in `test_ifrs_mapping_does_not_enable_instant_bvps_components`, the `== ()` assertion becomes `pytest.raises(UnsupportedMappingError)` only.
 - Each strategy's presenter and document tests under `tests/` that pin the document's keys, `schema_version` or text.
 - `tests/scripts/test_new_strategy.py`, `tests/scripts/test_new_strategy_end_to_end.py`, new
   `tests/scripts/generator_fills/explanations.py.fill`.
@@ -513,3 +514,4 @@ Approved by the project owner on 2026-11-28, as decisions X1 to X15, which settl
 ## Change log
 
 - 2026-11-28: the record is A.24, not A.23, because A.23 went to the served-guides record (issue 310) after the decision list was drafted (implementer escalation, step 1).
+- 2026-11-28: allowed files gain one existing test that pinned the IFRS equity answer as empty, which X12 changes to `UnsupportedMappingError` (implementer escalation, step 3).
