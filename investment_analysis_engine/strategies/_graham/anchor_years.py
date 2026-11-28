@@ -19,6 +19,7 @@ from investment_analysis_engine.core.provider_failure_kind import ProviderFailur
 from investment_analysis_engine.data.financial.provenance import SourceKind
 from investment_analysis_engine.data.financial.resolver import InputResolutionResult, InputResolver
 from investment_analysis_engine.data.sec_edgar.financial_facts import AnchorYearEnd
+from investment_analysis_engine.reporting.provider_messages import input_label
 from investment_analysis_engine.strategies._graham.outcome import provider_stop
 
 
@@ -113,6 +114,8 @@ def anchor_stop(anchor: InputUnavailable | MetricInputsFailure, security_subject
     are never used in its place.
     """
     if isinstance(anchor, MetricInputsFailure):
-        stop = provider_stop(anchor.provider_failure, security_subject_id=security_subject_id, what="annual filings")
+        stop = provider_stop(
+            anchor.provider_failure, security_subject_id=security_subject_id, what=input_label("anchor_year_end")
+        )
         return AnchorStop(stop.status, stop.message, anchor.provider_failure, stop.code)
     return AnchorStop(CalculationStatus.INPUT_UNAVAILABLE, anchor.reason, None, anchor.reason_code)

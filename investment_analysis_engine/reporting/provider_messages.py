@@ -15,10 +15,13 @@ from investment_analysis_engine.core.provider_failure_kind import ProviderFailur
 from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PROVIDER_ID
 
+_ANNUAL_REPORTS: Final = "annual report filings"
+"""How the annual reports an analysis is anchored to are named in a message."""
+
 _INPUT_LABELS: Final = {
     "eps": "earnings per share",
     "bvps": "book value per share",
-    "anchor_year_end": "annual report filings",
+    "anchor_year_end": _ANNUAL_REPORTS,
     "current_aaa_yield": "AAA corporate bond yield",
     "current_price": "share price",
 }
@@ -40,7 +43,8 @@ def no_data_message(record: ProviderFailureRecord, *, what: str, ticker: str) ->
         record: The failure; its kind is ``no_data``.
         what: What the provider returned none of, as a message states it, such as ``"price history"``; for SEC EDGAR's
             unlisted ticker, the input that needed the company identifier, such as ``"earnings per share"``; empty
-            when the failure record names none, which that message words as "the company's financial statements".
+            when the failure record names none, or the annual reports themselves, which that message words as "the
+            company's financial statements".
         ticker: The ticker the run is for.
 
     Returns:
@@ -58,7 +62,7 @@ def no_data_message(record: ProviderFailureRecord, *, what: str, ticker: str) ->
     if record.own_message is not None:
         return record.own_message
     if record.ticker_unlisted and record.provider_id == SEC_PROVIDER_ID:
-        read = what or _UNNAMED_INPUT
+        read = _UNNAMED_INPUT if not what or what == _ANNUAL_REPORTS else what
         return (
             f"{provider_display_name(record.provider_id)}'s ticker list does not include {ticker}, so {read} could not "
             "be read from SEC filings. SEC EDGAR lists companies under their US ticker symbols only."

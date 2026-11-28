@@ -39,11 +39,11 @@ All are recorded verbatim in record A.26 (see "Record to add"); this spec makes 
   bullet of §13 only.
 - `docs/user/GLOSSARY.md`: the entries steps 3 and 4 name, above "Command-line terms".
 - `docs/user/strategies/MOMENTUM.md`: line 121 only.
-- `docs/user/FINANCE_MATH.md`, `docs/user/USAGE.md`: the unlisted-ticker example sentence only (step 5).
+- `docs/user/FINANCE_MATH.md`, `docs/user/USAGE.md`: the unlisted-ticker example message only (step 5).
 - `investment_analysis_engine/reporting/provider_messages.py`, `investment_analysis_engine/strategies/_graham/anchor_years.py`.
 - `tests/test_unknown_ticker_unavailable.py`, `tests/core/test_provider_stopped_status.py`.
 - `investment_analysis_engine/help/help_bundle.en.json` (regenerated only).
-- Any other test that fails only because it pins a glossary sentence or a reason this spec changes: listed by name in
+- Any other test that fails only because it pins glossary wording or a reason this spec changes: listed by name in
   the report. Any other failure is an escalation.
 
 ## Steps
@@ -66,7 +66,7 @@ All are recorded verbatim in record A.26 (see "Record to add"); this spec makes 
      `## Handoff` section after Report: "Filled by the spec author before the pull request opens: what comes next, the
      issues this unit filed, and anything the next unit must know. The next unit starts from it and the owning plan's
      sequence table." The Report drops the "Pilot measures" line. The purpose table gains a Handoff row.
-   - `AGENTS.md` §11 escalation: the "Temporary rule" sentence becomes "It applies to every unit handed off through a
+   - `AGENTS.md` §11 escalation: the "Temporary rule" wording becomes "It applies to every unit handed off through a
      spec." The "file outside the spec's allowed files" row says the spec author may add it to the spec (U1). The
      closing paragraph: the spec author settles what the approved decisions cover, including spec corrections and added
      allowed files; a change to a decision, a stored format, a dependency, the API contract or a step that cannot be
@@ -127,7 +127,7 @@ All are recorded verbatim in record A.26 (see "Record to add"); this spec makes 
 - Escalate by [`AGENTS.md` §11](../../../AGENTS.md#escalation-in-a-spec-driven-unit). No new dependency; no API,
   reason code, status or id change; no attribution anywhere on GitHub.
 - A glossary short definition over 200 characters or two sentences after step 3 is an escalation, not a rewording.
-- A test outside the allowed list that fails for a reason other than a pinned sentence is an escalation.
+- A test outside the allowed list that fails for a reason other than pinned wording is an escalation.
 
 ## Acceptance checks
 
@@ -206,4 +206,4 @@ repository records the same decisions in its charter.
 
 ## Change log
 
-None.
+- 2026-11-28: four uses of the word the documented-conventions test scans for are reworded ("example message", "pins glossary wording", "Temporary rule" wording, "pinned wording"), because that test scans this folder.
