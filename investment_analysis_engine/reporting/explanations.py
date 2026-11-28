@@ -1,6 +1,6 @@
-"""The explanation of a run whose result has no number.
+"""The explanation of a run that has no result.
 
-An explanation says what the analysis needs, what was found, why giving no number is the right outcome, and what the
+An explanation says what the analysis needs, what was found, why giving no result is the right outcome, and what the
 investor can do. It is built from stored structure only (the status, the reason code, the failed input, the kind of
 provider failure and the source), never from a reason or message string.
 
@@ -42,7 +42,7 @@ _CODES_TAKING_THE_INPUTS_YOU_CAN: Final = frozenset(
 
 @dataclass(frozen=True)
 class ExplanationCase:
-    """One no-number outcome, as stored structure.
+    """One no-result outcome, as stored structure.
 
     Attributes:
         status: The run's status.
@@ -134,7 +134,7 @@ class _CodeTexts:
 
 
 _GUESS: Final = (
-    "A missing value is never replaced by zero or an estimate: a guessed figure would give a number that looks "
+    "A missing value is never replaced by zero or an estimate: a guessed figure would give a result that looks "
     "precise but is not."
 )
 _UNKNOWN_WITHOUT: Final = (
@@ -200,7 +200,7 @@ REASON_CODE_TEXTS: Final[Mapping[ReasonCode, _CodeTexts]] = MappingProxyType(
         ReasonCode.NON_CONTIGUOUS_HISTORY: _texts(
             "The years of {input} for {company} have a gap.",
             "A growth rate across a gap would compare years that are not consecutive.",
-            "Nothing for this run; a number becomes possible once the missing year is available.",
+            "Nothing for this run; a result becomes possible once the missing year is available.",
         ),
         ReasonCode.INCOMPATIBLE_PERIOD: _incompatible(
             "The values of {input} for {company} cover different periods.", "an adjustment"
@@ -319,7 +319,7 @@ PROVIDER_KIND_TEXTS: Final[Mapping[ProviderFailureKind, _CodeTexts]] = MappingPr
         ),
         ProviderFailureKind.UNEXPECTED_RESPONSE: _texts(
             "{source} answered in a form this application does not read, so its answer was not used.",
-            "Using an answer that cannot be read reliably could give a wrong number.",
+            "Using an answer that cannot be read reliably could give a wrong result.",
             "Run the analysis again later. If it keeps happening, the data source may have changed its format.",
         ),
         ProviderFailureKind.NO_DATA: _NO_DATA,
@@ -339,7 +339,7 @@ NO_CODE_TEXTS: Final = _texts(
 
 DEFAULT_TEXTS: Final = _texts(
     "The analysis could not use the data it was given.",
-    "No number is given rather than one built on a guess.",
+    "No result is given rather than one built on a guess.",
     None,
 )
 """The texts of a run that matches no other entry."""
@@ -377,7 +377,7 @@ def _case_texts(case: ExplanationCase, catalogue: StrategyExplanations) -> CaseT
 
 
 def explain(case: ExplanationCase, catalogue: StrategyExplanations) -> Explanation:
-    """Explain a run that has no number, from its stored structure.
+    """Explain a run that has no result, from its stored structure.
 
     Args:
         case: The run's outcome as stored structure.
@@ -437,7 +437,7 @@ def company_name(profile: InstrumentProfile | None, ticker: str) -> str:
 
 
 def explanation_part(case: ExplanationCase | None, catalogue: StrategyExplanations) -> ExplanationPart | None:
-    """Return the document part that explains ``case``, or ``None`` when the run has a number or is invalid input."""
+    """Return the document part that explains ``case``, or ``None`` when the run has a result or is invalid input."""
     if case is None:
         return None
     explanation = explain(case, catalogue)
@@ -457,7 +457,7 @@ def explanation_lines(part: ExplanationPart | None) -> list[str]:
     labeled = (
         ("What the analysis needs", part.needs),
         ("What was found", part.found),
-        ("Why there is no number", part.why_no_number),
+        ("Why there is no result", part.why_no_number),
         ("What you can do", part.you_can),
     )
     return [f"{label}: {text}" for label, text in labeled if text is not None]

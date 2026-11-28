@@ -172,8 +172,8 @@ fails = "strategy X is not wired in: application tier"
 
 [[site]]
 id = "explanations"
-title = "Explanations: the catalogue of what the strategy says when a run has no number"
-why = "A run whose result has no number tells the investor what the analysis needs, what was found, why no number is right and what to do, from the strategy's own inputs and cases."
+title = "Explanations: the catalogue of what the strategy says when a run has no result"
+why = "A run that has no result tells the investor what the analysis needs, what was found, why no result is right and what to do, from the strategy's own inputs and cases."
 kind = "new_file"
 path = "investment_analysis_engine/strategies/{module}/explanations.py"
 generated = true

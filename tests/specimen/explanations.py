@@ -15,6 +15,6 @@ EXPLANATIONS: Final = StrategyExplanations(
 
 
 def explanation_case(result: SpecimenResult) -> ExplanationCase | None:
-    """Return ``None``: every specimen run has a number."""
+    """Return ``None``: every specimen run has a result."""
     del result
     return None

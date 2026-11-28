@@ -495,7 +495,7 @@ def test_a_run_with_no_number_carries_its_explanation_in_the_document_and_the_te
         "Yahoo Finance gave no daily price history for AAPL that was public at the analysis date."
     )
     assert "What the analysis needs: Momentum compares a stock's recent prices" in text
-    assert "Why there is no number: Information published after the analysis date is never used" in text
+    assert "Why there is no result: Information published after the analysis date is never used" in text
     assert text.index("Reason: ") < text.index("What the analysis needs: ")
 
 

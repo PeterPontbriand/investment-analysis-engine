@@ -32,7 +32,7 @@
   "explanation": {
     "needs": "Free cash flow is operating cash flow less capital expenditures, so the analysis needs operating cash flow for each year of the span.",
     "found": "SEC EDGAR gave no operating cash flow for ACME that this analysis can use.",
-    "why_no_number": "A missing value is never replaced by zero or an estimate: a guessed figure would give a number that looks precise but is not.",
+    "why_no_number": "A missing value is never replaced by zero or an estimate: a guessed figure would give a result that looks precise but is not.",
     "you_can": "Check that the ticker names the company you mean.",
     "term": "unavailable-by-design"
   },

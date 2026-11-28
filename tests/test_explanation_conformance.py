@@ -1,8 +1,8 @@
-"""Every strategy explains every no-number outcome it declares, and every outcome its evaluation cases reach.
+"""Every strategy explains every no-result outcome it declares, and every outcome its evaluation cases reach.
 
 A strategy declares the (status, reason code, input) cases it can produce in its ``explanations.py``. The first check
 requires each declared case to have texts that are not the shared defaults. The second runs every evaluation case of
-every strategy and requires the case of each run that has no number to be declared.
+every strategy and requires the case of each run that has no result to be declared.
 """
 
 from __future__ import annotations

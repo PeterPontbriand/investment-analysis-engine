@@ -74,6 +74,7 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 | Issue 305 | [Investor glossary wording](#issue-305--investor-glossary-wording) | Complete | 2026-11-27 |
 | Issue 310 | [Served guides in investor words](#issue-310--served-guides-in-investor-words) | Complete | 2026-11-27 |
 | API.24 | [Explain why a result has no number](#api24--explain-why-a-result-has-no-number) | Complete | 2026-11-28 |
+| Issue 328 | [Result, not number, for an unavailable result](#issue-328--result-not-number-for-an-unavailable-result) | In progress | |
 | API.20 | [Sample workspace](#api20--sample-workspace) | Next | |
 | API.21 | [The SEC identity through the API](#api21--the-sec-identity-through-the-api) | Planned | |
 | API.25 | [Database care through the API](#api25--database-care-through-the-api) | Planned | |
@@ -679,6 +680,19 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 - **Branch:** `docs/investor-guide-wording`.
 - **Detail:** this unit's spec: [specs/issue-310.md](specs/issue-310.md); decisions in
   [A.23](#a23-served-guides-in-investor-words-2026-11-27).
+
+### Issue 328 — Result, not number, for an unavailable result
+
+- **Problem:** an unavailable result explains itself with "no number" while its status says "Unavailable" (engine
+  issue 328).
+- **Decision:** text that means the outcome of an analysis says "result"; the served format, identifiers and past
+  records are unchanged ([A.27](#a27-result-not-number-for-an-unavailable-result-2026-11-28), R1 to R7).
+- **Scope:** the glossary entry, the command-line labels, every explanation text, the schema and OpenAPI field
+  descriptions, USAGE, API and STRATEGY_DEVELOPMENT, code comments and docstrings, the tests that pin the old wording,
+  and the regenerated files.
+- **Branch:** `docs/result-wording`.
+- **Detail:** this unit's spec: [specs/issue-328.md](specs/issue-328.md); decisions in
+  [A.27](#a27-result-not-number-for-an-unavailable-result-2026-11-28).
 
 ## 4. Out of scope
 
@@ -1365,3 +1379,18 @@ Approved by the project owner on 2026-11-28, as decisions R1 to R9, with the des
 | R7 | No engine operation removes all of a user's data in this round. [Engine issue 316](https://github.com/PeterPontbriand/investment-analysis-engine/issues/316) tracks one through the API and the command line, paired with [desktop issue 59](https://github.com/PeterPontbriand/investment-analysis-desktop/issues/59). |
 | R8 | Release production (API.26): a workflow on a version tag builds the wheel and the hashed dependency list, installs them with `uv` on clean Windows, macOS and Linux runners, checks `ian about --json` and that `ian serve` answers `/v1/info`, writes the checksums and attaches everything to the GitHub Release. A release happens only when the project owner pushes the tag. |
 | R9 | Order: API.24, CAN.0, CAN.1, #307, API.20, API.21, API.25, API.26, CAN.2, then 3.5.5. |
+
+### A.27 Result, not number, for an unavailable result (2026-11-28)
+
+Approved by the project owner on 2026-11-28, as decisions R1 to R7 (this record's own numbering, apart from
+[A.25](#a25-engine-releases-for-the-desktop-2026-11-28)'s). Closes engine issue 328.
+
+| # | Decision |
+| :--- | :--- |
+| R1 | Scope. The wording change of engine issue 328 and nothing else. Closes #328. |
+| R2 | Words. Where text means the outcome of an analysis, it says "result" ("no result", "a result", "Why there is no result"). "Number" stays where it means a count, a share price, a figure in a calculation or a product name (Graham Number). |
+| R3 | Served format. JSON field names (`needs`, `found`, `why_no_number`, `you_can`), the Python identifier `why_no_number`, term ids (`unavailable-by-design`) and the glossary term name stay unchanged. No API shape or version change, no shape version bump. |
+| R4 | Reach. The change covers the glossary entry, the four command-line labels, every explanation text, the schema and OpenAPI field descriptions, the user documents that quote the labels (USAGE, API, STRATEGY_DEVELOPMENT) and code comments and docstrings that say "no number" about an outcome. The pull request lists every other "number" that was judged and changed. |
+| R5 | Regenerated files. The help bundle, schemas, OpenAPI file and the stored strategy-document outputs are regenerated with the repository's own scripts, never edited by hand. |
+| R6 | Historical records. Past specs and decision records (for example `specs/api-24.md`) stay as written, since they describe what was decided then. |
+| R7 | Model and lane. Sonnet for the spec review and the implementation (mechanical wording). Normal lane. |

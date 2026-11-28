@@ -193,7 +193,7 @@ def test_a_case_with_no_entry_takes_the_default_texts() -> None:
     result = explain(_case(CalculationStatus.NOT_APPLICABLE, None, input_=None), _CATALOGUE)
 
     assert result.found == "The analysis could not use the data it was given."
-    assert result.why_no_number == "No number is given rather than one built on a guess."
+    assert result.why_no_number == "No result is given rather than one built on a guess."
     assert result.you_can is None
 
 

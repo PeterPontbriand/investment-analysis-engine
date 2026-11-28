@@ -1,4 +1,4 @@
-"""What FCF Growth says when a run has no number: its inputs, its cases and the case a stored run is."""
+"""What FCF Growth says when a run has no result: its inputs, its cases and the case a stored run is."""
 
 from __future__ import annotations
 
@@ -115,7 +115,7 @@ EXPLANATIONS: Final = StrategyExplanations(
 
 
 def explanation_case(result: FCFEarningsGrowthResult, profile: InstrumentProfile | None) -> ExplanationCase | None:
-    """Return the case of a run that has no number, or ``None`` for ``ok`` and ``invalid_input``.
+    """Return the case of a run that has no result, or ``None`` for ``ok`` and ``invalid_input``.
 
     It reads stored structure only: the execution status, the classification reason code, the stored data-source
     failure and the resolver's trace events by input name.

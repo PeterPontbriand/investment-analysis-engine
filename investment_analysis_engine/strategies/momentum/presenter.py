@@ -502,7 +502,7 @@ def _crossover_state(signal: float | None) -> CrossoverState | None:
 
 
 def _explanation(p: MomentumPresentation) -> ExplanationPart | None:
-    """Return the explanation of a run that has no number, built from its stored structure."""
+    """Return the explanation of a run that has no result, built from its stored structure."""
     case = explanation_case(
         ticker=p.ticker.upper(),
         status=p.execution_status,
