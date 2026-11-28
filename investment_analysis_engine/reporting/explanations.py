@@ -19,7 +19,9 @@ from typing import Final
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
+from investment_analysis_engine.data.instrument_profile import InstrumentProfile
 from investment_analysis_engine.data.provider_names import provider_display_name
+from investment_analysis_engine.reporting.documents.shared_parts import ExplanationPart
 
 _NO_INPUT_PHRASE: Final = "the data it needs"
 _NO_SOURCE_PHRASE: Final = "the data source"
@@ -421,3 +423,39 @@ def explain(case: ExplanationCase, catalogue: StrategyExplanations) -> Explanati
         return _capitalized(text)
 
     return Explanation(needs=fill(needs), found=fill(found), why_no_number=fill(why), you_can=fill(you_can))
+
+
+def company_name(profile: InstrumentProfile | None, ticker: str) -> str:
+    """Return the stored instrument profile's name when present and not blank, else the ticker."""
+    identity = profile.identity if profile is not None else None
+    name = identity.instrument_name if identity is not None else None
+    if name is not None and name.strip():
+        return name.strip()
+    return ticker
+
+
+def explanation_part(case: ExplanationCase | None, catalogue: StrategyExplanations) -> ExplanationPart | None:
+    """Return the document part that explains ``case``, or ``None`` when the run has a number or is invalid input."""
+    if case is None:
+        return None
+    explanation = explain(case, catalogue)
+    return ExplanationPart(
+        needs=explanation.needs,
+        found=explanation.found,
+        why_no_number=explanation.why_no_number,
+        you_can=explanation.you_can,
+        term="unavailable-by-design",
+    )
+
+
+def explanation_lines(part: ExplanationPart | None) -> list[str]:
+    """Return the labeled command-line lines of an explanation, leaving out a null part."""
+    if part is None:
+        return []
+    labeled = (
+        ("What the analysis needs", part.needs),
+        ("What was found", part.found),
+        ("Why there is no number", part.why_no_number),
+        ("What you can do", part.you_can),
+    )
+    return [f"{label}: {text}" for label, text in labeled if text is not None]

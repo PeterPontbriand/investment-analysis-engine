@@ -1,5 +1,5 @@
 {
-  "schema_version": 14,
+  "schema_version": 15,
   "analysis": "momentum",
   "method": "sma_crossover",
   "ticker": "BTC-USD",
@@ -21,6 +21,13 @@
   "instrument_kind": null,
   "reason_code": "not_available_as_of",
   "reason": "No price history is available at or before the requested --as-of boundary.",
+  "explanation": {
+    "needs": "Momentum compares a stock's recent prices with its longer-term trend, so it needs a daily price history at least as long as the longest window in its settings.",
+    "found": "Yahoo Finance gave no daily price history for BTC-USD that was public at the analysis date.",
+    "why_no_number": "Information published after the analysis date is never used, because the result would then see the future.",
+    "you_can": "Choose a later analysis date, or leave the date empty to analyze as of today.",
+    "term": "unavailable-by-design"
+  },
   "result": null,
   "parameters": {
     "short_window": 2,

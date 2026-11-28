@@ -18,6 +18,7 @@ from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.security_identity import SecurityIdentityResolution, security_display_label
 from investment_analysis_engine.reporting.documents.shared_parts import (
     DiagnosticPart,
+    ExplanationPart,
     identity_diagnostic_parts,
     instrument_kind_part_of,
     metric_result_part,
@@ -26,6 +27,7 @@ from investment_analysis_engine.reporting.documents.shared_parts import (
 )
 from investment_analysis_engine.reporting.documents.strategy_document import strategy_document_json
 from investment_analysis_engine.reporting.evidence_presentation import status_label
+from investment_analysis_engine.reporting.explanations import explanation_lines, explanation_part
 from investment_analysis_engine.reporting.listing_venue_text import identity_venue_text
 from investment_analysis_engine.reporting.presentation import (
     PresentationMode,
@@ -43,6 +45,7 @@ from investment_analysis_engine.strategies.momentum.envelope import (
     MomentumResultPart,
     MomentumSourcePart,
 )
+from investment_analysis_engine.strategies.momentum.explanations import EXPLANATIONS, explanation_case
 from investment_analysis_engine.strategies.momentum.vocabulary import (
     ANALYSIS_ID,
     METHOD_ID,
@@ -146,6 +149,7 @@ def _unavailable_lines(p: MomentumPresentation) -> list[str]:
     ]
     if p.reason:
         lines.append(f"Reason: {p.reason}")
+    lines.extend(explanation_lines(_explanation(p)))
     lines.append(f"Data: {_data_summary(p.market_data)}")
     lines.extend(f"Warning: {warning}" for warning in _warnings(p))
     lines.append(f"Limitation: {_LIMITATION}")
@@ -497,6 +501,18 @@ def _crossover_state(signal: float | None) -> CrossoverState | None:
     return CrossoverState.NO_NEW_CROSSOVER
 
 
+def _explanation(p: MomentumPresentation) -> ExplanationPart | None:
+    """Return the explanation of a run that has no number, built from its stored structure."""
+    case = explanation_case(
+        ticker=p.ticker.upper(),
+        status=p.execution_status,
+        reason_code=p.reason_code,
+        provider_failure=p.provider_failure,
+        profile=p.instrument_profile,
+    )
+    return explanation_part(case, EXPLANATIONS)
+
+
 def build_momentum_document(p: MomentumPresentation) -> MomentumDocument:
     """Build the typed Momentum document, which the JSON mode writes and a replay returns.
 
@@ -523,6 +539,7 @@ def build_momentum_document(p: MomentumPresentation) -> MomentumDocument:
         instrument_kind=instrument_kind_part_of(p.instrument_profile),
         reason_code=p.reason_code,
         reason=p.reason,
+        explanation=_explanation(p),
         result=None if metrics is None else _result_part(p, metrics, spread, spread_percent),
         parameters=MomentumParametersPart(
             short_window=p.config.short_window, long_window=p.config.long_window, rsi_period=p.config.rsi_period

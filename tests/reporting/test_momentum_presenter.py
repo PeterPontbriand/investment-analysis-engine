@@ -157,7 +157,7 @@ def test_momentum_diagnostics_expose_retained_raw_and_market_context() -> None:
 def test_momentum_json_adds_semantic_fields_with_identity_schema_version() -> None:
     payload = json.loads(render_momentum(_presentation(), PresentationMode.JSON))
 
-    assert payload["schema_version"] == 14
+    assert payload["schema_version"] == 15
     assert payload["security_identity"]["instrument_name"] is None
     assert payload["analysis"] == "momentum"
     assert payload["method"] == "sma_crossover"
@@ -438,7 +438,7 @@ def test_every_mode_renders_a_run_without_metrics(
     assert "Momentum could not be calculated." in rendered
     assert f"Reason: {reason}" in rendered
     assert "Price used" not in rendered
-    assert "nan" not in rendered.lower()
+    assert re.search(r"\bnan\b", rendered.lower()) is None
     if mode is PresentationMode.DIAGNOSTICS:
         assert "historical_close: provider -> error — It failed." in rendered
         assert "Raw crossover signal" not in rendered
@@ -476,3 +476,39 @@ def test_an_unknown_trend_document_carries_its_result_and_its_status_and_reason(
     assert document.result is not None
     assert document.result.trend is TrendStatus.UNKNOWN
     assert document.reason_code is ReasonCode.INSUFFICIENT_HISTORY
+
+
+def test_a_run_with_no_number_carries_its_explanation_in_the_document_and_the_text() -> None:
+    presentation = _no_calculation(
+        CalculationStatus.INPUT_UNAVAILABLE,
+        ReasonCode.NOT_AVAILABLE_AS_OF,
+        "No price history is available at or before the requested --as-of boundary.",
+        None,
+    )
+
+    document = MomentumDocument.model_validate_json(render_momentum(presentation, PresentationMode.JSON))
+    text = render_momentum(presentation, PresentationMode.CONCISE)
+
+    assert document.explanation is not None
+    assert document.explanation.term == "unavailable-by-design"
+    assert document.explanation.found == (
+        "Yahoo Finance gave no daily price history for AAPL that was public at the analysis date."
+    )
+    assert "What the analysis needs: Momentum compares a stock's recent prices" in text
+    assert "Why there is no number: Information published after the analysis date is never used" in text
+    assert text.index("Reason: ") < text.index("What the analysis needs: ")
+
+
+def test_a_provider_error_run_explains_the_kind_of_failure() -> None:
+    presentation = _no_calculation(
+        CalculationStatus.PROVIDER_ERROR,
+        ReasonCode.PROVIDER_ERROR,
+        "Historical prices could not be retrieved from the market-data provider.",
+        ProviderFailureRecord(ProviderFailureKind.RATE_LIMITED, "yfinance", "historical_close"),
+    )
+
+    document = MomentumDocument.model_validate_json(render_momentum(presentation, PresentationMode.JSON))
+
+    assert document.explanation is not None
+    assert document.explanation.found == "Yahoo Finance was limiting how many requests it accepts."
+    assert document.explanation.you_can == "Wait a few minutes and run the analysis again."

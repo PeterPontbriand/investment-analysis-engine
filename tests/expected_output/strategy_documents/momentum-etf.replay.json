@@ -1,5 +1,5 @@
 {
-  "schema_version": 14,
+  "schema_version": 15,
   "analysis": "momentum",
   "method": "sma_crossover",
   "ticker": "BTC-USD",
@@ -29,6 +29,7 @@
   },
   "reason_code": null,
   "reason": null,
+  "explanation": null,
   "result": {
     "trend": "BULLISH",
     "current_price": 104.0,
