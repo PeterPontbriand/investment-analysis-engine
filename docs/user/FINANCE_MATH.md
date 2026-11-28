@@ -10,7 +10,7 @@ It is not a catalogue of every financial indicator this application may someday 
 
 This application uses different sources for different kinds of information:
 
-- **SEC EDGAR** — completed annual company financial facts used by Graham and FCF/Earnings Growth. Reviewed US-GAAP duration concepts accept `10-K`/`20-F`/`40-F` annual forms; reviewed IFRS support is limited to exact diluted EPS, diluted weighted-average shares, operating cash flow, and physical-PP&E CapEx concepts.
+- **SEC EDGAR** — completed annual company financial facts used by Graham and FCF/Earnings Growth. Reviewed [US-GAAP](GLOSSARY.md#us-gaap) duration concepts accept `10-K`/`20-F`/`40-F` annual forms; reviewed [IFRS](GLOSSARY.md#ifrs) support is limited to exact diluted EPS, diluted weighted-average shares, operating cash flow, and physical-PP&E CapEx concepts.
 - **Yahoo Finance data via [`yfinance`](https://ranaroussi.github.io/yfinance/)** — historical market prices for Momentum and current quote comparison for Graham where applicable. `yfinance` is an independent open-source library and is not affiliated with, endorsed by, or vetted by Yahoo.
 - **AAA corporate-bond yield** — currently supplied explicitly by the user for Graham Growth Value; no automatic live series is integrated.
 

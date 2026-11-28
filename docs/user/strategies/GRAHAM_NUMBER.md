@@ -169,7 +169,7 @@ Use `--details` to inspect what financial values were used and `--diagnostics` t
 This application currently uses eligible SEC filing facts for:
 
 - completed annual diluted EPS from reviewed `10-K`/`20-F`/`40-F` forms and
-  exact US-GAAP or IFRS concepts; and
+  exact [US-GAAP](../GLOSSARY.md#us-gaap) or [IFRS](../GLOSSARY.md#ifrs) concepts; and
 - US-GAAP fiscal-year-end accounting components used to derive BVPS
   conservatively.
 

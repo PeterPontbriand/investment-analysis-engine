@@ -183,7 +183,7 @@ Use `--details` to inspect what financial values were used and `--diagnostics` t
 
 [SEC](../GLOSSARY.md#sec) [EDGAR](../GLOSSARY.md#edgar) is the U.S. Securities and Exchange Commission's public filing system.
 
-This application currently uses eligible SEC filing facts for completed annual diluted EPS from reviewed `10-K`/`20-F`/`40-F` forms and exact US-GAAP or IFRS concepts.
+This application currently uses eligible SEC filing facts for completed annual diluted EPS from reviewed `10-K`/`20-F`/`40-F` forms and exact [US-GAAP](../GLOSSARY.md#us-gaap) or [IFRS](../GLOSSARY.md#ifrs) concepts.
 
 IFRS custom-extension fallbacks and broader-concept substitution are not supported. A filing per-share value is
 compared with a current quote only when affirmative evidence establishes a

@@ -88,7 +88,8 @@ Code:
 
 User and contributor documents:
 
-- `docs/user/GLOSSARY.md`: the two new entries, the link from Unavailable, and Debt Not Visible's short definition.
+- `docs/user/GLOSSARY.md`: the two new entries, the link from Unavailable, Debt Not Visible's short definition, and the US GAAP and IFRS entries with the links to them.
+- `docs/user/FINANCE_MATH.md`, `docs/user/strategies/GRAHAM_NUMBER.md``, `docs/user/strategies/GRAHAM_GROWTH.md` and `docs/user/strategies/FCF_GROWTH.md`: the first mention of US-GAAP or IFRS linked to its glossary entry.
 - `docs/user/API.md`, `docs/user/USAGE.md`, `docs/user/FINANCE_MATH.md`: places that quote the reworded messages, list
   a document's keys or show a no-number run.
 - `docs/project/STRATEGY_DEVELOPMENT.md`: the strategy checklist, one item for the explanations catalogue.
@@ -463,8 +464,7 @@ value instead of "no data".
   field."
 - Graham Number for a company reporting under IFRS, such as Nutrien, is unavailable with `unsupported_mapping` and the
   reason "This application does not yet read book value from IFRS filings."
-- New glossary entries: Why a Result Can Be Unavailable, and Not Supported for This Filing Basis (now the term of
-  `unsupported_mapping`).
+- New glossary entries: Why a Result Can Be Unavailable, Not Supported for This Filing Basis (now the term of `unsupported_mapping`), US GAAP and IFRS.
 - No stored shape, evidence codec, method or result-schema version changes.
 
 ## For contributors
@@ -520,3 +520,4 @@ Approved by the project owner on 2026-11-28, as decisions X1 to X15, which settl
 - 2026-11-28: allowed files gain `tests/_strategy_roles.py`, for the new `explanations` role at rank 2 (above the analyzer-level files it imports, below the presenter), which the import-layering test requires (implementer escalation, step 6).
 - 2026-11-28: `explanation_case` takes the stored fields as keyword arguments, or the strategy's result type, instead of one analysis object, because the presenters import it (implementer note, step 6).
 - 2026-11-28: Two code-level found texts reworded and a doubled period avoided after review; two test files added to allowed files.
+- 2026-11-28: US GAAP and IFRS glossary entries added at the owner's request during PR review.

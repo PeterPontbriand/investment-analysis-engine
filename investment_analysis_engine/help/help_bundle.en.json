@@ -151,7 +151,7 @@
           "heading": "Data sources and provenance",
           "id": "data-sources-and-provenance",
           "level": 2,
-          "markdown": "The analysis takes annual financial facts from SEC EDGAR. Required evidence includes:\n\n- net cash provided by operating activities;\n- capital expenditures, normalized to a positive expenditure amount: purchases of property and equipment or, for a filer that reports only the broader purchases of productive assets, that concept (the result then states a limitation, because the broader concept includes intangible assets);\n- diluted EPS; and\n- weighted-average diluted shares.\n\nEligible annual forms are `10-K`, `10-K/A`, `20-F`, `20-F/A`, `40-F`, and\n`40-F/A` for the reviewed duration fields. US-GAAP uses the existing exact\nconcept mappings. IFRS support is deliberately limited to exact diluted EPS,\ndiluted weighted-average shares, operating cash flow, and physical-PP&E CapEx\nconcepts. Broader combined investing concepts, custom extensions, fuzzy\nmatches, negative-to-positive CapEx normalization, and missing-value\nsubstitution remain unsupported.\n\nIssuer-level operating cash flow, CapEx, and derived FCF can remain valid even\nwhen per-share or quote-unit evidence is unavailable. ADR/ADS conversion and\ncurrency conversion are not performed.\n\nA three-letter ISO 4217 reporting currency can be required, and annual facts must then be compatible with it.\n\nThe calculation does not accept a data source's precomputed “free cash flow” solely because its label matches. It derives FCF from the resolved components and retains their source fields, period dates, publication/availability dates, retrieval times, units, currency, and derivation lineage.\n\nThe analysis rejects incompatible facts instead of combining values with mismatched fiscal periods, units, currency, or measurement bases. Amendments and restatements are handled by deterministic selection rules."
+          "markdown": "The analysis takes annual financial facts from SEC EDGAR. Required evidence includes:\n\n- net cash provided by operating activities;\n- capital expenditures, normalized to a positive expenditure amount: purchases of property and equipment or, for a filer that reports only the broader purchases of productive assets, that concept (the result then states a limitation, because the broader concept includes intangible assets);\n- diluted EPS; and\n- weighted-average diluted shares.\n\nEligible annual forms are `10-K`, `10-K/A`, `20-F`, `20-F/A`, `40-F`, and\n`40-F/A` for the reviewed duration fields. [US-GAAP](help:terms/us-gaap) uses the existing exact\nconcept mappings. [IFRS](help:terms/ifrs) support is deliberately limited to exact diluted EPS,\ndiluted weighted-average shares, operating cash flow, and physical-PP&E CapEx\nconcepts. Broader combined investing concepts, custom extensions, fuzzy\nmatches, negative-to-positive CapEx normalization, and missing-value\nsubstitution remain unsupported.\n\nIssuer-level operating cash flow, CapEx, and derived FCF can remain valid even\nwhen per-share or quote-unit evidence is unavailable. ADR/ADS conversion and\ncurrency conversion are not performed.\n\nA three-letter ISO 4217 reporting currency can be required, and annual facts must then be compatible with it.\n\nThe calculation does not accept a data source's precomputed “free cash flow” solely because its label matches. It derives FCF from the resolved components and retains their source fields, period dates, publication/availability dates, retrieval times, units, currency, and derivation lineage.\n\nThe analysis rejects incompatible facts instead of combining values with mismatched fiscal periods, units, currency, or measurement bases. Amendments and restatements are handled by deterministic selection rules."
         },
         {
           "heading": "Why another calculator may disagree",
@@ -181,7 +181,7 @@
           "heading": "Data sources are capabilities, not interchangeable labels",
           "id": "data-sources-are-capabilities-not-interchangeable-labels",
           "level": 3,
-          "markdown": "This application uses different sources for different kinds of information:\n\n- **SEC EDGAR** — completed annual company financial facts used by Graham and FCF/Earnings Growth. Reviewed US-GAAP duration concepts accept `10-K`/`20-F`/`40-F` annual forms; reviewed IFRS support is limited to exact diluted EPS, diluted weighted-average shares, operating cash flow, and physical-PP&E CapEx concepts.\n- **Yahoo Finance data via [`yfinance`](https://ranaroussi.github.io/yfinance/)** — historical market prices for Momentum and current quote comparison for Graham where applicable. `yfinance` is an independent open-source library and is not affiliated with, endorsed by, or vetted by Yahoo.\n- **AAA corporate-bond yield** — currently supplied explicitly by the user for Graham Growth Value; no automatic live series is integrated.\n\nA source is used only for financial values whose meaning and time behavior are understood well enough for the selected calculation."
+          "markdown": "This application uses different sources for different kinds of information:\n\n- **SEC EDGAR** — completed annual company financial facts used by Graham and FCF/Earnings Growth. Reviewed [US-GAAP](help:terms/us-gaap) duration concepts accept `10-K`/`20-F`/`40-F` annual forms; reviewed [IFRS](help:terms/ifrs) support is limited to exact diluted EPS, diluted weighted-average shares, operating cash flow, and physical-PP&E CapEx concepts.\n- **Yahoo Finance data via [`yfinance`](https://ranaroussi.github.io/yfinance/)** — historical market prices for Momentum and current quote comparison for Graham where applicable. `yfinance` is an independent open-source library and is not affiliated with, endorsed by, or vetted by Yahoo.\n- **AAA corporate-bond yield** — currently supplied explicitly by the user for Graham Growth Value; no automatic live series is integrated.\n\nA source is used only for financial values whose meaning and time behavior are understood well enough for the selected calculation."
         },
         {
           "heading": "Historical series and current quotes are different",
@@ -493,7 +493,7 @@
           "heading": "SEC EDGAR",
           "id": "sec-edgar",
           "level": 3,
-          "markdown": "[SEC](help:terms/sec) [EDGAR](help:terms/edgar) is the U.S. Securities and Exchange Commission's public filing system.\n\nThis application currently uses eligible SEC filing facts for completed annual diluted EPS from reviewed `10-K`/`20-F`/`40-F` forms and exact US-GAAP or IFRS concepts.\n\nIFRS custom-extension fallbacks and broader-concept substitution are not supported. A filing per-share value is\ncompared with a current quote only when affirmative evidence establishes a\nmatching-currency ordinary-share 1:1 relationship. ADR/ADS and currency\nconversion are not performed; the valuation can remain available while its\nmarket-price comparison is unavailable.\n\nFor market-price comparison, this application obtains current quote data from Yahoo Finance through the third-party [`yfinance`](https://ranaroussi.github.io/yfinance/) library when available. `yfinance` is not affiliated with or endorsed by Yahoo."
+          "markdown": "[SEC](help:terms/sec) [EDGAR](help:terms/edgar) is the U.S. Securities and Exchange Commission's public filing system.\n\nThis application currently uses eligible SEC filing facts for completed annual diluted EPS from reviewed `10-K`/`20-F`/`40-F` forms and exact [US-GAAP](help:terms/us-gaap) or [IFRS](help:terms/ifrs) concepts.\n\nIFRS custom-extension fallbacks and broader-concept substitution are not supported. A filing per-share value is\ncompared with a current quote only when affirmative evidence establishes a\nmatching-currency ordinary-share 1:1 relationship. ADR/ADS and currency\nconversion are not performed; the valuation can remain available while its\nmarket-price comparison is unavailable.\n\nFor market-price comparison, this application obtains current quote data from Yahoo Finance through the third-party [`yfinance`](https://ranaroussi.github.io/yfinance/) library when available. `yfinance` is not affiliated with or endorsed by Yahoo."
         },
         {
           "heading": "Quotes and filing evidence",
@@ -619,7 +619,7 @@
           "heading": "SEC EDGAR",
           "id": "sec-edgar",
           "level": 3,
-          "markdown": "[SEC](help:terms/sec) [EDGAR](help:terms/edgar) is the U.S. Securities and Exchange Commission's public filing system.\n\nThis application currently uses eligible SEC filing facts for:\n\n- completed annual diluted EPS from reviewed `10-K`/`20-F`/`40-F` forms and\n  exact US-GAAP or IFRS concepts; and\n- US-GAAP fiscal-year-end accounting components used to derive BVPS\n  conservatively.\n\nIFRS BVPS, preferred-zero inference for IFRS, custom-extension fallbacks, and\nbroader-concept substitution are not supported. A filing per-share value is\ncompared with a current quote only when affirmative evidence establishes a\nmatching-currency ordinary-share 1:1 relationship. ADR/ADS and currency\nconversion are not performed; the valuation can remain available while its\nmarket-price comparison is unavailable.\n\nFor market-price comparison, this application obtains current quote data from Yahoo Finance through the third-party [`yfinance`](https://ranaroussi.github.io/yfinance/) library when available. `yfinance` is not affiliated with or endorsed by Yahoo."
+          "markdown": "[SEC](help:terms/sec) [EDGAR](help:terms/edgar) is the U.S. Securities and Exchange Commission's public filing system.\n\nThis application currently uses eligible SEC filing facts for:\n\n- completed annual diluted EPS from reviewed `10-K`/`20-F`/`40-F` forms and\n  exact [US-GAAP](help:terms/us-gaap) or [IFRS](help:terms/ifrs) concepts; and\n- US-GAAP fiscal-year-end accounting components used to derive BVPS\n  conservatively.\n\nIFRS BVPS, preferred-zero inference for IFRS, custom-extension fallbacks, and\nbroader-concept substitution are not supported. A filing per-share value is\ncompared with a current quote only when affirmative evidence establishes a\nmatching-currency ordinary-share 1:1 relationship. ADR/ADS and currency\nconversion are not performed; the valuation can remain available while its\nmarket-price comparison is unavailable.\n\nFor market-price comparison, this application obtains current quote data from Yahoo Finance through the third-party [`yfinance`](https://ranaroussi.github.io/yfinance/) library when available. `yfinance` is not affiliated with or endorsed by Yahoo."
         },
         {
           "heading": "Quotes and filing evidence",
@@ -856,6 +856,8 @@
         "utc",
         "source-kind",
         "period-kind",
+        "us-gaap",
+        "ifrs",
         "accounting-scope",
         "capex-sign-convention",
         "instrument-kind",
@@ -1350,7 +1352,7 @@
       "name": "Discount / Premium to Reference Value"
     },
     "ebitda": {
-      "body": "The amortization and depreciation come from the cash-flow statement. Lease cost sits above or below EBITDA according to the accounting framework, so a US GAAP and an IFRS filer are not fully comparable.",
+      "body": "The amortization and depreciation come from the cash-flow statement. Lease cost sits above or below EBITDA according to the accounting framework, so a [US GAAP](help:terms/us-gaap) and an [IFRS](help:terms/ifrs) filer are not fully comparable.",
       "definition": "Earnings before interest, taxes, depreciation and amortization, taken here as reported operating income plus depreciation and amortization.",
       "group": "company-financial-measures",
       "name": "EBITDA"
@@ -1626,7 +1628,7 @@
       "name": "Hard-Gate Policy"
     },
     "free-cash-flow": {
-      "body": "In the Free Cash Flow & Earnings Growth strategy, it is completed annual operating cash flow minus normalized capital expenditures.\n\nFCF is a non-GAAP analytical measure, so another data source may use a different definition.",
+      "body": "In the Free Cash Flow & Earnings Growth strategy, it is completed annual operating cash flow minus normalized capital expenditures.\n\nFCF is a non-GAAP analytical measure, one that [US GAAP](help:terms/us-gaap) and [IFRS](help:terms/ifrs) do not define, so another data source may use a different definition.",
       "definition": "The cash a company's operations generate in a year, minus what it spends on long-lived assets such as equipment.",
       "group": "company-financial-measures",
       "name": "Free Cash Flow (FCF)"
@@ -1762,6 +1764,12 @@
       "definition": "A time-indexed series of market observations, such as daily prices, used for time-series calculations such as Momentum.",
       "group": "market-data-and-timing",
       "name": "Historical Market Data"
+    },
+    "ifrs": {
+      "body": "A company based outside the United States may file its statements with the SEC under IFRS instead of [US GAAP](help:terms/us-gaap). The two standards name and group some figures differently. This application reads a figure from an IFRS filing only where a reviewed mapping says which line holds it; other figures are [not supported for this filing basis](help:terms/reason-unsupported-mapping).",
+      "definition": "International Financial Reporting Standards: the accounting rules that most companies outside the United States, including in Canada and Europe, follow in their financial statements.",
+      "group": "market-data-and-timing",
+      "name": "IFRS"
     },
     "industry-class": {
       "body": "It comes from the [as-filed SIC code](help:terms/as-filed-sic-code) of the annual report the analysis rests on. The groups are financial (SIC 6000 to 6799, which includes REITs), utility (4900 to 4999), manufacturer (2000 to 3999), or any other issuer. A strategy that does not apply to a class reports the issuer as not applicable; a strategy that depends on the class reports an unknown class as unavailable, and one that does not (Piotroski) runs and says the class is unknown. The SEC assigns one code per filer, so a diversified issuer has the class of that one code.",
@@ -2256,7 +2264,7 @@
       "name": "Stale Anchor"
     },
     "reason-unsupported-mapping": {
-      "body": "Many companies outside the United States report under IFRS, whose statements are tagged differently from US filings. A value is read only where a reviewed mapping says which line holds it, so book value per share and long-term debt are not yet read from IFRS filings. Where the analysis accepts an override, you can enter the value yourself. See [why a result can be unavailable](help:terms/unavailable-by-design).",
+      "body": "Many companies outside the United States report under [IFRS](help:terms/ifrs), whose statements are tagged differently from US filings. A value is read only where a reviewed mapping says which line holds it, so book value per share and long-term debt are not yet read from IFRS filings. Where the analysis accepts an override, you can enter the value yourself. See [why a result can be unavailable](help:terms/unavailable-by-design).",
       "definition": "This application cannot yet read the value from filings prepared under the company's reporting standard, such as IFRS. The figure is in the filing but is not read.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Not Supported for This Filing Basis"
@@ -2524,6 +2532,12 @@
       "definition": "A Piotroski test that cannot be decided because an input is missing or incompatible. It is never counted as a fail.",
       "group": "piotroski-f-score-strategy-terms",
       "name": "Unavailable Test"
+    },
+    "us-gaap": {
+      "body": "A company that files with the SEC as a US company prepares its statements under US GAAP, and its filings tag each figure with a US GAAP name. A company that reports under [IFRS](help:terms/ifrs) follows different rules and uses different tags, so a figure in one does not always have a matching line in the other. See [accounting scope](help:terms/accounting-scope).",
+      "definition": "US Generally Accepted Accounting Principles: the accounting rules that companies in the United States follow when they prepare their financial statements.",
+      "group": "market-data-and-timing",
+      "name": "US GAAP"
     },
     "utc": {
       "body": "",
