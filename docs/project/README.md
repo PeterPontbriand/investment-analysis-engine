@@ -13,6 +13,7 @@ history. Update the owner instead of copying status into indexes or other guides
 
 ## Project-wide documents
 
+- [Developer Setup](DEVELOPER_SETUP.md) — prepare a checkout, run the application and tests, and use the project's routine development checks.
 - [Master Plan](MASTER_PLAN.md) — project direction, milestone ordering, and long-term scope.
 - [Evidence Provider Roadmap](EVIDENCE_PROVIDER_ROADMAP.md) — non-authoritative candidate backlog of future strategies and platform features; the Master Plan and implementation plan remain authoritative for scope and sequencing.
 - [Architecture](ARCHITECTURE.md) — current architectural boundaries and approved target seams.
