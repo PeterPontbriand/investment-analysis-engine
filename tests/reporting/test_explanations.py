@@ -195,3 +195,13 @@ def test_a_case_with_no_entry_takes_the_default_texts() -> None:
     assert result.found == "The analysis could not use the data it was given."
     assert result.why_no_number == "No number is given rather than one built on a guess."
     assert result.you_can is None
+
+
+def test_a_company_name_that_ends_in_a_period_does_not_double_it() -> None:
+    result = explain(_case(code=ReasonCode.PROVIDER_NO_DATA, company="Nutrien Ltd."), _CATALOGUE)
+
+    assert result.found == "SEC EDGAR gave no earnings per share for Nutrien Ltd. under this ticker."
+    plain = explain(_case(code=ReasonCode.PROVIDER_NO_DATA, company="Acme Corp"), _CATALOGUE)
+    assert plain.found == "SEC EDGAR gave no earnings per share for Acme Corp under this ticker."
+    stale = explain(_case(code=ReasonCode.STALE_ANCHOR, company="Nutrien Ltd."), _CATALOGUE)
+    assert (stale.found or "").startswith("Nutrien Ltd.'s latest annual report")

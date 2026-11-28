@@ -614,7 +614,10 @@ def test_an_unavailable_run_explains_which_input_to_blame_in_the_document_and_th
     explanation = document["explanation"]
     assert explanation["term"] == "unavailable-by-design"
     assert explanation["needs"].startswith("The analysis needs consecutive fiscal years")
-    assert explanation["found"] == "SEC EDGAR gave less history of annual history for TEST than the method needs."
+    assert (
+        explanation["found"]
+        == "The annual history that SEC EDGAR gave for TEST covers less time than the method needs."
+    )
     assert "What you can do: Choose a later analysis date" in text
 
 

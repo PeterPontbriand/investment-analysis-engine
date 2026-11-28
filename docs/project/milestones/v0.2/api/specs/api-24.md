@@ -99,6 +99,7 @@ Tests:
 - `tests/data/test_financial_messages.py`, `tests/data/test_annual_series_resolver.py`, and a new
   `tests/data/test_sec_ifrs_book_value.py`.
 - `tests/analysis/fcf_earnings_growth/test_sec_edgar_ifrs_duration_facts.py`: in `test_ifrs_mapping_does_not_enable_instant_bvps_components`, the `== ()` assertion becomes `pytest.raises(UnsupportedMappingError)` only.
+- `tests/scripts/test_strategy_sites.py` and `tests/analysis/fcf_earnings_growth/test_fcf_earnings_growth_models.py`: the new site and the no-number test.
 - `tests/_strategy_roles.py`: the `explanations` role, rank 2, in `ROLE_RANK` only.
 - Each strategy's presenter and document tests under `tests/` that pin the document's keys, `schema_version` or text.
 - `tests/scripts/test_new_strategy.py`, `tests/scripts/test_new_strategy_end_to_end.py`, new
@@ -183,9 +184,9 @@ A rule here that the stored structure cannot follow is an escalation, never sett
 | Code | found | why_no_number | you_can |
 | :--- | :--- | :--- | :--- |
 | `missing_fact` | {source} gave no {input} for {company} that this analysis can use. | A missing value is never replaced by zero or an estimate: a guessed figure would give a number that looks precise but is not. | Check that the ticker names the company you mean. |
-| `provider_no_data` | {source} answered, but had no {input} for {company}. | A missing value is never replaced by zero or an estimate: a guessed figure would give a number that looks precise but is not. | Check the ticker. When the source is SEC EDGAR, `explain` adds: "SEC EDGAR lists companies under their US ticker symbols only, so a company listed outside the United States is found there only by its US ticker." |
+| `provider_no_data` | {source} gave no {input} for {company} under this ticker. | A missing value is never replaced by zero or an estimate: a guessed figure would give a number that looks precise but is not. | Check the ticker. When the source is SEC EDGAR, `explain` adds: "SEC EDGAR lists companies under their US ticker symbols only, so a company listed outside the United States is found there only by its US ticker." |
 | `not_available_as_of` | {source} gave no {input} for {company} that was public at the analysis date. | Information published after the analysis date is never used, because the result would then see the future. | Choose a later analysis date, or leave the date empty to analyze as of today. |
-| `insufficient_history` | {source} gave less history of {input} for {company} than the method needs. | A shorter history would measure something other than what the method is defined on. | Choose a later analysis date, or a setting that needs less history where the strategy has one. |
+| `insufficient_history` | The {input} that {source} gave for {company} covers less time than the method needs. | A shorter history would measure something other than what the method is defined on. | Choose a later analysis date, or a setting that needs less history where the strategy has one. |
 | `non_contiguous_history` | The years of {input} for {company} have a gap. | A growth rate across a gap would compare years that are not consecutive. | Nothing for this run; a number becomes possible once the missing year is available. |
 | `incompatible_period` | The values of {input} for {company} cover different periods. | Combining them would need an adjustment this analysis never makes. | Nothing for this run. |
 | `incompatible_units` | The values of {input} for {company} are in different units. | Combining them would need a conversion this analysis never makes. | Nothing for this run. |
@@ -518,3 +519,4 @@ Approved by the project owner on 2026-11-28, as decisions X1 to X15, which settl
 - 2026-11-28: allowed files gain one existing test that pinned the IFRS equity answer as empty, which X12 changes to `UnsupportedMappingError` (implementer escalation, step 3).
 - 2026-11-28: allowed files gain `tests/_strategy_roles.py`, for the new `explanations` role at rank 2 (above the analyzer-level files it imports, below the presenter), which the import-layering test requires (implementer escalation, step 6).
 - 2026-11-28: `explanation_case` takes the stored fields as keyword arguments, or the strategy's result type, instead of one analysis object, because the presenters import it (implementer note, step 6).
+- 2026-11-28: Two code-level found texts reworded and a doubled period avoided after review; two test files added to allowed files.

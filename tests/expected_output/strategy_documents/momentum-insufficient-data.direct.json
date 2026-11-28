@@ -23,7 +23,7 @@
   "reason": "The long moving average requires 3 observations; 2 were available.",
   "explanation": {
     "needs": "Momentum compares a stock's recent prices with its longer-term trend, so it needs a daily price history at least as long as the longest window in its settings.",
-    "found": "Yahoo Finance gave less history of daily price history for BTC-USD than the method needs.",
+    "found": "The daily price history that Yahoo Finance gave for BTC-USD covers less time than the method needs.",
     "why_no_number": "A shorter history would measure something other than what the method is defined on.",
     "you_can": "Choose a later analysis date, or a setting that needs less history where the strategy has one.",
     "term": "unavailable-by-design"

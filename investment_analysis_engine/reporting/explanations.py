@@ -161,7 +161,7 @@ _UNCLASSIFIED: Final = _texts(
     "{source} failed while {input} was being read.", _NO_SUBSTITUTE_WHY, "Run the analysis again later."
 )
 _NO_DATA: Final = _texts(
-    "{source} answered, but had no {input} for {company}.",
+    "{source} gave no {input} for {company} under this ticker.",
     _GUESS,
     "Check the ticker.",
 )
@@ -193,7 +193,7 @@ REASON_CODE_TEXTS: Final[Mapping[ReasonCode, _CodeTexts]] = MappingProxyType(
             "Choose a later analysis date, or leave the date empty to analyze as of today.",
         ),
         ReasonCode.INSUFFICIENT_HISTORY: _texts(
-            "{source} gave less history of {input} for {company} than the method needs.",
+            "The {input} that {source} gave for {company} covers less time than the method needs.",
             _HISTORY_WHY,
             "Choose a later analysis date, or a setting that needs less history where the strategy has one.",
         ),
@@ -418,6 +418,8 @@ def explain(case: ExplanationCase, catalogue: StrategyExplanations) -> Explanati
     def fill(text: str | None) -> str | None:
         if text is None:
             return None
+        if case.company.endswith("."):
+            text = text.replace("{company}.", case.company)
         for placeholder, value in values.items():
             text = text.replace(placeholder, value)
         return _capitalized(text)
