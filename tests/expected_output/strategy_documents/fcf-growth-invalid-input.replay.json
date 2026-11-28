@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "fcf_earnings_growth",
   "method": "reported_fcf_eps_cagr",
   "ticker": "KO",
@@ -37,6 +37,7 @@
   "classification": "indeterminate",
   "classification_reason_code": "invalid_request",
   "classification_reason": "subject_id and currency are required.",
+  "explanation": null,
   "selected_horizon_years": null,
   "selected_observation_count": 0,
   "used_horizon_fallback": false,

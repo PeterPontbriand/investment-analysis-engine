@@ -10,7 +10,7 @@ It is not a catalogue of every financial indicator this application may someday 
 
 This application uses different sources for different kinds of information:
 
-- **SEC EDGAR** — completed annual company financial facts used by Graham and FCF/Earnings Growth. Reviewed US-GAAP duration concepts accept `10-K`/`20-F`/`40-F` annual forms; reviewed IFRS support is limited to exact diluted EPS, diluted weighted-average shares, operating cash flow, and physical-PP&E CapEx concepts.
+- **SEC EDGAR** — completed annual company financial facts used by Graham and FCF/Earnings Growth. Reviewed [US GAAP](GLOSSARY.md#us-gaap) duration concepts accept `10-K`/`20-F`/`40-F` annual forms; reviewed [IFRS](GLOSSARY.md#ifrs) support is limited to exact diluted EPS, diluted weighted-average shares, operating cash flow, and physical-PP&E CapEx concepts.
 - **Yahoo Finance data via [`yfinance`](https://ranaroussi.github.io/yfinance/)** — historical market prices for Momentum and current quote comparison for Graham where applicable. `yfinance` is an independent open-source library and is not affiliated with, endorsed by, or vetted by Yahoo.
 - **AAA corporate-bond yield** — currently supplied explicitly by the user for Graham Growth Value; no automatic live series is integrated.
 
@@ -197,7 +197,9 @@ This is a forecast-dependent growth-stock estimate. It is not the Graham Number.
 
 An unsupported basis is rejected rather than silently transformed into a different calculation.
 
-SEC IFRS support does not include BVPS or preferred-zero inference. Filing
+SEC IFRS support does not include BVPS or preferred-zero inference: for a company whose anchor filing is tagged in IFRS,
+book value per share is `unavailable` with `unsupported_mapping`, and the stockholders' equity and preferred share count
+are not read. Filing
 per-share values are compared with quotes only when ordinary-share 1:1 unit
 evidence and matching currencies are affirmative. ADR/ADS and currency
 conversion are not performed.
@@ -229,7 +231,7 @@ This section applies to every strategy that compares a calculated reference valu
 A compatible current market price is optional to either formula itself.
 
 Automatic share-unit verification currently covers only a single positively
-identified ordinary common-stock class in SEC domestic US-GAAP `10-K` evidence
+identified ordinary common-stock class in SEC domestic US GAAP `10-K` evidence
 for current requests. It checks original source values and contexts without
 replacing the financial inputs or changing the formula. Matching the sole
 registered common class to entity-wide common-share inputs supports the 1:1

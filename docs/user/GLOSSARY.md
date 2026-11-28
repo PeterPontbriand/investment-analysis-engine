@@ -270,6 +270,18 @@ The kind of reporting period behind a financial fact: a completed fiscal year, a
 
 A completed annual fact covers one fiscal year. A quarterly fact covers one quarter, and a trailing-twelve-month fact covers the twelve months ending at a quarter. An instant fact is a balance measured on one date, such as a share count or total debt. A calculation uses only the kind its method needs. See [reporting period](#reporting-period) and [TTM](#ttm).
 
+<a id="us-gaap"></a>
+### US GAAP
+US Generally Accepted Accounting Principles: the accounting rules that companies in the United States follow when they prepare their financial statements.
+
+A company that files with the SEC as a US company prepares its statements under US GAAP, and its filings tag each figure with a US GAAP name. A company that reports under [IFRS](#ifrs) follows different rules and uses different tags, so a figure in one does not always have a matching line in the other. See [accounting scope](#accounting-scope).
+
+<a id="ifrs"></a>
+### IFRS
+International Financial Reporting Standards: the accounting rules that most companies outside the United States, including in Canada and Europe, follow in their financial statements.
+
+A company based outside the United States may file its statements with the SEC under IFRS instead of [US GAAP](#us-gaap). The two standards name and group some figures differently. This application reads a figure from an IFRS filing only where a reviewed mapping says which line holds it; other figures are [not supported for this filing basis](#reason-unsupported-mapping).
+
 <a id="accounting-scope"></a>
 ### Accounting Scope
 Whether a financial figure covers the whole consolidated group, the parent company alone, or one segment of the business.
@@ -488,7 +500,7 @@ The share count is scaled by every stock split after the date it was taken, and 
 ### EBITDA
 Earnings before interest, taxes, depreciation and amortization, taken here as reported operating income plus depreciation and amortization.
 
-The amortization and depreciation come from the cash-flow statement. Lease cost sits above or below EBITDA according to the accounting framework, so a US GAAP and an IFRS filer are not fully comparable.
+The amortization and depreciation come from the cash-flow statement. Lease cost sits above or below EBITDA according to the accounting framework, so a [US GAAP](#us-gaap) and an [IFRS](#ifrs) filer are not fully comparable.
 
 <a id="enterprise-value"></a>
 ### Enterprise Value (EV)
@@ -564,7 +576,7 @@ The cash a company's operations generate in a year, minus what it spends on long
 
 In the Free Cash Flow & Earnings Growth strategy, it is completed annual operating cash flow minus normalized capital expenditures.
 
-FCF is a non-GAAP analytical measure, so another data source may use a different definition.
+FCF is a non-GAAP analytical measure, one that [US GAAP](#us-gaap) and [IFRS](#ifrs) do not define, so another data source may use a different definition.
 
 <a id="weighted-average-diluted-shares"></a>
 ### Weighted-Average Diluted Shares
@@ -1195,7 +1207,13 @@ It is the outcome of a run whose calculation status is [ok](#status-ok). It says
 ### Unavailable
 A run outcome meaning the analysis could not be calculated because an input it needs was not available.
 
-It is the outcome of a run whose calculation status is [input unavailable](#status-input-unavailable), which includes a run whose data source answered and had nothing for a required input, such as an unknown ticker. The run is saved so that it can be revisited; nothing is estimated or replaced by zero.
+It is the outcome of a run whose calculation status is [input unavailable](#status-input-unavailable), which includes a run whose data source answered and had nothing for a required input, such as an unknown ticker. The run is saved so that it can be revisited; nothing is estimated or replaced by zero. See [why a result can be unavailable](#unavailable-by-design).
+
+<a id="unavailable-by-design"></a>
+### Why a Result Can Be Unavailable
+An analysis gives no number rather than one built on a guess. An unavailable result tells you something about the company's data, and is not a fault.
+
+Each unavailable result explains itself in up to four parts: what the analysis needs, what was found, why there is no number, and what you can do. A missing value is never replaced by zero or an estimate, and information published after the analysis date is never used. Where an analysis accepts an override, entering a value you know can give a number. See [unavailable](#outcome-unavailable) and [not applicable](#not-applicable).
 
 <a id="outcome-failed"></a>
 ### Failed
@@ -1493,9 +1511,15 @@ The class comes from the as-filed SIC code. See [industry class](#industry-class
 
 <a id="reason-debt-not-visible"></a>
 ### Debt Not Visible
-Total debt cannot be determined from the filing: related debt is tagged but no usable component is shown, or the filing's debt mapping is not supported.
+Total debt cannot be determined from the filing: related debt is tagged but no usable component is shown.
 
 An absent debt component counts as zero only when nothing related to it is tagged. Otherwise total debt is unavailable. See [total debt](#total-debt).
+
+<a id="reason-unsupported-mapping"></a>
+### Not Supported for This Filing Basis
+This application cannot yet read the value from filings prepared under the company's reporting standard, such as IFRS. The figure is in the filing but is not read.
+
+Many companies outside the United States report under [IFRS](#ifrs), whose statements are tagged differently from US filings. A value is read only where a reviewed mapping says which line holds it, so book value per share and long-term debt are not yet read from IFRS filings. Where the analysis accepts an override, you can enter the value yourself. See [why a result can be unavailable](#unavailable-by-design).
 
 <a id="quote-recent"></a>
 ### Recently Retrieved Quote

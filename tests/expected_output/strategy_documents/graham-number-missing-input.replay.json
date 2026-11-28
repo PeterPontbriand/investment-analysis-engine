@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "graham_number",
   "method": "graham_number",
   "ticker": "MISSING",
@@ -36,6 +36,13 @@
   },
   "reason_code": "insufficient_history",
   "reason": "Earnings per share is unavailable: Insufficient eligible fiscal-year EPS observations: found 0 distinct period(s), need 3.",
+  "explanation": {
+    "needs": "The Graham Number needs earnings per share: the average of diluted earnings per share over the last three fiscal years.",
+    "found": "The earnings per share that SEC EDGAR gave for MISSING covers less time than the method needs.",
+    "why_no_number": "A shorter history would measure something other than what the method is defined on.",
+    "you_can": "Choose a later analysis date, or a setting that needs less history where the strategy has one.",
+    "term": "unavailable-by-design"
+  },
   "result": {
     "maximum_indicated_price": null,
     "margin_of_safety_percent": null

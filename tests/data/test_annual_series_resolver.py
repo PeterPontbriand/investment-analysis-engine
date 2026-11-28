@@ -166,7 +166,7 @@ def test_a_subject_that_is_not_available_as_of_the_boundary_is_flagged() -> None
 def test_a_provider_that_reports_nothing_is_unavailable_but_not_flagged() -> None:
     result = _resolver(_Provider(())).resolve_annual_series(_request())
     assert (result.status, result.not_available_as_of) == (CalculationStatus.INPUT_UNAVAILABLE, False)
-    assert result.reason == "Provider returned no data for the requested field."
+    assert result.reason == "SEC EDGAR gave no net income for this company."
 
 
 def test_a_provider_failure_is_returned_with_its_record() -> None:

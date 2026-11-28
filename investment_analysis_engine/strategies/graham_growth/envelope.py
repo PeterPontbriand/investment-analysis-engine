@@ -13,6 +13,7 @@ from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.reporting.documents.shared_parts import (
     DocumentPart,
+    ExplanationPart,
     LeftOutYearPart,
     PriceComparisonPart,
     QuotePart,
@@ -24,7 +25,7 @@ from investment_analysis_engine.reporting.documents.strategy_document import (
 )
 from investment_analysis_engine.strategies.graham_growth.vocabulary import AnalysisId, MethodId
 
-DOCUMENT_SCHEMA_VERSION: Final = 15
+DOCUMENT_SCHEMA_VERSION: Final = 16
 
 
 class GrahamGrowthResultPart(DocumentPart):
@@ -57,6 +58,7 @@ class GrahamGrowthBody(DocumentPart):
     price_comparison: PriceComparisonPart | None
     reason_code: ReasonCode | None
     reason: str | None
+    explanation: ExplanationPart | None
     result: GrahamGrowthResultPart
     inputs: GrahamGrowthInputsPart
     left_out_years: tuple[LeftOutYearPart, ...]

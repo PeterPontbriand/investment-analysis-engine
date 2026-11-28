@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "graham_number",
   "method": "graham_number",
   "ticker": "MISSING_QUOTE",
@@ -36,6 +36,7 @@
   },
   "reason_code": null,
   "reason": null,
+  "explanation": null,
   "result": {
     "maximum_indicated_price": 36.686169055926236,
     "margin_of_safety_percent": null
@@ -258,7 +259,7 @@
       "field_name": "current_price",
       "stage": "provider",
       "outcome": "unavailable",
-      "message": "Provider returned no data for the requested field."
+      "message": "Yahoo Finance gave no current price for this company."
     },
     {
       "field_name": "security_identity",

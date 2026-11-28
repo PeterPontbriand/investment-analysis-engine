@@ -171,6 +171,17 @@ check = "site_application_tier"
 fails = "strategy X is not wired in: application tier"
 
 [[site]]
+id = "explanations"
+title = "Explanations: the catalogue of what the strategy says when a run has no number"
+why = "A run whose result has no number tells the investor what the analysis needs, what was found, why no number is right and what to do, from the strategy's own inputs and cases."
+kind = "new_file"
+path = "investment_analysis_engine/strategies/{module}/explanations.py"
+generated = true
+check = "site_explanations"
+defines = ["EXPLANATIONS", "explanation_case"]
+fails = ""
+
+[[site]]
 id = "presenter"
 title = "Presenter and JSON builder"
 why = "The strategy renders its own result in every presentation mode."

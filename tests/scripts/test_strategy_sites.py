@@ -53,6 +53,7 @@ def test_the_shipped_file_lists_every_section_17_row_and_the_two_commands_in_ord
         "cli",
         "cli-tier",
         "application-tier",
+        "explanations",
         "presenter",
         "envelope",
         "replay",

@@ -35,6 +35,7 @@ from investment_analysis_engine.data.financial.facts import (
     ProviderAmountSource,
     ProviderFact,
     ProviderShareSource,
+    UnsupportedMappingError,
 )
 from investment_analysis_engine.data.financial.provenance import (
     ComponentLineage,
@@ -57,6 +58,7 @@ from investment_analysis_engine.data.financial.resolution_trace import (
     ResolutionTrace,
 )
 from investment_analysis_engine.data.provider_failure import failure_record
+from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.quality import QualityContext, QualityDecision, QualityOutcome
 from investment_analysis_engine.data.quality_reporting import publish_quality
 
@@ -606,7 +608,7 @@ class InputResolver:
         if not kept:
             label = FINANCIAL_FIELD_LABELS[request.field_name]
             if not facts and not left_out:
-                reason = "Provider returned no data for the requested field."
+                reason = f"{provider_display_name(request.provider_id)} gave no {label} for this company."
             elif left_out[0].why is LeftOutReason.EARLIER_BASIS:
                 reason = f"No {label} observation is on the latest basis: {left_out[0].reason}"
             elif left_out[0].why is LeftOutReason.CONFLICTING_VERSIONS:
@@ -1697,6 +1699,24 @@ class InputResolver:
                     )
                 ),
             )
+        except UnsupportedMappingError:
+            reason = (
+                f"This application does not yet read {FINANCIAL_FIELD_LABELS[request.field_name]} from IFRS filings."
+            )
+            return InputResolutionResult(
+                status=CalculationStatus.INPUT_UNAVAILABLE,
+                reason=reason,
+                reason_code=ReasonCode.UNSUPPORTED_MAPPING,
+                resolution_trace=trace.append(
+                    _event(
+                        field_name,
+                        ResolutionStage.PROVIDER,
+                        ResolutionOutcome.UNAVAILABLE,
+                        reason,
+                        now=self._clock(),
+                    )
+                ),
+            )
         except FinancialProviderError as exc:
             reason = f"Provider error: {exc}"
             return InputResolutionResult(
@@ -1715,7 +1735,8 @@ class InputResolver:
             )
 
         if len(facts) == 0:
-            reason = "Provider returned no data for the requested field."
+            label = FINANCIAL_FIELD_LABELS[request.field_name]
+            reason = f"{provider_display_name(request.provider_id)} gave no {label} for this company."
             return InputResolutionResult(
                 status=CalculationStatus.INPUT_UNAVAILABLE,
                 reason=reason,
@@ -2104,6 +2125,8 @@ def _bvps_component_failure(
 ) -> InputResolutionResult:
     """Wrap a component-resolution failure with BVPS derivation context."""
     reason = f"{_BVPS_COMPONENT_LABELS[name]} could not be resolved: {result.reason}"
+    if result.reason_code is ReasonCode.UNSUPPORTED_MAPPING:
+        reason = "This application does not yet read book value from IFRS filings."
     if name == "preferred_shares_outstanding" and result.status is CalculationStatus.INPUT_UNAVAILABLE:
         reason += " Missing preferred-share data is not assumed to be zero."
     outcome = {

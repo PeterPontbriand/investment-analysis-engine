@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "graham_number",
   "method": "graham_number",
   "ticker": "KO",
@@ -60,6 +60,7 @@
   },
   "reason_code": null,
   "reason": null,
+  "explanation": null,
   "result": {
     "maximum_indicated_price": 30.0,
     "margin_of_safety_percent": 20.0

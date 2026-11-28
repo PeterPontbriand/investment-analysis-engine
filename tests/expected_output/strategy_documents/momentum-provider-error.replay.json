@@ -1,5 +1,5 @@
 {
-  "schema_version": 14,
+  "schema_version": 15,
   "analysis": "momentum",
   "method": "sma_crossover",
   "ticker": "BTC-USD",
@@ -30,6 +30,13 @@
   "instrument_kind": null,
   "reason_code": "provider_error",
   "reason": "Historical prices could not be retrieved from the market-data provider.",
+  "explanation": {
+    "needs": "Momentum compares a stock's recent prices with its longer-term trend, so it needs a daily price history at least as long as the longest window in its settings.",
+    "found": "Yahoo Finance was limiting how many requests it accepts.",
+    "why_no_number": "Without daily price history the analysis cannot be calculated, and no older or estimated value is used in its place.",
+    "you_can": "Wait a few minutes and run the analysis again.",
+    "term": "unavailable-by-design"
+  },
   "result": null,
   "parameters": {
     "short_window": 2,

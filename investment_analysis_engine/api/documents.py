@@ -7,8 +7,8 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, SerializeAsAny
 
 from investment_analysis_engine.data.provider_checks import PROVIDER_CHECKS
+from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.help.locales import LOCALES
-from investment_analysis_engine.reporting.presentation import provider_display_name
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
 from investment_analysis_engine.strategy_wiring import STRATEGIES
 

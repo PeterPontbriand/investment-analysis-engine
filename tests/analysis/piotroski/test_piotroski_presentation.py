@@ -368,3 +368,21 @@ def test_a_stale_anchor_is_a_warning_line_under_the_filing_and_class_lines_and_i
     assert document["warnings"][0] == message
     assert document["anchor_filing"]["stale"] is True
     assert document["status"] == "ok"
+
+
+def test_a_run_with_no_anchor_filing_explains_itself_in_the_document_and_the_text() -> None:
+    result = run("aapl", as_of=datetime(2022, 6, 1, tzinfo=UTC))
+
+    document = json.loads(render_piotroski(result, PresentationMode.JSON))
+    text = render_piotroski(result)
+
+    explanation = document["explanation"]
+    assert explanation["term"] == "unavailable-by-design"
+    assert explanation["needs"].startswith("The F-Score's tests compare the company's latest annual report")
+    assert "SEC EDGAR gave no latest annual report" in explanation["found"]
+    assert "What was found: " in text
+    assert text.index("Reason: ") < text.index("What the analysis needs: ")
+
+
+def test_a_run_that_has_a_score_has_no_explanation() -> None:
+    assert json.loads(render_piotroski(apple(), PresentationMode.JSON))["explanation"] is None

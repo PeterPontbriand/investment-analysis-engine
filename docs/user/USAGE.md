@@ -205,8 +205,18 @@ Every strategy document has the same header and the same tail. Keys are written 
 | | `requested_as_of` | The point in time you asked for with `--as-of`, as you gave it: a date stays `YYYY-MM-DD`; `null` means now |
 | | `effective_as_of` | The boundary the analysis was evaluated at: `requested_as_of` when given, else the execution time |
 | | `security_identity`, `instrument_kind` | The identity and instrument-kind evidence the run retained |
-| Body | The strategy's own keys | Listed in its schema |
+| Body | The strategy's own keys | Listed in its schema. A run whose result has no number holds an `explanation` beside its `reason`: `needs`, `found`, `why_no_number`, `you_can` and `term` (`unavailable-by-design`); it is `null` when the run has a number |
 | Tail | `warnings`, `limitations`, `diagnostics` | Lists of strings, strings and entries |
+
+A run whose result has no number explains itself under its reason, in four labeled lines, and leaves out a part that is null:
+
+```text
+Reason: Book value per share is unavailable: The preferred share count could not be resolved: SEC EDGAR gave no preferred shares outstanding for this company. Missing preferred-share data is not assumed to be zero.
+What the analysis needs: The Graham Number needs book value per share: stockholders' equity, less any preferred stock, divided by the common share count.
+What was found: SEC EDGAR gave no preferred share count for Microsoft Corporation that this analysis can use.
+Why there is no number: A company with no preferred stock often does not report the count at all, but a missing count can also hide preferred stock that should be subtracted. Assuming zero could overstate book value, so the Graham Number is not calculated.
+What you can do: If you know the figure, enter book value per share as an override and run the analysis again.
+```
 
 A date `--as-of` is stored as the end of that day in UTC and printed back as the date (`2025-12-31`) in `requested_as_of`, `effective_as_of`,
 a resolved input's `as_of` and a stored selection's `as_of` (`watchlist show --json`). A timestamp keeps its instant and offset, except that
@@ -216,7 +226,7 @@ A verdict lives in the body: Momentum's trend is `result.trend` (`BULLISH`, `BEA
 
 A Graham document's `quote` part carries `provider_failure` (`input` `current_price`, `provider_id`, `kind`) when the optional quote failed with a classified provider failure, otherwise `null`; it does not change `status`. A Graham document's body begins with `price_comparison` (`status`, `reason`, `percent`, `security_unit_evidence`, `provenance`, `quote_freshness`); its `percent` matches `result.margin_of_safety_percent`, and a comparison that was not made is `null`. A Graham document's `reason_code` sits immediately before `reason`: it is `null` exactly when `status` is `ok`, and otherwise names the cause, as each Graham guide's reason codes list.
 
-Presentation versions: Momentum **10**, Graham Number **12**, Graham Growth **12**, FCF Growth **9**. FCF's canonical result schema is **5** and its method version **2**.
+Presentation versions: Momentum **15**, Graham Number **16**, Graham Growth **16**, FCF Growth **16**, Piotroski **7**. FCF's canonical result schema is **5** and its method version **2**.
 
 Each strategy's document is described by a published schema: `schemas/momentum.schema.json`, `schemas/graham-number.schema.json`, `schemas/graham-growth.schema.json` and `schemas/fcf-growth.schema.json`. `runs show --json` writes the saved run's own strategy document, described by the same schema as the direct command's. Every key is always present: a value that is absent is `null`, not an omitted key. The document's `schema_version` is independent of the method version and of the stored result's schema version, which FCF Growth also writes (`method_version`, `result_schema_version`, directly after the header).
 

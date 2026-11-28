@@ -483,6 +483,7 @@ def test_the_templates_leave_unfilled_only_the_strategy_specific_bodies() -> Non
         "workspace": set(),
         "application": {"compose_fresh_probe"},
         "cli": set(),
+        "explanations": {"explanation_case"},
         "presenter": {"render_fresh_probe", "build_fresh_probe_document"},
         "replay": {"project_fresh_probe", "project_fresh_probe_document", "headline_fresh_probe"},
         "evaluation": {"compose"},

@@ -11,7 +11,7 @@ from typing import Final
 from investment_analysis_engine.core.constants import TrendStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.data.financial.provenance import SourceKind
-from investment_analysis_engine.reporting.documents.shared_parts import DocumentPart, MetricResultPart
+from investment_analysis_engine.reporting.documents.shared_parts import DocumentPart, ExplanationPart, MetricResultPart
 from investment_analysis_engine.reporting.documents.strategy_document import (
     StrategyDocumentHeader,
     StrategyDocumentTail,
@@ -25,7 +25,7 @@ from investment_analysis_engine.strategies.momentum.vocabulary import (
     TrendRelationship,
 )
 
-DOCUMENT_SCHEMA_VERSION: Final = 14
+DOCUMENT_SCHEMA_VERSION: Final = 15
 
 
 class MomentumResultPart(DocumentPart):
@@ -87,6 +87,7 @@ class MomentumBody(DocumentPart):
 
     reason_code: ReasonCode | None
     reason: str | None
+    explanation: ExplanationPart | None
     result: MomentumResultPart | None
     parameters: MomentumParametersPart
     source: MomentumSourcePart
@@ -94,7 +95,7 @@ class MomentumBody(DocumentPart):
 
 
 class MomentumDocument(StrategyDocumentTail, MomentumBody, StrategyDocumentHeader[AnalysisId, MethodId]):
-    """The Momentum document, version 10, as ``momentum --json`` and ``runs show --json`` write it.
+    """The Momentum document, as ``momentum --json`` and ``runs show --json`` write it.
 
     The shared header and tail come from :mod:`investment_analysis_engine.reporting.documents.strategy_document`.
     """

@@ -25,9 +25,9 @@ from investment_analysis_engine.data.instrument_profile import (
     profile_identity_resolution,
 )
 from investment_analysis_engine.data.instrument_profile_cache import StoredInstrumentProfile, read_stored_profile
+from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.repositories.instrument_profiles import SQLiteInstrumentProfileRepository
 from investment_analysis_engine.data.yfinance.client import YFINANCE_PROVIDER_ID, YFinanceClient
-from investment_analysis_engine.reporting.presentation import provider_display_name
 from investment_analysis_engine.strategies._shared.profile import compose_production_profile
 
 _LOOKUP_MESSAGES = {

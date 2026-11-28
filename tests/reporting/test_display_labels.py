@@ -24,6 +24,7 @@ from investment_analysis_engine.data.financial.resolution_trace import (
     ResolutionTrace,
 )
 from investment_analysis_engine.data.market_data import MarketDataContext
+from investment_analysis_engine.data.provider_names import PROVIDER_DISPLAY_NAMES, provider_display_name
 from investment_analysis_engine.evaluation.fixtures.graham import NOW as EFFECTIVE_AS_OF
 from investment_analysis_engine.reporting.evidence_presentation import (
     BASIS_DISPLAY_NAMES,
@@ -31,11 +32,7 @@ from investment_analysis_engine.reporting.evidence_presentation import (
     basis_display_name,
     field_display_name,
 )
-from investment_analysis_engine.reporting.presentation import (
-    PROVIDER_DISPLAY_NAMES,
-    PresentationMode,
-    provider_display_name,
-)
+from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.strategies.graham_number.calculation import (
     GrahamNumberInputAssembly,
     GrahamNumberResult,

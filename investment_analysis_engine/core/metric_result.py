@@ -132,7 +132,7 @@ REASON_CODE_TERMS: Final[Mapping[str, str]] = MappingProxyType(
         ReasonCode.INSTRUMENT_KIND_NOT_APPLICABLE.value: "reason-security-not-applicable",
         ReasonCode.INDUSTRY_CLASS_NOT_APPLICABLE.value: "reason-security-not-applicable",
         ReasonCode.INDUSTRY_CLASS_UNKNOWN.value: "reason-industry-class-unknown",
-        ReasonCode.UNSUPPORTED_MAPPING.value: "reason-debt-not-visible",
+        ReasonCode.UNSUPPORTED_MAPPING.value: "reason-unsupported-mapping",
         ReasonCode.DEBT_NOT_VISIBLE.value: "reason-debt-not-visible",
         ReasonCode.NONPOSITIVE_DENOMINATOR.value: "reason-growth-not-meaningful",
         ReasonCode.INSUFFICIENT_TESTS.value: "reason-insufficient-tests",

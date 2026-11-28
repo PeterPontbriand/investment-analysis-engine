@@ -231,8 +231,8 @@ The analysis takes annual financial facts from SEC EDGAR. Required evidence incl
 - weighted-average diluted shares.
 
 Eligible annual forms are `10-K`, `10-K/A`, `20-F`, `20-F/A`, `40-F`, and
-`40-F/A` for the reviewed duration fields. US-GAAP uses the existing exact
-concept mappings. IFRS support is deliberately limited to exact diluted EPS,
+`40-F/A` for the reviewed duration fields. [US GAAP](../GLOSSARY.md#us-gaap) uses the existing exact
+concept mappings. [IFRS](../GLOSSARY.md#ifrs) support is deliberately limited to exact diluted EPS,
 diluted weighted-average shares, operating cash flow, and physical-PP&E CapEx
 concepts. Broader combined investing concepts, custom extensions, fuzzy
 matches, negative-to-positive CapEx normalization, and missing-value

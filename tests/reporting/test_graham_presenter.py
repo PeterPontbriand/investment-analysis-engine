@@ -217,7 +217,7 @@ def test_number_json_preserves_typed_provenance() -> None:
 
     payload = json.loads(render_graham_number(presentation, PresentationMode.JSON))
 
-    assert payload["schema_version"] == 15
+    assert payload["schema_version"] == 16
     assert payload["security_identity"]["instrument_name"] is None
     assert payload["method"] == "graham_number"
     assert payload["result"]["maximum_indicated_price"] == pytest.approx(33.8004677786747)
@@ -672,3 +672,95 @@ def test_not_applicable_json_preserves_raw_status_value_and_precision() -> None:
     assert payload["status"] == "not_applicable"
     assert payload["inputs"]["bvps"]["value"] == pytest.approx(bvps_value)
     assert payload["inputs"]["bvps"]["available_at"] == available.isoformat()
+
+
+def _bvps_failure(code: ReasonCode, reason: str, events: tuple[ResolutionEvent, ...]) -> GrahamNumberPresentation:
+    return GrahamNumberPresentation(
+        ticker="MSFT",
+        assembly=GrahamNumberInputAssembly(
+            status=CalculationStatus.INPUT_UNAVAILABLE,
+            eps=_eps(),
+            reason=reason,
+            reason_code=code,
+            resolution_trace=ResolutionTrace(events=events),
+        ),
+        result=None,
+        effective_as_of=EFFECTIVE_AS_OF,
+    )
+
+
+def test_a_missing_preferred_share_count_is_explained_in_the_document_and_the_text() -> None:
+    presentation = _bvps_failure(
+        ReasonCode.MISSING_FACT,
+        _MISSING_COMPONENT_REASON,
+        (
+            ResolutionEvent(
+                "preferred_shares_outstanding", ResolutionStage.PROVIDER, ResolutionOutcome.UNAVAILABLE, "none"
+            ),
+        ),
+    )
+
+    document = json.loads(render_graham_number(presentation, PresentationMode.JSON))
+    text = render_graham_number(presentation)
+
+    explanation = document["explanation"]
+    assert explanation["term"] == "unavailable-by-design"
+    assert explanation["found"] == "SEC EDGAR gave no preferred share count for MSFT that this analysis can use."
+    assert explanation["why_no_number"].startswith("A company with no preferred stock often does not report")
+    assert explanation["you_can"] == (
+        "If you know the figure, enter book value per share as an override and run the analysis again."
+    )
+    assert "What was found: SEC EDGAR gave no preferred share count for MSFT" in text
+    assert "What the analysis needs: The Graham Number needs book value per share" in text
+
+
+def test_an_ifrs_company_gets_the_true_reason_for_its_missing_book_value() -> None:
+    presentation = _bvps_failure(
+        ReasonCode.UNSUPPORTED_MAPPING,
+        "Book value per share is unavailable: This application does not yet read book value from IFRS filings.",
+        (ResolutionEvent("stockholders_equity", ResolutionStage.PROVIDER, ResolutionOutcome.UNAVAILABLE, "none"),),
+    )
+
+    explanation = json.loads(render_graham_number(presentation, PresentationMode.JSON))["explanation"]
+
+    assert explanation["found"] == (
+        "MSFT reports under IFRS, and this application does not yet read book value per share from IFRS filings."
+    )
+    assert explanation["why_no_number"].startswith("The figures are in the filing, but no reviewed mapping")
+
+
+def test_a_run_that_has_a_number_has_no_explanation() -> None:
+    presentation = GrahamNumberPresentation(
+        ticker="MSFT",
+        assembly=GrahamNumberInputAssembly(status=CalculationStatus.OK, eps=_eps(), bvps=_derived_bvps()),
+        result=GrahamNumberResult(status=CalculationStatus.OK, maximum_indicated_price=100.0),
+        effective_as_of=EFFECTIVE_AS_OF,
+    )
+
+    assert json.loads(render_graham_number(presentation, PresentationMode.JSON))["explanation"] is None
+
+
+def test_a_missing_aaa_yield_is_explained_for_graham_growth() -> None:
+    presentation = GrahamGrowthPresentation(
+        ticker="NDAQ",
+        assembly=GrowthValueInputAssembly(
+            status=CalculationStatus.INPUT_UNAVAILABLE,
+            eps=_eps(),
+            reason="AAA yield is unavailable: no yield was entered.",
+            reason_code=ReasonCode.MISSING_FACT,
+        ),
+        result=None,
+        base_pe=8.5,
+        growth_multiplier=2.0,
+        baseline_aaa_yield=4.4,
+        effective_as_of=EFFECTIVE_AS_OF,
+    )
+
+    document = json.loads(render_graham_growth(presentation, PresentationMode.JSON))
+    text = render_graham_growth(presentation)
+
+    assert document["explanation"]["found"] == "No current AAA corporate bond yield was entered for this run."
+    assert document["explanation"]["you_can"] == (
+        "Enter the current AAA corporate bond yield and run the analysis again."
+    )
+    assert "Why there is no number: No data source for the yield is connected yet" in text

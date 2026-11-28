@@ -33,6 +33,7 @@ from investment_analysis_engine.data.financial.facts import (
     InstantSeriesRequest,
     ProviderFact,
     ProviderShareSource,
+    UnsupportedMappingError,
 )
 from investment_analysis_engine.data.financial.provenance import (
     AccountingScope,
@@ -114,6 +115,10 @@ SEC_IFRS_CAPITAL_EXPENDITURES_FIELD = "ifrs-full:PurchaseOfPropertyPlantAndEquip
 SEC_STOCKHOLDERS_EQUITY_FIELD = "us-gaap:StockholdersEquity"
 SEC_COVER_PAGE_SHARES_FIELD = "dei:EntityCommonStockSharesOutstanding"
 _IFRS_FULL = "ifrs-full"
+# Book value per share reads these; no reviewed mapping says which IFRS lines hold them (engine issue 294).
+_IFRS_UNMAPPED_BALANCE_SHEET_FIELDS = frozenset(
+    {FinancialField.STOCKHOLDERS_EQUITY, FinancialField.PREFERRED_SHARES_OUTSTANDING}
+)
 _US_GAAP = "us-gaap"
 _TAXONOMY_PART = r"(?:us-gaap|ifrs-full):[A-Za-z][A-Za-z0-9]*"
 _PLAIN_PROVIDER_FIELD = re.compile(rf"(?P<part>{_TAXONOMY_PART})")
@@ -1180,6 +1185,12 @@ class SecEdgarFinancialFactsAdapter:
             if tickers_from_submissions and len({item.strip().upper() for item in submission_tickers}) != 1:
                 return ()
             taxonomy = snapshot.taxonomy if snapshot is not None and snapshot.taxonomy is not None else "us-gaap"
+            if (
+                taxonomy == _IFRS_FULL
+                and request.basis == "fiscal_year_end"
+                and request.field_name in _IFRS_UNMAPPED_BALANCE_SHEET_FIELDS
+            ):
+                raise UnsupportedMappingError(request.field_name, taxonomy)
             if request.field_name in _SEC_COMPLETED_ANNUAL_FIELDS:
                 acceptance_by_accession = self._with_older_acceptance_times(
                     cik=cik,

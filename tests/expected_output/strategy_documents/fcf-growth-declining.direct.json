@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "fcf_earnings_growth",
   "method": "reported_fcf_eps_cagr",
   "ticker": "ACME",
@@ -29,6 +29,7 @@
   "classification": "fail",
   "classification_reason_code": "fcf_not_growing",
   "classification_reason": "Free-cash-flow compound annual growth is zero or negative.",
+  "explanation": null,
   "selected_horizon_years": 5,
   "selected_observation_count": 6,
   "used_horizon_fallback": false,

@@ -1,5 +1,5 @@
 {
-  "schema_version": 14,
+  "schema_version": 15,
   "analysis": "momentum",
   "method": "sma_crossover",
   "ticker": "AAPL",
@@ -21,6 +21,7 @@
   "instrument_kind": null,
   "reason_code": null,
   "reason": null,
+  "explanation": null,
   "result": {
     "trend": "BULLISH",
     "current_price": 104.060401,

@@ -17,6 +17,7 @@ from investment_analysis_engine.analysis.shared.financial_resolution import Pric
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.data.financial.provenance import ResolvedInput, SourceKind
 from investment_analysis_engine.data.financial.quote_freshness import evaluate_quote_freshness
+from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.reporting.evidence_presentation import basis_display_name
 from investment_analysis_engine.reporting.listing_venue_text import cover_venue_text
 from investment_analysis_engine.reporting.presentation import (
@@ -24,7 +25,6 @@ from investment_analysis_engine.reporting.presentation import (
     format_money,
     format_number,
     format_utc_minute,
-    provider_display_name,
 )
 
 # ---------------------------------------------------------------------------

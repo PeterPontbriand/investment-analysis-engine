@@ -15,8 +15,9 @@ from typing import Protocol, runtime_checkable
 from investment_analysis_engine.core.provider_check_element import ProviderCheckItem, ProviderCheckVerdict
 from investment_analysis_engine.core.provider_failure_element import ProviderFailure
 from investment_analysis_engine.core.provider_failure_kind import PROVIDER_KIND_PRECEDENCE
+from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.provider_probe import ProbeFinding, ProbeVerdict
-from investment_analysis_engine.reporting.presentation import PresentationMode, provider_display_name
+from investment_analysis_engine.reporting.presentation import PresentationMode
 
 logger = logging.getLogger(__name__)
 

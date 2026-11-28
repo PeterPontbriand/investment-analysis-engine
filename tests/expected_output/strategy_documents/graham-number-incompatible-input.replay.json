@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "graham_number",
   "method": "graham_number",
   "ticker": "INCOMPATIBLE",
@@ -45,6 +45,13 @@
   },
   "reason_code": "provider_error",
   "reason": "Unable to analyze INCOMPATIBLE: the configured provider could not retrieve required security data.",
+  "explanation": {
+    "needs": "The Graham Number needs earnings per share: the average of diluted earnings per share over the last three fiscal years.",
+    "found": "SEC EDGAR answered in a form this application does not read, so its answer was not used.",
+    "why_no_number": "Using an answer that cannot be read reliably could give a wrong number.",
+    "you_can": "Run the analysis again later. If it keeps happening, the data source may have changed its format.",
+    "term": "unavailable-by-design"
+  },
   "result": {
     "maximum_indicated_price": null,
     "margin_of_safety_percent": null

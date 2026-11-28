@@ -1,5 +1,5 @@
 {
-  "schema_version": 14,
+  "schema_version": 15,
   "analysis": "momentum",
   "method": "sma_crossover",
   "ticker": "BTC-USD",
@@ -21,6 +21,13 @@
   "instrument_kind": null,
   "reason_code": "insufficient_history",
   "reason": "The long moving average requires 3 observations; 2 were available.",
+  "explanation": {
+    "needs": "Momentum compares a stock's recent prices with its longer-term trend, so it needs a daily price history at least as long as the longest window in its settings.",
+    "found": "The daily price history that Yahoo Finance gave for BTC-USD covers less time than the method needs.",
+    "why_no_number": "A shorter history would measure something other than what the method is defined on.",
+    "you_can": "Choose a later analysis date, or a setting that needs less history where the strategy has one.",
+    "term": "unavailable-by-design"
+  },
   "result": {
     "trend": "UNKNOWN",
     "current_price": 101.0,

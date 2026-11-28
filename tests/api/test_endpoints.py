@@ -18,9 +18,10 @@ from investment_analysis_engine.application.watchlists import get_watchlist_by_n
 from investment_analysis_engine.cli import app
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.data.provider_checks import PROVIDER_CHECKS
+from investment_analysis_engine.data.provider_names import PROVIDER_DISPLAY_NAMES
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from investment_analysis_engine.help.locales import LOCALES
-from investment_analysis_engine.reporting.presentation import PROVIDER_DISPLAY_NAMES, PresentationMode
+from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
 from investment_analysis_engine.strategies.momentum.selection import MomentumSelection
 from investment_analysis_engine.strategy_wiring import STRATEGIES, StrategyDescriptor

@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "graham_growth_value",
   "method": "graham_growth_value",
   "ticker": "ERROR",
@@ -50,6 +50,13 @@
   },
   "reason_code": "provider_error",
   "reason": "Unable to analyze ERROR: the configured provider could not retrieve required security data.",
+  "explanation": {
+    "needs": "Graham's growth formula starts from earnings per share, on the basis set in the strategy's settings.",
+    "found": "SEC EDGAR could not be reached when the analysis ran.",
+    "why_no_number": "Without earnings per share the analysis cannot be calculated, and no older or estimated value is used in its place.",
+    "you_can": "Run the analysis again later. If it keeps happening, check your internet connection.",
+    "term": "unavailable-by-design"
+  },
   "result": {
     "growth_value": null,
     "margin_of_safety_percent": null

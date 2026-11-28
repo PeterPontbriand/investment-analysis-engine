@@ -78,7 +78,7 @@ A current quote is optional to Graham Growth Value itself. When a compatible cur
 If the quote is unavailable, the growth value can still remain valid.
 
 The analysis automatically verifies share-unit compatibility for a narrow
-set of current SEC US-GAAP domestic `10-K` inputs and Yahoo Finance quotes. The
+set of current SEC US GAAP domestic `10-K` inputs and Yahoo Finance quotes. The
 verification matches the original financial source filings and current eligible
 annual filing to a single registered ordinary common-stock class, with matching
 issuer, ticker, currency, periods, and source values. The 1:1 relationship is a
@@ -183,7 +183,7 @@ Use `--details` to inspect what financial values were used and `--diagnostics` t
 
 [SEC](../GLOSSARY.md#sec) [EDGAR](../GLOSSARY.md#edgar) is the U.S. Securities and Exchange Commission's public filing system.
 
-This application currently uses eligible SEC filing facts for completed annual diluted EPS from reviewed `10-K`/`20-F`/`40-F` forms and exact US-GAAP or IFRS concepts.
+This application currently uses eligible SEC filing facts for completed annual diluted EPS from reviewed `10-K`/`20-F`/`40-F` forms and exact [US GAAP](../GLOSSARY.md#us-gaap) or [IFRS](../GLOSSARY.md#ifrs) concepts.
 
 IFRS custom-extension fallbacks and broader-concept substitution are not supported. A filing per-share value is
 compared with a current quote only when affirmative evidence establishes a

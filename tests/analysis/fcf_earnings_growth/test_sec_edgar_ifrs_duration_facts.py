@@ -11,7 +11,11 @@ from typing import Any
 import pytest
 
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
-from investment_analysis_engine.data.financial.facts import FinancialFactRequest, FinancialField
+from investment_analysis_engine.data.financial.facts import (
+    FinancialFactRequest,
+    FinancialField,
+    UnsupportedMappingError,
+)
 from investment_analysis_engine.data.financial.provenance import CapitalExpenditureSign, FinancialSubjectKind
 from investment_analysis_engine.data.sec_edgar.financial_facts import (
     SEC_IFRS_CAPITAL_EXPENDITURES_FIELD,
@@ -161,5 +165,8 @@ def test_ifrs_mapping_does_not_enable_instant_bvps_components() -> None:
         observation_count=1,
     )
 
-    with adapter.analysis_scope(subject_id="NTR", provider_id=SEC_PROVIDER_ID, as_of=None):
-        assert adapter.fetch_facts(request, effective_as_of=NOW) == ()
+    with (
+        adapter.analysis_scope(subject_id="NTR", provider_id=SEC_PROVIDER_ID, as_of=None),
+        pytest.raises(UnsupportedMappingError),
+    ):
+        adapter.fetch_facts(request, effective_as_of=NOW)

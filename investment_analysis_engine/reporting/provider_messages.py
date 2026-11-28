@@ -12,8 +12,8 @@ the strategy that writes them.
 from typing import Final
 
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind, ProviderFailureRecord
+from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PROVIDER_ID
-from investment_analysis_engine.reporting.presentation import provider_display_name
 
 _INPUT_LABELS: Final = {
     "eps": "earnings per share",
