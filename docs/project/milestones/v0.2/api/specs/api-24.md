@@ -1,10 +1,10 @@
 # Spec API.24: explain why a result has no number
 
-- **Owning plan:** [API plan](../API_CONTRACT_AND_SLICE_PLAN.md), slice API.24, records A.21 and A.23 (A.23 written by
+- **Owning plan:** [API plan](../API_CONTRACT_AND_SLICE_PLAN.md), slice API.24, records A.21 and A.24 (A.24 written by
   step 1 of this spec).
 - **Branch:** `feat/api-no-answer-explanations`, from `main` at `ff77735` (`docs(ph): served guides in investor words
   (issue 310) (#312)`).
-- **Decisions approved:** 2026-11-25 (C23 to C31, record A.21) and 2026-11-28 (X1 to X15, recorded as A.23 by step 1;
+- **Decisions approved:** 2026-11-25 (C23 to C31, record A.21) and 2026-11-28 (X1 to X15, recorded as A.24 by step 1;
   folding engine issue 293 into this slice), both by the project owner.
 - **Lane:** normal.
 
@@ -17,7 +17,7 @@ value instead of "no data".
 
 ## Decisions
 
-Each X line is recorded verbatim, with its approval date, in record A.23 by step 1. C23 to C31 are in
+Each X line is recorded verbatim, with its approval date, in record A.24 by step 1. C23 to C31 are in
 [A.21](../API_CONTRACT_AND_SLICE_PLAN.md#a21-explain-why-a-result-has-no-number-2026-11-25).
 
 - **C23 to C30** The explanation's four parts, built from stored structure, investor wording, the glossary entry and
@@ -37,7 +37,7 @@ Each X line is recorded verbatim, with its approval date, in record A.23 by step
 - **X11** The resolver's "Provider returned no data for the requested field." is reworded for new runs.
 - **X12** IFRS book value: `unsupported_mapping`, status `input_unavailable`, override offered.
 - **X13** Glossary entries `unavailable-by-design` and `reason-unsupported-mapping`.
-- **X14** Record A.23, the dated C14 note, the per-test issue.
+- **X14** Record A.24, the dated C14 note, the per-test issue.
 - **X15** One desktop issue after merge.
 
 ## Out of scope
@@ -57,7 +57,7 @@ Plans and records:
 
 - `docs/project/milestones/v0.2/api/specs/api-24.md` (this spec).
 - `docs/project/milestones/v0.2/api/API_CONTRACT_AND_SLICE_PLAN.md`: §2's API.24 and API.20 rows, the API.24 section in
-  §3, a dated note under A.20's table, the new record A.23.
+  §3, a dated note under A.20's table, the new record A.24.
 - `docs/project/milestones/v0.2/IMPLEMENTATION_PLAN.md`: the `CAN` bullet's "and folds in #293" only.
 
 Code:
@@ -314,21 +314,21 @@ an escalation with the evidence.
    - API plan §2: API.24's status stays `Next`. §3's API.24 section: Decision becomes "every run whose result has no
      number gets an explanation built from stored structure; a company reporting under IFRS gets a true reason for its
      missing book value (`[A.21](#a21-explain-why-a-result-has-no-number-2026-11-25)`, C23 to C30;
-     `[A.23](#a23-explanations-and-the-ifrs-book-value-reason-2026-11-28)`, X1 to X15)"; Problem adds "and engine issue
+     `[A.24](#a24-explanations-and-the-ifrs-book-value-reason-2026-11-28)`, X1 to X15)"; Problem adds "and engine issue
      293"; Scope becomes "the shared explanations module and document part, each strategy's explanations, envelope and
      presenter, the strategy generator, the resolver's no-data message, the SEC adapter's IFRS book value, the
      glossary, the regenerated help bundle and schemas, tests"; Detail becomes "this slice's spec:
      `[specs/api-24.md](specs/api-24.md)`".
    - Under A.20's table, one line: "Note (2026-11-28): the project owner moved engine issue 293 from CAN.1 to API.24;
-     see `[A.23](#a23-explanations-and-the-ifrs-book-value-reason-2026-11-28)` X14. C18's order is unchanged."
+     see `[A.24](#a24-explanations-and-the-ifrs-book-value-reason-2026-11-28)` X14. C18's order is unchanged."
    - Implementation plan `CAN` bullet: replace "CAN.1 links a Canadian ticker to its SEC filer and folds in #293;" with
      "CAN.1 links a Canadian ticker to its SEC filer;".
-   - Appendix A, after A.22: the record under [Record to add](#record-to-add), verbatim.
+   - Appendix A, after A.23: the record under [Record to add](#record-to-add), verbatim.
    - File the per-test issue (X2, X14) with `gh issue create` (title "Explain unavailable tests and metrics inside a
      scored run"; body: "API.24 explains runs that have no number. A run that has a number can still hold single
      tests or metrics that are unavailable, such as one Piotroski test or FCF Growth's FCF yield; each shows only its
      short reason. Expected: each gets the same four-part explanation, from stored structure, with a declared-case
-     conformance check. Placed after API.24 (decision X2, API plan record A.23)."), and put its number in the report.
+     conformance check. Placed after API.24 (decision X2, API plan record A.24)."), and put its number in the report.
    - Check: the documentation checks.
 2. **Resolver message (X11).** `data` may not import `reporting`, so first move `PROVIDER_DISPLAY_NAMES` and
    `provider_display_name` verbatim from `reporting/presentation.py` to a new module
@@ -473,7 +473,7 @@ value instead of "no data".
 
 ## Records
 
-- API plan: API.24 complete, record A.23; issue 293 moved from CAN.1 to this slice. Explanations for single tests and
+- API plan: API.24 complete, record A.24; issue 293 moved from CAN.1 to this slice. Explanations for single tests and
   metrics follow in their own issue.
 
 Closes #306
@@ -482,10 +482,10 @@ Closes #293
 
 ## Record to add
 
-Step 1 appends this record to the API plan's Appendix A, after A.22, exactly as written here.
+Step 1 appends this record to the API plan's Appendix A, after A.23, exactly as written here.
 
 ```markdown
-### A.23 Explanations and the IFRS book value reason (2026-11-28)
+### A.24 Explanations and the IFRS book value reason (2026-11-28)
 
 Approved by the project owner on 2026-11-28, as decisions X1 to X15, which settle what API.24 needs beyond
 [A.21](#a21-explain-why-a-result-has-no-number-2026-11-25). On the same day the project owner moved engine issue 293
@@ -512,4 +512,4 @@ Approved by the project owner on 2026-11-28, as decisions X1 to X15, which settl
 
 ## Change log
 
-None yet.
+- 2026-11-28: the record is A.24, not A.23, because A.23 went to the served-guides record (issue 310) after the decision list was drafted (implementer escalation, step 1).
