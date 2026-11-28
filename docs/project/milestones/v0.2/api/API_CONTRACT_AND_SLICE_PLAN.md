@@ -76,6 +76,8 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 | API.24 | [Explain why a result has no number](#api24--explain-why-a-result-has-no-number) | Complete | 2026-11-28 |
 | API.20 | [Sample workspace](#api20--sample-workspace) | Next | |
 | API.21 | [The SEC identity through the API](#api21--the-sec-identity-through-the-api) | Planned | |
+| API.25 | [Database care through the API](#api25--database-care-through-the-api) | Planned | |
+| API.26 | [Engine release production](#api26--engine-release-production) | Planned | |
 
 ## 3. The slices
 
@@ -617,6 +619,38 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 - **Branch:** `feat/api-no-answer-explanations`.
 - **Detail:** this slice's spec: [specs/api-24.md](specs/api-24.md).
 
+### API.25 — Database care through the API
+
+- **Problem:** an engine update that changes the database makes `ian serve` refuse to start with
+  `database_upgrade_required`, and the reason asks for a backup and `ian db upgrade` in a terminal. A backup is a
+  manual copy of files with every process stopped. An investor using the desktop application can do neither, and the
+  application may not touch the database itself.
+- **Decision:** when the database needs an upgrade, `ian serve` starts anyway and answers only `/v1/info` and the
+  database operations; every other endpoint answers the existing `database_*` failure. The engine makes consistent
+  backups in its own storage while it runs, lists them, upgrades after making a backup first, and restores a listed
+  backup after confirmation. Backups are named by id and time, never by a path. The command line gains the same
+  operations ([A.25](#a25-engine-releases-for-the-desktop-2026-11-28), R6).
+- **Scope:** the application operations; the database endpoints and their documents; `ian db backup`,
+  `ian db backups` and `ian db restore`; the launch change of `ian serve`; `openapi.json`, the JSON Schemas,
+  `docs/user/API.md` and `docs/user/DATABASE.md`; tests.
+- **Branch:** `feat/database-care-api`.
+- **Detail:** ⚠ no slice plan yet. The slice plan fixes the endpoint paths and documents, the backup storage and
+  retention, the confirmation of a restore and the failure codes.
+
+### API.26 — Engine release production
+
+- **Problem:** the desktop application must install an exact engine version without Git or a terminal, and no engine
+  release exists that it can pin: the only documented install is a Git checkout.
+- **Decision:** a workflow that runs on a version tag builds the engine package and a hashed dependency list exported
+  from `uv.lock`, installs them on clean Windows, macOS and Linux runners, checks `ian about --json` and that
+  `ian serve` answers `/v1/info`, writes SHA-256 checksums and attaches everything to a GitHub Release. Desktop previews
+  pin pre-releases `0.2.0a1` onward; `v0.2.0` closes v0.2. A release happens only when the project owner pushes the tag
+  ([A.25](#a25-engine-releases-for-the-desktop-2026-11-28), R1 to R3, R8).
+- **Scope:** the release workflow; the version in `pyproject.toml` for the first pre-release; the release notes'
+  required contents (R2, R5); `docs/user/INSTALLATION.md`'s note on releases; tests or checks the workflow needs.
+- **Branch:** `ci/engine-release`.
+- **Detail:** ⚠ no slice plan yet.
+
 ### Issue 305 — Investor glossary wording
 
 - **Problem:** investor glossary entries speak about this project's machinery ("the engine", "the provider"),
@@ -661,7 +695,7 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 - HTML in any help response, and contributor terms in the served help.
 - Local-model synthesis endpoints; they belong to
   [Step 3.6](../IMPLEMENTATION_PLAN.md#412-step-36--light-mode-support).
-- Database maintenance, provider health, evaluation and settings editing through the API, except the sample workspace (API.20) and the SEC identity (API.21).
+- Database maintenance, provider health, evaluation and settings editing through the API, except the sample workspace (API.20), the SEC identity (API.21) and the database care of API.25 ([A.25](#a25-engine-releases-for-the-desktop-2026-11-28), R6).
 - A change to any stored shape, formula or classification, or to existing CLI output, except the two list documents
   of [S3](API_2_SLICE_PLAN.md#s3-the-list-documents-are-versioned-objects-2026-11-03), the two summary columns that
   API.7's migration adds to `analysis_runs` ([A.6](#a6-refreshes-list-2026-11-10), L3), the changes API.8 records
@@ -687,9 +721,10 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
   `127.0.0.1` only.
 - A refresh started through the API reports progress per job, can be stopped, and stores the same
   runs a CLI refresh of the same watchlist stores.
-- From the first engine release that includes the API, a change inside `/v1` only adds, and a breaking change is a new
-  version path. Until then a slice may make an incompatible change when it records it and raises the affected document's
-  `schema_version` ([A.7](#a7-structured-units-run-overview-and-command-free-database-messages-2026-11-13), U2).
+- From the first engine release that is not a pre-release (`v0.2.0`), a change inside `/v1` only adds, and a breaking
+  change is a new version path. Until then a slice may make an incompatible change when it records it and raises the
+  affected document's `schema_version` ([A.7](#a7-structured-units-run-overview-and-command-free-database-messages-2026-11-13), U2,
+  as [A.25](#a25-engine-releases-for-the-desktop-2026-11-28) R4 amends it).
 - API.6a: every value of every closed code set the API returns, and every headline cell, strategy and selection field, names a
   term, except the exemptions listed in `api/term_references.py`, and every named term exists in the help bundle; the gate
   fails otherwise.
@@ -845,7 +880,7 @@ Approved by the project owner on 2026-10-30.
 | Work in this repository | A versioned local HTTP API over a new application layer, as work package `API`, after 3.5.3e and before 3.5.4 |
 | Why before 3.5.4 | The six remaining Step 3.5 strategies use the application layer from the start, and users can comment while they are still unbuilt. Once API.6 merges, Step 3.5 continues here while the GUI is built in parallel |
 | GUI technology | Decided in the GUI repository's own contract; the initial lean is a Tauri desktop shell with a TypeScript interface, which builds installers and starts `ian serve` as a background process |
-| Installer | Owned by the GUI application, which installs a version-pinned engine with `uv tool install`. "Use my own engine install" is not in its first release |
+| Installer | Owned by the GUI application, which installs a version-pinned engine with `uv tool install`. "Use my own engine install" is not in its first release. Releases, their contents and their versions: [A.25](#a25-engine-releases-for-the-desktop-2026-11-28) |
 | SEC identity | Kept in the GUI application's own settings and passed to the `ian serve` process as `SEC_USER_AGENT`; the engine still never writes to its settings folder |
 | Versioning | Changes inside `/v1` only add. A breaking change becomes `/v2`, and both are served for one engine minor release. Each GUI release pins the engine version it installs |
 | v0.2 exit | Option (a): v0.2 closes when a GUI release works with engine v0.2, and the GUI is the documented route for a new user. The alternative, (b), kept the exit on the engine's own surfaces and left the new-user goal to the GUI's plan |
@@ -956,6 +991,9 @@ Approved by the project owner on 2026-11-13. No database migration, stored shape
 | U16 | The JSON Schemas, `openapi.json` and the stored command-output snapshot are regenerated as reviewed diffs. The watchlist documents describe a selection's `as_of` as a date or a date-time without changing the selection models, which are stored shapes. |
 | U17 | Tests: the shared predicate (the end of a day, one microsecond before it, other offsets, null); a date as-of added through the API, refreshed, and read back as the entry, the saved run's overview, its strategy document and the comparison, each showing the date; the same through the CLI `--json` forms; a timestamp as-of unchanged; the stored selection still holding the end-of-day instant. |
 | U18 | Documentation: `docs/user/API.md` and `docs/user/USAGE.md` say that a date as-of is stored as the end of that day in UTC and served as the date, and note the exactly-end-of-day timestamp. Approved by the project owner on 2026-11-14. |
+
+Note (2026-11-28): [A.25](#a25-engine-releases-for-the-desktop-2026-11-28) R4 amends U2: the additions rule applies from
+the first engine release that is not a pre-release (`v0.2.0`).
 
 ### A.8 Engine version, installation folder and commit (2026-11-14)
 
@@ -1310,3 +1348,20 @@ Approved by the project owner on 2026-11-28, as decisions X1 to X15, which settl
 | X13 | New investor glossary entries: Why a Result Can Be Unavailable (`unavailable-by-design`), linked from Unavailable and from every explanation; and Not Supported for This Filing Basis (`reason-unsupported-mapping`), which `unsupported_mapping` now names instead of Debt Not Visible. |
 | X14 | This record; a dated note under A.20 that issue 293 moved from CAN.1 to this slice, with C18's order unchanged; the per-test explanations issue filed and placed after this slice. |
 | X15 | After merge, one desktop issue: re-vendor, and show the explanation under the reason with its term help; it may be combined with the desktop's re-vendor to API.23 if that has not started. |
+
+### A.25 Engine releases for the desktop (2026-11-28)
+
+Approved by the project owner on 2026-11-28, as decisions R1 to R9, with the desktop application's GUI.5 fix-up
+(D385 to D395 in Appendix B of its [GUI.5 slice plan](https://github.com/PeterPontbriand/investment-analysis-desktop/blob/main/docs/project/milestones/v0.1/gui-5/GUI_5_FIRST_RUN_AND_INSTALLER_SLICE_PLAN.md)).
+
+| # | Decision |
+| :--- | :--- |
+| R1 | Release channel: a wheel built in CI and attached to a GitHub Release made from a tag. Rejected: a Git source, which needs Git on the investor's computer. Rejected for now: PyPI, which reserves a public name, cannot take back a published version and needs an account and a token; reconsidered at v1.0. |
+| R2 | A release contains the wheel, a dependency list with hashes exported from `uv.lock`, SHA-256 checksums of both, and release notes that list the `/v1` API versions and every stored document version the release changes. |
+| R3 | Desktop previews pin pre-releases `0.2.0a1`, `0.2.0a2` and onward (tags `v0.2.0a1` and onward). `v0.2.0` is the final release that closes v0.2 under A.1's option (a). |
+| R4 | Amends U2 ([A.7](#a7-structured-units-run-overview-and-command-free-database-messages-2026-11-13)): the additions-only rule applies from the first release that is not a pre-release (`v0.2.0`). Until then a pre-release may make an incompatible change under U2's recording rule, and each desktop release re-vendors to the exact pre-release it pins. |
+| R5 | Each release's notes and metadata say whether runs saved under the previous release can still be opened in detail. During pre-releases, refusals like E9's may continue when stated there. From `v0.2.0`, a slice that raises a stored document's version keeps older saved runs readable, by a migration or a decoder, in the same slice. |
+| R6 | Database care through the API (API.25): when the database needs an upgrade, `ian serve` starts and answers only `/v1/info` and the database operations; every other endpoint answers the existing `database_*` failure. Operations: status (the `ian db status` states), a consistent backup the engine makes and keeps in its own storage while it runs, a list of backups, an upgrade that makes a backup first, and restore of a listed backup with confirmation as W4's switch has. Backups are named by id and time, never by a path. The command line adds `ian db backup`, `ian db backups` and `ian db restore`. |
+| R7 | No engine operation removes all of a user's data in this round. [Engine issue 316](https://github.com/PeterPontbriand/investment-analysis-engine/issues/316) tracks one through the API and the command line, paired with [desktop issue 59](https://github.com/PeterPontbriand/investment-analysis-desktop/issues/59). |
+| R8 | Release production (API.26): a workflow on a version tag builds the wheel and the hashed dependency list, installs them with `uv` on clean Windows, macOS and Linux runners, checks `ian about --json` and that `ian serve` answers `/v1/info`, writes the checksums and attaches everything to the GitHub Release. A release happens only when the project owner pushes the tag. |
+| R9 | Order: API.24, CAN.0, CAN.1, #307, API.20, API.21, API.25, API.26, CAN.2, then 3.5.5. |

@@ -6,7 +6,7 @@ page is for the authors of such a program, called a client here. It is not reach
 
 For the rules that say what may change inside `/v1`, see
 [What may change in the JSON output](USAGE.md#what-may-change-in-the-json-output). Those rules apply from the first engine
-release that includes the API; until then a change may be incompatible when it is recorded and the affected document's
+release that is not a pre-release (`v0.2.0`); until then a change may be incompatible when it is recorded and the affected document's
 `schema_version` is raised. The machine-readable description of
 every endpoint and response is [`schemas/openapi.json`](../../schemas/openapi.json); the server does not serve it.
 
