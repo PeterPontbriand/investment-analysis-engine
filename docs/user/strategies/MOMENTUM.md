@@ -118,7 +118,7 @@ Explains the SMA windows, crossover requirement, simple-average RSI convention, 
 ian momentum AAPL --diagnostics
 ```
 
-Retains technical execution traces, original retrieval/cache evidence and identity/classification metadata. JSON retains the corresponding typed evidence.
+Keeps a detailed record of each step, the data as first retrieved or reused from storage, and how the security was identified and classified. Machine-readable output keeps the same information as structured evidence.
 
 ### `--json`
 

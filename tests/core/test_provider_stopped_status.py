@@ -139,6 +139,24 @@ def test_a_no_data_message_for_an_unlisted_ticker_without_a_named_input_never_pr
     )
 
 
+def test_a_no_data_message_for_an_unlisted_ticker_names_the_statements_when_the_input_is_the_annual_reports() -> None:
+    record = _record(ProviderFailureKind.NO_DATA, provider_id="sec_edgar", ticker_unlisted=True)
+
+    assert no_data_message(record, what="annual report filings", ticker="ZZZZQ") == (
+        "SEC EDGAR's ticker list does not include ZZZZQ, so the company's financial statements could not be read from "
+        "SEC filings. SEC EDGAR lists companies under their US ticker symbols only."
+    )
+
+
+def test_a_no_data_message_for_a_listed_sec_company_still_names_the_annual_report_filings() -> None:
+    record = _record(ProviderFailureKind.NO_DATA, provider_id="sec_edgar")
+
+    assert (
+        no_data_message(record, what="annual report filings", ticker="ZZZZQ")
+        == "SEC EDGAR returned no annual report filings for ZZZZQ."
+    )
+
+
 def test_a_no_data_message_for_a_ticker_absent_from_another_providers_list_keeps_its_text() -> None:
     record = _record(ProviderFailureKind.NO_DATA, provider_id="yfinance", ticker_unlisted=True)
 

@@ -403,20 +403,20 @@ Dependabot pull requests are never merged: reapply the same version bump on a pr
 
 ### Escalation in a spec-driven unit
 
-Temporary rule: it applies to every unit handed off through a spec while the [spec workflow](docs/project/SPEC_WORKFLOW.md) is piloted, and the change that records the pilot's outcome keeps, rewrites or removes it. The implementer handles each situation as the table says; the roles are defined in the spec workflow.
+It applies to every unit handed off through a spec ([spec workflow](docs/project/SPEC_WORKFLOW.md)). The implementer handles each situation as the table says; the roles are defined in the spec workflow.
 
 | Situation | What the implementer does |
 | :--- | :--- |
 | A step's checks pass and only allowed files changed | Commits and goes on to the next step |
 | A check fails because of an implementation mistake (a failing test, a lint, type or formatting error) | Fixes it within the allowed files and re-runs only what failed (§7). After three attempts at the same failure, stops and escalates to the spec author |
 | The spec is ambiguous, misses a decision, or contradicts the code, its plan or another current document | Stops that step and escalates to the spec author, who corrects the spec before work continues. Never settles it in code |
-| The work needs a file outside the spec's allowed files | Stops and escalates to the spec author (§4, implementation preservation) |
+| The work needs a file outside the spec's allowed files | Stops and escalates to the spec author (§4, implementation preservation), who may add the file to the spec |
 | The work would change an architectural invariant, a financial formula or convention, provenance, or a persisted shape or the local HTTP API beyond what the spec names | Stops and escalates to the spec author, who takes it to the project owner |
 | The work needs a new dependency, a `pyproject.toml` or `uv.lock` change, a migration against user data, or a step this section or §3 reserves for the project owner | Stops and escalates to the spec author, who takes it to the project owner |
 | The work needs a GitHub action other than pushing the unit's branch, opening its pull request after a clean review, starting or cancelling a CI run on that branch, or filing an issue the flake rule calls for | Stops and escalates to the spec author, who takes it to the project owner |
 | A run shows evidence for issue #116 | Stops and keeps the evidence (§10) |
 
-An escalation names the table row, the step, and what was found. The spec author settles what the approved decisions already cover and records it in the spec; anything that would change a decision, the scope, a dependency, or a step that cannot be undone goes to the project owner.
+An escalation names the table row, the step, and what was found. The spec author settles what the approved decisions already cover and records it in the spec, including spec corrections and added allowed files; a change to a decision, a stored format, a dependency, the API contract or a step that cannot be undone goes to the project owner.
 
 ### Commit and pull request titles
 

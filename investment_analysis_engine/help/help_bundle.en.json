@@ -205,7 +205,7 @@
           "heading": "Missing data",
           "id": "missing-data",
           "level": 3,
-          "markdown": "Unknown or unavailable financial data does not silently become zero.\n\nA calculation may instead report that:\n\n- required data is unavailable;\n- supplied data is invalid; or\n- the method is not applicable to otherwise valid facts.\n\nA data source that answers and has nothing for a required input makes that input unavailable; it is not an error of the data source. An unknown ticker is the common case. The run is `input_unavailable` with the reason code `provider_no_data`, and its reason names the data source: Momentum reads `Yahoo Finance returned no price history for ZZZZQ.`, and a strategy that reads SEC EDGAR reads `SEC EDGAR's ticker list does not include ZZZZQ, so annual filings could not be read from SEC filings. SEC EDGAR lists companies under their US ticker symbols only.` for a ticker the list does not hold (the message names the input that needed the company identifier), or `SEC EDGAR returned no <input> for ZZZZQ.` for a listed company SEC has no data for. A data source that did not answer, was limiting requests or answered in a form this application does not read is a `provider_error` instead, and a run with both kinds among its failed required inputs is a `provider_error`."
+          "markdown": "Unknown or unavailable financial data does not silently become zero.\n\nA calculation may instead report that:\n\n- required data is unavailable;\n- supplied data is invalid; or\n- the method is not applicable to otherwise valid facts.\n\nA data source that answers and has nothing for a required input makes that input unavailable; it is not an error of the data source. An unknown ticker is the common case. The run is `input_unavailable` with the reason code `provider_no_data`, and its reason names the data source: Momentum reads `Yahoo Finance returned no price history for ZZZZQ.`, and a strategy that reads SEC EDGAR reads `SEC EDGAR's ticker list does not include ZZZZQ, so the company's financial statements could not be read from SEC filings. SEC EDGAR lists companies under their US ticker symbols only.` for a ticker the list does not hold (the message names the input that needed the company identifier, or the company's financial statements when that input is the annual reports themselves), or `SEC EDGAR returned no <input> for ZZZZQ.` for a listed company SEC has no data for. A data source that did not answer, was limiting requests or answered in a form this application does not read is a `provider_error` instead, and a run with both kinds among its failed required inputs is a `provider_error`."
         },
         {
           "heading": "Momentum Strategy",
@@ -1142,7 +1142,7 @@
       "name": "Analysis Run"
     },
     "analysis-strategy": {
-      "body": "A strategy never leaves a calculation to an AI model. This glossary and the guides call the idea an analysis strategy.\n\nRelated terms: [method](help:terms/method), [typed evidence](help:terms/typed-evidence).",
+      "body": "A strategy never leaves a calculation to an AI model. This glossary and the guides call the idea an analysis strategy.\n\nRelated terms: [method](help:terms/method), [structured evidence](help:terms/typed-evidence).",
       "definition": "A rule-based way of analyzing a security, with its own inputs, calculation and way of reading the result. The same inputs always give the same result.",
       "group": "analysis-strategies-and-results",
       "name": "Analysis Strategy"
@@ -1154,31 +1154,31 @@
       "name": "Analysis Warning"
     },
     "analyst-consensus-estimate": {
-      "body": "The Free Cash Flow & Earnings Growth contract can carry compatible FY1/FY2 diluted-EPS consensus as optional evidence, but the current production SEC mapping may not provide it. Such evidence requires verified field meaning, forecast horizon, provenance, update behavior, and licensing; the software does not invent it.",
+      "body": "The Free Cash Flow & Earnings Growth strategy can use analysts' consensus diluted EPS for the next two fiscal years as optional evidence, but SEC filings do not provide it, so it is often absent. Such an estimate is used only when its meaning, forecast horizon, source, update timing and licence are verified; the application never invents one.",
       "definition": "An aggregation of forecasts from multiple analysts.",
       "group": "valuation-and-price-comparison",
       "name": "Analyst Consensus Estimate"
     },
     "anchor-filing": {
-      "body": "The analysis reads the annual reports filed by the as-of date, starting from the newest. The first original report (not an amendment) fixes the fiscal year, and the anchor filing is the newest filing for that year, so an amendment of that year can be the anchor and an amendment of an older year never is. The anchor filing is **stale** when the next annual report was overdue at the as-of date and none had been filed: the as-of date is after the latest date it was due, counted from the fiscal year-end and never from the filing date. No warning is given early. See [fiscal year](help:terms/fiscal-year), [as-of date](help:terms/as-of-date) and [stale anchor](help:terms/reason-stale-anchor).",
-      "definition": "The annual report an analysis rests on: the newest annual report the company had filed by the as-of date, for its newest completed fiscal year. Its fiscal year-end is the date every input is taken at.",
+      "body": "Its fiscal year-end is the date every input is taken at. The analysis reads the annual reports filed by the as-of date, starting from the newest. The first original report (not an amendment) fixes the fiscal year, and the anchor filing is the newest filing for that year: an amendment of that year can be the anchor, and an amendment of an older year never is.\n\nThe anchor filing is stale when the next annual report was overdue at the as-of date and none had been filed. The due date is counted from the fiscal year-end, never from the filing date, and no warning is given before it passes. See [fiscal year](help:terms/fiscal-year), [as-of date](help:terms/as-of-date) and [stale anchor](help:terms/reason-stale-anchor).",
+      "definition": "The annual report an analysis is based on: the newest annual report, original or amended, that the company had filed by the as-of date for its newest completed fiscal year.",
       "group": "company-financial-measures",
       "name": "Anchor Filing"
     },
     "applicability-status": {
-      "body": "Results carry machine-readable statuses, including `ok`, `not_applicable`, `input_unavailable`, `invalid_input`, and `provider_error`.",
+      "body": "A result can be calculated, not applicable, unavailable because an input is missing, not calculated because an input was invalid, or unavailable because a data source failed. See [not applicable](help:terms/not-applicable).",
       "definition": "Whether a method can be meaningfully calculated for a security, instead of forcing every security into a numeric result.",
       "group": "analysis-strategies-and-results",
       "name": "Applicability Status"
     },
     "as-filed-sic-code": {
-      "body": "A historical analysis therefore sees the code the issuer had then (`ASSIGNED-SIC`). The code shown for an issuer on the SEC website today can differ, and is never used in its place. When the header cannot be read, the [industry class](help:terms/industry-class) is unknown.",
+      "body": "SIC stands for Standard Industrial Classification. A historical analysis therefore sees the code the issuer had then. The code shown for an issuer on the SEC website today can differ, and is never used in its place. When the filing's header cannot be read, the [industry class](help:terms/industry-class) is unknown.",
       "definition": "The four-digit industry code that the SEC header of an annual filing assigns to the issuer on the filing date. It is read from the filing an analysis is anchored to.",
       "group": "analysis-strategies-and-results",
       "name": "As-Filed SIC Code"
     },
     "as-of-date": {
-      "body": "A requested analysis boundary (`as_of`) prevents the resolver from using observations or information that became available after that date.\n\nRelated terms: [UTC](help:terms/utc), [data vintage](help:terms/data-vintage).",
+      "body": "Setting an as-of date for an analysis means no observation or information that became available after that date is used.\n\nRelated terms: [UTC](help:terms/utc), [data vintage](help:terms/data-vintage).",
       "definition": "The time boundary for an analysis or an input: information that became available after that date is not used.",
       "group": "market-data-and-timing",
       "name": "As-of Date"
@@ -1196,7 +1196,7 @@
       "name": "Available At / Filing Date / Publication Date"
     },
     "base-pe": {
-      "body": "The initial conventional value is `8.5` (`base_pe`).",
+      "body": "The initial conventional value is 8.5.",
       "definition": "The no-growth earnings multiple used as a configurable constant in the selected growth-value convention.",
       "group": "graham-growth-value-strategy-terms",
       "name": "Base P/E"
@@ -1226,14 +1226,14 @@
       "name": "BVPS (Book Value Per Share)"
     },
     "cache": {
-      "body": "Otherwise the value is fetched from an allowed data source, or the input is reported unavailable. Caching is automatic and distinct from saving an [Analysis Run](help:terms/analysis-run), which is optional and durable.\n\nRelated terms: [cache states](help:terms/cache-states).",
+      "body": "Otherwise the value is fetched from an allowed data source, or the input is reported unavailable. A stored value that is too old, or outside the current freshness rules, is never treated as current. Caching is automatic and distinct from saving an [Analysis Run](help:terms/analysis-run), which is optional and durable.\n\nRelated terms: [cache states](help:terms/cache-states).",
       "definition": "A stored copy of previously retrieved data. A stored value is reused only if it satisfies the requested as-of date and the freshness policy.",
       "group": "market-data-and-timing",
       "name": "Cache"
     },
     "cache-states": {
-      "body": "A stale cache entry exists but is too old or otherwise outside the active policy, so it cannot silently be treated as current.",
-      "definition": "A cache hit finds a valid stored value to reuse, a cache miss finds none, and a stale entry exists but is too old to be treated as current.",
+      "body": "See [cache](help:terms/cache).",
+      "definition": "Whether a stored copy of a value was reused, was not found, or was found but too old to be treated as current.",
       "group": "market-data-and-timing",
       "name": "Cache Hit / Cache Miss / Stale Cache Entry"
     },
@@ -1256,7 +1256,7 @@
       "name": "Capital Expenditures (CapEx)"
     },
     "classification-basis": {
-      "body": "The total is the default (`total_fcf`) and the per-share measure is the alternative (`fcf_per_share`). Both measures remain visible regardless of the choice.\n\nThe values are explained in [Total FCF Basis](help:terms/classification-basis-total-fcf), [FCF-per-Share Basis](help:terms/classification-basis-fcf-per-share).",
+      "body": "The total is the default and the per-share measure is the alternative. Both measures remain visible whichever is chosen.\n\nThe values are explained in [Total FCF Basis](help:terms/classification-basis-total-fcf), [FCF-per-Share Basis](help:terms/classification-basis-fcf-per-share).",
       "definition": "The free-cash-flow measure whose growth rate controls the growth screen: the total measure or the per-share measure.",
       "group": "free-cash-flow--earnings-growth-strategy-terms",
       "name": "Classification Basis"
@@ -1286,7 +1286,7 @@
       "name": "Complete Score / Partial Score"
     },
     "crossover": {
-      "body": "The current implementation derives a binary `short_sma > long_sma` signal and differences it to identify transitions.\n\nBoth averages must exist at two consecutive observations. The first valid pair can establish trend but cannot establish a crossover. A zero crossover is a verified absence of transition, distinct from unavailable history.\n\nThe latest signal is one of three states: a bullish crossover, where the short average moved above the long one; a bearish crossover, where it moved below; or no new crossover, where neither happened.\n\nThe values are explained in [Bullish Crossover](help:terms/crossover-bullish), [Bearish Crossover](help:terms/crossover-bearish), [No New Crossover](help:terms/crossover-none).",
+      "body": "A crossover is found only when both moving averages exist at two consecutive observations and the relationship between them has changed. The first valid pair of averages can establish the current trend but cannot establish a crossover. No new crossover means the relationship did not change; this is distinct from history that is too short to tell.\n\nThe latest signal is one of three states: a bullish crossover, where the short average moved above the long one; a bearish crossover, where it moved below; or no new crossover, where neither happened.\n\nThe values are explained in [Bullish Crossover](help:terms/crossover-bullish), [Bearish Crossover](help:terms/crossover-bearish), [No New Crossover](help:terms/crossover-none).",
       "definition": "A change in which of the short and long moving averages is higher.",
       "group": "momentum-strategy-terms",
       "name": "Crossover"
@@ -1334,8 +1334,8 @@
       "name": "Data Source"
     },
     "data-vintage": {
-      "body": "A reproducible historical analysis may therefore need the original vintage rather than today's revised value.",
-      "definition": "The version of a time-series observation that was available at a particular time. Some economic data are revised after first publication.",
+      "body": "A reproducible historical analysis may therefore need the figure as first published rather than today's revised one.",
+      "definition": "The version of a published figure that was available at a particular time. Some economic series are revised after their first release.",
       "group": "market-data-and-timing",
       "name": "Data Vintage"
     },
@@ -1509,7 +1509,7 @@
     },
     "failure-unsupported-run-version": {
       "body": "The run stays in the database and is refused by its version; it is never read as if it were current.",
-      "definition": "A saved run was stored under an older version of its shape or method than this version of the application reads.",
+      "definition": "A saved run was stored under an older version of its format or method than this version of the application reads.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Unsupported Run Version"
     },
@@ -1520,7 +1520,7 @@
       "name": "Empty Watchlist"
     },
     "fcf-classification": {
-      "body": "`PASS` means required growth rates are positive; `FAIL` means complete, meaningful evidence includes a nonpositive required rate; `INDETERMINATE` means the required classification cannot be made from admissible evidence. These are distinct from software execution status.\n\nThe values are explained in [FCF Growth Pass](help:terms/fcf-growth-pass), [FCF Growth Fail](help:terms/fcf-growth-fail), [FCF Growth Indeterminate](help:terms/fcf-growth-indeterminate).",
+      "body": "Pass means the required growth rates are positive; fail means complete, meaningful evidence includes a required rate that is zero or negative; indeterminate means the classification cannot be made from acceptable evidence. These outcomes are about the company, not about whether the analysis ran.\n\nThe values are explained in [FCF Growth Pass](help:terms/fcf-growth-pass), [FCF Growth Fail](help:terms/fcf-growth-fail), [FCF Growth Indeterminate](help:terms/fcf-growth-indeterminate).",
       "definition": "The growth screen's three outcomes: pass when required growth rates are positive, fail when complete evidence shows a nonpositive rate, indeterminate when no classification can be made.",
       "group": "free-cash-flow--earnings-growth-strategy-terms",
       "name": "FCF Classification"
@@ -1544,7 +1544,7 @@
       "name": "FCF Growth Pass"
     },
     "fcf-growth-strategy": {
-      "body": "It returns `PASS`, `FAIL`, or `INDETERMINATE`, and it is not an investment recommendation. It reads the company's financial statements from SEC filings; see [SEC EDGAR ticker list](help:terms/sec-ticker-list).\n\nRelated terms: [total-company FCF](help:terms/total-company-fcf), [FCF per diluted share](help:terms/fcf-per-diluted-share), [weighted-average diluted shares](help:terms/weighted-average-diluted-shares), [operating cash flow](help:terms/operating-cash-flow).",
+      "body": "It returns pass, fail or indeterminate, and it is not an investment recommendation. It reads the company's financial statements from SEC filings; see [SEC EDGAR ticker list](help:terms/sec-ticker-list).\n\nRelated terms: [total-company FCF](help:terms/total-company-fcf), [FCF per diluted share](help:terms/fcf-per-diluted-share), [weighted-average diluted shares](help:terms/weighted-average-diluted-shares), [operating cash flow](help:terms/operating-cash-flow).",
       "definition": "A historical screen asking whether free cash flow and diluted EPS both grew at positive, meaningful compound annual rates over one compatible period. It is not a valuation.",
       "group": "free-cash-flow--earnings-growth-strategy-terms",
       "name": "Free Cash Flow & Earnings Growth Strategy"
@@ -1604,7 +1604,7 @@
       "name": "Unavailable Forward Evidence"
     },
     "forward-policy": {
-      "body": "The code values are `display_only`, `confirmation`, and `hard_gate`. Only `hard_gate` can alter an otherwise passing historical classification.\n\nThe values are explained in [Display-Only Policy](help:terms/forward-policy-display-only), [Confirmation Policy](help:terms/forward-policy-confirmation), [Hard-Gate Policy](help:terms/forward-policy-hard-gate).",
+      "body": "Only the hard-gate policy can change an otherwise passing historical classification.\n\nThe values are explained in [Display-Only Policy](help:terms/forward-policy-display-only), [Confirmation Policy](help:terms/forward-policy-confirmation), [Hard-Gate Policy](help:terms/forward-policy-hard-gate).",
       "definition": "The rule for how optional analyst-consensus EPS estimates for the next two fiscal years are treated: display only, confirmation or hard gate.",
       "group": "free-cash-flow--earnings-growth-strategy-terms",
       "name": "Forward Policy"
@@ -1670,7 +1670,7 @@
       "name": "Growth-Estimation Policy"
     },
     "growth-multiplier": {
-      "body": "The initial conventional value is `2.0` (`growth_multiplier`).",
+      "body": "The initial conventional value is 2.0.",
       "definition": "The configurable constant that multiplies the expected growth rate in the growth-value formula.",
       "group": "graham-growth-value-strategy-terms",
       "name": "Growth Multiplier"
@@ -1766,7 +1766,7 @@
       "name": "Historical Market Data"
     },
     "ifrs": {
-      "body": "A company based outside the United States may file its statements with the SEC under IFRS instead of [US GAAP](help:terms/us-gaap). The two standards name and group some figures differently. This application reads a figure from an IFRS filing only where a reviewed mapping says which line holds it; other figures are [not supported for this filing basis](help:terms/reason-unsupported-mapping).",
+      "body": "A company based outside the United States may file its statements with the SEC under IFRS instead of [US GAAP](help:terms/us-gaap). The two standards name and group some figures differently. This application reads a figure from an IFRS filing only when it has already established which IFRS line corresponds to that figure; other figures are [not supported for this filing basis](help:terms/reason-unsupported-mapping).",
       "definition": "International Financial Reporting Standards: the accounting rules that most companies outside the United States, including in Canada and Europe, follow in their financial statements.",
       "group": "market-data-and-timing",
       "name": "IFRS"
@@ -1922,7 +1922,7 @@
       "name": "Macro Series"
     },
     "margin-of-safety": {
-      "body": "```text\n(reference_value - current_price) / reference_value × 100\n```\n\nNegative means the price is above the reference value. This calculation measures a valuation discount or premium but does not eliminate business or investment risk. If the reference value or current price is unavailable, MOS is unavailable (`None`), not zero.",
+      "body": "```text\n(reference value − current price) ÷ reference value × 100\n```\n\nNegative means the price is above the reference value. This calculation measures a valuation discount or premium but does not remove business or investment risk. If the reference value or current price is unavailable, the margin of safety is unavailable, not zero.",
       "definition": "The percentage difference between a method's reference value and the current market price, measured against the reference value. Positive means the price is below the reference value.",
       "group": "valuation-and-price-comparison",
       "name": "Margin of Safety (MOS)"
@@ -1946,7 +1946,7 @@
       "name": "Method"
     },
     "momentum-states": {
-      "body": "The run's status is then `input_unavailable`.\n\nThe values are explained in [Bullish Trend](help:terms/trend-bullish), [Bearish Trend](help:terms/trend-bearish), [Unknown Trend](help:terms/trend-unknown).",
+      "body": "The run's status is then [input unavailable](help:terms/status-input-unavailable).\n\nThe values are explained in [Bullish Trend](help:terms/trend-bullish), [Bearish Trend](help:terms/trend-bearish), [Unknown Trend](help:terms/trend-unknown).",
       "definition": "The trend a Momentum run reports: bullish when the short moving average is above the long one, bearish when it is not, unknown when they cannot be calculated.",
       "group": "momentum-strategy-terms",
       "name": "Bullish / Bearish / Unknown"
@@ -1970,7 +1970,7 @@
       "name": "Normalized EPS / Normal Earnings"
     },
     "not-applicable": {
-      "body": "The code value is `not_applicable`. It is not the same as a software failure or a zero valuation.",
+      "body": "It is not the same as a software failure or a zero valuation.",
       "definition": "A valid outcome meaning the method should not be used for the supplied facts, for example when earnings or book value per share is not positive.",
       "group": "analysis-strategies-and-results",
       "name": "Not Applicable"
@@ -2060,14 +2060,14 @@
       "name": "Price Comparison Unavailable"
     },
     "price-relationship": {
-      "body": "It avoids requiring you to interpret the sign convention of the stored `margin_of_safety_percent` field. Another example is “89.57% above the Graham growth value.”\n\nRelated terms: [discount and premium](help:terms/discount-and-premium), [percentage point](help:terms/percentage-point).",
+      "body": "It saves you from interpreting the sign of the margin of safety. Another example is “89.57% above the Graham growth value.”\n\nRelated terms: [discount and premium](help:terms/discount-and-premium), [percentage point](help:terms/percentage-point).",
       "definition": "A plain-language statement of how the market price compares with the reference value, such as 20.00% below the Graham Number.",
       "group": "valuation-and-price-comparison",
       "name": "Price Relationship"
     },
     "provenance": {
-      "body": "Provenance can include source kind, data source, source field, observation period, retrieval time, calculation steps, and whether the value was overridden.",
-      "definition": "The record of where a value came from and how it was transformed.",
+      "body": "This record can include the kind of source, the data source itself, the name the source gives the figure, the period it covers, the time it was retrieved, the calculation steps, and whether you overrode it.",
+      "definition": "The record of where a value came from and any changes or calculations applied to it.",
       "group": "market-data-and-timing",
       "name": "Provenance"
     },
@@ -2078,7 +2078,7 @@
       "name": "Data Source Answering Normally"
     },
     "provider-no-data": {
-      "body": "Unlike an unreachable data source, the data source worked; it holds no data for what was asked. A run it stops is [unavailable](help:terms/outcome-unavailable), not failed, with the reason code `provider_no_data`, and the data source is still checked, so a mistyped ticker can be told from a data source that is down. A ticker that is not in SEC EDGAR's ticker list is the common case for an analysis that reads SEC filings; see [SEC EDGAR ticker list](help:terms/sec-ticker-list).",
+      "body": "Unlike an unreachable data source, the data source worked; it holds no data for what was asked. A run it stops is [unavailable](help:terms/outcome-unavailable), not failed, with this entry as its reason, and the data source is still checked, so a mistyped ticker can be told from a data source that is down. A ticker that is not in SEC EDGAR's ticker list is the common case for an analysis that reads SEC filings; see [SEC EDGAR ticker list](help:terms/sec-ticker-list).",
       "definition": "The data source answered correctly and has nothing for this request.",
       "group": "outcomes-statuses-and-reasons",
       "name": "No Data from the Data Source"
@@ -2258,19 +2258,19 @@
       "name": "Security Not Applicable"
     },
     "reason-stale-anchor": {
-      "body": "The share count in that report is not the count at the as-of date. The run keeps its status and a warning states the fiscal year, the form and the date the next report was due. See [anchor filing](help:terms/anchor-filing).",
-      "definition": "The market capitalization is not calculated: the newest annual report was overdue for replacement at the as-of date and none was filed.",
+      "body": "The share count in that report is no longer the count at the as-of date. The run keeps its status, and a warning states the fiscal year, the form and the date the next report was due. See [anchor filing](help:terms/anchor-filing).",
+      "definition": "The market capitalization is not calculated because the newest annual report was overdue for replacement at the as-of date and none had been filed.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Stale Anchor"
     },
     "reason-unsupported-mapping": {
-      "body": "Many companies outside the United States report under [IFRS](help:terms/ifrs), whose statements are tagged differently from US filings. A value is read only where a reviewed mapping says which line holds it, so book value per share and long-term debt are not yet read from IFRS filings. Where the analysis accepts an override, you can enter the value yourself. See [why a result can be unavailable](help:terms/unavailable-by-design).",
+      "body": "Many companies outside the United States report under [IFRS](help:terms/ifrs), whose statements are labelled differently from US filings. A value is read only when the application has established which IFRS line corresponds to the figure it needs, so book value per share and long-term debt are not yet read from IFRS filings. Where the analysis accepts an override, you can enter the value yourself. See [why a result can be unavailable](help:terms/unavailable-by-design).",
       "definition": "This application cannot yet read the value from filings prepared under the company's reporting standard, such as IFRS. The figure is in the filing but is not read.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Not Supported for This Filing Basis"
     },
     "reference-value": {
-      "body": "The stored names are `maximum_indicated_price` for the Graham Number and `growth_value` for Graham Growth Value.",
+      "body": "For the Graham Number strategy it is the maximum indicated price; for the Graham Growth Value strategy it is the growth value.",
       "definition": "The value a method produces for comparison with the current price, such as the Graham Number's maximum indicated price or the growth value.",
       "group": "valuation-and-price-comparison",
       "name": "Reference Value"
@@ -2282,8 +2282,8 @@
       "name": "Refresh"
     },
     "refresh-event": {
-      "body": "A finished event carries the entry's result. A refresh runs one entry at a time or several at once, so events of different entries can interleave.",
-      "definition": "A progress record of a refresh: one is recorded when an entry starts running and one when it finishes.",
+      "body": "The finished record carries the entry's result. Because a refresh may run several entries at the same time, the start and finish records of different entries can appear in any order.",
+      "definition": "A progress record created when an entry in a refresh starts and when it finishes.",
       "group": "local-research-workspace",
       "name": "Refresh Event"
     },
@@ -2301,12 +2301,12 @@
     },
     "resolution-precedence": {
       "body": "",
-      "definition": "The order in which sources are tried for each financial value: your override, then a valid cache entry, then a configured data source, then an explicit statement that the value is unavailable.",
+      "definition": "The order in which each financial value is looked for: your override, then a still-valid stored copy, then a configured data source, then a statement that the value is unavailable.",
       "group": "market-data-and-timing",
-      "name": "Resolution Precedence"
+      "name": "Source Order"
     },
     "retrieved-at": {
-      "body": "The stored field is `retrieved_at`.",
+      "body": "",
       "definition": "The time the application obtained a value. It differs from the as-of date: an old financial statement can be retrieved today and still keep its historical reporting date.",
       "group": "market-data-and-timing",
       "name": "Retrieval Time"
@@ -2384,7 +2384,7 @@
       "name": "Short Window / Long Window"
     },
     "source-kind": {
-      "body": "The source is kept with every input so that a saved run can show where each figure came from. See [override](help:terms/override), [cache](help:terms/cache) and [provenance](help:terms/provenance).\n\nRelated terms: [resolution precedence](help:terms/resolution-precedence), [financial facts](help:terms/financial-facts), [macro series](help:terms/macro-series).",
+      "body": "The source is kept with every input so that a saved run can show where each figure came from. See [override](help:terms/override), [cache](help:terms/cache) and [provenance](help:terms/provenance).\n\nRelated terms: [source order](help:terms/resolution-precedence), [financial facts](help:terms/financial-facts), [macro series](help:terms/macro-series).",
       "definition": "How a resolved input value was obtained: you supplied it as an override, it came from the cache, it was fetched from a data source, or it was derived from other inputs.",
       "group": "market-data-and-timing",
       "name": "Input Source"
@@ -2420,7 +2420,7 @@
       "name": "OK Status"
     },
     "status-provider-error": {
-      "body": "It is the calculation status that makes a run [failed](help:terms/outcome-failed). The failure code `provider_error` is used when the data source's failure could not be classified; a classified failure has its own entry: [unreachable](help:terms/provider-unreachable), [rate-limited](help:terms/provider-rate-limited) or [unexpected response](help:terms/provider-unexpected-response). A data source that answered with nothing is not a data source error; see [no data](help:terms/provider-no-data).",
+      "body": "It is the calculation status that makes a run [failed](help:terms/outcome-failed). It also covers a failure of the data source that could not be classified; a classified failure has its own entry: [unreachable](help:terms/provider-unreachable), [rate-limited](help:terms/provider-rate-limited) or [unexpected response](help:terms/provider-unexpected-response). A data source that answered with nothing is not a data source error; see [no data](help:terms/provider-no-data).",
       "definition": "A data source failed in a way that is not an absent answer, so the analysis could not be calculated.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Data Source Error"
@@ -2516,10 +2516,10 @@
       "name": "TTM (Trailing Twelve Months)"
     },
     "typed-evidence": {
-      "body": "“Typed evidence” is distinct from free-form model prose: an AI model may reason about it, but the model does not get to silently redefine or invent the underlying financial values.",
-      "definition": "Information with named fields and stated data types, such as a value together with its units, source and dates. It is the opposite of free-form text.",
+      "body": "Structured evidence is distinct from free-form text written by an artificial intelligence (AI) model. A model may reason about it, but it cannot silently redefine or invent the underlying financial values.",
+      "definition": "Information with named fields, such as a value together with its units, source and dates, rather than free-form text.",
       "group": "analysis-strategies-and-results",
-      "name": "Typed Evidence"
+      "name": "Structured Evidence"
     },
     "unavailable-by-design": {
       "body": "Each unavailable result explains itself in up to four parts: what the analysis needs, what was found, why there is no number, and what you can do. A missing value is never replaced by zero or an estimate, and information published after the analysis date is never used. Where an analysis accepts an override, entering a value you know can give a number. See [unavailable](help:terms/outcome-unavailable) and [not applicable](help:terms/not-applicable).",

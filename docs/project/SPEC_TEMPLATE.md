@@ -12,7 +12,9 @@ planning document: it follows this template instead of the planning document str
   nothing to say states that in one line ("None.") rather than being removed.
 - The spec is complete when it is committed: no placeholder, no open question, no guidance text from this template.
   Missing information is found, or asked of the project owner, before the spec is committed.
-- The spec links to the owning plan for decisions, inventories and formulas, and does not restate them.
+- The spec links to the owning plan for decisions, inventories and formulas, and does not restate them. It links to
+  the decision list and the records instead of restating them, and aims for under 15 KB; the target is not checked by
+  a script, and a spec over 15 KB says why in one line.
 
 ## Skeleton
 
@@ -66,8 +68,12 @@ HTTP API), and `git --no-pager diff --stat origin/main...HEAD` listing only allo
 ## Report
 
 What the implementer reports when it finishes: at least the commit hash, the diff stat, the last slice-check
-result, the result of each acceptance check, every escalation with the table row that triggered it, and a "Pilot
-measures" line with the counts the pilot measures ask for.
+result, the result of each acceptance check and every escalation with the table row that triggered it.
+
+## Handoff
+
+Filled by the spec author before the pull request opens: what comes next, the issues this unit filed, and anything
+the next unit must know. The next unit starts from it and the owning plan's sequence table.
 
 ## PR text
 
@@ -92,5 +98,6 @@ One dated line per correction made to this spec after its first commit, saying w
 | Norms and safeguards | The rules most at risk in this unit, and where to escalate |
 | Acceptance checks | What the review checks first: behaviour |
 | Report | What the implementer hands back, so nothing needs to be asked for |
+| Handoff | What the next unit starts from, written before the pull request opens |
 | PR text | The pull request description, so nothing is written by hand later |
 | Change log | Keeps the spec a true record when reality differed from it |

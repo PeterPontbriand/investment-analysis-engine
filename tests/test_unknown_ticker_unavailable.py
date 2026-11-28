@@ -35,10 +35,10 @@ _REQUIRED_OPTIONS = {"graham-growth": ("--expected-growth", "5", "--aaa-yield", 
 _SEC_STRATEGIES = tuple(item for item in STRATEGIES if item.alias != "momentum")
 
 _FIRST_INPUT = {
-    "graham-number": "annual filings",
-    "graham-growth": "annual filings",
+    "graham-number": "the company's financial statements",
+    "graham-growth": "the company's financial statements",
     "fcf-growth": "operating cash flow",
-    "piotroski": "annual report filings",
+    "piotroski": "the company's financial statements",
 }
 """The input each strategy's message names: the first the run reads, which needed the company identifier."""
 

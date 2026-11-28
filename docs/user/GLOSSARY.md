@@ -12,7 +12,7 @@ A rule-based way of analyzing a security, with its own inputs, calculation and w
 
 A strategy never leaves a calculation to an AI model. This glossary and the guides call the idea an analysis strategy.
 
-Related terms: [method](#method), [typed evidence](#typed-evidence).
+Related terms: [method](#method), [structured evidence](#typed-evidence).
 
 <a id="method"></a>
 ### Method
@@ -25,22 +25,22 @@ A method is an application concept; it does not imply that Benjamin Graham or an
 Related terms: [analysis strategy](#analysis-strategy).
 
 <a id="typed-evidence"></a>
-### Typed Evidence
-Information with named fields and stated data types, such as a value together with its units, source and dates. It is the opposite of free-form text.
+### Structured Evidence
+Information with named fields, such as a value together with its units, source and dates, rather than free-form text.
 
-“Typed evidence” is distinct from free-form model prose: an AI model may reason about it, but the model does not get to silently redefine or invent the underlying financial values.
+Structured evidence is distinct from free-form text written by an artificial intelligence (AI) model. A model may reason about it, but it cannot silently redefine or invent the underlying financial values.
 
 <a id="applicability-status"></a>
 ### Applicability Status
 Whether a method can be meaningfully calculated for a security, instead of forcing every security into a numeric result.
 
-Results carry machine-readable statuses, including `ok`, `not_applicable`, `input_unavailable`, `invalid_input`, and `provider_error`.
+A result can be calculated, not applicable, unavailable because an input is missing, not calculated because an input was invalid, or unavailable because a data source failed. See [not applicable](#not-applicable).
 
 <a id="not-applicable"></a>
 ### Not Applicable
 A valid outcome meaning the method should not be used for the supplied facts, for example when earnings or book value per share is not positive.
 
-The code value is `not_applicable`. It is not the same as a software failure or a zero valuation.
+It is not the same as a software failure or a zero valuation.
 
 <a id="analysis-warning"></a>
 ### Analysis Warning
@@ -62,7 +62,7 @@ Related terms: [analysis warning](#analysis-warning).
 ### As-Filed SIC Code
 The four-digit industry code that the SEC header of an annual filing assigns to the issuer on the filing date. It is read from the filing an analysis is anchored to.
 
-A historical analysis therefore sees the code the issuer had then (`ASSIGNED-SIC`). The code shown for an issuer on the SEC website today can differ, and is never used in its place. When the header cannot be read, the [industry class](#industry-class) is unknown.
+SIC stands for Standard Industrial Classification. A historical analysis therefore sees the code the issuer had then. The code shown for an issuer on the SEC website today can differ, and is never used in its place. When the filing's header cannot be read, the [industry class](#industry-class) is unknown.
 
 <a id="industry-class"></a>
 ### Industry Class
@@ -114,9 +114,9 @@ A refresh limits how many tickers run at once, and one ticker's failure never st
 
 <a id="refresh-event"></a>
 ### Refresh Event
-A progress record of a refresh: one is recorded when an entry starts running and one when it finishes.
+A progress record created when an entry in a refresh starts and when it finishes.
 
-A finished event carries the entry's result. A refresh runs one entry at a time or several at once, so events of different entries can interleave.
+The finished record carries the entry's result. Because a refresh may run several entries at the same time, the start and finish records of different entries can appear in any order.
 
 <a id="headline-unavailable"></a>
 ### Headline Unavailable
@@ -156,15 +156,15 @@ A company listed on an exchange outside the United States appears only under its
 ### Cache
 A stored copy of previously retrieved data. A stored value is reused only if it satisfies the requested as-of date and the freshness policy.
 
-Otherwise the value is fetched from an allowed data source, or the input is reported unavailable. Caching is automatic and distinct from saving an [Analysis Run](#analysis-run), which is optional and durable.
+Otherwise the value is fetched from an allowed data source, or the input is reported unavailable. A stored value that is too old, or outside the current freshness rules, is never treated as current. Caching is automatic and distinct from saving an [Analysis Run](#analysis-run), which is optional and durable.
 
 Related terms: [cache states](#cache-states).
 
 <a id="cache-states"></a>
 ### Cache Hit / Cache Miss / Stale Cache Entry
-A cache hit finds a valid stored value to reuse, a cache miss finds none, and a stale entry exists but is too old to be treated as current.
+Whether a stored copy of a value was reused, was not found, or was found but too old to be treated as current.
 
-A stale cache entry exists but is too old or otherwise outside the active policy, so it cannot silently be treated as current.
+See [cache](#cache).
 
 <a id="historical-market-data"></a>
 ### Historical Market Data
@@ -208,15 +208,15 @@ A specific observation must retain its series identifier, units, source and obse
 
 <a id="provenance"></a>
 ### Provenance
-The record of where a value came from and how it was transformed.
+The record of where a value came from and any changes or calculations applied to it.
 
-Provenance can include source kind, data source, source field, observation period, retrieval time, calculation steps, and whether the value was overridden.
+This record can include the kind of source, the data source itself, the name the source gives the figure, the period it covers, the time it was retrieved, the calculation steps, and whether you overrode it.
 
 <a id="as-of-date"></a>
 ### As-of Date
 The time boundary for an analysis or an input: information that became available after that date is not used.
 
-A requested analysis boundary (`as_of`) prevents the resolver from using observations or information that became available after that date.
+Setting an as-of date for an analysis means no observation or information that became available after that date is used.
 
 Related terms: [UTC](#utc), [data vintage](#data-vintage).
 
@@ -234,23 +234,21 @@ Tracking availability dates separately from reporting periods helps prevent it.
 
 <a id="data-vintage"></a>
 ### Data Vintage
-The version of a time-series observation that was available at a particular time. Some economic data are revised after first publication.
+The version of a published figure that was available at a particular time. Some economic series are revised after their first release.
 
-A reproducible historical analysis may therefore need the original vintage rather than today's revised value.
+A reproducible historical analysis may therefore need the figure as first published rather than today's revised one.
 
 <a id="retrieved-at"></a>
 ### Retrieval Time
 The time the application obtained a value. It differs from the as-of date: an old financial statement can be retrieved today and still keep its historical reporting date.
-
-The stored field is `retrieved_at`.
 
 <a id="override"></a>
 ### Override
 A value you supply yourself instead of accepting the value found from the cache or a data source. An override takes precedence over every other source and is identified in provenance.
 
 <a id="resolution-precedence"></a>
-### Resolution Precedence
-The order in which sources are tried for each financial value: your override, then a valid cache entry, then a configured data source, then an explicit statement that the value is unavailable.
+### Source Order
+The order in which each financial value is looked for: your override, then a still-valid stored copy, then a configured data source, then a statement that the value is unavailable.
 
 <a id="utc"></a>
 ### UTC (Coordinated Universal Time)
@@ -262,7 +260,7 @@ How a resolved input value was obtained: you supplied it as an override, it came
 
 The source is kept with every input so that a saved run can show where each figure came from. See [override](#override), [cache](#cache) and [provenance](#provenance).
 
-Related terms: [resolution precedence](#resolution-precedence), [financial facts](#financial-facts), [macro series](#macro-series).
+Related terms: [source order](#resolution-precedence), [financial facts](#financial-facts), [macro series](#macro-series).
 
 <a id="period-kind"></a>
 ### Period Kind
@@ -280,7 +278,7 @@ A company that files with the SEC as a US company prepares its statements under 
 ### IFRS
 International Financial Reporting Standards: the accounting rules that most companies outside the United States, including in Canada and Europe, follow in their financial statements.
 
-A company based outside the United States may file its statements with the SEC under IFRS instead of [US GAAP](#us-gaap). The two standards name and group some figures differently. This application reads a figure from an IFRS filing only where a reviewed mapping says which line holds it; other figures are [not supported for this filing basis](#reason-unsupported-mapping).
+A company based outside the United States may file its statements with the SEC under IFRS instead of [US GAAP](#us-gaap). The two standards name and group some figures differently. This application reads a figure from an IFRS filing only when it has already established which IFRS line corresponds to that figure; other figures are [not supported for this filing basis](#reason-unsupported-mapping).
 
 <a id="accounting-scope"></a>
 ### Accounting Scope
@@ -468,9 +466,11 @@ Annual EPS observations must therefore retain their fiscal-period dates.
 
 <a id="anchor-filing"></a>
 ### Anchor Filing
-The annual report an analysis rests on: the newest annual report the company had filed by the as-of date, for its newest completed fiscal year. Its fiscal year-end is the date every input is taken at.
+The annual report an analysis is based on: the newest annual report, original or amended, that the company had filed by the as-of date for its newest completed fiscal year.
 
-The analysis reads the annual reports filed by the as-of date, starting from the newest. The first original report (not an amendment) fixes the fiscal year, and the anchor filing is the newest filing for that year, so an amendment of that year can be the anchor and an amendment of an older year never is. The anchor filing is **stale** when the next annual report was overdue at the as-of date and none had been filed: the as-of date is after the latest date it was due, counted from the fiscal year-end and never from the filing date. No warning is given early. See [fiscal year](#fiscal-year), [as-of date](#as-of-date) and [stale anchor](#reason-stale-anchor).
+Its fiscal year-end is the date every input is taken at. The analysis reads the annual reports filed by the as-of date, starting from the newest. The first original report (not an amendment) fixes the fiscal year, and the anchor filing is the newest filing for that year: an amendment of that year can be the anchor, and an amendment of an older year never is.
+
+The anchor filing is stale when the next annual report was overdue at the as-of date and none had been filed. The due date is counted from the fiscal year-end, never from the filing date, and no warning is given before it passes. See [fiscal year](#fiscal-year), [as-of date](#as-of-date) and [stale anchor](#reason-stale-anchor).
 
 <a id="reporting-period"></a>
 ### Reporting Period
@@ -618,23 +618,23 @@ Different models can produce different intrinsic-value estimates. The Graham Num
 ### Reference Value
 The value a method produces for comparison with the current price, such as the Graham Number's maximum indicated price or the growth value.
 
-The stored names are `maximum_indicated_price` for the Graham Number and `growth_value` for Graham Growth Value.
+For the Graham Number strategy it is the maximum indicated price; for the Graham Growth Value strategy it is the growth value.
 
 <a id="margin-of-safety"></a>
 ### Margin of Safety (MOS)
 The percentage difference between a method's reference value and the current market price, measured against the reference value. Positive means the price is below the reference value.
 
 ```text
-(reference_value - current_price) / reference_value × 100
+(reference value − current price) ÷ reference value × 100
 ```
 
-Negative means the price is above the reference value. This calculation measures a valuation discount or premium but does not eliminate business or investment risk. If the reference value or current price is unavailable, MOS is unavailable (`None`), not zero.
+Negative means the price is above the reference value. This calculation measures a valuation discount or premium but does not remove business or investment risk. If the reference value or current price is unavailable, the margin of safety is unavailable, not zero.
 
 <a id="price-relationship"></a>
 ### Price Relationship
 A plain-language statement of how the market price compares with the reference value, such as 20.00% below the Graham Number.
 
-It avoids requiring you to interpret the sign convention of the stored `margin_of_safety_percent` field. Another example is “89.57% above the Graham growth value.”
+It saves you from interpreting the sign of the margin of safety. Another example is “89.57% above the Graham growth value.”
 
 Related terms: [discount and premium](#discount-and-premium), [percentage point](#percentage-point).
 
@@ -670,7 +670,7 @@ The precise label and methodology depend on the rating agency or published serie
 ### Analyst Consensus Estimate
 An aggregation of forecasts from multiple analysts.
 
-The Free Cash Flow & Earnings Growth contract can carry compatible FY1/FY2 diluted-EPS consensus as optional evidence, but the current production SEC mapping may not provide it. Such evidence requires verified field meaning, forecast horizon, provenance, update behavior, and licensing; the software does not invent it.
+The Free Cash Flow & Earnings Growth strategy can use analysts' consensus diluted EPS for the next two fiscal years as optional evidence, but SEC filings do not provide it, so it is often absent. Such an estimate is used only when its meaning, forecast horizon, source, update timing and licence are verified; the application never invents one.
 
 <a id="price-comparison-status"></a>
 ### Price Comparison Status
@@ -704,9 +704,7 @@ The two averaging periods that are compared: the short window and the long windo
 ### Crossover
 A change in which of the short and long moving averages is higher.
 
-The current implementation derives a binary `short_sma > long_sma` signal and differences it to identify transitions.
-
-Both averages must exist at two consecutive observations. The first valid pair can establish trend but cannot establish a crossover. A zero crossover is a verified absence of transition, distinct from unavailable history.
+A crossover is found only when both moving averages exist at two consecutive observations and the relationship between them has changed. The first valid pair of averages can establish the current trend but cannot establish a crossover. No new crossover means the relationship did not change; this is distinct from history that is too short to tell.
 
 The latest signal is one of three states: a bullish crossover, where the short average moved above the long one; a bearish crossover, where it moved below; or no new crossover, where neither happened.
 
@@ -716,7 +714,7 @@ The values are explained in [Bullish Crossover](#crossover-bullish), [Bearish Cr
 ### Bullish / Bearish / Unknown
 The trend a Momentum run reports: bullish when the short moving average is above the long one, bearish when it is not, unknown when they cannot be calculated.
 
-The run's status is then `input_unavailable`.
+The run's status is then [input unavailable](#status-input-unavailable).
 
 The values are explained in [Bullish Trend](#trend-bullish), [Bearish Trend](#trend-bearish), [Unknown Trend](#trend-unknown).
 
@@ -887,13 +885,13 @@ It is a simplified, forecast-dependent growth-stock estimate. It is not the Grah
 ### Base P/E
 The no-growth earnings multiple used as a configurable constant in the selected growth-value convention.
 
-The initial conventional value is `8.5` (`base_pe`).
+The initial conventional value is 8.5.
 
 <a id="growth-multiplier"></a>
 ### Growth Multiplier
 The configurable constant that multiplies the expected growth rate in the growth-value formula.
 
-The initial conventional value is `2.0` (`growth_multiplier`).
+The initial conventional value is 2.0.
 
 <a id="eps-basis"></a>
 ### EPS Basis
@@ -917,7 +915,7 @@ See [EPS Basis](#eps-basis) for the whole set of values.
 ### Free Cash Flow & Earnings Growth Strategy
 A historical screen asking whether free cash flow and diluted EPS both grew at positive, meaningful compound annual rates over one compatible period. It is not a valuation.
 
-It returns `PASS`, `FAIL`, or `INDETERMINATE`, and it is not an investment recommendation. It reads the company's financial statements from SEC filings; see [SEC EDGAR ticker list](#sec-ticker-list).
+It returns pass, fail or indeterminate, and it is not an investment recommendation. It reads the company's financial statements from SEC filings; see [SEC EDGAR ticker list](#sec-ticker-list).
 
 Related terms: [total-company FCF](#total-company-fcf), [FCF per diluted share](#fcf-per-diluted-share), [weighted-average diluted shares](#weighted-average-diluted-shares), [operating cash flow](#operating-cash-flow).
 
@@ -935,7 +933,7 @@ It reflects dilution and repurchases and can be selected as the controlling clas
 ### Classification Basis
 The free-cash-flow measure whose growth rate controls the growth screen: the total measure or the per-share measure.
 
-The total is the default (`total_fcf`) and the per-share measure is the alternative (`fcf_per_share`). Both measures remain visible regardless of the choice.
+The total is the default and the per-share measure is the alternative. Both measures remain visible whichever is chosen.
 
 The values are explained in [Total FCF Basis](#classification-basis-total-fcf), [FCF-per-Share Basis](#classification-basis-fcf-per-share).
 
@@ -943,7 +941,7 @@ The values are explained in [Total FCF Basis](#classification-basis-total-fcf), 
 ### FCF Classification
 The growth screen's three outcomes: pass when required growth rates are positive, fail when complete evidence shows a nonpositive rate, indeterminate when no classification can be made.
 
-`PASS` means required growth rates are positive; `FAIL` means complete, meaningful evidence includes a nonpositive required rate; `INDETERMINATE` means the required classification cannot be made from admissible evidence. These are distinct from software execution status.
+Pass means the required growth rates are positive; fail means complete, meaningful evidence includes a required rate that is zero or negative; indeterminate means the classification cannot be made from acceptable evidence. These outcomes are about the company, not about whether the analysis ran.
 
 The values are explained in [FCF Growth Pass](#fcf-growth-pass), [FCF Growth Fail](#fcf-growth-fail), [FCF Growth Indeterminate](#fcf-growth-indeterminate).
 
@@ -957,7 +955,7 @@ Its numerator covers a completed year and its denominator is taken at the bounda
 ### Forward Policy
 The rule for how optional analyst-consensus EPS estimates for the next two fiscal years are treated: display only, confirmation or hard gate.
 
-The code values are `display_only`, `confirmation`, and `hard_gate`. Only `hard_gate` can alter an otherwise passing historical classification.
+Only the hard-gate policy can change an otherwise passing historical classification.
 
 The values are explained in [Display-Only Policy](#forward-policy-display-only), [Confirmation Policy](#forward-policy-confirmation), [Hard-Gate Policy](#forward-policy-hard-gate).
 
@@ -1249,7 +1247,7 @@ It is the calculation status that makes a run [failed](#outcome-failed), and the
 ### Data Source Error
 A data source failed in a way that is not an absent answer, so the analysis could not be calculated.
 
-It is the calculation status that makes a run [failed](#outcome-failed). The failure code `provider_error` is used when the data source's failure could not be classified; a classified failure has its own entry: [unreachable](#provider-unreachable), [rate-limited](#provider-rate-limited) or [unexpected response](#provider-unexpected-response). A data source that answered with nothing is not a data source error; see [no data](#provider-no-data).
+It is the calculation status that makes a run [failed](#outcome-failed). It also covers a failure of the data source that could not be classified; a classified failure has its own entry: [unreachable](#provider-unreachable), [rate-limited](#provider-rate-limited) or [unexpected response](#provider-unexpected-response). A data source that answered with nothing is not a data source error; see [no data](#provider-no-data).
 
 <a id="provider-unreachable"></a>
 ### Data Source Unreachable
@@ -1273,7 +1271,7 @@ The data source may have changed its format. Nothing in the answer is used.
 ### No Data from the Data Source
 The data source answered correctly and has nothing for this request.
 
-Unlike an unreachable data source, the data source worked; it holds no data for what was asked. A run it stops is [unavailable](#outcome-unavailable), not failed, with the reason code `provider_no_data`, and the data source is still checked, so a mistyped ticker can be told from a data source that is down. A ticker that is not in SEC EDGAR's ticker list is the common case for an analysis that reads SEC filings; see [SEC EDGAR ticker list](#sec-ticker-list).
+Unlike an unreachable data source, the data source worked; it holds no data for what was asked. A run it stops is [unavailable](#outcome-unavailable), not failed, with this entry as its reason, and the data source is still checked, so a mistyped ticker can be told from a data source that is down. A ticker that is not in SEC EDGAR's ticker list is the common case for an analysis that reads SEC filings; see [SEC EDGAR ticker list](#sec-ticker-list).
 
 <a id="provider-healthy"></a>
 ### Data Source Answering Normally
@@ -1341,7 +1339,7 @@ A saved run may be malformed or may not match its summary. A watchlist entry's s
 
 <a id="failure-unsupported-run-version"></a>
 ### Unsupported Run Version
-A saved run was stored under an older version of its shape or method than this version of the application reads.
+A saved run was stored under an older version of its format or method than this version of the application reads.
 
 The run stays in the database and is refused by its version; it is never read as if it were current.
 
@@ -1457,9 +1455,9 @@ Every input was supplied as an override and none came from a data source, so the
 
 <a id="reason-stale-anchor"></a>
 ### Stale Anchor
-The market capitalization is not calculated: the newest annual report was overdue for replacement at the as-of date and none was filed.
+The market capitalization is not calculated because the newest annual report was overdue for replacement at the as-of date and none had been filed.
 
-The share count in that report is not the count at the as-of date. The run keeps its status and a warning states the fiscal year, the form and the date the next report was due. See [anchor filing](#anchor-filing).
+The share count in that report is no longer the count at the as-of date. The run keeps its status, and a warning states the fiscal year, the form and the date the next report was due. See [anchor filing](#anchor-filing).
 
 <a id="reason-earlier-basis"></a>
 ### Earlier Basis
@@ -1519,7 +1517,7 @@ An absent debt component counts as zero only when nothing related to it is tagge
 ### Not Supported for This Filing Basis
 This application cannot yet read the value from filings prepared under the company's reporting standard, such as IFRS. The figure is in the filing but is not read.
 
-Many companies outside the United States report under [IFRS](#ifrs), whose statements are tagged differently from US filings. A value is read only where a reviewed mapping says which line holds it, so book value per share and long-term debt are not yet read from IFRS filings. Where the analysis accepts an override, you can enter the value yourself. See [why a result can be unavailable](#unavailable-by-design).
+Many companies outside the United States report under [IFRS](#ifrs), whose statements are labelled differently from US filings. A value is read only when the application has established which IFRS line corresponds to the figure it needs, so book value per share and long-term debt are not yet read from IFRS filings. Where the analysis accepts an override, you can enter the value yourself. See [why a result can be unavailable](#unavailable-by-design).
 
 <a id="quote-recent"></a>
 ### Recently Retrieved Quote
