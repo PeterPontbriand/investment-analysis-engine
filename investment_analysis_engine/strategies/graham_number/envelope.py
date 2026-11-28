@@ -13,6 +13,7 @@ from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.reporting.documents.shared_parts import (
     DocumentPart,
+    ExplanationPart,
     LeftOutYearPart,
     PriceComparisonPart,
     QuotePart,
@@ -24,7 +25,7 @@ from investment_analysis_engine.reporting.documents.strategy_document import (
 )
 from investment_analysis_engine.strategies.graham_number.vocabulary import AnalysisId, MethodId
 
-DOCUMENT_SCHEMA_VERSION: Final = 15
+DOCUMENT_SCHEMA_VERSION: Final = 16
 
 
 class GrahamNumberResultPart(DocumentPart):
@@ -48,6 +49,7 @@ class GrahamNumberBody(DocumentPart):
     price_comparison: PriceComparisonPart | None
     reason_code: ReasonCode | None
     reason: str | None
+    explanation: ExplanationPart | None
     result: GrahamNumberResultPart
     inputs: GrahamNumberInputsPart
     left_out_years: tuple[LeftOutYearPart, ...]
@@ -55,7 +57,7 @@ class GrahamNumberBody(DocumentPart):
 
 
 class GrahamNumberDocument(StrategyDocumentTail, GrahamNumberBody, StrategyDocumentHeader[AnalysisId, MethodId]):
-    """The Graham Number document, version 12, as ``graham-number --json`` and ``runs show --json`` write it.
+    """The Graham Number document, as ``graham-number --json`` and ``runs show --json`` write it.
 
     The shared header and tail come from :mod:`investment_analysis_engine.reporting.documents.strategy_document`.
     """

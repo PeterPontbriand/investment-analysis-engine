@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "fcf_earnings_growth",
   "method": "reported_fcf_eps_cagr",
   "ticker": "KO",
@@ -37,6 +37,7 @@
   "classification": "fail",
   "classification_reason_code": "fcf_and_eps_not_growing",
   "classification_reason": "Zero historical growth",
+  "explanation": null,
   "selected_horizon_years": 3,
   "selected_observation_count": 4,
   "used_horizon_fallback": true,

@@ -13,6 +13,7 @@ from investment_analysis_engine.analysis.shared.applicability import IndustryCla
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.reporting.documents.shared_parts import (
     DocumentPart,
+    ExplanationPart,
     MetricResultPart,
     ResolvedInputPart,
 )
@@ -22,7 +23,7 @@ from investment_analysis_engine.reporting.documents.strategy_document import (
 )
 from investment_analysis_engine.strategies.piotroski.vocabulary import AnalysisId, CheckOutcome, Completeness, MethodId
 
-DOCUMENT_SCHEMA_VERSION: Final = 6
+DOCUMENT_SCHEMA_VERSION: Final = 7
 
 
 class PiotroskiOperandPart(DocumentPart):
@@ -81,6 +82,7 @@ class PiotroskiBody(DocumentPart):
     method_version: int
     reason_code: ReasonCode | None
     reason: str | None
+    explanation: ExplanationPart | None
     industry_class: IndustryClass | None
     industry_class_unknown: PiotroskiUnavailablePart | None
     source_filings: tuple[PiotroskiSourceFilingPart, ...]

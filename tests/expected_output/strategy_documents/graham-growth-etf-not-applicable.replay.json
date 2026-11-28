@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "graham_growth_value",
   "method": "graham_growth_value",
   "ticker": "FLSW",
@@ -27,6 +27,13 @@
   "price_comparison": null,
   "reason_code": "instrument_kind_not_applicable",
   "reason": "Graham growth value is a company-level valuation method and does not apply directly to an ETF. No constituent-level or aggregate ETF valuation was performed.",
+  "explanation": {
+    "needs": "Graham's growth formula values an operating company from its earnings per share, an expected growth rate and the current AAA corporate bond yield.",
+    "found": "Franklin FTSE Switzerland ETF is a fund or another security that is not an operating company.",
+    "why_no_number": "The method reads one company's financial statements, which a fund does not have.",
+    "you_can": "Use a strategy that reads prices only.",
+    "term": "unavailable-by-design"
+  },
   "result": {
     "growth_value": null,
     "margin_of_safety_percent": null

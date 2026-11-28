@@ -92,6 +92,75 @@
       "title": "DiagnosticPart",
       "type": "object"
     },
+    "ExplanationPart": {
+      "additionalProperties": false,
+      "description": "Why a run has no number: what the analysis needs, what was found, why no number is right, what to do.\n\nIt is built from stored structure only. A part is null where there is nothing to say.",
+      "properties": {
+        "found": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the data source gave this analysis, never what the filings contain.",
+          "title": "Found"
+        },
+        "needs": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the analysis needs, in words for an investor.",
+          "title": "Needs"
+        },
+        "term": {
+          "const": "unavailable-by-design",
+          "description": "The glossary term that explains the four parts.",
+          "title": "Term",
+          "type": "string"
+        },
+        "why_no_number": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why giving no number is the right outcome.",
+          "title": "Why No Number"
+        },
+        "you_can": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the investor can do, or null when nothing can be done.",
+          "title": "You Can"
+        }
+      },
+      "required": [
+        "needs",
+        "found",
+        "why_no_number",
+        "you_can",
+        "term"
+      ],
+      "title": "ExplanationPart",
+      "type": "object"
+    },
     "FailureReasonCode": {
       "description": "Stable failure categories a caller may branch on.\n\nA value is never renamed, repurposed or removed within the public contract. New values may be\nadded, so a caller must treat an unrecognized value as a generic failure and use ``status`` for the\ncategory.",
       "enum": [
@@ -1188,7 +1257,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "The Graham Number document, version 12, as ``graham-number --json`` and ``runs show --json`` write it.\n\nThe shared header and tail come from :mod:`investment_analysis_engine.reporting.documents.strategy_document`.",
+  "description": "The Graham Number document, as ``graham-number --json`` and ``runs show --json`` write it.\n\nThe shared header and tail come from :mod:`investment_analysis_engine.reporting.documents.strategy_document`.",
   "properties": {
     "analysis": {
       "const": "graham_number",
@@ -1232,6 +1301,16 @@
       ],
       "description": "A date (YYYY-MM-DD) when the boundary was given as a date, else an ISO 8601 instant with its UTC offset.",
       "title": "Effective As Of"
+    },
+    "explanation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExplanationPart"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "inputs": {
       "$ref": "#/$defs/GrahamNumberInputsPart"
@@ -1385,6 +1464,7 @@
     "price_comparison",
     "reason_code",
     "reason",
+    "explanation",
     "result",
     "inputs",
     "left_out_years",

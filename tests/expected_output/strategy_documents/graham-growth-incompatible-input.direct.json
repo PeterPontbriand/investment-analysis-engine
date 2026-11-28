@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "graham_growth_value",
   "method": "graham_growth_value",
   "ticker": "INCOMPATIBLE",
@@ -50,6 +50,13 @@
   },
   "reason_code": "provider_error",
   "reason": "Unable to analyze INCOMPATIBLE: the configured provider could not retrieve required security data.",
+  "explanation": {
+    "needs": "Graham's growth formula starts from earnings per share, on the basis set in the strategy's settings.",
+    "found": "SEC EDGAR answered in a form this application does not read, so its answer was not used.",
+    "why_no_number": "Using an answer that cannot be read reliably could give a wrong number.",
+    "you_can": "Run the analysis again later. If it keeps happening, the data source may have changed its format.",
+    "term": "unavailable-by-design"
+  },
   "result": {
     "growth_value": null,
     "margin_of_safety_percent": null

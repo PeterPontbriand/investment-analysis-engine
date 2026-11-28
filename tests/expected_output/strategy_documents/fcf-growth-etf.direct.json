@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "fcf_earnings_growth",
   "method": "reported_fcf_eps_cagr",
   "ticker": "ACME",
@@ -37,6 +37,13 @@
   "classification": "indeterminate",
   "classification_reason_code": "instrument_kind_not_applicable",
   "classification_reason": "Reported company free-cash-flow and diluted-EPS growth analysis does not apply directly to an ETF. No holdings-level or aggregate ETF analysis was performed.",
+  "explanation": {
+    "needs": "FCF Growth measures how a company's free cash flow and earnings grew over recent fiscal years.",
+    "found": "Fixture Holdings Inc. is a fund or another security that is not an operating company.",
+    "why_no_number": "The method reads one company's financial statements, which a fund does not have.",
+    "you_can": "Use a strategy that reads prices only.",
+    "term": "unavailable-by-design"
+  },
   "selected_horizon_years": null,
   "selected_observation_count": 0,
   "used_horizon_fallback": false,

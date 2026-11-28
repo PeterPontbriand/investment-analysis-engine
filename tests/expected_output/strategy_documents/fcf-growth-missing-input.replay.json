@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "fcf_earnings_growth",
   "method": "reported_fcf_eps_cagr",
   "ticker": "ACME",
@@ -29,6 +29,13 @@
   "classification": "indeterminate",
   "classification_reason_code": "missing_fact",
   "classification_reason": "No usable operating_cash_flow facts were returned.",
+  "explanation": {
+    "needs": "Free cash flow is operating cash flow less capital expenditures, so the analysis needs operating cash flow for each year of the span.",
+    "found": "SEC EDGAR gave no operating cash flow for ACME that this analysis can use.",
+    "why_no_number": "A missing value is never replaced by zero or an estimate: a guessed figure would give a number that looks precise but is not.",
+    "you_can": "Check that the ticker names the company you mean.",
+    "term": "unavailable-by-design"
+  },
   "selected_horizon_years": null,
   "selected_observation_count": 0,
   "used_horizon_fallback": false,

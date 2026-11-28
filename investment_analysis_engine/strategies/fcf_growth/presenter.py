@@ -15,6 +15,7 @@ from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD
 from investment_analysis_engine.data.security_identity import SecurityIdentityResolution, security_display_label
 from investment_analysis_engine.reporting.documents.shared_parts import (
+    ExplanationPart,
     LeftOutYearPart,
     anchor_filing_part,
     identity_diagnostic_parts,
@@ -25,6 +26,7 @@ from investment_analysis_engine.reporting.documents.shared_parts import (
     trace_parts,
 )
 from investment_analysis_engine.reporting.documents.strategy_document import strategy_document_json
+from investment_analysis_engine.reporting.explanations import explanation_lines, explanation_part
 from investment_analysis_engine.reporting.input_provenance import input_detail_lines, investor_value
 from investment_analysis_engine.reporting.listing_venue_text import identity_venue_text
 from investment_analysis_engine.reporting.presentation import (
@@ -41,6 +43,7 @@ from investment_analysis_engine.strategies.fcf_growth.envelope import (
     FCFObservationPart,
     FCFPolicyPart,
 )
+from investment_analysis_engine.strategies.fcf_growth.explanations import EXPLANATIONS, explanation_case
 from investment_analysis_engine.strategies.fcf_growth.models import FCFEarningsGrowthResult
 from investment_analysis_engine.strategies.fcf_growth.vocabulary import (
     ANALYSIS_ID,
@@ -154,6 +157,7 @@ def _source_summary(result: FCFEarningsGrowthResult) -> str:
 def _concise(
     result: FCFEarningsGrowthResult,
     identity_resolution: SecurityIdentityResolution | None,
+    profile: InstrumentProfile | None,
 ) -> list[str]:
     lines = [
         f"{security_display_label(result.ticker, identity_resolution)} — Free Cash Flow & Earnings Growth",
@@ -163,6 +167,7 @@ def _concise(
     ]
     if result.classification_reason:
         lines.append(f"Reason: {result.classification_reason}")
+    lines.extend(explanation_lines(_explanation(result, profile)))
     lines.append(_period_line(result))
     if result.annual_observations:
         latest = result.annual_observations[-1]
@@ -216,7 +221,7 @@ def _technical_details(
     identity_resolution: SecurityIdentityResolution | None,
     instrument_profile: InstrumentProfile | None,
 ) -> list[str]:
-    lines = [*_concise(result, identity_resolution), "", "Details"]
+    lines = [*_concise(result, identity_resolution, instrument_profile), "", "Details"]
     lines.append(f"FCF yield: {_metric(result.fcf_yield)}")
     lines.append(f"Forward EPS: {_metric(result.forward_evidence.actual_to_fy1_growth)}")
     lines.extend(_market_cap_detail_lines(result.market_capitalization))
@@ -252,7 +257,7 @@ def _details(
     instrument_profile: InstrumentProfile | None,
 ) -> list[str]:
     lines = [
-        *_concise(result, identity_resolution),
+        *_concise(result, identity_resolution, instrument_profile),
         "",
         "Details — annual calculation inputs",
         "-----------------------------------",
@@ -419,6 +424,11 @@ def _kind_detail_lines(profile: InstrumentProfile | None) -> list[str]:
     ]
 
 
+def _explanation(result: FCFEarningsGrowthResult, profile: InstrumentProfile | None) -> ExplanationPart | None:
+    """Return the explanation of a run that has no number, built from its stored structure."""
+    return explanation_part(explanation_case(result, profile), EXPLANATIONS)
+
+
 def _document(
     result: FCFEarningsGrowthResult,
     identity_resolution: SecurityIdentityResolution | None,
@@ -449,6 +459,7 @@ def _document(
         classification=result.classification,
         classification_reason_code=result.classification_reason_code,
         classification_reason=result.classification_reason,
+        explanation=_explanation(result, profile),
         selected_horizon_years=result.selected_horizon_years,
         selected_observation_count=result.selected_observation_count,
         used_horizon_fallback=result.used_horizon_fallback,
@@ -530,4 +541,4 @@ def render_fcf_earnings_growth(
         return "\n".join(_details(result, resolved_identity, profile))
     if mode is PresentationMode.DIAGNOSTICS:
         return "\n".join(_diagnostics(result, resolved_identity, profile))
-    return "\n".join(_concise(result, resolved_identity))
+    return "\n".join(_concise(result, resolved_identity, profile))

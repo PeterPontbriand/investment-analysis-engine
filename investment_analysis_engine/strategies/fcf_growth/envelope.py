@@ -26,6 +26,7 @@ from investment_analysis_engine.data.financial.provenance import (
 )
 from investment_analysis_engine.reporting.documents.shared_parts import (
     DocumentPart,
+    ExplanationPart,
     JsonNumber,
     LeftOutYearPart,
     MetricResultPart,
@@ -46,7 +47,7 @@ from investment_analysis_engine.strategies.fcf_growth.vocabulary import (
     TrendClassification,
 )
 
-DOCUMENT_SCHEMA_VERSION: Final = 15
+DOCUMENT_SCHEMA_VERSION: Final = 16
 
 
 class FCFResolvedInputPart(DocumentPart):
@@ -179,6 +180,7 @@ class FCFBody(DocumentPart):
     classification: Classification
     classification_reason_code: ReasonCode | None
     classification_reason: str | None
+    explanation: ExplanationPart | None
     selected_horizon_years: int | None
     selected_observation_count: int
     used_horizon_fallback: bool

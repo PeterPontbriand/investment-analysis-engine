@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "graham_growth_value",
   "method": "graham_growth_value",
   "ticker": "MISSING_QUOTE",
@@ -36,6 +36,7 @@
   },
   "reason_code": null,
   "reason": null,
+  "explanation": null,
   "result": {
     "growth_value": 58.4874074074074,
     "margin_of_safety_percent": null

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import FrozenInstanceError
 from datetime import UTC, datetime
@@ -12,6 +13,7 @@ from investment_analysis_engine.analysis.shared.market_cap import MarketCapEvide
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import MetricResult, MetricStatus, ReasonCode
 from investment_analysis_engine.data.financial.provenance import ResolvedInput, SourceKind
+from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.strategies.fcf_growth import models as models_module
 from investment_analysis_engine.strategies.fcf_growth.models import (
     AnnualGrowthObservation,
@@ -20,6 +22,7 @@ from investment_analysis_engine.strategies.fcf_growth.models import (
     FCFEarningsGrowthResult,
     ForwardEvidence,
 )
+from investment_analysis_engine.strategies.fcf_growth.presenter import render_fcf_earnings_growth
 from investment_analysis_engine.strategies.fcf_growth.vocabulary import (
     Classification,
     ForwardEvidenceStatus,
@@ -597,3 +600,25 @@ class TestFCFEarningsGrowthResult:
         result = _make_result()
         with pytest.raises(FrozenInstanceError):
             result.ticker = "OTHER"  # type: ignore[misc]
+
+
+def test_an_unavailable_run_explains_which_input_to_blame_in_the_document_and_the_text() -> None:
+    result = _make_indeterminate_result(
+        execution_status=CalculationStatus.INPUT_UNAVAILABLE,
+        classification_reason_code=ReasonCode.INSUFFICIENT_HISTORY,
+    )
+
+    document = json.loads(render_fcf_earnings_growth(result, PresentationMode.JSON))
+    text = render_fcf_earnings_growth(result, PresentationMode.CONCISE)
+
+    explanation = document["explanation"]
+    assert explanation["term"] == "unavailable-by-design"
+    assert explanation["needs"].startswith("The analysis needs consecutive fiscal years")
+    assert explanation["found"] == "SEC EDGAR gave less history of annual history for TEST than the method needs."
+    assert "What you can do: Choose a later analysis date" in text
+
+
+def test_a_run_that_has_a_number_has_no_explanation() -> None:
+    document = json.loads(render_fcf_earnings_growth(_make_pass_result(), PresentationMode.JSON))
+
+    assert document["explanation"] is None

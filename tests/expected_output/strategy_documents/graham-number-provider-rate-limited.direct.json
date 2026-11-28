@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "graham_number",
   "method": "graham_number",
   "ticker": "ERROR",
@@ -50,6 +50,13 @@
   },
   "reason_code": "provider_error",
   "reason": "Unable to analyze ERROR: the configured provider could not retrieve required security data.",
+  "explanation": {
+    "needs": "The Graham Number needs earnings per share: the average of diluted earnings per share over the last three fiscal years.",
+    "found": "SEC EDGAR was limiting how many requests it accepts.",
+    "why_no_number": "Without earnings per share the analysis cannot be calculated, and no older or estimated value is used in its place.",
+    "you_can": "Wait a few minutes and run the analysis again.",
+    "term": "unavailable-by-design"
+  },
   "result": {
     "maximum_indicated_price": null,
     "margin_of_safety_percent": null

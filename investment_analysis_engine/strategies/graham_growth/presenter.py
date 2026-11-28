@@ -15,6 +15,7 @@ from investment_analysis_engine.data.financial.provenance import SourceKind
 from investment_analysis_engine.data.instrument_profile import InstrumentProfile, profile_identity_resolution
 from investment_analysis_engine.data.security_identity import SecurityIdentityResolution
 from investment_analysis_engine.reporting.documents.shared_parts import (
+    ExplanationPart,
     LeftOutYearPart,
     anchor_filing_part,
     identity_diagnostic_parts,
@@ -43,6 +44,7 @@ from investment_analysis_engine.reporting.evidence_presentation import (
     validate_presentation_as_of,
     validate_ticker,
 )
+from investment_analysis_engine.reporting.explanations import explanation_lines, explanation_part
 from investment_analysis_engine.reporting.input_provenance import investor_input_lines
 from investment_analysis_engine.reporting.presentation import PresentationMode, format_money, format_number
 from investment_analysis_engine.reporting.valuation_presentation import (
@@ -65,6 +67,7 @@ from investment_analysis_engine.strategies.graham_growth.envelope import (
     GrahamGrowthInputsPart,
     GrahamGrowthResultPart,
 )
+from investment_analysis_engine.strategies.graham_growth.explanations import EXPLANATIONS, explanation_case
 from investment_analysis_engine.strategies.graham_growth.vocabulary import ANALYSIS_ID, METHOD_ID
 
 _GROWTH_LIMITATION = (
@@ -155,6 +158,7 @@ def render_graham_growth(
                 f"Status: {status_label(status)}",
                 f"Reason: {reason or 'No reason was retained.'}",
             ]
+            lines.extend(explanation_lines(_growth_explanation(presentation)))
         lines.extend(_growth_detail_lines(presentation))
     elif mode is PresentationMode.DIAGNOSTICS:
         lines.extend(_growth_technical_lines(presentation))
@@ -199,6 +203,7 @@ def _growth_concise_lines(p: GrahamGrowthPresentation) -> list[str]:
         ]
         if reason:
             lines.append(f"Reason: {reason}")
+        lines.extend(explanation_lines(_growth_explanation(p)))
 
     growth = p.assembly.expected_growth
     if growth is not None:
@@ -289,6 +294,29 @@ def _growth_warning_lines(p: GrahamGrowthPresentation) -> list[str]:
     return [f"Warning: {warning}" for warning in _growth_warnings(p)]
 
 
+def _growth_explanation(p: GrahamGrowthPresentation) -> ExplanationPart | None:
+    """Return the explanation of a run that has no number, built from its stored structure."""
+    status, _ = effective_status_and_reason(
+        p.assembly.status,
+        p.assembly.reason,
+        p.result.status if p.result else None,
+        p.result.reason if p.result else None,
+    )
+    reason_code = (
+        p.assembly.reason_code
+        if p.result is None
+        else served_reason_code(p.assembly.status, p.assembly.reason_code, p.result.status, p.result.reason_code)
+    )
+    case = explanation_case(
+        ticker=p.ticker.upper(),
+        status=status,
+        reason_code=reason_code,
+        assembly=p.assembly,
+        profile=p.instrument_profile,
+    )
+    return explanation_part(case, EXPLANATIONS)
+
+
 def build_graham_growth_document(p: GrahamGrowthPresentation) -> GrahamGrowthDocument:
     """Build the typed Graham Growth document, which the JSON mode writes and a replay returns.
 
@@ -322,6 +350,7 @@ def build_graham_growth_document(p: GrahamGrowthPresentation) -> GrahamGrowthDoc
         price_comparison=price_comparison_part(p.price_comparison),
         reason_code=reason_code,
         reason=reason,
+        explanation=_growth_explanation(p),
         result=GrahamGrowthResultPart(growth_value=result_value, margin_of_safety_percent=p.margin_of_safety_percent),
         inputs=GrahamGrowthInputsPart(
             eps=resolved_input_part(p.assembly.eps),

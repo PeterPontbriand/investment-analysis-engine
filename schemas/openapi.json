@@ -941,6 +941,16 @@
           "eps_cagr": {
             "$ref": "#/components/schemas/MetricResultPart"
           },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplanationPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "fcf_cagr": {
             "$ref": "#/components/schemas/MetricResultPart"
           },
@@ -1137,6 +1147,7 @@
           "classification",
           "classification_reason_code",
           "classification_reason",
+          "explanation",
           "selected_horizon_years",
           "selected_observation_count",
           "used_horizon_fallback",
@@ -2448,6 +2459,16 @@
             "description": "A date (YYYY-MM-DD) when the boundary was given as a date, else an ISO 8601 instant with its UTC offset.",
             "title": "Effective As Of"
           },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplanationPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "inputs": {
             "$ref": "#/components/schemas/GrahamGrowthInputsPart"
           },
@@ -2603,6 +2624,7 @@
           "price_comparison",
           "reason_code",
           "reason",
+          "explanation",
           "result",
           "inputs",
           "left_out_years",
@@ -2804,7 +2826,7 @@
       },
       "GrahamNumberDocument": {
         "additionalProperties": false,
-        "description": "The Graham Number document, version 12, as ``graham-number --json`` and ``runs show --json`` write it.\n\nThe shared header and tail come from :mod:`investment_analysis_engine.reporting.documents.strategy_document`.",
+        "description": "The Graham Number document, as ``graham-number --json`` and ``runs show --json`` write it.\n\nThe shared header and tail come from :mod:`investment_analysis_engine.reporting.documents.strategy_document`.",
         "properties": {
           "analysis": {
             "const": "graham_number",
@@ -2848,6 +2870,16 @@
             ],
             "description": "A date (YYYY-MM-DD) when the boundary was given as a date, else an ISO 8601 instant with its UTC offset.",
             "title": "Effective As Of"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplanationPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "inputs": {
             "$ref": "#/components/schemas/GrahamNumberInputsPart"
@@ -3001,6 +3033,7 @@
           "price_comparison",
           "reason_code",
           "reason",
+          "explanation",
           "result",
           "inputs",
           "left_out_years",
@@ -4529,6 +4562,16 @@
             "description": "A date (YYYY-MM-DD) when the boundary was given as a date, else an ISO 8601 instant with its UTC offset.",
             "title": "Effective As Of"
           },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplanationPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "industry_class": {
             "anyOf": [
               {
@@ -4736,6 +4779,7 @@
           "method_version",
           "reason_code",
           "reason",
+          "explanation",
           "industry_class",
           "industry_class_unknown",
           "source_filings",

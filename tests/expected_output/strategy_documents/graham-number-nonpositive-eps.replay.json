@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "graham_number",
   "method": "graham_number",
   "ticker": "SYNTH",
@@ -43,6 +43,13 @@
   },
   "reason_code": "nonpositive_input",
   "reason": "Earnings per share is negative (-1.00 (currency unspecified)), so the Graham Number does not apply.",
+  "explanation": {
+    "needs": "The Graham Number needs earnings per share: the average of diluted earnings per share over the last three fiscal years.",
+    "found": "Earnings per share for SYNTH is zero or negative.",
+    "why_no_number": "The Graham Number is the square root of 22.5 times earnings per share times book value per share, so both must be positive. A company with losses or negative equity is outside what the method values.",
+    "you_can": "Nothing to do: this describes the company's own figures, not missing data.",
+    "term": "unavailable-by-design"
+  },
   "result": {
     "maximum_indicated_price": null,
     "margin_of_safety_percent": null

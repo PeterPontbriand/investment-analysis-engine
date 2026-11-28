@@ -18,6 +18,7 @@ from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.security_identity import SecurityIdentityResolution, security_display_label
 from investment_analysis_engine.reporting.documents.shared_parts import (
     DiagnosticPart,
+    ExplanationPart,
     anchor_filing_part,
     identity_diagnostic_parts,
     instrument_kind_part_of,
@@ -27,6 +28,7 @@ from investment_analysis_engine.reporting.documents.shared_parts import (
     security_identity_part,
 )
 from investment_analysis_engine.reporting.documents.strategy_document import strategy_document_json
+from investment_analysis_engine.reporting.explanations import explanation_lines, explanation_part
 from investment_analysis_engine.reporting.input_provenance import investor_value
 from investment_analysis_engine.reporting.presentation import PresentationMode, format_date
 from investment_analysis_engine.strategies.piotroski.analyzer import PiotroskiResult
@@ -41,6 +43,7 @@ from investment_analysis_engine.strategies.piotroski.envelope import (
     PiotroskiTestPart,
     PiotroskiUnavailablePart,
 )
+from investment_analysis_engine.strategies.piotroski.explanations import EXPLANATIONS, explanation_case
 from investment_analysis_engine.strategies.piotroski.vocabulary import (
     ANALYSIS_ID,
     METHOD_ID,
@@ -209,11 +212,21 @@ def _test_lines(result: PiotroskiResult) -> Iterator[str]:
         yield f"  {test.number} {test.name:<{name_width}}{test.outcome.value:<{_OUTCOME_WIDTH}}{detail}"
 
 
+def _explanation(result: PiotroskiResult) -> ExplanationPart | None:
+    """Return the explanation of a run that has no number, built from its stored structure."""
+    return explanation_part(explanation_case(result), EXPLANATIONS)
+
+
 def _concise(result: PiotroskiResult, label: str) -> list[str]:
     lines = [_title(result, label)]
     score = result.f_score
     if score is None:
-        return [*lines, f"Reason: {result.reason}", f"Limitation: {_LIMITATION}"]
+        return [
+            *lines,
+            f"Reason: {result.reason}",
+            *explanation_lines(_explanation(result)),
+            f"Limitation: {_LIMITATION}",
+        ]
     lines += [_filing_line(result), _class_line(result)]
     lines += [f"Warning: {warning}" for warning in result.warnings]
     lines += ["", *_test_lines(result), ""]
@@ -221,6 +234,7 @@ def _concise(result: PiotroskiResult, label: str) -> list[str]:
         lines.append(f"Note: {_PARTIAL_NOTE}")
     if score.completeness is None:
         lines.append(f"Reason: {result.reason}")
+        lines.extend(explanation_lines(_explanation(result)))
     return [*lines, _source_line(result), f"Limitation: {_LIMITATION}"]
 
 
@@ -322,6 +336,7 @@ def _document(
         method_version=result.method_version,
         reason_code=result.reason_code,
         reason=result.reason,
+        explanation=_explanation(result),
         industry_class=result.industry_class,
         industry_class_unknown=(
             None
