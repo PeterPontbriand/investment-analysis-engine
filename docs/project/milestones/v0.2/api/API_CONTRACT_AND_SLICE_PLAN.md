@@ -606,12 +606,16 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 ### API.24 — Explain why a result has no number
 
 - **Problem:** a result without a number gives a short reason that does not say what the method needed, what was
-  found, why a guessed number would mislead, or what the investor can do (engine issue 306).
-- **Decision:** every result without a number gets an explanation built from the stored structured fields
-  ([A.21](#a21-explain-why-a-result-has-no-number-2026-11-25), C23 to C30).
-- **Scope:** every strategy's documents and text, the glossary, tests.
+  found, why a guessed number would mislead, or what the investor can do (engine issue 306), and engine issue 293.
+- **Decision:** every run whose result has no number gets an explanation built from stored structure; a company
+  reporting under IFRS gets a true reason for its missing book value
+  ([A.21](#a21-explain-why-a-result-has-no-number-2026-11-25), C23 to C30;
+  [A.24](#a24-explanations-and-the-ifrs-book-value-reason-2026-11-28), X1 to X15).
+- **Scope:** the shared explanations module and document part, each strategy's explanations, envelope and presenter,
+  the strategy generator, the resolver's no-data message, the SEC adapter's IFRS book value, the glossary, the
+  regenerated help bundle and schemas, tests.
 - **Branch:** `feat/api-no-answer-explanations`.
-- **Detail:** ⚠ no slice plan yet.
+- **Detail:** this slice's spec: [specs/api-24.md](specs/api-24.md).
 
 ### Issue 305 — Investor glossary wording
 
@@ -1226,6 +1230,9 @@ work package and the engine order. Closes engine issue 302. Umbrella for Canadia
 | C21 | When this slice merges, the spec-workflow pilot's measures go to the project owner for the adopt, adjust or drop decision of the [spec workflow §7](../../../SPEC_WORKFLOW.md#7-pilot), if it is the third spec-driven unit. |
 | C22 | Recording: API.23 and API.24, and records A.20 and A.21, in this plan; work package CAN and the engine order in the implementation plan's `CAN` entry; one line in Step 3.5's sequence. |
 
+Note (2026-11-28): the project owner moved engine issue 293 from CAN.1 to API.24; see
+[A.24](#a24-explanations-and-the-ifrs-book-value-reason-2026-11-28) X14. C18's order is unchanged.
+
 ### A.21 Explain why a result has no number (2026-11-25)
 
 Approved by the project owner on 2026-11-25, as decisions C23 to C31, after a Graham Number run for MSFT read
@@ -1279,3 +1286,27 @@ issue 305 ([A.22](#a22-investor-glossary-wording-2026-11-27), G8).
 | H8 | The command line's `Provider split adjustments applied:` (and its `: none` form) becomes `Split adjustments in the price history applied:` in the FCF Growth presenter and its test, so the FCF Growth guide's sample output and Finance Math keep matching the output. Every other message produced by code stays with API.24 ([A.21](#a21-explain-why-a-result-has-no-number-2026-11-25), C27; [A.22](#a22-investor-glossary-wording-2026-11-27), G9). |
 | H9 | `scripts/check_help_content.py` extends G7 from investor glossary entries to every served section outside the user glossary: its title and lines, fenced blocks included, outside code spans and link destinations, never use the whole words "engine" or "provider", in any case and with their plurals. Excluded sections are not checked; no allow list. The rule is stated in the project README's "Served documents" section. |
 | H10 | No API shape or version change: document ids, section ids, term ids and code values are unchanged, and the help bundle is regenerated; only served text and the Beginner Guide's title change. The desktop application picks up the text when it next re-vendors; no desktop issue is filed. |
+
+### A.24 Explanations and the IFRS book value reason (2026-11-28)
+
+Approved by the project owner on 2026-11-28, as decisions X1 to X15, which settle what API.24 needs beyond
+[A.21](#a21-explain-why-a-result-has-no-number-2026-11-25). On the same day the project owner moved engine issue 293
+(IFRS Graham Number says "no data") from CAN.1 into this slice. Closes engine issues 306 and 293.
+
+| # | Decision |
+| :--- | :--- |
+| X1 | API.24's spec is `specs/api-24.md`, its branch `feat/api-no-answer-explanations`, and this record holds X1 to X15. |
+| X2 | A run whose headline has no number gets an explanation: status `input_unavailable`, `not_applicable` or `provider_error` with any of its kinds. Not `invalid_input`, whose message already says what to correct. Not single metrics or tests inside a run that has a number; a separate issue, placed after this slice, covers them. |
+| X3 | A new `explanation` object beside `reason` in each strategy's run document, with `needs`, `found`, `why_no_number` and `you_can` (each a sentence or null) and `term` `unavailable-by-design`; null when the run has a number. Each strategy document's `schema_version` goes up by one and openapi is regenerated. No stored result, evidence codec, method or result-schema version changes. |
+| X4 | The command line prints the explanation under the reason as four labeled lines, leaving out a null part. |
+| X5 | Each strategy owns a catalogue of its cases, keyed by input, reason code and, for book value per share, the failed part. A shared module holds the explanation type, the reason-code-level fallbacks and the lookup that tries the strategy's catalogue first. The strategy generator emits an empty catalogue for a new strategy. |
+| X6 | Every reason code and every provider-failure kind has a fallback explanation, so no run is left without one, including runs stored before this change; a test enumerates both code sets. |
+| X7 | Each strategy declares the (status, reason code, input) cases it can produce, and its catalogue covers each. A conformance test fails when a declared case has no entry, and checks that every no-number outcome of the strategies' evaluation cases is declared. |
+| X8 | "Found" states what the data source gave this analysis, never what the company's filings contain, so that an explanation is true for an older stored run and for a filing whose data is not read. |
+| X9 | The text names the company from the run's stored instrument profile, else the ticker; the data source by its display name; the input by its investor label. |
+| X10 | The spec carries every catalogue text verbatim; the project owner reviews them in the pull request, and a later wording change is a plain edit. |
+| X11 | For new runs the resolver's "Provider returned no data for the requested field." becomes "{source} gave no {input} for this company."; stored runs keep their reason. |
+| X12 | When the filing that anchors the analysis is tagged in IFRS, the SEC EDGAR adapter reports stockholders' equity and the preferred share count as not supported instead of answering with no data, and the run's reason code is the existing `unsupported_mapping`. The status stays `input_unavailable`, because the method applies to the company and this application lacks the mapping. The reason says this application does not yet read book value from IFRS filings, and the explanation offers the book-value-per-share override. Reusing an existing code changes no stored shape. |
+| X13 | New investor glossary entries: Why a Result Can Be Unavailable (`unavailable-by-design`), linked from Unavailable and from every explanation; and Not Supported for This Filing Basis (`reason-unsupported-mapping`), which `unsupported_mapping` now names instead of Debt Not Visible. |
+| X14 | This record; a dated note under A.20 that issue 293 moved from CAN.1 to this slice, with C18's order unchanged; the per-test explanations issue filed and placed after this slice. |
+| X15 | After merge, one desktop issue: re-vendor, and show the explanation under the reason with its term help; it may be combined with the desktop's re-vendor to API.23 if that has not started. |
