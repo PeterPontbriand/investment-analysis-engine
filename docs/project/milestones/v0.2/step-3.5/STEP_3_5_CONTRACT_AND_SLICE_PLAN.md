@@ -93,7 +93,7 @@ Once Step 3.5 closes, a person, not an AI agent, reviews [`docs/project/STRATEGY
 3.5.5 starts after work package API's API.8 merges ([API plan](../api/API_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status)),
 and 3.5.4 follows 3.5.5 ([A.15](#a15-355-before-354-2026-11-02)).
 3.5.5 waits for the engine order recorded in the implementation plan's `CAN` entry (2026-11-25).
-3.5.5 is handed off through the [spec workflow](../../../SPEC_WORKFLOW.md); the project owner records the pilot's outcome after the first three spec-driven units merge ([A.21](#a21-spec-workflow-pilot-on-355-2026-11-18), [A.22](#a22-spec-workflow-widened-and-ci-as-the-full-check-2026-11-23)).
+3.5.5 is handed off through the [spec workflow](../../../SPEC_WORKFLOW.md), adopted on 2026-11-28 ([A.21](#a21-spec-workflow-pilot-on-355-2026-11-18), [A.22](#a22-spec-workflow-widened-and-ci-as-the-full-check-2026-11-23), [A.26](#a26-spec-workflow-adopted-with-usage-rules-2026-11-28)).
 From 3.5.5 on, "the same completeness as 3.5.3" also covers the glossary-terms edit site that API.6 adds: an
 investor glossary entry for each term the strategy's headline cells, statuses and selection fields name
 ([API plan A.4](../api/API_CONTRACT_AND_SLICE_PLAN.md#a4-help-content-in-the-gui-2026-10-30)).
@@ -768,3 +768,22 @@ Decided by the project owner on 2026-11-23 (the owner's local day). The decision
 | Pilot scope (P13) | Every 3.5.5 sub-slice | Every unit in both repositories from IAD issue #39 on (the desktop repository receives the same documents in its own pull request). The owner decides adopt, adjust or drop after the first three spec-driven units merge, using the [spec workflow §7](../../../SPEC_WORKFLOW.md#7-pilot) measures plus pull-request CI wall time and CI runs that failed for reasons unrelated to the change | One work package gives too few units to judge the workflow across both repositories |
 
 Supersedes the Quality gate, Pilot scope, Measures and outcome, and Desktop repository rows of [A.21](#a21-spec-workflow-pilot-on-355-2026-11-18).
+
+### A.26 Spec workflow adopted, with usage rules (2026-11-28)
+
+Approved by the project owner on 2026-11-28. The pilot of [A.21](#a21-spec-workflow-pilot-on-355-2026-11-18) and
+[A.22](#a22-spec-workflow-widened-and-ci-as-the-full-check-2026-11-23) ran on far more than its first three units
+without an outcome being recorded; these usage rules are that outcome (W1: adopt, with these changes). The desktop
+repository records the same decisions in its charter.
+
+| # | Decision |
+| :--- | :--- |
+| U1 | The spec author may approve spec corrections and added allowed files. Decisions, stored formats, dependencies and API contracts still go to the project owner. |
+| U2 | Approving a decision list also covers opening the unit's pull request once the spec author's review is clean; the project owner is told it is ready to merge once its CI is green (W2: no extra CI run before it opens). Merging stays the owner's. |
+| U3 | Specs reference the decision list and records instead of restating them, with a target under 15 KB (W4: a target, not checked by a script; a longer spec says why). |
+| U4 | A unit's work ends at merge; the next unit starts fresh from a short handoff note, the spec's Handoff section (W3), and the owning plan's sequence table. |
+| U5 | Opus writes decision lists and specs and reviews code; a documentation-only or mechanical unit may be reviewed by Sonnet. |
+| U6 | Small wording and documentation fixes are batched into one spec and pull request. |
+| W1 | The pilot ends: its measures, the "Pilot measures" report line and the "temporary rule" wording are removed. |
+| W5 | Help-bundle changes from this unit reach the desktop through a desktop issue, picked up after GUI.5a1. |
+| W6 | Piotroski's unlisted-ticker reason, which repeated "annual report filings … from SEC filings" like issue 314, is fixed in the same change. |
