@@ -302,6 +302,18 @@ agent checks may also use direct commands when they do not require writable
 temp/cache paths; use the wrapper for the complete gate and whenever a direct
 command fails because a managed path is inaccessible.
 
+### Codex Windows sandbox test limitations
+
+These rules apply only to Codex running under its Windows sandbox. Other agents and interactive developers do not follow them.
+
+- For a focused rerun of tests that use `pytester` subprocesses, pass a short temporary base on the command line, for example `uv run pytest --basetemp=C:\t\pytest-ian <test ids>`, to avoid Windows path-length failures. Do not change pytest configuration, scripts or tests to do this.
+- If tests fail because Windows CIM/WMI resources, `netsh` or other host-level facilities are unavailable inside the sandbox, classify these as sandbox limitations when the error evidence supports that conclusion.
+- Do not retry such failures repeatedly in the same sandbox environment.
+- Do not modify tests, skip tests, weaken quality gates or change application code to accommodate sandbox restrictions.
+- Report the exact affected tests, their error messages and the environmental limitation.
+- List every check that could not be verified inside the sandbox in the pull request description, under a heading "Not verified in the sandbox", and recommend running those checks in a normal PowerShell session.
+- A full test suite that passes in the project owner's normal Windows environment is valid verification evidence. Do not describe a sandbox-restricted run as a project test failure when the evidence establishes an environmental restriction.
+
 ### Repository search & file inspection
 
 Use the simplest search mechanism that matches the question. A search that
