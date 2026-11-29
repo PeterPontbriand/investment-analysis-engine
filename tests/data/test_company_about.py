@@ -2,7 +2,6 @@
 
 import ast
 from datetime import UTC, datetime
-from pathlib import Path
 from unittest.mock import PropertyMock, patch
 
 import curl_cffi.requests.exceptions as curl_exceptions
@@ -21,6 +20,7 @@ from investment_analysis_engine.data.company_about import (
     company_about_payload,
 )
 from investment_analysis_engine.data.yfinance.client import YFinanceClient
+from scripts.repository_root import REPOSITORY_ROOT
 
 _FULL: dict[object, object] = {
     "longBusinessSummary": "  Makes   drinks.\r\n\r\nSells  them.  ",
@@ -251,7 +251,7 @@ def test_client_library_defect_propagates() -> None:
 
 def test_no_analysis_strategy_or_orchestration_module_imports_the_company_details() -> None:
     """The details are not evidence: nothing under ``strategies``, ``orchestrator`` or ``analysis`` may import them."""
-    root = Path(__file__).resolve().parents[2] / "investment_analysis_engine"
+    root = REPOSITORY_ROOT / "investment_analysis_engine"
     offenders: list[str] = []
     for folder in ("strategies", "orchestrator", "analysis"):
         for path in sorted((root / folder).rglob("*.py")):
