@@ -1,0 +1,143 @@
+{
+  "$defs": {
+    "ChiefExecutivePart": {
+      "additionalProperties": false,
+      "description": "A company's chief executive: the name and the title, both as the data source writes them.",
+      "properties": {
+        "name": {
+          "description": "The chief executive's name, as the data source writes it.",
+          "title": "Name",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The chief executive's title, as the data source writes it; null when none.",
+          "title": "Title"
+        }
+      },
+      "required": [
+        "name",
+        "title"
+      ],
+      "title": "ChiefExecutivePart",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The current details of one company, with when they were checked and which data source gave them.\n\n``schema_version`` is this document's own lineage and is independent of every other document's.",
+  "properties": {
+    "chief_executive": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ChiefExecutivePart"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The company's chief executive; null when the data source names none."
+    },
+    "country": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The country the company is based in, as the data source writes it.",
+      "title": "Country"
+    },
+    "description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the company does, in the data source's words, with line breaks kept; null when none.",
+      "title": "Description"
+    },
+    "employees": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The number of full-time employees; null when none is given.",
+      "title": "Employees"
+    },
+    "industry": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The industry the data source places the company in, as it writes it; no classification scheme is applied, and null when none is given.",
+      "title": "Industry"
+    },
+    "provider_id": {
+      "description": "The data source that gave the details; /v1/info lists the data sources with their names.",
+      "title": "Provider Id",
+      "type": "string"
+    },
+    "refreshed_at": {
+      "description": "When the details were last checked with the data source, as an ISO 8601 instant with its offset. Details that are older than the configured freshness window are still served.",
+      "format": "date-time",
+      "title": "Refreshed At",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "ticker": {
+      "description": "The ticker the details describe, trimmed and upper-cased.",
+      "title": "Ticker",
+      "type": "string"
+    },
+    "website": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The company's web address, an http or https address; null when none.",
+      "title": "Website"
+    }
+  },
+  "required": [
+    "ticker",
+    "refreshed_at",
+    "provider_id",
+    "description",
+    "website",
+    "country",
+    "employees",
+    "chief_executive",
+    "industry"
+  ],
+  "title": "CompanyAboutDocument",
+  "type": "object"
+}
