@@ -112,11 +112,13 @@ Any other file is an escalation.
    `python3 scripts/check_sequence_tables.py`).
 2. Domain and cleaning (`data/company_about.py`), with its tests: whitespace normalised (newlines kept, runs of spaces
    collapsed, ends trimmed); `website` kept only when it is an `http` or `https` URL with a host; `employees` a positive
-   whole number; chief executive the first officer whose title contains "chief executive" or the word "CEO" (any case),
-   name and title as written, or none; `country`, `industry`, `description` as written once cleaned; a blank value is
+   whole number; chief executive the first officer with a non-blank name whose title contains "chief executive" or the word
+   "CEO" (any case), unless the title also contains the word "vice president", "VP", "deputy" or "assistant" (any
+   case), name and title as written, or none (clarification of AB8, 2026-11-29); `country`, `industry`, `description` as written once cleaned; a blank value is
    `None`; `is_empty` is true when all six are `None` (AB8). Tests cover each rule, an officer list with no chief
-   executive, a Yahoo mapping lacking every key, and a title such as "Vice President, CEO Office" that is not a chief
-   executive's. Slice check.
+   executive, a Yahoo mapping lacking every key, the titles "Vice President, CEO Office" and "Deputy CEO", which are
+   not a chief executive's, the titles "Chairman & CEO", "President and CEO", "Co-CEO" and "Chief Executive
+   Officer", which are, and an officer with a blank name (no match). Slice check.
 3. Yahoo read: `YFinanceClient.read_company_about(ticker)` returns the cleaned `CompanyAbout` and the snapshot's
    `resolved_at`, raising as the Failures paragraph says. Tests with an injected metadata mapping, including a provider
    failure of each kind. Slice check.
@@ -217,4 +219,6 @@ Slice check green; help bundle, schemas and OpenAPI regenerated and checked; liv
 
 ## Change log
 
-None yet.
+2026-11-29: step 2's chief executive rule made consistent (it contradicted its own test): an officer needs a
+non-blank name, and a title that also holds "vice president", "VP", "deputy" or "assistant" never counts. Record
+A.28 keeps AB8 verbatim and gets one dated clarification line under it.

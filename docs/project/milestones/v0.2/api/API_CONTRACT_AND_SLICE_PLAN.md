@@ -1451,6 +1451,8 @@ Recommended. Alternative: also store the details whenever a run identifies the t
 - industry: as written.
 Recommended.
 
+Clarification 2026-11-29: the chief executive must have a non-blank name, and a title that also contains the word "vice president", "VP", "deputy" or "assistant" never counts.
+
 **AB9 — Endpoints and document.** `GET /v1/company-about/{ticker}` returns the stored record, never contacts a provider, and answers 404 with a new code `company_about_not_found` when none is stored. `POST /v1/company-about/{ticker}/lookup` does AB7 and returns the same document. The ticker is trimmed and upper-cased. Document `CompanyAboutDocument`, schema version 1: `ticker`, `refreshed_at`, `provider_id`, and the six fields (each nullable; the chief executive is a pair of name and title). No status field, as with the profile. `FailureEnvelope` gains the new code. The same read-then-lookup shape as I1 and I2 keeps the desktop's behaviour the same: hovering asks nothing, opening the panel reads, a button looks up.
 Recommended. Alternative: `/v1/instrument-profiles/{ticker}/about`. Rejected: the profile's glossary term means identity, and the path would suggest a profile must exist first.
 
