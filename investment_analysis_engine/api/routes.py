@@ -32,6 +32,7 @@ from investment_analysis_engine.api.request_bodies import (
     WatchlistNameRequest,
 )
 from investment_analysis_engine.api.selection_forms import SelectionFormDocument
+from investment_analysis_engine.reporting.documents.company_about import CompanyAboutDocument
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.instrument_profile import InstrumentProfileDocument
 from investment_analysis_engine.strategy_wiring import STRATEGIES
@@ -297,6 +298,14 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
     ),
     RouteSpec(
         "GET",
+        "/v1/company-about/{ticker}",
+        "get_company_about",
+        "Show the stored company details of a ticker, however old, without contacting a data source.",
+        (_ticker_path(),),
+        _responses((CompanyAboutDocument,), lookup=True, database=True),
+    ),
+    RouteSpec(
+        "GET",
         "/v1/help",
         "get_help_index",
         "List the help terms by group and the help documents.",
@@ -414,6 +423,14 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "live lookup.",
         (_ticker_path(),),
         _responses((InstrumentProfileDocument,), lookup=False, database=True, provider=True),
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/company-about/{ticker}/lookup",
+        "look_up_company_about",
+        "Look up the company details of a ticker: the stored ones while they are fresh, else a live lookup.",
+        (_ticker_path(),),
+        _responses((CompanyAboutDocument,), lookup=False, database=True, provider=True),
     ),
     RouteSpec(
         "POST",
