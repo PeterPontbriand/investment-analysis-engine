@@ -106,7 +106,7 @@ or path parameter, or the body field by its path (see [Request bodies](#request-
 | :--- | :--- |
 | 400 | `invalid_parameter`, `host_not_allowed`, `origin_not_allowed` |
 | 401 | `not_authenticated` |
-| 404 | `analysis_run_not_found`, `watchlist_not_found`, `watchlist_entry_not_found`, `refresh_job_not_found`, `help_term_not_found`, `help_document_not_found`, `instrument_profile_not_found`, `provider_no_data`, `endpoint_not_found` |
+| 404 | `analysis_run_not_found`, `watchlist_not_found`, `watchlist_entry_not_found`, `refresh_job_not_found`, `help_term_not_found`, `help_document_not_found`, `instrument_profile_not_found`, `company_about_not_found`, `provider_no_data`, `endpoint_not_found` |
 | 409 | `watchlist_name_conflict`, `stored_selection_unreadable` (an add or a refresh that an unreadable entry of the watchlist refuses), `watchlist_empty` (a watchlist to refresh has no entries), `refresh_job_running`, `configuration_error` |
 | 429 | `provider_rate_limited` |
 | 405 | `endpoint_not_found` (a method the endpoint does not declare, `HEAD` included), with an `Allow` header naming the declared method |
@@ -158,6 +158,7 @@ The endpoints that read use `GET`; the actions are below.
 | `/v1/refreshes/{refresh_id}/compare` | none | the runs compare document (see [Runs comparison](#runs-comparison)) |
 | `/v1/strategies/{method_id}/selection` | none | `schema_version`, `schema` and `defaults` (see [Selection forms](#selection-forms)) |
 | `/v1/instrument-profiles/{ticker}` | none | the ticker's stored instrument profile document (see [Instrument profiles](#instrument-profiles)) |
+| `/v1/company-about/{ticker}` | none | the ticker's stored company details document (see [Company details](#company-details)) |
 | `/v1/help` | none | the help index document (see [Help](#help)) |
 | `/v1/help/terms/{term_id}` | none | one glossary term |
 | `/v1/help/documents/{document_id}` | none | one help document with its sections |
@@ -235,6 +236,46 @@ smaller unit, such as pence (`GBp`). `provider_id` is the provider of the identi
 The document has no status field: it always describes a profile, and anything else is a failure. The command line writes the
 same document with `ian instrument show TICKER --json`, and with `--lookup` for the lookup.
 
+### Company details
+
+The current description, website, country, employees, chief executive and industry of a company, as Yahoo gives them.
+They are not evidence: no analysis, run, strategy or filter reads them, and a saved run never keeps them. Two endpoints
+serve them, and both answer the same document.
+
+- `GET /v1/company-about/{ticker}` gives the stored details. It never contacts a data provider, however old the details
+  are; `refreshed_at` says when they were last checked. A ticker with none stored is 404 `company_about_not_found`.
+- `POST /v1/company-about/{ticker}/lookup` gives the stored details while they are younger than the instrument-profile
+  freshness window (`instrument_profile_ttl_seconds`; always when that is unset), and otherwise reads Yahoo and replaces
+  the stored details whole, so no earlier version is kept. It sends no body, needs no SEC identity and can run while a
+  refresh job runs. When Yahoo gives none of the six details it fails with `provider_no_data` and stores nothing; a
+  provider that failed gives its own `provider_*` code, and a stored record is left as it was.
+
+The ticker in the path is trimmed and upper-cased; a blank one is `invalid_parameter`.
+
+The document is `{schema_version, ticker, refreshed_at, provider_id, description, website, country, employees,
+chief_executive, industry}` (`schema_version` 1), published as `schemas/company-about.schema.json`:
+
+```json
+{
+  "schema_version": 1,
+  "ticker": "KO",
+  "refreshed_at": "2026-11-29T14:02:12+00:00",
+  "provider_id": "yfinance",
+  "description": "The Coca-Cola Company, a beverage company, manufactures, markets and sells beverages.",
+  "website": "https://www.coca-colacompany.com",
+  "country": "United States",
+  "employees": 79100,
+  "chief_executive": {"name": "James Quincey", "title": "Chairman & CEO"},
+  "industry": "Beverages - Non-Alcoholic"
+}
+```
+
+Each of the six details is null when Yahoo gave none. `description` keeps its line breaks. `website` is an `http` or
+`https` address. `chief_executive` is the first listed officer with a name whose title holds "chief executive" or the
+word "CEO" and not the word "vice president", "VP", "deputy" or "assistant". `industry` is Yahoo's own wording; no
+classification scheme is applied. `provider_id` names the data source; `/v1/info` lists each provider's name. The command
+line writes the same document with `ian instrument about TICKER --json`, and with `--lookup` for the lookup.
+
 ### Listing venues
 
 Every listing venue the API serves, in an instrument profile, a run overview, a strategy document's `security_identity` and
@@ -302,6 +343,7 @@ run's record can be read. A refresh with no saved run, an unknown ID and a refre
 | `POST /v1/watchlists/{watchlist_id}/remove-method` | `method_id` | 200, the removal document |
 | `POST /v1/analyses` | `ticker`, `method_id`, `selection`, `save`, `provider_check` | 200, the analysis document |
 | `POST /v1/instrument-profiles/{ticker}/lookup` | none | 200, the instrument profile document (see [Instrument profiles](#instrument-profiles)) |
+| `POST /v1/company-about/{ticker}/lookup` | none | 200, the company details document (see [Company details](#company-details)) |
 | `POST /v1/refreshes` | `watchlist_id` or `entries`, `workers`, `save`, `provider_check` | 202, the refresh job document, with a `Location` header |
 | `POST /v1/refreshes/{refresh_id}/job/stop` | none (query: `after`) | 200, the refresh job document |
 

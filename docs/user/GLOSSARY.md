@@ -194,7 +194,19 @@ Security identity is best-effort metadata recorded at a resolution time. A ticke
 ### Instrument Profile
 A security's identity plus a normalized kind of instrument, such as equity or ETF, each with its own provenance. It is kept so that repeated analyses do not look up details that rarely change.
 
-This application keeps a durable copy of an instrument profile and can show it without contacting a data source. A stored profile expires after a configured freshness window and is looked up again live when it does, and a lookup can also be asked for directly. A profile includes the [quote currency](#quote-currency) of the listing. If a refresh finds a genuinely different entity behind the same ticker — a **ticker reuse**, such as a delisting followed by a new listing under the same symbol — the prior profile is retired rather than overwritten, and every Analysis Run that already used it keeps showing that original entity: reopening an old result never relabels it using the ticker's current meaning.
+This application keeps a durable copy of an instrument profile and can show it without contacting a data source. A stored profile expires after a configured freshness window and is looked up again live when it does, and a lookup can also be asked for directly. A profile includes the [quote currency](#quote-currency) of the listing. The current description of the company is kept apart from it; see [About the Company](#company-about). If a refresh finds a genuinely different entity behind the same ticker — a **ticker reuse**, such as a delisting followed by a new listing under the same symbol — the prior profile is retired rather than overwritten, and every Analysis Run that already used it keeps showing that original entity: reopening an old result never relabels it using the ticker's current meaning.
+
+<a id="company-about"></a>
+### About the Company
+Current details that describe a company: what it does, its website, country, employees, chief executive and industry. They are not evidence.
+
+They describe the company as it is when they were checked, never as of an earlier date, and the [industry](#company-industry) is written as the data source writes it. No analysis, saved run, filter or result uses them, and a saved run never keeps them. They are kept on your computer, shown with the time they were checked and the data source that gave them, and replaced whole by each new lookup, so no earlier version is kept. A detail the data source does not give is left out. A lookup in which the data source gives none of them fails and stores nothing, and reading details that were never stored fails with [Company Details Not Found](#failure-company-about-not-found). See [instrument profile](#instrument-profile).
+
+<a id="company-industry"></a>
+### Industry (as the data source describes it)
+The industry a data source places a company in, shown exactly as the data source writes it, such as "Beverages - Non-Alcoholic".
+
+This application applies no classification scheme to it. It does not map, group or filter by industry, and two data sources can word the same industry differently. It is part of [About the Company](#company-about).
 
 <a id="financial-facts"></a>
 ### Company Financial Facts / Fundamentals
@@ -1354,6 +1366,12 @@ Check the identifier. A refresh job exists only while the server that started it
 No instrument profile is stored for the ticker, so there are no details to show.
 
 A profile is stored the first time the ticker is analyzed or looked up. A profile kept by an earlier version of the application counts as absent until then. See [instrument profile](#instrument-profile).
+
+<a id="failure-company-about-not-found"></a>
+### Company Details Not Found
+No company details are stored for the ticker, so there is nothing to show.
+
+Details are stored only when you ask for them to be looked up; an analysis or a refresh never stores them. Look them up for the ticker to store them. See [About the Company](#company-about).
 
 <a id="entry-warning-ticker-not-recognized"></a>
 ### Ticker Not Recognized
