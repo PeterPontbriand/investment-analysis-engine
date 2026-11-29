@@ -182,8 +182,7 @@ commit started from, and every escalation with its table row.
 
 ## Handoff
 
-Filled by the spec author before the pull request opens: the engine commit the desktop unit (GUI.4d) re-vendors to, the
-desktop issue, and that the first engine pre-release (API.26) should be cut after this merges.
+The desktop unit GUI.4d (company details in the ticker details panel) starts after this merges. It re-vendors the desktop's engine copy to the engine commit this pull request merges as, shows the six details under the existing lines of the details panel, and reads them with GET /v1/company-about/{ticker} and POST /v1/company-about/{ticker}/lookup (decisions AB12 and AB13 in record A.28). Real Yahoo answers are often partial: NTR.TO has no employees count and SPY has only a description, so every field must be optional in the panel, and a lookup that finds nothing answers 404 provider_no_data. The first engine pre-release (API.26) should be cut after this merges, so the first installable engine already serves the endpoints. No desktop issue exists yet; the spec author files its text for the project owner when GUI.4d starts, naming engine issue #331.
 
 ## PR text
 
