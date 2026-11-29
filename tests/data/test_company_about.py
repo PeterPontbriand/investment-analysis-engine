@@ -1,7 +1,14 @@
 """The company details: cleaning of Yahoo metadata, emptiness and the stored JSON payload."""
 
-import pytest
+from datetime import UTC, datetime
+from unittest.mock import PropertyMock, patch
 
+import curl_cffi.requests.exceptions as curl_exceptions
+import pytest
+from yfinance.exceptions import YFDataException, YFException, YFRateLimitError, YFTickerMissingError
+
+from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
+from investment_analysis_engine.data.base_client import DataFetchError
 from investment_analysis_engine.data.company_about import (
     COMPANY_ABOUT_SCHEMA_VERSION,
     ChiefExecutive,
@@ -11,6 +18,7 @@ from investment_analysis_engine.data.company_about import (
     company_about_from_payload,
     company_about_payload,
 )
+from investment_analysis_engine.data.yfinance.client import YFinanceClient
 
 _FULL: dict[object, object] = {
     "longBusinessSummary": "  Makes   drinks.\r\n\r\nSells  them.  ",
@@ -167,3 +175,73 @@ def test_payload_of_partial_details_keeps_every_key() -> None:
 def test_payload_missing_a_key_is_refused() -> None:
     with pytest.raises(ValueError, match="employees"):
         company_about_from_payload({"description": None})
+
+
+_NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
+_TICKER = "investment_analysis_engine.data.yfinance.client.yf.Ticker"
+
+
+def test_client_reads_cleaned_details_and_retrieval_time() -> None:
+    with patch(_TICKER) as mock_ticker:
+        mock_ticker.return_value.info = _FULL
+        reading = YFinanceClient(clock=lambda: _NOW).read_company_about("KO")
+
+    assert reading.resolved_at == _NOW
+    assert reading.about == clean_company_about(_FULL)
+    assert mock_ticker.call_count == 1
+
+
+def test_client_reads_partial_details() -> None:
+    with patch(_TICKER) as mock_ticker:
+        mock_ticker.return_value.info = {"industry": "Banks", "longName": "X"}
+        reading = YFinanceClient(clock=lambda: _NOW).read_company_about("X")
+
+    assert reading.about == CompanyAbout(None, None, None, None, None, "Banks")
+
+
+def test_client_with_none_of_the_six_details_is_no_data() -> None:
+    with patch(_TICKER) as mock_ticker:
+        mock_ticker.return_value.info = {"longName": "SPDR S&P 500", "quoteType": "ETF", "website": "ftp://x"}
+        with pytest.raises(DataFetchError, match="company details for SPY") as caught:
+            YFinanceClient(clock=lambda: _NOW).read_company_about("SPY")
+
+    assert caught.value.kind is ProviderFailureKind.NO_DATA
+    assert caught.value.provider_id == "yfinance"
+
+
+@pytest.mark.parametrize("info", [None, [], "text", 5])
+def test_client_with_metadata_that_is_not_a_mapping_is_unexpected_response(info: object) -> None:
+    with patch(_TICKER) as mock_ticker:
+        mock_ticker.return_value.info = info
+        with pytest.raises(DataFetchError) as caught:
+            YFinanceClient(clock=lambda: _NOW).read_company_about("KO")
+
+    assert caught.value.kind is ProviderFailureKind.UNEXPECTED_RESPONSE
+    assert caught.value.provider_id == "yfinance"
+
+
+@pytest.mark.parametrize(
+    ("fault", "kind"),
+    [
+        (ConnectionError("refused"), ProviderFailureKind.UNREACHABLE),
+        (curl_exceptions.ConnectionError("curl"), ProviderFailureKind.UNREACHABLE),
+        (YFRateLimitError(), ProviderFailureKind.RATE_LIMITED),
+        (YFTickerMissingError("KO", "gone"), ProviderFailureKind.NO_DATA),
+        (YFDataException("bad"), ProviderFailureKind.UNEXPECTED_RESPONSE),
+    ],
+)
+def test_client_raises_provider_failures_as_classified(fault: Exception, kind: ProviderFailureKind) -> None:
+    with patch(_TICKER) as mock_ticker:
+        type(mock_ticker.return_value).info = PropertyMock(side_effect=fault)
+        with pytest.raises(DataFetchError) as caught:
+            YFinanceClient(clock=lambda: _NOW).read_company_about("KO")
+
+    assert caught.value.kind is kind
+    assert caught.value.provider_id == "yfinance"
+
+
+def test_client_library_defect_propagates() -> None:
+    with patch(_TICKER) as mock_ticker:
+        type(mock_ticker.return_value).info = PropertyMock(side_effect=YFException("defect"))
+        with pytest.raises(YFException, match="defect"):
+            YFinanceClient(clock=lambda: _NOW).read_company_about("KO")

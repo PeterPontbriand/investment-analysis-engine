@@ -7,6 +7,7 @@ when they are looked up, and are stored per ticker and replaced whole by each lo
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Final
 from urllib.parse import urlsplit
 
@@ -48,6 +49,14 @@ class CompanyAbout:
             and self.chief_executive is None
             and self.industry is None
         )
+
+
+@dataclass(frozen=True)
+class CompanyAboutReading:
+    """The details one lookup read and the time the source's metadata was retrieved."""
+
+    about: CompanyAbout
+    resolved_at: datetime
 
 
 def clean_text(value: object) -> str | None:
@@ -155,6 +164,7 @@ __all__ = [
     "COMPANY_ABOUT_SCHEMA_VERSION",
     "ChiefExecutive",
     "CompanyAbout",
+    "CompanyAboutReading",
     "clean_company_about",
     "clean_text",
     "company_about_from_payload",
