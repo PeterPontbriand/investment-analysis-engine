@@ -532,6 +532,38 @@ instrument_profiles = sa.Table(
     ),
 )
 
+company_about = sa.Table(
+    "company_about",
+    metadata,
+    sa.Column("ticker", sa.TEXT(), nullable=False),
+    sa.Column("refreshed_at", sa.TEXT(), nullable=False),
+    sa.Column("provider_id", sa.TEXT(), nullable=False),
+    sa.Column("schema_version", sa.INTEGER(), nullable=False),
+    sa.Column("details_json", sa.TEXT(), nullable=False),
+    sa.PrimaryKeyConstraint("ticker", name="pk_company_about"),
+    sa.CheckConstraint(
+        "length(trim(ticker)) > 0 AND ticker = upper(ticker)",
+        name="ck_company_about_ticker_upper_nonempty",
+    ),
+    sa.CheckConstraint(
+        (
+            "length(refreshed_at) = 27 AND refreshed_at GLOB "
+            "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-"
+            "9][0-9][0-9][0-9][0-9][0-9]Z' AND datetime(refreshed_at) IS NOT NULL"
+        ),
+        name="ck_company_about_refreshed_at_utc",
+    ),
+    sa.CheckConstraint("length(trim(provider_id)) > 0", name="ck_company_about_provider_id_nonempty"),
+    sa.CheckConstraint(
+        "typeof(schema_version) = 'integer' AND schema_version >= 1",
+        name="ck_company_about_schema_version_range",
+    ),
+    sa.CheckConstraint(
+        "json_valid(details_json) AND json_type(details_json) = 'object'",
+        name="ck_company_about_details_json_object",
+    ),
+)
+
 sa.Index("ix_trajectory_events_1", trajectory_events.c.session_id, trajectory_events.c.timestamp)
 sa.Index(
     "ix_resolved_input_cache_1",
