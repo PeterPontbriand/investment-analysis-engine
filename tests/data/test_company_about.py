@@ -1,6 +1,8 @@
 """The company details: cleaning of Yahoo metadata, emptiness and the stored JSON payload."""
 
+import ast
 from datetime import UTC, datetime
+from pathlib import Path
 from unittest.mock import PropertyMock, patch
 
 import curl_cffi.requests.exceptions as curl_exceptions
@@ -245,3 +247,22 @@ def test_client_library_defect_propagates() -> None:
         type(mock_ticker.return_value).info = PropertyMock(side_effect=YFException("defect"))
         with pytest.raises(YFException, match="defect"):
             YFinanceClient(clock=lambda: _NOW).read_company_about("KO")
+
+
+def test_no_analysis_strategy_or_orchestration_module_imports_the_company_details() -> None:
+    """The details are not evidence: nothing under ``strategies``, ``orchestrator`` or ``analysis`` may import them."""
+    root = Path(__file__).resolve().parents[2] / "investment_analysis_engine"
+    offenders: list[str] = []
+    for folder in ("strategies", "orchestrator", "analysis"):
+        for path in sorted((root / folder).rglob("*.py")):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                names = (
+                    [alias.name for alias in node.names]
+                    if isinstance(node, ast.Import)
+                    else [node.module or "", *(f"{node.module}.{alias.name}" for alias in node.names)]
+                    if isinstance(node, ast.ImportFrom)
+                    else []
+                )
+                if any("company_about" in name for name in names):
+                    offenders.append(path.relative_to(root).as_posix())
+    assert offenders == []
