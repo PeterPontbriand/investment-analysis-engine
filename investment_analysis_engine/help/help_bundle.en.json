@@ -843,6 +843,8 @@
         "ticker",
         "security-identity",
         "instrument-profile",
+        "company-about",
+        "company-industry",
         "financial-facts",
         "macro-series",
         "provenance",
@@ -1070,6 +1072,7 @@
         "failure-unsupported-run-version",
         "failure-not-found",
         "failure-instrument-profile-not-found",
+        "failure-company-about-not-found",
         "entry-warning-ticker-not-recognized",
         "entry-warning-ticker-not-checked",
         "entry-warning-ticker-not-in-sec-list",
@@ -1279,6 +1282,18 @@
       "group": "company-financial-measures",
       "name": "Common Shareholders' Equity"
     },
+    "company-about": {
+      "body": "They describe the company as it is when they were checked, never as of an earlier date, and the [industry](help:terms/company-industry) is written as the data source writes it. No analysis, saved run, filter or result uses them, and a saved run never keeps them. They are kept on your computer, shown with the time they were checked and the data source that gave them, and replaced whole by each new lookup, so no earlier version is kept. A detail the data source does not give is left out. A lookup in which the data source gives none of them fails and stores nothing, and reading details that were never stored fails with [Company Details Not Found](help:terms/failure-company-about-not-found). See [instrument profile](help:terms/instrument-profile).",
+      "definition": "Current details that describe a company: what it does, its website, country, employees, chief executive and industry. They are not evidence.",
+      "group": "market-data-and-timing",
+      "name": "About the Company"
+    },
+    "company-industry": {
+      "body": "This application applies no classification scheme to it. It does not map, group or filter by industry, and two data sources can word the same industry differently. It is part of [About the Company](help:terms/company-about).",
+      "definition": "The industry a data source places a company in, shown exactly as the data source writes it, such as \"Beverages - Non-Alcoholic\".",
+      "group": "market-data-and-timing",
+      "name": "Industry (as the data source describes it)"
+    },
     "complete-and-partial-score": {
       "body": "A partial score is shown with the unavailable tests named, the usual reading of high and low scores does not apply to it, and it never enters a ranking.\n\nThe values are explained in [Complete Score](help:terms/score-complete), [Partial Score](help:terms/score-partial).",
       "definition": "A complete score rests on all nine tests. A partial score rests on six to eight, because the other tests are unavailable.",
@@ -1428,6 +1443,12 @@
       "definition": "The category of a failure that is not about unusable data. The failure code says what went wrong.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Error Category"
+    },
+    "failure-company-about-not-found": {
+      "body": "Details are stored only when you ask for them to be looked up; an analysis or a refresh never stores them. Look them up for the ticker to store them. See [About the Company](help:terms/company-about).",
+      "definition": "No company details are stored for the ticker, so there is nothing to show.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Company Details Not Found"
     },
     "failure-configuration-error": {
       "body": "The message is written for the person who set up this application.",
@@ -1802,7 +1823,7 @@
       "name": "ETF"
     },
     "instrument-profile": {
-      "body": "This application keeps a durable copy of an instrument profile and can show it without contacting a data source. A stored profile expires after a configured freshness window and is looked up again live when it does, and a lookup can also be asked for directly. A profile includes the [quote currency](help:terms/quote-currency) of the listing. If a refresh finds a genuinely different entity behind the same ticker — a **ticker reuse**, such as a delisting followed by a new listing under the same symbol — the prior profile is retired rather than overwritten, and every Analysis Run that already used it keeps showing that original entity: reopening an old result never relabels it using the ticker's current meaning.",
+      "body": "This application keeps a durable copy of an instrument profile and can show it without contacting a data source. A stored profile expires after a configured freshness window and is looked up again live when it does, and a lookup can also be asked for directly. A profile includes the [quote currency](help:terms/quote-currency) of the listing. The current description of the company is kept apart from it; see [About the Company](help:terms/company-about). If a refresh finds a genuinely different entity behind the same ticker — a **ticker reuse**, such as a delisting followed by a new listing under the same symbol — the prior profile is retired rather than overwritten, and every Analysis Run that already used it keeps showing that original entity: reopening an old result never relabels it using the ticker's current meaning.",
       "definition": "A security's identity plus a normalized kind of instrument, such as equity or ETF, each with its own provenance. It is kept so that repeated analyses do not look up details that rarely change.",
       "group": "market-data-and-timing",
       "name": "Instrument Profile"

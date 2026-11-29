@@ -420,6 +420,23 @@ folder, the folder is not a Git checkout or Git is not installed; `uncommitted_c
 `schema_version` is 1. Like every command, `ian about` stops with exit status 2 and one message when an engine
 environment variable or a settings file is invalid, and `--json` then writes no document.
 
+## Showing the details of a company
+
+```bash
+ian instrument about KO
+ian instrument about KO --lookup
+ian instrument about KO --json
+```
+
+`ian instrument about` prints the company details stored for a ticker: what it does, its website, country, employees,
+chief executive and industry, then when they were checked and from which data source. A detail the data source did not
+give has no line. The details are current, not evidence, and no analysis reads them. The command contacts no data
+source and shows stored details however old they are; a ticker whose details were never looked up has none, and the
+command says so and exits 1 (`company_about_not_found`). With `--lookup` the stored details are shown while they are
+younger than the freshness window (`instrument_profile_ttl_seconds`) and otherwise looked up and stored; a lookup in which
+the data source gives none of the details fails with `provider_no_data` and stores nothing. `--json` prints the document
+published as `schemas/company-about.schema.json`.
+
 ## Showing what an instrument is
 
 ```bash

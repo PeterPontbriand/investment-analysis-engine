@@ -25,6 +25,7 @@ from yfinance.exceptions import (
 from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.base_client import BaseDataClient, DataFetchError
+from investment_analysis_engine.data.company_about import CompanyAboutReading, clean_company_about
 from investment_analysis_engine.data.financial.provenance import SourceKind
 from investment_analysis_engine.data.instrument_profile import (
     InstrumentKindEvidence,
@@ -42,6 +43,7 @@ from investment_analysis_engine.data.market_data import (
     latest_observation_date,
 )
 from investment_analysis_engine.data.provider_failure import DEFECT, FailureRule, call_library
+from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.security_identity import SecurityIdentity, SecurityIdentityRequest
 
 logger = logging.getLogger(__name__)
@@ -422,6 +424,32 @@ class YFinanceClient(BaseDataClient):
         if not isinstance(snapshot, _YFinanceMetadataSnapshot) or snapshot.metadata is None:
             return None
         return _first_metadata_text(snapshot.metadata, "currency")
+
+    def read_company_about(self, ticker: str) -> CompanyAboutReading:
+        """Return the cleaned current company details Yahoo gives for ``ticker`` and when they were retrieved.
+
+        Raises:
+            DataFetchError: Of kind ``no_data`` when the metadata holds none of the six details, of kind
+                ``unexpected_response`` when it is not a mapping, and as the client classifies any provider
+                failure otherwise.
+        """
+        snapshot = self._fetch_metadata_snapshot(ticker)
+        provider = provider_display_name(YFINANCE_PROVIDER_ID)
+        if snapshot.metadata is None:
+            raise DataFetchError(
+                f"Unable to look up company details for {ticker}: {provider} answered in a form the application "
+                "does not read.",
+                kind=ProviderFailureKind.UNEXPECTED_RESPONSE,
+                provider_id=YFINANCE_PROVIDER_ID,
+            )
+        about = clean_company_about(snapshot.metadata)
+        if about.is_empty:
+            raise DataFetchError(
+                f"Unable to look up company details for {ticker}: {provider} returned no data for it.",
+                kind=ProviderFailureKind.NO_DATA,
+                provider_id=YFINANCE_PROVIDER_ID,
+            )
+        return CompanyAboutReading(about=about, resolved_at=snapshot.resolved_at)
 
     def _fetch_metadata_snapshot(self, ticker: str) -> _YFinanceMetadataSnapshot:
         """Fetch and retain one metadata result per client/ticker, including failure."""

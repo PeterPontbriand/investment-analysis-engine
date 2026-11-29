@@ -45,6 +45,7 @@ EXPECTED_COLUMNS = {
         "profile_id ticker identity_anchor cached_at refreshed_at superseded_at superseded_reason "
         "schema_version evidence_json"
     ),
+    "company_about": "ticker refreshed_at provider_id schema_version details_json",
 }
 
 

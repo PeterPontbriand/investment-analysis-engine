@@ -74,7 +74,8 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 | Issue 305 | [Investor glossary wording](#issue-305--investor-glossary-wording) | Complete | 2026-11-27 |
 | Issue 310 | [Served guides in investor words](#issue-310--served-guides-in-investor-words) | Complete | 2026-11-27 |
 | API.24 | [Explain why a result has no number](#api24--explain-why-a-result-has-no-number) | Complete | 2026-11-28 |
-| Issue 328 | [Result, not number, for an unavailable result](#issue-328--result-not-number-for-an-unavailable-result) | In progress | |
+| Issue 328 | [Result, not number, for an unavailable result](#issue-328--result-not-number-for-an-unavailable-result) | Complete | 2026-11-28 |
+| API.27 | [Company details of a ticker](#api27--company-details-of-a-ticker) | In progress | |
 | API.20 | [Sample workspace](#api20--sample-workspace) | Next | |
 | API.21 | [The SEC identity through the API](#api21--the-sec-identity-through-the-api) | Planned | |
 | API.25 | [Database care through the API](#api25--database-care-through-the-api) | Planned | |
@@ -652,6 +653,20 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 - **Branch:** `ci/engine-release`.
 - **Detail:** ⚠ no slice plan yet.
 
+### API.27 — Company details of a ticker
+
+- **Problem:** the engine reads Yahoo's metadata for a ticker's identity and discards the rest, so an investor cannot
+  see what a company does, and the desktop has nothing to show beside a ticker's details.
+- **Decision:** a separate stored record per ticker holds the current description, website, country, employees, chief
+  executive and industry from Yahoo, replaced whole by each lookup and labelled as not evidence; two endpoints and a
+  command read and look it up; no analysis, run, strategy or filter reads it
+  ([A.28](#a28-company-details-of-a-ticker-2026-11-29), AB1 to AB18).
+- **Scope:** `data/company_about.py`, one client method, the `company_about` table and migration
+  `0007_company_about`, its repository, the application operations, one failure code, two routes and handlers, the
+  document and the command, the glossary and user documents, the regenerated help bundle and schemas, tests.
+- **Branch:** `feat/api-company-about`.
+- **Detail:** this slice's spec: [specs/api-27.md](specs/api-27.md).
+
 ### Issue 305 — Investor glossary wording
 
 - **Problem:** investor glossary entries speak about this project's machinery ("the engine", "the provider"),
@@ -1110,6 +1125,8 @@ Approved by the project owner on 2026-11-20. On 2026-11-20 the owner also confir
 | I12 | A lookup with no SEC identity uses Yahoo alone. Amends I2. When no SEC identity is set up, the lookup composes the profile with Yahoo as its only identity and kind provider, through the existing composition code, and answers the result without storing it, as the no-anchor path does. A stored profile, if one exists, is answered as before. When Yahoo identifies nothing the lookup fails with `provider_no_data`, and a provider failure uses its `provider_*` code, as with an SEC identity. Rejected: failing without an SEC identity, which leaves ticker details empty on a fresh install. |
 | I13 | Lookup while a refresh job runs. An API test starts a refresh job with the existing test doubles and, while it runs, performs a lookup that succeeds. |
 
+Note (2026-11-29): I9's exclusion of industry is amended by [A.28](#a28-company-details-of-a-ticker-2026-11-29), AB4: one data source's own industry label may be shown as text, with no classification scheme chosen and sector still out.
+
 ### A.14 Ticker check on adding entries, duplicate wording and provider statuses (2026-11-20)
 
 Approved by the project owner on 2026-11-20. Closes engine issues 269 and 275. No database migration, stored shape, formula or classification changes.
@@ -1394,3 +1411,81 @@ Approved by the project owner on 2026-11-28, as decisions R1 to R7 (this record'
 | R5 | Regenerated files. The help bundle, schemas, OpenAPI file and the stored strategy-document outputs are regenerated with the repository's own scripts, never edited by hand. |
 | R6 | Historical records. Past specs and decision records (for example `specs/api-24.md`) stay as written, since they describe what was decided then. |
 | R7 | Model and lane. Sonnet for the spec review and the implementation (mechanical wording). Normal lane. |
+
+### A.28 Company details of a ticker (2026-11-29)
+
+Approved by the project owner on 2026-11-29. Decisions AB1 to AB18 follow with their wording unchanged; AB12 and AB13 belong to the desktop application's work and are recorded in the desktop plan as its next free D numbers. AB12 and AB14 are as amended by the project owner.
+
+**AB1 — What the panel is.** "About the company" is current descriptive information, shown beside a ticker's details. It is not evidence: no analysis, run, strategy or filter ever reads it, and no saved run keeps it. It is always labelled with when it was checked and which source gave it, never with an "as of" date. This keeps IAN a point-in-time evidence provider (design principle 18, MASTER_PLAN section 2.5): descriptive context for the person reading the evidence, kept apart from the evidence.
+Recommended. Alternative: keep it out of the engine and let the desktop fetch from Yahoo itself. Rejected, because the desktop must only talk to the engine's API (section 2.5).
+
+**AB2 — Which fields.** Six lines: description, website, country, employees, chief executive (name and title), industry. Dropped:
+- founded year: neither source has it, and the sample you showed was wrong;
+- sector, other officers, address, phone, fiscal year end, market value: not asked for, and each would need its own wording and tests.
+Recommended. Alternative: add fiscal year end and state of incorporation from SEC EDGAR. Rejected for now, see AB3.
+
+**AB3 — Source and precedence.** Yahoo only, for every field, through the metadata the engine already reads (no new request, no new dependency). SEC EDGAR contributes nothing in this unit. A second industry label from SEC would disagree with Yahoo's wording, and pulling the description, employees or chief executive from filing text would need new parsing of unstructured documents. The panel names its source from the document's `provider_id` (see AB12), and works for any ticker Yahoo knows, with or without an SEC identity (as A.13 I12 does for identities). A field Yahoo does not give stays empty and has no line.
+Recommended. Alternative: SEC SIC industry as the fallback when Yahoo has no industry. Rejected: two schemes shown under one heading is the confusion I9 warned about. A later unit can add EDGAR facts, and the document in AB6 leaves room for it.
+
+**AB4 — Industry and the I9 decision.** Industry is shown as the provider writes it (for example "Beverages - Non-Alcoholic"), as text to read. The engine chooses no classification scheme, maps nothing, groups or filters by nothing, and keeps sector out. This amends I9 narrowly: I9's reason (a portfolio-organization judgement among schemes) does not apply to showing one provider's own label as text. The amendment is recorded in the new plan record (AB15).
+Recommended. Alternative: drop industry from the panel, which needs no amendment.
+
+**AB5 — Current only, nothing kept as history.** The stored details of a ticker are replaced whole by each new lookup; no earlier version is kept. A reused ticker is overwritten at its next lookup. Saved runs keep their own identity (I8) and never show these details. The glossary says in investor words that these details describe the company as it is today and are not part of any analysis.
+Recommended. Alternative: keep dated versions. Rejected: Yahoo has no history to start from, and it would look like point-in-time evidence when it is not.
+
+**AB6 — A separate stored record, not part of the instrument profile.** One new table, one row per ticker: the ticker, the fields of AB2, when it was checked, and the provider's id, with its own schema version. Needs one database migration. Stored format: your approval needed (U1).
+Why separate: changing the profile's payload bumps its version and makes every stored profile read as not found until looked up again (I9, L4); the profile's identity anchor and supersede rules do not fit descriptive text; and a separate record keeps the evidence/non-evidence line visible in the code.
+Alternative 1: an optional key inside the profile's stored evidence, no migration. Rejected: it couples the details to the anchor rules and the profile's version.
+Alternative 2: store nothing and fetch on every open. Rejected: no use offline or when Yahoo is limiting requests, and it spends provider quota on every panel open.
+Recommended: the separate table.
+
+**AB7 — Freshness and when it is fetched.** It is fetched only when the person asks (a lookup), never by an analysis or a refresh. A stored record is shown however old, with its checked date. A lookup returns the stored record while it is younger than the existing profile freshness window (`instrument_profile_ttl_seconds`, 30 days by default, no new setting), otherwise it asks Yahoo and replaces the record. When Yahoo has none of the six fields, the lookup fails with the existing `provider_no_data` and nothing is stored; provider failures use their existing `provider_*` codes.
+Recommended. Alternative: also store the details whenever a run identifies the ticker, since the metadata is already fetched. Rejected: it makes every analysis write a record that it does not read, and I9 chose to keep run results independent of this metadata.
+
+**AB8 — How values are stored and served.** As Yahoo gives them, cleaned only for whitespace:
+- description: full text, no shortening in the engine (the desktop shortens, AB12);
+- website: only an `http` or `https` address is kept, else empty;
+- country: as written, no code table (the way L3 serves venues);
+- employees: a whole number, empty if not a positive integer;
+- chief executive: the first officer whose title contains "chief executive" or "CEO" (any case), name and title as written; empty if none;
+- industry: as written.
+Recommended.
+
+Clarification 2026-11-29: the chief executive must have a non-blank name, and a title that also contains the word "vice president", "VP", "deputy" or "assistant" never counts.
+
+**AB9 — Endpoints and document.** `GET /v1/company-about/{ticker}` returns the stored record, never contacts a provider, and answers 404 with a new code `company_about_not_found` when none is stored. `POST /v1/company-about/{ticker}/lookup` does AB7 and returns the same document. The ticker is trimmed and upper-cased. Document `CompanyAboutDocument`, schema version 1: `ticker`, `refreshed_at`, `provider_id`, and the six fields (each nullable; the chief executive is a pair of name and title). No status field, as with the profile. `FailureEnvelope` gains the new code. The same read-then-lookup shape as I1 and I2 keeps the desktop's behaviour the same: hovering asks nothing, opening the panel reads, a button looks up.
+Recommended. Alternative: `/v1/instrument-profiles/{ticker}/about`. Rejected: the profile's glossary term means identity, and the path would suggest a profile must exist first.
+
+**AB10 — Command line.** `ian instrument about <ticker>` prints the stored details. `--lookup` looks them up as AB7 does. `--json` prints the document. Both use the same application-layer operations as the API (every function through the command line, the API and the desktop).
+Recommended.
+
+**AB11 — Canadian and other non-US tickers.** Because the source is Yahoo alone, `NTR.TO` works the same as `KO`, with no dependence on SEC's ticker list or on the Canadian work package (IAN #301). No warning is needed. A ticker that is not a company (an ETF, a currency) simply gets `provider_no_data` or only the fields Yahoo has. The implementer checks `KO`, `MSFT`, `NTR.TO` and one ETF against live Yahoo before handing over; CI uses a fake.
+Recommended.
+
+**AB12 — Sidebar layout.** In the ticker details panel, under the existing lines, a section headed "About the company":
+- the description, shown in full when it fits in ten lines; only a longer one is cut at ten lines, with "Show more" and "Show less" (the buttons appear only when text is actually cut; amended by Peter: no fixed short cut for ordinary descriptions);
+- then labelled lines: Website (opens in the system browser, as other external links do), Country, Employees (written for the person's locale), Chief executive (name, title), Industry;
+- a closing line: "Checked <date> from <source>." The source name is looked up from the document's `provider_id` in the engine's list of provider names, exactly as the existing "Checked" line does; no source name is written into the desktop's strings, so another or an additional source needs no desktop change, and a note "Current details, not part of any analysis" linking to the glossary entry.
+The hover preview stays as it is: no company details there, so hovering asks for nothing.
+Recommended. Alternative: also show a short first sentence in the preview. Rejected: the preview is small and the first sentence of a description often reads badly alone.
+
+**AB13 — When the panel asks.** Opening the panel reads the stored details (`GET`). With none stored the section shows one button, "Look up company details"; with some stored it shows "Check again". A lookup runs only when the person presses it, like the existing "Look up" (D291), and its result replaces the shown details and the cached copy. A lookup that finds nothing says so in investor words ("No company details were found for <ticker>"); a failure uses the existing failure display with Try again. Nothing is fetched on a refresh.
+Recommended. Alternative: one combined button for the profile and the details. Rejected: the two have different freshness and results, and a combined button would hide which one failed.
+
+**AB14 — Wording and glossary.** New investor-facing strings go through the existing i18n files and name no internal concept (no "engine", no "provider"; the source is named only through the engine's provider names, never written into a string; amended by Peter). The engine adds glossary entries for "About the company" (current, not evidence, where it comes from) and "Industry (as the data source describes it)"; "Employees" and "Chief executive" need no entry. The regenerated help bundle is re-vendored by the desktop unit.
+Recommended.
+
+**AB15 — Records.** One new engine plan record, A.28 (decisions AB1 to AB11 and AB14, with the I9 amendment of AB4 and a note in MASTER_PLAN section 2.5 that serving current descriptive details labelled as not evidence is within IAN's role), and the desktop's GUI plan records AB12 and AB13 in its next free D numbers (the highest today is D415).
+Recommended.
+
+**AB16 — Two units, engine first.**
+1. AB-E, IAN API.27 (branch `feat/api-company-about`): the stored record, migration, endpoints, command, glossary, schemas, regenerated help bundle, tests. One spec under 15 KB that references this list (U3).
+2. AB-D, IAD GUI.4d (branch `feat/gui-4d-company-about`): re-vendor to the engine commit that contains API.27, the panel section, strings, tests including `pnpm test:engine`. One spec.
+Each has a tracking issue in its own repository, linked to the other, written by the implementer with the spec. No open issue is bundled, because none fits.
+Recommended. Alternative: one combined unit. Rejected: two repositories, two reviews, and the desktop needs a merged engine commit to vendor.
+
+**AB17 — Order against GUI.5c and the engine release.** AB-E and AB-D run now, while the Mac for GUI.5c is arranged. GUI.5c's first pre-release (from API.26) should be cut after API.27 merges, so the first installable engine already has the endpoint. This list does not change GUI.5c, GUI.5b, API.20 or API.21.
+Recommended. Alternative: after GUI.5c. Rejected: the panel's absence is a gap you already noticed, and nothing here waits for a Mac.
+
+**AB18 — Dependencies, tests and what stays out.** No new dependency. Engine tests use a fake Yahoo response (all fields, some fields, none, a malformed website, officers without a chief executive) and cover the migration, the freshness rule and the failure codes; the live suite checks the four tickers in AB11. Desktop tests use the mock engine and the real engine. Out of scope: SEC EDGAR facts (AB3), founded year, sector, history, any use of the details by an analysis or filter, showing the details in the preview or a table, and a way to edit or remove one ticker's details (removing all of a user's data stays with IAN #316 and IAD #59).
+Recommended.

@@ -7,6 +7,7 @@ the check's own detail as the assertion message.
 """
 
 import math
+import os
 import re
 from datetime import UTC, datetime
 
@@ -16,6 +17,7 @@ from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.providers import build_provider_clients
 from investment_analysis_engine.config import settings
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
+from investment_analysis_engine.data.base_client import DataFetchError
 from investment_analysis_engine.data.listing_venue import unmapped_ticker_file_message
 from investment_analysis_engine.data.provider_checks import (
     PROVIDER_CHECKS,
@@ -142,3 +144,28 @@ def test_yahoo_split_adjusted_history_response_shape() -> None:
     assert history.context.data_as_of is not None
     assert history.adjustment_date >= history.context.data_as_of
     assert history.context.price_adjustment == "split_adjusted"
+
+
+def test_yahoo_company_about_response_shape() -> None:
+    """Request one ticker's metadata for its company details and check the shape of each, never a value.
+
+    The ticker is ``KO`` unless ``COMPANY_ABOUT_LIVE_TICKER`` names another. A ticker that is not a company may
+    answer ``no_data``; any other failure, or a detail of the wrong type, fails.
+    """
+    ticker = os.environ.get("COMPANY_ABOUT_LIVE_TICKER", "KO")
+    about = None
+    failure_kind = None
+    try:
+        about = YFinanceClient().read_company_about(ticker).about
+    except DataFetchError as failure:
+        failure_kind = failure.kind
+    if about is None:
+        assert failure_kind is ProviderFailureKind.NO_DATA, f"{ticker} failed with {failure_kind}"
+        return
+    assert not about.is_empty
+    for text in (about.description, about.website, about.country, about.industry):
+        assert text is None or text.strip() == text and text
+    assert about.website is None or about.website.startswith(("http://", "https://"))
+    assert about.employees is None or about.employees > 0
+    chief = about.chief_executive
+    assert chief is None or (chief.name and (chief.title is None or chief.title))

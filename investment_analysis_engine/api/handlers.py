@@ -63,6 +63,7 @@ from investment_analysis_engine.api.routes import (
 )
 from investment_analysis_engine.api.selection_forms import build_selection_form_document
 from investment_analysis_engine.application.analysis import analyze
+from investment_analysis_engine.application.company_about import get_company_about, lookup_company_about
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.entry_check import add_watchlist_entries_checked
 from investment_analysis_engine.application.failures import SavingFailureError, describe_failure
@@ -110,6 +111,7 @@ from investment_analysis_engine.core.operator_errors import InvalidParameterErro
 from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.help.bundle import load_help_bundle
 from investment_analysis_engine.help.locales import DEFAULT_LOCALE
+from investment_analysis_engine.reporting.documents.company_about import build_company_about_document
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.instrument_profile import build_instrument_profile_document
 from investment_analysis_engine.reporting.failure_envelope import failure_envelope
@@ -355,6 +357,14 @@ def _instrument_profile(context: ApplicationContext, parameters: RequestParamete
     return build_instrument_profile_document(get_instrument_profile(context, parameters.path["ticker"]))
 
 
+def _company_about(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    return build_company_about_document(get_company_about(context, parameters.path["ticker"]))
+
+
+def _company_about_lookup(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    return build_company_about_document(lookup_company_about(context, parameters.path["ticker"]))
+
+
 def _instrument_profile_lookup(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
     return build_instrument_profile_document(lookup_instrument_profile(context, parameters.path["ticker"]))
 
@@ -586,6 +596,8 @@ def operations(settings: ProjectSettings, refresh_jobs: RefreshJobsOfServer) -> 
         "get_selection_form": _selection_form,
         "get_instrument_profile": _instrument_profile,
         "look_up_instrument_profile": _instrument_profile_lookup,
+        "get_company_about": _company_about,
+        "look_up_company_about": _company_about_lookup,
         "get_help_index": _help_index,
         "get_help_term": _help_term,
         "get_help_document": _help_document,

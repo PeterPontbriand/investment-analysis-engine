@@ -14,6 +14,7 @@ from typing import Final
 from pydantic import BaseModel
 
 from investment_analysis_engine.reporting.documents.about import AboutDocument
+from investment_analysis_engine.reporting.documents.company_about import CompanyAboutDocument
 from investment_analysis_engine.reporting.documents.database import DatabaseMaintenanceReport
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.health import ProviderHealthDocument
@@ -70,6 +71,7 @@ DOCUMENTS: Final = (
     JsonDocument("provider-health.schema.json", ProviderHealthDocument, ("health",)),
     JsonDocument("about.schema.json", AboutDocument, ("about",)),
     JsonDocument("instrument-profile.schema.json", InstrumentProfileDocument, ("instrument show",)),
+    JsonDocument("company-about.schema.json", CompanyAboutDocument, ("instrument about",)),
 )
 """Every document this module lists, in the order the schemas are published."""
 
