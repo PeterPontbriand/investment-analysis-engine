@@ -62,6 +62,10 @@ short, and all inside the approved text:
 - `docs/project/ARCHITECTURE.md` (only the dependency-free scripts table or list, if `scripts/` files are listed
   there; `scripts/check_package_dependencies.py` and the link checks say whether it must change)
 
+- `scripts/check_installed_package.py` (the installed-package check installs the wheel at the locked dependency versions, so
+  that main's CI passes again; issue #333)
+- `tests/scripts/test_check_installed_package.py` (only if the fix needs it)
+
 A change to any other file is an escalation.
 
 ## Steps
@@ -226,3 +230,4 @@ No tag is pushed by this change; the project owner pushes `v0.2.0a1` after it me
 2026-11-30: uv.lock's version line is edited by hand because the installed uv rewrites the lock's revision (3 to 5); revision stays 3 (spec author).
 2026-11-30: release_assets.py also has project-version and is-prerelease, which the workflow uses so that the script, not the shell, reads the version and decides the pre-release flag (spec author).
 2026-11-30: GitHub dispatches only workflows on the default branch, so the dry run uses a temporary push trigger, removed before the pull request opens (spec author).
+2026-11-30: scripts/check_installed_package.py and its test file are added to the allowed files, to fix issue #333 (the installed-package check installs the wheel with unpinned dependencies) within this unit (spec author).
