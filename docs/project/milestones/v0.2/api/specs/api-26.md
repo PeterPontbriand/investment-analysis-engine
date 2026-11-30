@@ -224,3 +224,4 @@ No tag is pushed by this change; the project owner pushes `v0.2.0a1` after it me
 ## Change log
 
 2026-11-30: uv.lock's version line is edited by hand because the installed uv rewrites the lock's revision (3 to 5); revision stays 3 (spec author).
+2026-11-30: release_assets.py also has project-version and is-prerelease, which the workflow uses so that the script, not the shell, reads the version and decides the pre-release flag (spec author).
