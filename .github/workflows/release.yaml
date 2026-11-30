@@ -6,7 +6,6 @@ name: Release
 on:
   push:
     tags: ["v*"]
-    branches: [ci/engine-release]
   workflow_dispatch:
 
 permissions:
