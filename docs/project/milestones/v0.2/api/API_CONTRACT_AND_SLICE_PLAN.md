@@ -76,10 +76,10 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 | API.24 | [Explain why a result has no number](#api24--explain-why-a-result-has-no-number) | Complete | 2026-11-28 |
 | Issue 328 | [Result, not number, for an unavailable result](#issue-328--result-not-number-for-an-unavailable-result) | Complete | 2026-11-28 |
 | API.27 | [Company details of a ticker](#api27--company-details-of-a-ticker) | In progress | |
+| API.26 | [Engine release production](#api26--engine-release-production) | In progress | |
 | API.20 | [Sample workspace](#api20--sample-workspace) | Next | |
 | API.21 | [The SEC identity through the API](#api21--the-sec-identity-through-the-api) | Planned | |
 | API.25 | [Database care through the API](#api25--database-care-through-the-api) | Planned | |
-| API.26 | [Engine release production](#api26--engine-release-production) | Planned | |
 
 ## 3. The slices
 
@@ -651,7 +651,7 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 - **Scope:** the release workflow; the version in `pyproject.toml` for the first pre-release; the release notes'
   required contents (R2, R5); `docs/user/INSTALLATION.md`'s note on releases; tests or checks the workflow needs.
 - **Branch:** `ci/engine-release`.
-- **Detail:** ⚠ no slice plan yet.
+- **Detail:** [spec API.26](specs/api-26.md).
 
 ### API.27 — Company details of a ticker
 
@@ -1397,6 +1397,8 @@ Approved by the project owner on 2026-11-28, as decisions R1 to R9, with the des
 | R8 | Release production (API.26): a workflow on a version tag builds the wheel and the hashed dependency list, installs them with `uv` on clean Windows, macOS and Linux runners, checks `ian about --json` and that `ian serve` answers `/v1/info`, writes the checksums and attaches everything to the GitHub Release. A release happens only when the project owner pushes the tag. |
 | R9 | Order: API.24, CAN.0, CAN.1, #307, API.20, API.21, API.25, API.26, CAN.2, then 3.5.5. |
 
+Note (2026-11-30): ER1 ([A.29](#a29-first-engine-pre-release-2026-11-30)) cuts the first pre-release before API.25; R9's order is otherwise unchanged.
+
 ### A.27 Result, not number, for an unavailable result (2026-11-28)
 
 Approved by the project owner on 2026-11-28, as decisions R1 to R7 (this record's own numbering, apart from
@@ -1489,3 +1491,20 @@ Recommended. Alternative: after GUI.5c. Rejected: the panel's absence is a gap y
 
 **AB18 — Dependencies, tests and what stays out.** No new dependency. Engine tests use a fake Yahoo response (all fields, some fields, none, a malformed website, officers without a chief executive) and cover the migration, the freshness rule and the failure codes; the live suite checks the four tickers in AB11. Desktop tests use the mock engine and the real engine. Out of scope: SEC EDGAR facts (AB3), founded year, sector, history, any use of the details by an analysis or filter, showing the details in the preview or a table, and a way to edit or remove one ticker's details (removing all of a user's data stays with IAN #316 and IAD #59).
 Recommended.
+
+### A.29 First engine pre-release (2026-11-30)
+
+Approved by the project owner on 2026-11-30, as decisions ER1 to ER10, all as recommended. They sit under [A.25](#a25-engine-releases-for-the-desktop-2026-11-28)'s R1 to R5 and R8. The wording below is unchanged from the decision list.
+
+| # | Decision | Recommendation |
+| :--- | :--- | :--- |
+| ER1 | Order. R9 puts API.25 (database care) and API.20/21 before API.26, but you asked to cut the first pre-release now so GUI.5c can proceed. | Cut now. R4 lets a pre-release lack them; the notes of `0.2.0a1` say so, and a later pre-release carries API.20/21/25. Record this as a dated note under A.25 (plan row order unchanged). |
+| ER2 | Version and tag. | `pyproject.toml` version `0.2.0a1`; tag `v0.2.0a1`. The workflow fails unless the tag equals `v` + the `pyproject.toml` version and the tagged commit is on `main`. |
+| ER3 | Trigger and safety. | Runs on a pushed tag `v*`. Also `workflow_dispatch` that builds and runs the install checks but never publishes, so it can be tested before any tag. Only the publish job has `contents: write`. The release is created as a published GitHub pre-release (flagged automatically when the version has `a`, `b` or `rc`). |
+| ER4 | Release assets, with fixed names the desktop can pin. | `investment_analysis_engine-<version>-py3-none-any.whl`, `requirements.txt` (hashed, from `uv export --frozen --no-dev --no-emit-project --format requirements-txt`), `SHA256SUMS` covering both. No source archive upload beyond GitHub's automatic one. |
+| ER5 | Install check, on `windows-latest`, `macos-latest`, `ubuntu-latest`, Python 3.12. | In a new venv: `uv pip install --require-hashes -r requirements.txt`, then the wheel with `--no-deps`; run `ian about --json` (version equals tag, null installation folder); start `ian serve` with temporary data/config/log folders and check `/v1/info` answers; stop it. The assets published are the ones built once and tested on all three, not rebuilt. |
+| ER6 | Release notes. | A committed file `docs/releases/<version>.md`, reviewed in the PR; the workflow fails if missing and uses it as the release body. Required headings: `/v1` API versions, stored document versions changed, whether older saved runs still open (R5), what is not yet in (ER1). First file: `docs/releases/0.2.0a1.md`. |
+| ER7 | Main must be green. Open issue #333 ("main is red") exists. | The implementer checks main's latest CI before the PR opens and reports; the tag is pushed only when main is green. Not a code change here. |
+| ER8 | Bundled issues. | None found related (open issues are Canadian track, API.20/21, flaky tests, contributor docs). |
+| ER9 | `docs/user/INSTALLATION.md`. | Add a short section "Install a release without Git" pointing to the release assets and the commands of ER5; the Git-checkout route stays as the developer route. |
+| ER10 | Dependencies. | None added. The workflow uses `astral-sh/setup-uv` (already used in CI) and `softprops`-style third-party release actions are NOT used: the release is created with `gh release create` in the publish job. |
