@@ -1,0 +1,156 @@
+name: Release
+
+# A pushed tag v<version> builds the wheel and a hashed dependency list, installs them on clean Windows, macOS and
+# Linux runners and then publishes a GitHub release. A manual run builds and checks but never publishes.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the release files
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - name: Check out Repository Code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Work out the version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then
+            version="$(python -m scripts.release_assets verify-tag --tag "$REF_NAME" --version-file pyproject.toml)"
+          else
+            version="$(python -m scripts.release_assets project-version --version-file pyproject.toml)"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check the tagged commit is on main
+        if: github.ref_type == 'tag'
+        env:
+          TAGGED_SHA: ${{ github.sha }}
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$TAGGED_SHA" origin/main; then
+            echo "release: the tagged commit is not on main" >&2
+            exit 1
+          fi
+
+      - name: Check the release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python -m scripts.release_assets check-notes --version "$VERSION"
+
+      - name: Build the wheel
+        run: uv build --wheel -o release-assets
+
+      - name: Export the hashed dependency list
+        run: |
+          uv export --frozen --no-dev --no-emit-project --format requirements-txt -o release-assets/requirements.txt
+          if ! grep -q -- '--hash=sha256:' release-assets/requirements.txt; then
+            echo "release: requirements.txt holds no hashes" >&2
+            exit 1
+          fi
+
+      - name: Write the checksums
+        run: python -m scripts.release_assets checksums --dir release-assets --out release-assets/SHA256SUMS
+
+      - name: Upload the release files
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-assets
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 14
+
+  verify:
+    name: Install check on ${{ matrix.os }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+
+    steps:
+      - name: Check out Repository Code
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Download the release files
+        uses: actions/download-artifact@v7
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Install and start the release files
+        run: python -m scripts.release_assets install-check --dir release-assets
+
+  publish:
+    name: Publish the release
+    needs: [build, verify]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out Repository Code
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Download the release files
+        uses: actions/download-artifact@v7
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Check the checksums again
+        working-directory: release-assets
+        run: sha256sum -c SHA256SUMS
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          flags=()
+          if [ "$(python -m scripts.release_assets is-prerelease --version "$VERSION")" = "true" ]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$TAG" "${flags[@]}" \
+            --title "$TAG" \
+            --notes-file "docs/releases/$VERSION.md" \
+            release-assets/*.whl release-assets/requirements.txt release-assets/SHA256SUMS

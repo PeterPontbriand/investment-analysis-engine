@@ -78,6 +78,53 @@ database. `ian about` shows which installation the `ian` command runs: its versi
 From then on, `ian` works in any folder and always runs this installation. Running the same command from another
 copy of the application points `ian` at that copy instead. To remove the command, run `uv tool uninstall ian-launcher`.
 
+### Install a release without Git
+
+A *release* is a ready-made copy of one version of the application, published on the project's
+[releases page](https://github.com/PeterPontbriand/investment-analysis-engine/releases). Installing one needs no Git and no copy of
+the project's files. The first releases are pre-releases (versions such as `0.2.0a1`) made for the desktop application, which installs
+a release for you. The Git route above stays the route for developers and for anyone who wants to read or change the code.
+
+Each release has three files:
+
+- `investment_analysis_engine-<version>-py3-none-any.whl` — the application itself, packed as a Python *wheel* (a single installable file);
+- `requirements.txt` — the exact supporting software the application needs, each piece with a *checksum* (a fingerprint of the file) so that
+  `uv` can refuse anything that is not the piece the release was tested with; and
+- `SHA256SUMS` — the checksum of each of the two files above.
+
+You need [`uv`](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.12 or newer, as in [Install the required tools](#install-the-required-tools).
+Download the three files into one empty folder and open a terminal there.
+
+1. Check the files. On macOS and Linux:
+
+   ```bash
+   sha256sum -c SHA256SUMS
+   ```
+
+   On Windows PowerShell, compare each fingerprint with the line in `SHA256SUMS` for that file:
+
+   ```powershell
+   Get-FileHash -Algorithm SHA256 investment_analysis_engine-0.2.0a1-py3-none-any.whl, requirements.txt
+   ```
+
+2. Create an isolated environment for the application and install the supporting software, then the application itself (the examples
+   use version `0.2.0a1`; use the file name you downloaded):
+
+   ```bash
+   uv venv --python 3.12 ian-release
+   uv pip install --python ian-release --require-hashes -r requirements.txt
+   uv pip install --python ian-release --no-deps investment_analysis_engine-0.2.0a1-py3-none-any.whl
+   ```
+
+3. Check the installation. The command is `ian-release/bin/ian` on macOS and Linux and `ian-release\Scripts\ian.exe` on Windows:
+
+   ```bash
+   ian-release/bin/ian about --json
+   ```
+
+   It reports the version you installed and no installation folder. Your settings, database and logs are kept where
+   [Where the application keeps its files](#where-the-application-keeps-its-files) describes, exactly as for the Git route.
+
 ### Updating an existing installation
 
 If `ian` is not available yet, do [Make the `ian` command available](#make-the-ian-command-available) first. Then, from the installation folder, run these two commands in order:

@@ -239,7 +239,7 @@ def build_wheel(results: Results, repository: Path, destination: Path) -> Path |
 
 
 def install_wheel(results: Results, wheel: Path, work: Path) -> Path | None:
-    """Create a fresh environment of the running Python version, install the wheel and return its interpreter."""
+    """Create a fresh environment, install the wheel at the locked dependency versions and return its interpreter."""
     uv = shutil.which("uv") or "uv"
     environment = work / "venv"
     version = f"{sys.version_info.major}.{sys.version_info.minor}"
@@ -247,7 +247,20 @@ def install_wheel(results: Results, wheel: Path, work: Path) -> Path | None:
     if not results.record("fresh environment is created", created.returncode == 0, tail(created)):
         return None
     python = environment / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
-    installed = run([uv, "pip", "install", "--python", python, wheel], cwd=work, env=clean_environment(os.environ))
+    constraints = work / "constraints.txt"
+    exported = run(
+        [uv, "export", "--frozen", "--no-dev", "--no-emit-project", "--no-hashes", "--format", "requirements-txt"]
+        + ["-o", constraints],
+        cwd=REPOSITORY_ROOT,
+        env=clean_environment(os.environ),
+    )
+    if not results.record("locked dependency versions are exported", exported.returncode == 0, tail(exported)):
+        return None
+    installed = run(
+        [uv, "pip", "install", "--python", python, "--constraint", constraints, wheel],
+        cwd=work,
+        env=clean_environment(os.environ),
+    )
     if not results.record("wheel installs into the fresh environment", installed.returncode == 0, tail(installed)):
         return None
     return python
