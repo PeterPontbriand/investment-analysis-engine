@@ -197,7 +197,7 @@ that triggered it, and a "Pilot measures" line with the counts the spec workflow
 
 ## Handoff
 
-Filled by the spec author before the pull request opens.
+Next: after this pull request merges and main's CI is green (the #333 fix is in this pull request), the project owner pushes tag v0.2.0a1; the workflow then publishes a pre-release with the wheel investment_analysis_engine-0.2.0a1-py3-none-any.whl, requirements.txt (hashed, from uv.lock) and SHA256SUMS. The desktop's GUI.5c pins those two files by the checksums in SHA256SUMS and installs them with uv venv, uv pip install --require-hashes -r requirements.txt and uv pip install --no-deps <wheel>, the route the installation guide describes. A later pre-release needs: the version bumped in pyproject.toml, uv.lock (version line) and schemas/openapi.json, a new docs/releases/<version>.md with the four headings, the pull request merged, then the tag. This unit filed no issues. Engine units still planned before v0.2.0: API.20, API.21, API.25. Note: uv 0.13.10 rewrites uv.lock's revision from 3 to 5, so version bumps edit the one line by hand.
 
 ## PR text
 
@@ -217,7 +217,11 @@ Adds the release workflow the desktop application needs to install an exact engi
 - The engine version becomes `0.2.0a1`, the first pre-release the desktop pins. Its release notes say which stored document versions changed, whether runs saved by `v0.1.0` still open, and that the sample workspace, the SEC identity and database care through the API are not in it yet.
 - `docs/user/INSTALLATION.md` explains installing a release without Git.
 
+The installed-package check now installs the wheel at the locked dependency versions, which main's CI needed (an unpinned lxml build failed on Ubuntu and Windows). uv.lock changes only the engine's version line; its revision stays 3.
+
 No tag is pushed by this change; the project owner pushes `v0.2.0a1` after it merges.
+
+Closes #333
 
 ## Checks
 
@@ -231,3 +235,4 @@ No tag is pushed by this change; the project owner pushes `v0.2.0a1` after it me
 2026-11-30: release_assets.py also has project-version and is-prerelease, which the workflow uses so that the script, not the shell, reads the version and decides the pre-release flag (spec author).
 2026-11-30: GitHub dispatches only workflows on the default branch, so the dry run uses a temporary push trigger, removed before the pull request opens (spec author).
 2026-11-30: scripts/check_installed_package.py and its test file are added to the allowed files, to fix issue #333 (the installed-package check installs the wheel with unpinned dependencies) within this unit (spec author).
+2026-11-30: the handoff is filled, and the PR text gains the #333 fix and "Closes #333" (spec author).
