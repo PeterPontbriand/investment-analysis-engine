@@ -76,7 +76,7 @@ class PristineSample:
     definition_version: int | None
 
 
-def _database_file(settings: ProjectSettings) -> Path | None:
+def database_file(settings: ProjectSettings) -> Path | None:
     """Return the user's database file, or None for a private memory database."""
     database = make_url(settings.database_url).database
     return None if database in (None, "", ":memory:") else Path(database)
@@ -84,7 +84,7 @@ def _database_file(settings: ProjectSettings) -> Path | None:
 
 def sample_files(settings: ProjectSettings) -> SampleFiles | None:
     """Return the sample's files for the settings' database, or None when the database is private memory."""
-    path = _database_file(settings)
+    path = database_file(settings)
     if path is None:
         return None
     stem = path.stem
@@ -101,7 +101,7 @@ def _url_of(path: Path) -> str:
     return URL.create("sqlite", database=path.as_posix()).render_as_string()
 
 
-def _read_only(path: Path, timeout_seconds: float) -> sqlite3.Connection:
+def read_only_connection(path: Path, timeout_seconds: float) -> sqlite3.Connection:
     return sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=timeout_seconds)
 
 
@@ -115,11 +115,11 @@ def active_workspace(settings: ProjectSettings) -> WorkspaceKind:
     Raises:
         DatabaseError: If the user's database cannot be read because of a storage problem.
     """
-    path = _database_file(settings)
+    path = database_file(settings)
     if path is None or not path.is_file():
         return WorkspaceKind.USER
     try:
-        connection = _read_only(path, settings.database_busy_timeout_ms / 1_000)
+        connection = read_only_connection(path, settings.database_busy_timeout_ms / 1_000)
         try:
             row = connection.execute("SELECT active FROM workspace_state WHERE singleton = 1").fetchone()
         finally:
@@ -166,7 +166,7 @@ def pristine_sample(settings: ProjectSettings) -> PristineSample:
     if files is None or not files.pristine.is_file():
         return PristineSample(exists=False, definition_version=None)
     try:
-        connection = _read_only(files.pristine, settings.database_busy_timeout_ms / 1_000)
+        connection = read_only_connection(files.pristine, settings.database_busy_timeout_ms / 1_000)
     except sqlite3.Error:
         return PristineSample(exists=True, definition_version=None)
     try:
@@ -258,7 +258,7 @@ def make_working_copy(settings: ProjectSettings) -> None:
         raise SampleNotBuiltError("The sample workspace has not been built. Build it first.")
     staging = files.directory / f"{files.stem}{BUILD_MARKER}copy-{uuid4().hex}.sqlite3"
     try:
-        source = _read_only(files.pristine, settings.database_busy_timeout_ms / 1_000)
+        source = read_only_connection(files.pristine, settings.database_busy_timeout_ms / 1_000)
         try:
             destination = sqlite3.connect(staging)
             try:

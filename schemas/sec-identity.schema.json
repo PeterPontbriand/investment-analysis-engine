@@ -1,0 +1,51 @@
+{
+  "$defs": {
+    "SecIdentitySourceName": {
+      "enum": [
+        "stored",
+        "environment",
+        "settings_file",
+        "none"
+      ],
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The SEC identity the engine uses.",
+  "properties": {
+    "configured": {
+      "description": "Whether the engine has an SEC identity to send with its requests.",
+      "title": "Configured",
+      "type": "boolean"
+    },
+    "identity": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The identity stored through the engine; null when none is stored, also when the identity in use comes from the environment or the settings folder, whose value is never shown.",
+      "title": "Identity"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "source": {
+      "$ref": "#/$defs/SecIdentitySourceName",
+      "description": "Where the identity comes from, in the order the engine reads them: stored, set through the engine; environment, the SEC_USER_AGENT environment variable; settings_file, the SEC_USER_AGENT entry of the settings folder's .env file; none."
+    }
+  },
+  "required": [
+    "configured",
+    "source",
+    "identity"
+  ],
+  "title": "SecIdentityDocument",
+  "type": "object"
+}

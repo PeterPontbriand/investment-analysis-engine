@@ -76,10 +76,10 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 | API.24 | [Explain why a result has no number](#api24--explain-why-a-result-has-no-number) | Complete | 2026-11-28 |
 | Issue 328 | [Result, not number, for an unavailable result](#issue-328--result-not-number-for-an-unavailable-result) | Complete | 2026-11-28 |
 | API.20 | [Sample workspace](#api20--sample-workspace) | Complete | 2026-12-01 |
+| API.21 | [The SEC identity through the API](#api21--the-sec-identity-through-the-api) | Complete | 2026-12-01 |
 | API.27 | [Company details of a ticker](#api27--company-details-of-a-ticker) | In progress | |
 | API.26 | [Engine release production](#api26--engine-release-production) | In progress | |
-| API.21 | [The SEC identity through the API](#api21--the-sec-identity-through-the-api) | Next | |
-| API.25 | [Database care through the API](#api25--database-care-through-the-api) | Planned | |
+| API.25 | [Database care through the API](#api25--database-care-through-the-api) | Next | |
 
 ## 3. The slices
 
@@ -561,11 +561,13 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
   computer, and it is a setting the command line sets one way and the API cannot set at all.
 - **Decision:** the engine accepts the SEC identity through an API operation and a matching `ian` command, and keeps
   it in its own storage, never in the settings folder ([A.18](#a18-sample-workspace-and-the-sec-identity-through-the-api-2026-11-22), W11 and W12).
-- **Scope:** the application operation, its endpoint and command, the stored setting and its migration, the reading order of W12 and the
-  field that names the source in `GET /v1/info` and `ian about`; `openapi.json`,
-  `docs/user/API.md` and `docs/user/INSTALLATION.md`; tests.
+- **Scope:** the application operations, `GET`, `PUT` and `DELETE /v1/sec-identity`, `ian sec-identity show`, `set` and
+  `clear`, the stored setting and its migration, the reading order of W12 and the field that names the source in
+  `GET /v1/info`; the SEC identity glossary terms; `openapi.json`, the JSON Schemas, `docs/user/API.md`,
+  `docs/user/INSTALLATION.md` and `docs/user/DATABASE.md`; tests.
 - **Branch:** `feat/sec-identity-setting`.
-- **Detail:** ⚠ no slice plan yet. The reading order is W12.
+- **Detail:** no separate slice plan; the reading order is W12, and the storage, endpoints, validation and source field
+  are decisions SI1 to SI14 ([A.31](#a31-the-sec-identity-through-the-api-2026-12-01)).
 
 ### API.22 — Listing venue codes
 
@@ -910,7 +912,7 @@ Approved by the project owner on 2026-10-30.
 | Why before 3.5.4 | The six remaining Step 3.5 strategies use the application layer from the start, and users can comment while they are still unbuilt. Once API.6 merges, Step 3.5 continues here while the GUI is built in parallel |
 | GUI technology | Decided in the GUI repository's own contract; the initial lean is a Tauri desktop shell with a TypeScript interface, which builds installers and starts `ian serve` as a background process |
 | Installer | Owned by the GUI application, which installs a version-pinned engine with `uv tool install`. "Use my own engine install" is not in its first release. Releases, their contents and their versions: [A.25](#a25-engine-releases-for-the-desktop-2026-11-28) |
-| SEC identity | Kept in the GUI application's own settings and passed to the `ian serve` process as `SEC_USER_AGENT`; the engine still never writes to its settings folder |
+| SEC identity | Set through the API (or `ian sec-identity set`) and kept by the engine in the user's own database; the engine never writes to its settings folder and the GUI application keeps no copy ([A.31](#a31-the-sec-identity-through-the-api-2026-12-01), SI5). The `SEC_USER_AGENT` environment variable and the settings folder's `.env` still work for command-line setups |
 | Versioning | Changes inside `/v1` only add. A breaking change becomes `/v2`, and both are served for one engine minor release. Each GUI release pins the engine version it installs |
 | v0.2 exit | Option (a): v0.2 closes when a GUI release works with engine v0.2, and the GUI is the documented route for a new user. The alternative, (b), kept the exit on the engine's own surfaces and left the new-user goal to the GUI's plan |
 
@@ -1535,3 +1537,30 @@ Notes recorded at implementation, none of which changes an approved decision:
 - Saved runs have no names, so SW2's "saved direct analysis named ..." is the saved AAPL momentum run; the sample watchlist's name is the only name that starts with "Sample".
 - SW9 is carried out by upgrading each fresh working copy to the current schema when it is made; the pristine file stays as built, and its definition version is stored in its SQLite `user_version`.
 - The active workspace is read per operation from the user's database, so a switch made by one process shows in the next operation of another. A switch is refused while a refresh or a sample build of the same server runs; a job in another process is not seen.
+
+### A.31 The SEC identity through the API (2026-12-01)
+
+Approved by the project owner on 2026-12-01, as decisions SI1 to SI14, with SI5 amended after the project owner asked why the desktop application would keep its own copy (it does not). They sit under [A.18](#a18-sample-workspace-and-the-sec-identity-through-the-api-2026-11-22)'s W11 and W12, which they do not reopen. The project owner chose not to build a registry of workspaces in this unit, and asked that nothing here stand in the way of one: each user database has its own identity and its own sample (SW3 names the sample's files from the database's file name), and a later registry only adds an installation-wide fallback and workspace identifiers to the routes.
+
+| # | Decision | Record |
+| :--- | :--- | :--- |
+| SI1 | Unit scope and bundling. | API.21 alone. The pull request carries "Closes #296", which API.20 only referenced. No other open issue fits. |
+| SI2 | Where the identity is stored (W11). | Table `sec_identity` (one row: the identity and the instant it was set) in the user's own database, added by migration 0009. It belongs to that user database, is read from it whichever workspace is active, and is never in the sample workspace's files. |
+| SI3 | Storage format of the value. | Plain text, trimmed. No log line, telemetry record, error or document shows it, except the one answer of `GET /v1/sec-identity` for a stored value (SI5). |
+| SI4 | Endpoints. | `GET /v1/sec-identity` returns `{schema_version, configured, source, identity}`; `PUT` takes `{identity}` and stores it; `DELETE` removes the stored value; each answers the same document. `source` is `stored`, `environment`, `settings_file` or `none`. |
+| SI5 | Who keeps a copy, and reading the value back. | The desktop application keeps no copy: only the engine talks to SEC. `identity` is the stored value, so a settings screen can show and edit it; it is `null` for any other source, whose value is never served. `GET /v1/info` and the command line's `about` never show it. |
+| SI6 | `GET /v1/info`. | Keeps `sec_identity_configured` and adds `sec_identity_source`; its `schema_version` goes from 4 to 5. |
+| SI7 | Environment or settings file. | The process environment (any letter case) is checked to name the source: set there means `environment`, otherwise a value the settings loader read means `settings_file`. The loader's reading order is unchanged. |
+| SI8 | Validation. | Trimmed; refused when empty, over 200 characters, or holding a control character. Refusals use the existing `invalid_parameter` code naming `identity` (`IDENTITY` on the command line), never the value. No new failure code is added. |
+| SI9 | When a new identity takes effect. | It is read for each operation, so the next request uses it with no restart. A refresh or a sample build already running keeps the identity it started with. A sample build resolves the identity from the user's database and passes it to the build, whose own file stores none. |
+| SI10 | Command line. | `ian sec-identity show`, `set IDENTITY` and `clear`, each with `--json` (the SEC identity document); `clear` asks on a terminal and needs `--yes` elsewhere. `show` prints a stored value and says only where any other comes from. |
+| SI11 | Workspaces. | Setting or clearing acts on the user's own database whichever workspace is active; a database not yet at migration 0009 reads as nothing stored until `ian db upgrade`. |
+| SI12 | Messages and glossary. | The "SEC EDGAR access is not configured" message names the application, `ian sec-identity set` and `SEC_USER_AGENT`. New glossary entries "SEC Identity" and "SEC Identity Source". |
+| SI13 | Dependencies and files. | None added. |
+| SI14 | Verification. | CI tests use fake providers under the network guard; a live check against SEC is the project owner's Try it check (#296, desktop #36) after merge. |
+
+Notes recorded at implementation, none of which changes an approved decision:
+
+- SI6 named `ian about`, which has no SEC identity today and prints three fixed lines; the source is shown by `GET /v1/info` and by `ian sec-identity show`, and `ian about` is unchanged.
+- SI8 had named a new code `sec_identity_invalid` with status 422. The existing `invalid_parameter` (400) carries the same refusal, so no failure-code enumeration in any document changes.
+- `PUT` is a new method in the route table; a preflight now lists it among the allowed methods.

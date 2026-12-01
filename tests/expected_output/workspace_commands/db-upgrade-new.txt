@@ -1,5 +1,5 @@
 exit 0
 --- stdout
-Database: "<database>" State: initialized Revision: 0008_workspace_state; expected: 0008_workspace_state Database is ready.
+Database: "<database>" State: initialized Revision: 0009_sec_identity; expected: 0009_sec_identity Database is ready.
 --- stderr
 

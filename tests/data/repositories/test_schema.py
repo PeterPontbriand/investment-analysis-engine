@@ -47,6 +47,7 @@ EXPECTED_COLUMNS = {
     ),
     "company_about": "ticker refreshed_at provider_id schema_version details_json",
     "workspace_state": "singleton active",
+    "sec_identity": "singleton identity set_at",
 }
 
 
