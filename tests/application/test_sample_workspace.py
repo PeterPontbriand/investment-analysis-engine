@@ -65,6 +65,7 @@ def small_definition(monkeypatch: pytest.MonkeyPatch) -> None:
     """Shrink the sample to two Momentum entries, the one strategy the fakes can run."""
     monkeypatch.setattr("investment_analysis_engine.application.sample.SAMPLE_ENTRIES", _ENTRIES)
     monkeypatch.setattr("investment_analysis_engine.application.sample.SAMPLE_BUILD_STEPS", len(_ENTRIES) + 1)
+    monkeypatch.setattr("investment_analysis_engine.application.sample_builds.SAMPLE_BUILD_STEPS", len(_ENTRIES) + 1)
     monkeypatch.setattr(
         "investment_analysis_engine.application.sample.SAMPLE_DIRECT_ANALYSIS", SampleEntry("AAPL", "momentum")
     )
@@ -244,6 +245,7 @@ def test_an_older_schema_in_the_pristine_sample_is_upgraded_in_the_working_copy(
     connection = sqlite3.connect(path)
     try:
         connection.execute("DROP TABLE workspace_state")
+        connection.execute("DROP TABLE sec_identity")
         connection.execute("UPDATE alembic_version SET version_num = '0007_company_about'")
         connection.commit()
     finally:

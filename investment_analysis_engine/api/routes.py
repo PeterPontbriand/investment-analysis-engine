@@ -29,6 +29,7 @@ from investment_analysis_engine.api.request_bodies import (
     RemoveMethodRequest,
     RemoveTickersRequest,
     RequestBody,
+    SecIdentityRequest,
     WatchlistNameRequest,
     WorkspaceRequest,
 )
@@ -42,6 +43,7 @@ from investment_analysis_engine.workspace_documents.run_overview import RunOverv
 from investment_analysis_engine.workspace_documents.runs import RunsListDocument
 from investment_analysis_engine.workspace_documents.runs_compare import RunsCompareDocument
 from investment_analysis_engine.workspace_documents.sample_workspace import SampleDocument, WorkspaceDocument
+from investment_analysis_engine.workspace_documents.sec_identity import SecIdentityDocument
 from investment_analysis_engine.workspace_documents.watchlist import (
     EntriesAddedDocument,
     WatchlistDeleteDocument,
@@ -89,7 +91,7 @@ class ParameterSpec:
 class RouteSpec:
     """One endpoint: how it is called and every response it can give."""
 
-    method: Literal["GET", "POST", "PATCH", "DELETE"]
+    method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"]
     path: str
     operation_id: str
     summary: str
@@ -473,6 +475,33 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
             _after(f"The last event sequence already seen, from 0; {DEFAULT_AFTER} when absent."),
         ),
         _responses((RefreshJobDocument,), lookup=True, database=False),
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/sec-identity",
+        "get_sec_identity",
+        "Show whether an SEC identity is set, where it comes from, and the value stored through the engine.",
+        (),
+        _responses((SecIdentityDocument,), lookup=False, database=True),
+    ),
+    RouteSpec(
+        "PUT",
+        "/v1/sec-identity",
+        "set_sec_identity",
+        "Store the SEC identity. The next request to SEC uses it, with no restart; it comes before the environment "
+        "variable and the settings file.",
+        (),
+        _responses((SecIdentityDocument,), lookup=False, database=True),
+        SecIdentityRequest,
+    ),
+    RouteSpec(
+        "DELETE",
+        "/v1/sec-identity",
+        "clear_sec_identity",
+        "Remove the stored SEC identity, so the environment variable and the settings file apply again. Nothing "
+        "stored is not an error.",
+        (),
+        _responses((SecIdentityDocument,), lookup=False, database=True),
     ),
     RouteSpec(
         "GET",

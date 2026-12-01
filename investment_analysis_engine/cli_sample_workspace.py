@@ -65,7 +65,7 @@ def _workspace_text(status: WorkspaceStatus) -> str:
     return f"Workspace: {name}\n{_sample_line(status.sample)}"
 
 
-def _confirm(question: str, *, yes: bool) -> None:
+def confirm_action(question: str, *, yes: bool) -> None:
     """Ask for confirmation on an interactive terminal; without one, ``--yes`` is required."""
     if yes:
         return
@@ -105,7 +105,7 @@ def workspace_use(
         if workspace == "sample":
             if not pristine_sample(context.settings).exists:
                 raise SampleNotBuiltError("The sample workspace has not been built. Build it first.")
-            _confirm(
+            confirm_action(
                 "Open the sample workspace? It starts from a fresh copy of the built sample, and anything you add "
                 "there is discarded when you switch back.",
                 yes=yes,
@@ -113,7 +113,7 @@ def workspace_use(
             use_sample(context)
         else:
             if active_workspace(context.settings) is WorkspaceKind.SAMPLE:
-                _confirm(
+                confirm_action(
                     "Switch back to your own workspace? The sample workspace's copy and every change made in it "
                     "are discarded.",
                     yes=yes,
@@ -155,7 +155,7 @@ def sample_remove(
     with workspace_failures("sample remove", json_output=json_output):
         if active_workspace(context.settings) is WorkspaceKind.SAMPLE:
             raise SampleActiveError("The sample workspace is active. Switch back to your own workspace first.")
-        _confirm("Remove the built sample? It can be built again.", yes=yes)
+        confirm_action("Remove the built sample? It can be built again.", yes=yes)
         remove_sample(context)
         status = sample_status(context)
     text = f"Sample removed. {_sample_line(status)}"
@@ -168,4 +168,11 @@ def register(app: typer.Typer) -> None:
     app.add_typer(sample_app, name="sample")
 
 
-__all__ = ["SAMPLE_WORKSPACE_NOTICE", "print_sample_notice", "register", "sample_app", "workspace_app"]
+__all__ = [
+    "SAMPLE_WORKSPACE_NOTICE",
+    "confirm_action",
+    "print_sample_notice",
+    "register",
+    "sample_app",
+    "workspace_app",
+]

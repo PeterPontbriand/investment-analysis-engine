@@ -45,6 +45,7 @@ from investment_analysis_engine.api.request_bodies import (
     RemoveMethodRequest,
     RemoveTickersRequest,
     RequestBody,
+    SecIdentityRequest,
     WatchlistNameRequest,
     WorkspaceRequest,
     read_body,
@@ -102,6 +103,12 @@ from investment_analysis_engine.application.runs import (
 )
 from investment_analysis_engine.application.sample_builds import SampleBuilds, SampleBuildState, SampleBuildView
 from investment_analysis_engine.application.sample_documents import build_sample_document, build_workspace_document
+from investment_analysis_engine.application.sec_identity import (
+    build_sec_identity_document,
+    clear_sec_identity,
+    sec_identity_status,
+    set_sec_identity,
+)
 from investment_analysis_engine.application.selections import build_selection
 from investment_analysis_engine.application.watchlists import (
     create_watchlist,
@@ -122,7 +129,6 @@ from investment_analysis_engine.application.workspaces import (
     use_sample,
     workspace_status,
 )
-from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.failure_classification import classify_failure
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
@@ -289,18 +295,29 @@ def endpoint_for(route: RouteSpec, operation: Operation, context: ApplicationCon
     return body_endpoint
 
 
-def _info(settings: ProjectSettings) -> Operation:
+def _info() -> Operation:
     engine_version = installed_engine_version()
-    sec_identity_configured = bool(settings.sec_user_agent and settings.sec_user_agent.strip())
 
     def operation(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
         return build_info_document(
             engine_version=engine_version,
-            sec_identity_configured=sec_identity_configured,
+            sec_identity_source=sec_identity_status(context).source.value,
             workspace=active_workspace(context.settings).value,
         )
 
     return operation
+
+
+def _get_sec_identity(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+    return build_sec_identity_document(sec_identity_status(context))
+
+
+def _put_sec_identity(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    return build_sec_identity_document(set_sec_identity(context, _body(parameters, SecIdentityRequest).identity))
+
+
+def _delete_sec_identity(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+    return build_sec_identity_document(clear_sec_identity(context))
 
 
 def _strategies(_context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
@@ -683,9 +700,7 @@ def _remove_sample(builds: SampleBuilds) -> Operation:
     return operation
 
 
-def operations(
-    settings: ProjectSettings, refresh_jobs: RefreshJobsOfServer, sample_builds: SampleBuilds
-) -> Mapping[str, Operation]:
+def operations(refresh_jobs: RefreshJobsOfServer, sample_builds: SampleBuilds) -> Mapping[str, Operation]:
     """Return the operation of each route in the table, keyed by the route's operation ID.
 
     ``refresh_jobs`` is the server's one latest refresh job, which the four refresh routes share; ``sample_builds``
@@ -694,7 +709,10 @@ def operations(
     """
     gate = threading.Lock()
     return {
-        "get_info": _info(settings),
+        "get_info": _info(),
+        "get_sec_identity": _get_sec_identity,
+        "set_sec_identity": _put_sec_identity,
+        "clear_sec_identity": _delete_sec_identity,
         "list_strategies": _strategies,
         "list_watchlists": _watchlists,
         "get_watchlist": _watchlist,

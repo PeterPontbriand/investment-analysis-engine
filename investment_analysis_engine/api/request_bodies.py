@@ -50,6 +50,17 @@ class WorkspaceRequest(RequestBody):
     )
 
 
+class SecIdentityRequest(RequestBody):
+    """The body that stores the SEC identity."""
+
+    identity: str = Field(
+        description=(
+            "The identity to send SEC with every request, such as a name and an email address. It is trimmed, must "
+            "not be empty, may have up to 200 characters and no line breaks or other control characters."
+        )
+    )
+
+
 class AddEntriesRequest(RequestBody):
     """The body that adds one entry per ticker for one strategy's selection."""
 

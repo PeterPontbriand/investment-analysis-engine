@@ -87,7 +87,7 @@ def create_app(
     """
     refresh_jobs: RefreshJobsOfServer = RefreshJobs(event_recorder())
     sample_builds = SampleBuilds()
-    handlers = operations(context.settings, refresh_jobs, sample_builds)
+    handlers = operations(refresh_jobs, sample_builds)
     app = Starlette(
         routes=[_route(route, endpoint_for(route, handlers[route.operation_id], context)) for route in ROUTES],
         middleware=[

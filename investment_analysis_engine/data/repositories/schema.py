@@ -574,6 +574,17 @@ workspace_state = sa.Table(
     sa.CheckConstraint("active IN ('user', 'sample')", name="ck_workspace_state_active_known"),
 )
 
+sec_identity = sa.Table(
+    "sec_identity",
+    metadata,
+    sa.Column("singleton", sa.INTEGER(), nullable=False),
+    sa.Column("identity", sa.TEXT(), nullable=False),
+    sa.Column("set_at", sa.TEXT(), nullable=False),
+    sa.PrimaryKeyConstraint("singleton", name="pk_sec_identity"),
+    sa.CheckConstraint("singleton = 1", name="ck_sec_identity_singleton_one"),
+    sa.CheckConstraint("length(identity) > 0", name="ck_sec_identity_not_empty"),
+)
+
 sa.Index("ix_trajectory_events_1", trajectory_events.c.session_id, trajectory_events.c.timestamp)
 sa.Index(
     "ix_resolved_input_cache_1",

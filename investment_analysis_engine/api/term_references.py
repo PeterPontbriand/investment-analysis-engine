@@ -38,6 +38,7 @@ from investment_analysis_engine.workspace_documents.sample_workspace import (
     SAMPLE_STATE_TERMS,
     WORKSPACE_TERMS,
 )
+from investment_analysis_engine.workspace_documents.sec_identity import SEC_IDENTITY_SOURCE_TERMS
 
 SHARED_CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = {
     "AccountingScope": ACCOUNTING_SCOPE_TERMS,
@@ -63,6 +64,7 @@ SHARED_CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = {
     "RefreshEventKind": REFRESH_EVENT_KIND_TERMS,
     "RunOutcome": RUN_OUTCOME_TERMS,
     "SampleStateName": SAMPLE_STATE_TERMS,
+    "SecIdentitySourceName": SEC_IDENTITY_SOURCE_TERMS,
     "ShareCountBasis": SHARE_COUNT_BASIS_TERMS,
     "SourceKind": SOURCE_KIND_TERMS,
     "TrendStatus": TREND_STATUS_TERMS,

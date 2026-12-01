@@ -20,6 +20,7 @@ from investment_analysis_engine.application.sample_definition import (
     SAMPLE_WATCHLIST_NAME,
     SampleEntry,
 )
+from investment_analysis_engine.application.sec_identity import effective_sec_identity
 from investment_analysis_engine.application.selections import build_selection
 from investment_analysis_engine.application.strategy_run import StrategyRun
 from investment_analysis_engine.application.watchlists import add_watchlist_entries, create_watchlist
@@ -99,6 +100,8 @@ def build_sample(context: ApplicationContext, on_step: StepObserver | None = Non
     except ValueError as exc:
         raise SampleBuildFailedError("The sample could not be built (no file-backed database).") from exc
     try:
+        # The build's own file holds no identity row, so the identity in use is resolved from the user's database here.
+        build_settings = build_settings.model_copy(update={"sec_user_agent": effective_sec_identity(context)})
         _build(ApplicationContext(settings=build_settings), on_step)
         commit_build(context.settings, path, SAMPLE_DEFINITION_VERSION)
     except SampleBuildFailedError:

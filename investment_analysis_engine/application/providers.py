@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.sec_identity import effective_sec_identity
 from investment_analysis_engine.config.component_settings import load_component_settings
 from investment_analysis_engine.core.operator_errors import AnalysisConfigurationError
 from investment_analysis_engine.data.cached_client import CachedHistoricalDataClient
@@ -53,12 +54,12 @@ def build_sec_edgar_adapter(context: ApplicationContext) -> SecEdgarFinancialFac
     Raises:
         AnalysisConfigurationError: If no SEC user agent is configured.
     """
-    user_agent = context.settings.sec_user_agent
-    if user_agent is None or not user_agent.strip():
+    user_agent = effective_sec_identity(context)
+    if user_agent is None:
         raise AnalysisConfigurationError(
             "SEC EDGAR access is not configured. "
-            "Set SEC_USER_AGENT to a declared identity such as "
-            '"Your Name your-email@example.com" and retry.'
+            "Set your SEC identity in the application, or run `ian sec-identity set` with a declared identity such as "
+            '"Your Name your-email@example.com" (the SEC_USER_AGENT environment variable also works), then retry.'
         )
     overrides = {ticker: str(cik) for ticker, cik in sec_edgar_settings(context).ticker_overrides.items()}
     return SecEdgarFinancialFactsAdapter(user_agent=user_agent, ticker_overrides=overrides)
@@ -84,7 +85,7 @@ def build_provider_clients(context: ApplicationContext) -> ProviderClients:
     except AnalysisConfigurationError as exc:
         sec = SecUnavailable(str(exc))
     else:
-        sec = SecTransport(fetch_json, (context.settings.sec_user_agent or "").strip())
+        sec = SecTransport(fetch_json, effective_sec_identity(context) or "")
     return ProviderClients(yahoo=YFinanceClient(), sec=sec, connection=ConnectionStep())
 
 

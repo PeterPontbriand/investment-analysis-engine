@@ -26,7 +26,8 @@ from investment_analysis_engine.strategies.momentum.application import momentum_
 
 NOT_CONFIGURED = (
     "SEC EDGAR access is not configured. "
-    'Set SEC_USER_AGENT to a declared identity such as "Your Name your-email@example.com" and retry.'
+    "Set your SEC identity in the application, or run `ian sec-identity set` with a declared identity such as "
+    '"Your Name your-email@example.com" (the SEC_USER_AGENT environment variable also works), then retry.'
 )
 IDENTITY = "Fixture Tester fixture@example.com"
 
