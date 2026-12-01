@@ -46,6 +46,7 @@ EXPECTED_COLUMNS = {
         "schema_version evidence_json"
     ),
     "company_about": "ticker refreshed_at provider_id schema_version details_json",
+    "workspace_state": "singleton active",
 }
 
 

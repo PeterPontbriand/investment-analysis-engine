@@ -1,0 +1,572 @@
+{
+  "$defs": {
+    "BuildStateName": {
+      "enum": [
+        "running",
+        "completed",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "FailureDatabase": {
+      "additionalProperties": false,
+      "description": "Facts about the database a ``database_*`` failure concerns, taken from the readiness error.",
+      "properties": {
+        "database_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The configured target; null for an in-memory database.",
+          "title": "Database Path"
+        },
+        "expected_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The bundled schema revision, when it could be determined.",
+          "title": "Expected Revision"
+        }
+      },
+      "required": [
+        "database_path",
+        "expected_revision"
+      ],
+      "title": "FailureDatabase",
+      "type": "object"
+    },
+    "FailureDiagnostic": {
+      "additionalProperties": false,
+      "description": "One failed historical-quality rule and its sanitized reason.",
+      "properties": {
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "rule": {
+          "title": "Rule",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "reason"
+      ],
+      "title": "FailureDiagnostic",
+      "type": "object"
+    },
+    "FailureEnvelope": {
+      "additionalProperties": false,
+      "description": "The one JSON document a failure produces, for a command and for an API response.\n\nA command with ``--json`` writes it to standard output when it fails, and it is the body of every non-2xx API\nresponse.\n\n``schema_version`` is this document's own lineage: it identifies a shape only within this schema\nand is independent of the ``schema_version`` of every success document. A consumer dispatches on\n``status`` and ``result`` first, then on ``analysis``. ``reason_code`` is stable; ``reason`` and\n``diagnostics[].reason`` are messages for people and carry no guarantee.",
+      "properties": {
+        "analysis": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The analysis of a direct command; null for any other command and for an API response.",
+          "title": "Analysis"
+        },
+        "database": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FailureDatabase"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set only for a database_* code; null otherwise."
+        },
+        "diagnostics": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FailureDiagnostic"
+          },
+          "title": "Diagnostics",
+          "type": "array"
+        },
+        "errors": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FailureRuleError"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set exactly when reason_code is invalid_parameter and a rule rejected the argument: every rejection in field order, the first being the one reason and parameters describe; null otherwise.",
+          "title": "Errors"
+        },
+        "method": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The method of a direct command; null for any other command and for an API response.",
+          "title": "Method"
+        },
+        "parameters": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set exactly when reason_code is invalid_parameter: the offending options (declared primary long spelling), command arguments (upper-case name) and API query or path parameters (their name); null otherwise.",
+          "title": "Parameters"
+        },
+        "provider_check": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ProviderCheckItem"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What one test request found for each provider provider_failure names; null when no check ran or provider_failure is null.",
+          "title": "Provider Check"
+        },
+        "provider_failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProviderFailure"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set exactly when reason_code is one of the four provider failure codes; null otherwise."
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "reason_code": {
+          "$ref": "#/$defs/FailureReasonCode"
+        },
+        "result": {
+          "default": null,
+          "description": "Always null, so success and failure share top-level keys.",
+          "title": "Result",
+          "type": "null"
+        },
+        "schema_version": {
+          "const": 16,
+          "default": 16,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/FailureStatus"
+        },
+        "ticker": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The requested ticker of a direct command; null for any other command and for an API response.",
+          "title": "Ticker"
+        },
+        "unreadable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnreadableEntryDocument"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set exactly when reason_code is stored_selection_unreadable and the failure names the entry it concerns: that entry's position, ticker and stored method, and why this version cannot read it; null otherwise."
+        }
+      },
+      "required": [
+        "status",
+        "reason_code",
+        "reason"
+      ],
+      "title": "FailureEnvelope",
+      "type": "object"
+    },
+    "FailureReasonCode": {
+      "description": "Stable failure categories a caller may branch on.\n\nA value is never renamed, repurposed or removed within the public contract. New values may be\nadded, so a caller must treat an unrecognized value as a generic failure and use ``status`` for the\ncategory.",
+      "enum": [
+        "execution_error",
+        "historical_quality",
+        "provider_error",
+        "provider_unreachable",
+        "provider_rate_limited",
+        "provider_unexpected_response",
+        "provider_no_data",
+        "configuration_error",
+        "no_eligible_observations",
+        "invalid_input",
+        "invalid_parameter",
+        "database_upgrade_required",
+        "database_incompatible_schema",
+        "database_busy",
+        "database_permission_denied",
+        "database_invalid_file",
+        "database_io_error",
+        "database_resources_unavailable",
+        "database_initialization_failed",
+        "database_migration_failed",
+        "invalid_stored_run",
+        "unsupported_run_version",
+        "watchlist_not_found",
+        "watchlist_entry_not_found",
+        "watchlist_empty",
+        "watchlist_name_conflict",
+        "analysis_run_not_found",
+        "stored_selection_unreadable",
+        "unsupported_projection",
+        "not_authenticated",
+        "host_not_allowed",
+        "origin_not_allowed",
+        "endpoint_not_found",
+        "refresh_job_not_found",
+        "refresh_job_running",
+        "port_unavailable",
+        "help_term_not_found",
+        "help_document_not_found",
+        "instrument_profile_not_found",
+        "company_about_not_found",
+        "sample_not_built",
+        "sample_build_running",
+        "sample_active",
+        "sample_build_failed",
+        "workspace_switch_refused"
+      ],
+      "title": "FailureReasonCode",
+      "type": "string"
+    },
+    "FailureRuleError": {
+      "additionalProperties": false,
+      "description": "One rejected argument: the rule that rejected it, the parameters it names, the values and the message.",
+      "properties": {
+        "arguments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "description": "The values the message shows, by name. A non-finite number is its text (inf, -inf, nan), a date or timestamp is ISO 8601 text, and anything JSON cannot carry is its text.",
+          "title": "Arguments",
+          "type": "object"
+        },
+        "message": {
+          "description": "The rule's message for a person; it carries no guarantee.",
+          "title": "Message",
+          "type": "string"
+        },
+        "parameters": {
+          "description": "The parameters the rule names, spelled as the caller does.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Parameters",
+          "type": "array"
+        },
+        "rule": {
+          "description": "The stable identifier of the rule, such as momentum.window_order.",
+          "title": "Rule",
+          "type": "string"
+        },
+        "template": {
+          "description": "The message with each parameter written as a placeholder spelled as in parameters, such as {--short-window}, and each value as a placeholder named as in arguments, such as {short_window_value}; replacing every placeholder with its text gives message. Parameters and arguments share one placeholder namespace, so a name is never both, and a template never contains a literal brace. A client replaces a parameter's placeholder with its own label for that parameter.",
+          "title": "Template",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "parameters",
+        "arguments",
+        "message",
+        "template"
+      ],
+      "title": "FailureRuleError",
+      "type": "object"
+    },
+    "FailureStatus": {
+      "enum": [
+        "error",
+        "input_unavailable"
+      ],
+      "type": "string"
+    },
+    "JsonValue": {},
+    "ProviderCheckItem": {
+      "additionalProperties": false,
+      "description": "The verdict for one provider.",
+      "properties": {
+        "provider_id": {
+          "description": "The provider the test request went to.",
+          "title": "Provider Id",
+          "type": "string"
+        },
+        "verdict": {
+          "$ref": "#/$defs/ProviderCheckVerdict"
+        }
+      },
+      "required": [
+        "provider_id",
+        "verdict"
+      ],
+      "title": "ProviderCheckItem",
+      "type": "object"
+    },
+    "ProviderCheckVerdict": {
+      "description": "What a test request to a provider found: five provider conditions, or that nothing was checked.",
+      "enum": [
+        "healthy",
+        "unreachable",
+        "rate_limited",
+        "unexpected_response",
+        "no_data",
+        "not_checked"
+      ],
+      "title": "ProviderCheckVerdict",
+      "type": "string"
+    },
+    "ProviderFailure": {
+      "additionalProperties": false,
+      "description": "Why an analysis outcome is a provider failure: one of four codes and the inputs that caused it.\n\nThe same element is carried by the failure envelope and by every document that reports an analysis\noutcome. ``reason_code`` is the single code derived from the kinds in ``inputs``.",
+      "properties": {
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/ProviderFailureInput"
+          },
+          "minItems": 1,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "reason_code": {
+          "$ref": "#/$defs/FailureReasonCode"
+        }
+      },
+      "required": [
+        "reason_code",
+        "inputs"
+      ],
+      "title": "ProviderFailure",
+      "type": "object"
+    },
+    "ProviderFailureInput": {
+      "additionalProperties": false,
+      "description": "One failed input: which provider failed it and what the adapter observed.",
+      "properties": {
+        "input": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The strategy input the failure was recorded against; null when the provider failed before the failure could be tied to one input.",
+          "title": "Input"
+        },
+        "kind": {
+          "$ref": "#/$defs/ProviderFailureKind"
+        },
+        "provider_id": {
+          "description": "The provider that failed.",
+          "title": "Provider Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input",
+        "provider_id",
+        "kind"
+      ],
+      "title": "ProviderFailureInput",
+      "type": "object"
+    },
+    "ProviderFailureKind": {
+      "description": "What a provider failure was, as observed by the adapter.\n\n``UNREACHABLE``: the service did not serve the request (DNS, connection, timeout, blocking, server errors).\n``RATE_LIMITED``: the service refused the request because it is limiting requests (HTTP 429, or the library's\nrate-limit error). ``UNEXPECTED_RESPONSE``: the service answered, but not in the form the adapter reads.\n``NO_DATA``: the service answered correctly and has nothing for this request.",
+      "enum": [
+        "unreachable",
+        "rate_limited",
+        "unexpected_response",
+        "no_data"
+      ],
+      "title": "ProviderFailureKind",
+      "type": "string"
+    },
+    "SampleBuildDocument": {
+      "additionalProperties": false,
+      "description": "The latest sample build of this server.",
+      "properties": {
+        "completed_steps": {
+          "description": "The steps done so far.",
+          "title": "Completed Steps",
+          "type": "integer"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FailureEnvelope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the build failed; null unless it did."
+        },
+        "state": {
+          "$ref": "#/$defs/BuildStateName",
+          "description": "Where the build is."
+        },
+        "total_steps": {
+          "description": "The steps in all.",
+          "title": "Total Steps",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "state",
+        "completed_steps",
+        "total_steps",
+        "failure"
+      ],
+      "title": "SampleBuildDocument",
+      "type": "object"
+    },
+    "SampleStateName": {
+      "enum": [
+        "absent",
+        "building",
+        "ready",
+        "failed",
+        "outdated"
+      ],
+      "type": "string"
+    },
+    "UnreadableEntryDocument": {
+      "additionalProperties": false,
+      "description": "The first entry of a watchlist that this version cannot read, and why.",
+      "properties": {
+        "entry_number": {
+          "description": "The 1-based position of the entry.",
+          "title": "Entry Number",
+          "type": "integer"
+        },
+        "method_id": {
+          "description": "The method identifier as stored; this version may no longer declare it.",
+          "title": "Method Id",
+          "type": "string"
+        },
+        "reason": {
+          "description": "The state of the entry, in words for a person. It names no command.",
+          "title": "Reason",
+          "type": "string"
+        },
+        "ticker": {
+          "title": "Ticker",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entry_number",
+        "ticker",
+        "method_id",
+        "reason"
+      ],
+      "title": "UnreadableEntryDocument",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The pristine sample, as ``GET /v1/sample`` and ``ian sample`` commands report it.",
+  "properties": {
+    "build": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SampleBuildDocument"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The latest build this server started; null when it has started none."
+    },
+    "current_definition_version": {
+      "description": "The version of the sample definition this build offers.",
+      "title": "Current Definition Version",
+      "type": "integer"
+    },
+    "definition_version": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The version of the sample definition the pristine sample was built from; null when there is none.",
+      "title": "Definition Version"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "state": {
+      "$ref": "#/$defs/SampleStateName",
+      "description": "Where the pristine sample is."
+    }
+  },
+  "required": [
+    "state",
+    "definition_version",
+    "current_definition_version",
+    "build"
+  ],
+  "title": "SampleDocument",
+  "type": "object"
+}

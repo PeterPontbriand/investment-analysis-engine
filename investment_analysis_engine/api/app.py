@@ -1,6 +1,6 @@
 """The application factory: the route table, the request checks and the error answers, assembled."""
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 
 from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
@@ -21,8 +21,10 @@ from investment_analysis_engine.api.locale_negotiation import LocaleNegotiation,
 from investment_analysis_engine.api.refresh_documents import event_recorder
 from investment_analysis_engine.api.responses import failure_of
 from investment_analysis_engine.api.routes import ROUTES, RouteSpec
+from investment_analysis_engine.api.workspace_header import WorkspaceHeader, add_workspace_header
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.refresh_jobs import RefreshJobs
+from investment_analysis_engine.application.sample_builds import SampleBuilds
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 
 ENDPOINT_NOT_FOUND_MESSAGE = "No such endpoint, or the endpoint does not accept this method."
@@ -34,6 +36,17 @@ def _not_found(_request: Request, exception: Exception) -> Response:
     status = exception.status_code if isinstance(exception, HTTPException) else 404
     headers = dict(exception.headers) if isinstance(exception, HTTPException) and exception.headers else None
     return failure_of(FailureReasonCode.ENDPOINT_NOT_FOUND, ENDPOINT_NOT_FOUND_MESSAGE, status=status, headers=headers)
+
+
+def _unexpected_of(context: ApplicationContext) -> Callable[[Request, Exception], Response]:
+    """Return the handler of an exception raised outside an endpoint handler, which states the workspace too."""
+
+    def handler(request: Request, exception: Exception) -> Response:
+        response = _unexpected(request, exception)
+        add_workspace_header(response.headers, context.settings)
+        return response
+
+    return handler
 
 
 def _unexpected(request: Request, exception: Exception) -> Response:
@@ -73,17 +86,20 @@ def create_app(
         The ASGI application. It serves exactly the routes of the route table, and keeps one latest refresh job.
     """
     refresh_jobs: RefreshJobsOfServer = RefreshJobs(event_recorder())
-    handlers = operations(context.settings, refresh_jobs)
+    sample_builds = SampleBuilds()
+    handlers = operations(context.settings, refresh_jobs, sample_builds)
     app = Starlette(
         routes=[_route(route, endpoint_for(route, handlers[route.operation_id], context)) for route in ROUTES],
         middleware=[
+            Middleware(WorkspaceHeader, settings=context.settings),
             Middleware(LocaleNegotiation),
             Middleware(RequestChecks, token=token, port=port, allowed_origins=tuple(allowed_origins)),
         ],
-        exception_handlers={HTTPException: _not_found, Exception: _unexpected},
+        exception_handlers={HTTPException: _not_found, Exception: _unexpected_of(context)},
     )
     app.router.redirect_slashes = False
     app.state.refresh_jobs = refresh_jobs
+    app.state.sample_builds = sample_builds
     return app
 
 
@@ -94,4 +110,11 @@ def refresh_jobs_of(app: Starlette) -> RefreshJobsOfServer:
     return jobs
 
 
-__all__ = ["ENDPOINT_NOT_FOUND_MESSAGE", "create_app", "refresh_jobs_of"]
+def sample_builds_of(app: Starlette) -> SampleBuilds:
+    """Return the sample build holder of a server built by :func:`create_app`."""
+    builds = app.state.sample_builds
+    assert isinstance(builds, SampleBuilds)  # create_app sets it
+    return builds
+
+
+__all__ = ["ENDPOINT_NOT_FOUND_MESSAGE", "create_app", "refresh_jobs_of", "sample_builds_of"]

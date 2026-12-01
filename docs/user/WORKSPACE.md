@@ -258,6 +258,32 @@ Pressing Ctrl+C during a refresh stops starting new work; any ticker already in 
 
 A refresh's saved results are visible to `runs list`/`runs show` (see below) as soon as each one is saved — including from a second terminal, while a large refresh is still running.
 
+## The sample workspace
+
+A new workspace is empty, so there is nothing to look at until you have added and refreshed something. The [sample workspace](GLOSSARY.md#sample-workspace) is a ready-made workspace of well-known US companies that you can open, explore and change freely. It has a watchlist of six entries across several of the analysis methods, one completed refresh of it, and one saved analysis. Your [own workspace](GLOSSARY.md#own-workspace) is never touched while you use it.
+
+The sample is built once on your computer, from real data, so building it needs a network connection and can take a few minutes. Nothing builds it for you.
+
+```bash
+ian sample build
+ian workspace use sample
+```
+
+Opening the sample always starts from a fresh copy of the built sample. Anything you add or change in it is discarded when you switch back, or when you open the sample again:
+
+```bash
+ian workspace use mine
+```
+
+`workspace use` asks for confirmation on a terminal; without one (in a script, for example) it needs `--yes`. While the sample is active, every `ian` command prints one line on standard error saying so, and `--json` output on standard output is unchanged.
+
+```bash
+ian workspace show
+ian sample remove
+```
+
+`workspace show` reports which workspace is active and the [sample status](GLOSSARY.md#sample-status): not built, building, ready, failed, or outdated. An outdated sample was built from an older sample definition; you can still open it, or build it again to renew it. `sample remove` deletes the built sample and is refused while the sample workspace is active. A refresh or a sample build running at the time blocks a switch, and a sample build and a refresh cannot run together. Add `--json` to `workspace show`, `workspace use`, `sample build` and `sample remove` for the document the [local API](API.md#workspaces-and-the-sample) uses.
+
 ## Saving vs. caching (they're not the same thing)
 
 Two different things happen every time you run an analysis, and it's easy to mix them up:

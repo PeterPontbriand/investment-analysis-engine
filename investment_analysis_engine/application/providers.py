@@ -32,6 +32,7 @@ from investment_analysis_engine.data.repositories.market_data import SQLiteMarke
 from investment_analysis_engine.data.repositories.readiness import ensure_database_ready
 from investment_analysis_engine.data.repositories.resolved_input_cache import SQLiteResolvedInputCache
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
+from investment_analysis_engine.data.repositories.workspaces import workspace_settings
 from investment_analysis_engine.data.sec_edgar.financial_facts import SecEdgarFinancialFactsAdapter
 from investment_analysis_engine.data.sec_edgar.settings import (
     PROVIDER_SETTINGS_FOLDER,
@@ -126,7 +127,7 @@ def production_historical_client(
     fetching only when ``use_cache`` is True; the per-call ``use_cache`` gate on the
     yielded client's own methods is what actually skips reads/writes.
     """
-    database = SQLiteDatabase(context.settings)
+    database = SQLiteDatabase(workspace_settings(context.settings))
     try:
         if use_cache:
             ensure_database_ready(database)
@@ -155,7 +156,7 @@ def production_financial_cache(
     resolver's own per-call ``use_cache`` gate is what actually skips reads/writes, so
     disabling caching still never touches storage.
     """
-    database = SQLiteDatabase(context.settings)
+    database = SQLiteDatabase(workspace_settings(context.settings))
     try:
         if use_cache:
             ensure_database_ready(database)

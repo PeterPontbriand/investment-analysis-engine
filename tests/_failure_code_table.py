@@ -18,6 +18,12 @@ from investment_analysis_engine.application.company_about import CompanyAboutNot
 from investment_analysis_engine.application.failures import InternalDefectError
 from investment_analysis_engine.application.instrument_profiles import InstrumentProfileNotFoundError
 from investment_analysis_engine.application.refresh_jobs import RefreshJobNotFoundError, RefreshJobRunningError
+from investment_analysis_engine.application.sample import SampleBuildFailedError
+from investment_analysis_engine.application.workspaces import (
+    SampleActiveError,
+    SampleBuildRunningError,
+    WorkspaceSwitchRefusedError,
+)
 from investment_analysis_engine.core.operator_errors import AnalysisConfigurationError, InvalidParameterError
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.base_client import DataFetchError
@@ -33,6 +39,7 @@ from investment_analysis_engine.data.quality import (
     evaluate_historical_quality,
 )
 from investment_analysis_engine.data.repositories.database_errors import DatabaseError, DatabaseReason
+from investment_analysis_engine.data.repositories.workspaces import SampleNotBuiltError
 from investment_analysis_engine.reporting.replay_inputs import UnsupportedProjectionError
 from investment_analysis_engine.workspace.codecs import InvalidStoredRunError, UnsupportedRunVersionError
 from investment_analysis_engine.workspace.refresh import EmptyRefreshTargetError
@@ -139,6 +146,11 @@ PINNED_CLASSIFICATIONS: tuple[PinnedClassification, ...] = (
     _row(WatchlistEntryNotFoundError, "watchlist_entry_not_found", "error"),
     _row(RefreshJobNotFoundError, "refresh_job_not_found", "error"),
     _row(RefreshJobRunningError, "refresh_job_running", "error"),
+    _row(SampleNotBuiltError, "sample_not_built", "error"),
+    _row(SampleBuildRunningError, "sample_build_running", "error"),
+    _row(SampleActiveError, "sample_active", "error"),
+    _row(SampleBuildFailedError, "sample_build_failed", "error"),
+    _row(WorkspaceSwitchRefusedError, "workspace_switch_refused", "error"),
     _row(HelpTermNotFoundError, "help_term_not_found", "error"),
     _row(HelpDocumentNotFoundError, "help_document_not_found", "error"),
     _row(InstrumentProfileNotFoundError, "instrument_profile_not_found", "error"),

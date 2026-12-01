@@ -238,6 +238,14 @@
         "title": "BaseModel",
         "type": "object"
       },
+      "BuildStateName": {
+        "enum": [
+          "running",
+          "completed",
+          "failed"
+        ],
+        "type": "string"
+      },
       "CalculationStatus": {
         "description": "Machine-readable outcome of a calculation attempt.\n\nPure calculators (Slice B) may return:\n\n- ``OK`` — required inputs resolved and calculation completed.\n- ``NOT_APPLICABLE`` — inputs are valid but the selected method is\n  inapplicable (e.g. non-positive EPS or BVPS for the Graham Number).\n- ``INVALID_INPUT`` — supplied value, unit, basis, or method/flag\n  combination is invalid.\n\nResolver/provider layers (Slice C and later) will additionally return:\n\n- ``INPUT_UNAVAILABLE`` — a required input could not be resolved under\n  the requested time boundary.\n- ``PROVIDER_ERROR`` — the configured provider failed in a way that\n  should be distinguished from an absent fact.",
         "enum": [
@@ -2451,7 +2459,12 @@
           "help_term_not_found",
           "help_document_not_found",
           "instrument_profile_not_found",
-          "company_about_not_found"
+          "company_about_not_found",
+          "sample_not_built",
+          "sample_build_running",
+          "sample_active",
+          "sample_build_failed",
+          "workspace_switch_refused"
         ],
         "title": "FailureReasonCode",
         "type": "string"
@@ -3695,8 +3708,8 @@
             "type": "array"
           },
           "schema_version": {
-            "const": 3,
-            "default": 3,
+            "const": 4,
+            "default": 4,
             "title": "Schema Version",
             "type": "integer"
           },
@@ -3704,12 +3717,17 @@
             "description": "Whether an SEC identity is configured; its value is never shown.",
             "title": "Sec Identity Configured",
             "type": "boolean"
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceName",
+            "description": "The workspace the engine works on: user, the user's own, or sample, whose changes are discarded when the user switches back. Every response also states it in the IAN-Workspace header."
           }
         },
         "required": [
           "api_versions",
           "engine_version",
           "sec_identity_configured",
+          "workspace",
           "locales",
           "providers"
         ],
@@ -6704,6 +6722,153 @@
         "title": "RunsListDocument",
         "type": "object"
       },
+      "SampleBuildDocument": {
+        "additionalProperties": false,
+        "description": "The latest sample build of this server.",
+        "properties": {
+          "completed_steps": {
+            "description": "The steps done so far.",
+            "title": "Completed Steps",
+            "type": "integer"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FailureEnvelope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the build failed; null unless it did."
+          },
+          "state": {
+            "$ref": "#/components/schemas/BuildStateName",
+            "description": "Where the build is."
+          },
+          "total_steps": {
+            "description": "The steps in all.",
+            "title": "Total Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "completed_steps",
+          "total_steps",
+          "failure"
+        ],
+        "title": "SampleBuildDocument",
+        "type": "object"
+      },
+      "SampleDocument": {
+        "additionalProperties": false,
+        "description": "The pristine sample, as ``GET /v1/sample`` and ``ian sample`` commands report it.",
+        "properties": {
+          "build": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleBuildDocument"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest build this server started; null when it has started none."
+          },
+          "current_definition_version": {
+            "description": "The version of the sample definition this build offers.",
+            "title": "Current Definition Version",
+            "type": "integer"
+          },
+          "definition_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the sample definition the pristine sample was built from; null when there is none.",
+            "title": "Definition Version"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SampleStateName",
+            "description": "Where the pristine sample is."
+          }
+        },
+        "required": [
+          "state",
+          "definition_version",
+          "current_definition_version",
+          "build"
+        ],
+        "title": "SampleDocument",
+        "type": "object"
+      },
+      "SampleStateName": {
+        "enum": [
+          "absent",
+          "building",
+          "ready",
+          "failed",
+          "outdated"
+        ],
+        "type": "string"
+      },
+      "SampleStatusDocument": {
+        "additionalProperties": false,
+        "description": "The pristine sample's state.",
+        "properties": {
+          "build": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleBuildDocument"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest build this server started; null when it has started none."
+          },
+          "current_definition_version": {
+            "description": "The version of the sample definition this build offers.",
+            "title": "Current Definition Version",
+            "type": "integer"
+          },
+          "definition_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the sample definition the pristine sample was built from; null when there is none.",
+            "title": "Definition Version"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SampleStateName",
+            "description": "Where the pristine sample is."
+          }
+        },
+        "required": [
+          "state",
+          "definition_version",
+          "current_definition_version",
+          "build"
+        ],
+        "title": "SampleStatusDocument",
+        "type": "object"
+      },
       "SecurityIdentityPart": {
         "additionalProperties": false,
         "description": "The identity snapshot a run retains; every descriptive field is null when the provider returned none.",
@@ -7450,6 +7615,53 @@
         ],
         "title": "WatchlistSummaryDocument",
         "type": "object"
+      },
+      "WorkspaceDocument": {
+        "additionalProperties": false,
+        "description": "The active workspace and the pristine sample's state.",
+        "properties": {
+          "active": {
+            "$ref": "#/components/schemas/WorkspaceName",
+            "description": "The workspace every operation works on: user or sample."
+          },
+          "sample": {
+            "$ref": "#/components/schemas/SampleStatusDocument"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active",
+          "sample"
+        ],
+        "title": "WorkspaceDocument",
+        "type": "object"
+      },
+      "WorkspaceName": {
+        "enum": [
+          "user",
+          "sample"
+        ],
+        "type": "string"
+      },
+      "WorkspaceRequest": {
+        "additionalProperties": false,
+        "description": "The body that switches the workspace.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/WorkspaceName",
+            "description": "The workspace to switch to. sample makes a fresh copy of the built sample and switches to it, also when the sample is already active; user switches back and discards the copy and every change in it."
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "WorkspaceRequest",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -7503,6 +7715,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -7533,6 +7751,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -7559,6 +7783,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -7599,6 +7829,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -7629,6 +7865,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -7655,6 +7897,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -7708,6 +7956,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -7738,6 +7992,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -7764,6 +8024,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -7804,6 +8070,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -7830,6 +8102,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -7864,6 +8142,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -7890,6 +8174,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -7943,6 +8233,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -7973,6 +8269,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -7999,6 +8301,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -8039,6 +8347,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8065,6 +8379,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -8099,6 +8419,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8125,6 +8451,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -8159,6 +8491,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8185,6 +8523,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -8228,6 +8572,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8258,6 +8608,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8284,6 +8640,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -8324,6 +8686,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8350,6 +8718,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -8403,6 +8777,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8433,6 +8813,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8459,6 +8845,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -8499,6 +8891,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8529,6 +8927,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8555,6 +8959,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -8598,6 +9008,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8628,6 +9044,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8654,6 +9076,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -8694,6 +9122,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8720,6 +9154,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -8773,6 +9213,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8803,6 +9249,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8829,6 +9281,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -8869,6 +9327,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8899,6 +9363,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8925,6 +9395,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -8968,6 +9444,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -8998,6 +9480,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -9024,6 +9512,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -9064,6 +9558,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -9090,6 +9590,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -9143,6 +9649,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -9173,6 +9685,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -9199,6 +9717,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -9239,6 +9763,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -9265,6 +9795,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -9299,6 +9835,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -9325,6 +9867,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -9378,6 +9926,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -9408,6 +9962,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -9434,6 +9994,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -9474,6 +10040,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -9500,6 +10072,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -9534,6 +10112,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -9560,6 +10144,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -9594,6 +10184,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -9620,6 +10216,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -9694,6 +10296,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -9724,6 +10332,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -9750,6 +10364,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -9790,6 +10410,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -9820,6 +10446,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -9846,6 +10478,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -9897,6 +10535,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Location": {
                 "description": "The job's URL.",
                 "schema": {
@@ -9933,6 +10577,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -9959,6 +10609,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -9999,6 +10655,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10025,6 +10687,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -10059,6 +10727,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10089,6 +10763,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10115,6 +10795,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -10169,6 +10855,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10199,6 +10891,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10225,6 +10923,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -10265,6 +10969,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10295,6 +11005,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10321,6 +11037,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -10375,6 +11097,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10405,6 +11133,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10431,6 +11165,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -10471,6 +11211,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10497,6 +11243,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -10531,6 +11283,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10557,6 +11315,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -10621,6 +11385,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10651,6 +11421,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10677,6 +11453,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -10717,6 +11499,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10747,6 +11535,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10773,6 +11567,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -10837,6 +11637,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10867,6 +11673,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10893,6 +11705,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -10933,6 +11751,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10963,6 +11787,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -10989,6 +11819,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -11090,6 +11926,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11120,6 +11962,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11146,6 +11994,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -11186,6 +12040,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11216,6 +12076,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11242,6 +12108,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -11312,6 +12184,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11342,6 +12220,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11368,6 +12252,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -11408,6 +12298,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11434,6 +12330,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -11468,6 +12370,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11494,6 +12402,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -11548,6 +12462,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11578,6 +12498,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11604,6 +12530,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -11644,6 +12576,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11670,6 +12608,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -11704,6 +12648,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11730,6 +12680,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -11798,6 +12754,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11828,6 +12790,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11854,6 +12822,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -11894,6 +12868,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11920,6 +12900,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -11954,6 +12940,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11984,6 +12976,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -11996,16 +12994,16 @@
         "summary": "Show one saved run as text in one presentation mode."
       }
     },
-    "/v1/strategies": {
-      "get": {
-        "operationId": "list_strategies",
+    "/v1/sample": {
+      "delete": {
+        "operationId": "remove_sample",
         "parameters": [],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StrategiesDocument"
+                  "$ref": "#/components/schemas/SampleDocument"
                 }
               }
             },
@@ -12019,6 +13017,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -12053,6 +13057,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12079,6 +13089,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -12119,6 +13135,48 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The stored data or the setup refuses the request: a name already in use, an entry this version cannot read, an empty watchlist to refresh, a refresh job already running, or a setup the request needs that is missing.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12145,6 +13203,629 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Remove the built sample. Refused while the sample workspace is active or a build runs."
+      },
+      "get": {
+        "operationId": "get_sample",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleDocument"
+                }
+              }
+            },
+            "description": "The document.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "A rejected parameter, or a Host or Origin the server does not allow.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No valid bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "The challenge: Bearer.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The endpoint does not accept this method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Show the state of the built sample and of the latest build this server started."
+      },
+      "post": {
+        "operationId": "build_sample",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleDocument"
+                }
+              }
+            },
+            "description": "The refresh job was accepted; its document says where it is and the Location header names its URL.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "A rejected parameter, or a Host or Origin the server does not allow.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No valid bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "The challenge: Bearer.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The endpoint does not accept this method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The stored data or the setup refuses the request: a name already in use, an entry this version cannot read, an empty watchlist to refresh, a refresh job already running, or a setup the request needs that is missing.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Start building, or rebuilding, the sample from the sample definition. Answers 202 at once; follow it with GET /v1/sample."
+      }
+    },
+    "/v1/strategies": {
+      "get": {
+        "operationId": "list_strategies",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategiesDocument"
+                }
+              }
+            },
+            "description": "The document.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "A rejected parameter, or a Host or Origin the server does not allow.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No valid bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "The challenge: Bearer.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The endpoint does not accept this method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -12205,6 +13886,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12235,6 +13922,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12261,6 +13954,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -12301,6 +14000,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12327,6 +14032,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -12370,6 +14081,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12400,6 +14117,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12426,6 +14149,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -12466,6 +14195,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12496,6 +14231,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12522,6 +14263,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -12573,6 +14320,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12603,6 +14356,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12629,6 +14388,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -12669,6 +14434,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12695,6 +14466,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -12729,6 +14506,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12755,6 +14538,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -12809,6 +14598,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12839,6 +14634,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12865,6 +14666,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -12905,6 +14712,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12931,6 +14744,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -12965,6 +14784,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -12991,6 +14816,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -13043,6 +14874,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13073,6 +14910,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13099,6 +14942,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -13139,6 +14988,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13165,6 +15020,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -13199,6 +15060,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13229,6 +15096,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13255,6 +15128,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -13317,6 +15196,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13347,6 +15232,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13373,6 +15264,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -13413,6 +15310,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13439,6 +15342,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -13473,6 +15382,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13503,6 +15418,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13529,6 +15450,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -13593,6 +15520,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13623,6 +15556,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13649,6 +15588,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -13689,6 +15634,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13715,6 +15666,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -13749,6 +15706,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13779,6 +15742,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13805,6 +15774,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -13869,6 +15844,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13899,6 +15880,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13925,6 +15912,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -13965,6 +15958,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -13991,6 +15990,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -14025,6 +16030,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -14051,6 +16062,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -14115,6 +16132,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -14145,6 +16168,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -14171,6 +16200,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -14211,6 +16246,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -14237,6 +16278,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -14271,6 +16318,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -14297,6 +16350,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -14361,6 +16420,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -14391,6 +16456,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -14417,6 +16488,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -14457,6 +16534,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -14483,6 +16566,12 @@
               },
               "Content-Language": {
                 "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
                 "schema": {
                   "type": "string"
                 }
@@ -14517,6 +16606,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -14547,6 +16642,12 @@
                   "type": "string"
                 }
               },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
                 "schema": {
@@ -14557,6 +16658,476 @@
           }
         },
         "summary": "Remove every entry for the given tickers."
+      }
+    },
+    "/v1/workspace": {
+      "get": {
+        "operationId": "get_workspace",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceDocument"
+                }
+              }
+            },
+            "description": "The document.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "A rejected parameter, or a Host or Origin the server does not allow.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No valid bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "The challenge: Bearer.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The endpoint does not accept this method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Show the workspace the engine works on, and the state of the sample workspace."
+      },
+      "post": {
+        "operationId": "switch_workspace",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceDocument"
+                }
+              }
+            },
+            "description": "The document.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "A rejected parameter, or a Host or Origin the server does not allow.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No valid bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "The challenge: Bearer.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The endpoint does not accept this method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The stored data or the setup refuses the request: a name already in use, an entry this version cannot read, an empty watchlist to refresh, a refresh job already running, or a setup the request needs that is missing.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The database is busy.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Switch to the sample workspace, made fresh from the built sample, or back to the user's own, which discards the sample's copy and every change made in it. Refused while a refresh or a sample build runs."
       }
     }
   },

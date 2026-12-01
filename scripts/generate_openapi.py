@@ -58,6 +58,7 @@ COMMON_RESPONSE_HEADERS = {
     "Content-Language": "The tag of the locale the engine's text is in.",
     "Vary": "Names Accept-Language, and also Origin for a request from an allowed origin.",
     "Cache-Control": "no-store",
+    "IAN-Workspace": "The workspace the engine works on: user, or sample while the sample workspace is active.",
 }
 """The headers every response of every operation carries, with their descriptions."""
 

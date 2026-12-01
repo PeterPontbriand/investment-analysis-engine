@@ -1,5 +1,5 @@
 exit 0
 --- stdout
-{"command": "db upgrade", "status": "success", "database_path": "<database>", "state": "ready", "current_revision": "0007_company_about", "expected_revision": "0007_company_about", "reason_code": null, "reason": "Database is ready.", "schema_version": 3}
+{"command": "db upgrade", "status": "success", "database_path": "<database>", "state": "ready", "current_revision": "0008_workspace_state", "expected_revision": "0008_workspace_state", "reason_code": null, "reason": "Database is ready.", "schema_version": 3}
 --- stderr
 

@@ -564,6 +564,16 @@ company_about = sa.Table(
     ),
 )
 
+workspace_state = sa.Table(
+    "workspace_state",
+    metadata,
+    sa.Column("singleton", sa.INTEGER(), nullable=False),
+    sa.Column("active", sa.TEXT(), nullable=False),
+    sa.PrimaryKeyConstraint("singleton", name="pk_workspace_state"),
+    sa.CheckConstraint("singleton = 1", name="ck_workspace_state_singleton_one"),
+    sa.CheckConstraint("active IN ('user', 'sample')", name="ck_workspace_state_active_known"),
+)
+
 sa.Index("ix_trajectory_events_1", trajectory_events.c.session_id, trajectory_events.c.timestamp)
 sa.Index(
     "ix_resolved_input_cache_1",

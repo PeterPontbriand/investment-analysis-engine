@@ -822,6 +822,9 @@
         "selection",
         "entry",
         "watchlist",
+        "sample-workspace",
+        "own-workspace",
+        "sample-status",
         "headline",
         "refresh",
         "refresh-event",
@@ -1080,6 +1083,7 @@
         "failure-name-conflict",
         "failure-request-refused",
         "failure-refresh-running",
+        "failure-sample-workspace",
         "failure-port-unavailable",
         "failure-category-error",
         "reason-insufficient-history",
@@ -1521,6 +1525,12 @@
       "definition": "The local interface refused the request, because it carried no valid token or came from a host or origin that is not allowed.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Request Refused"
+    },
+    "failure-sample-workspace": {
+      "body": "Build the sample first, wait for a running build or refresh to finish, or switch back to your own workspace before removing the sample. See [sample workspace](help:terms/sample-workspace).",
+      "definition": "The sample workspace could not be opened, built or removed. It has not been built, a build is still running, it is open, or it could not be completed.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Sample Workspace Unavailable"
     },
     "failure-stored-data-unreadable": {
       "body": "A saved run may be malformed or may not match its summary. A watchlist entry's saved selection may be unreadable. A saved run may also have no replay in this version.",
@@ -2026,6 +2036,12 @@
       "group": "market-data-and-timing",
       "name": "Override"
     },
+    "own-workspace": {
+      "body": "Related terms: [sample workspace](help:terms/sample-workspace).",
+      "definition": "Your own watchlists, saved runs and settings. It is where the application works unless you open the sample workspace, and nothing you do in the sample changes it.",
+      "group": "local-research-workspace",
+      "name": "Your Own Workspace"
+    },
     "pb-ratio": {
       "body": "",
       "definition": "Share price divided by book value per share. A P/B of 1.5 means the price is one and one-half times BVPS.",
@@ -2343,6 +2359,18 @@
       "definition": "An indicator from 0 to 100 that compares the size of recent price gains with recent losses.",
       "group": "momentum-strategy-terms",
       "name": "RSI (Relative Strength Index)"
+    },
+    "sample-status": {
+      "body": "An outdated sample can still be opened. Building it again replaces it with the newer sample. See [sample workspace](help:terms/sample-workspace).",
+      "definition": "Where the sample stands: absent when it has not been built, building or failed while a build runs or ended badly, ready when it can be opened, or outdated when a newer sample is available.",
+      "group": "local-research-workspace",
+      "name": "Sample Status"
+    },
+    "sample-workspace": {
+      "body": "The sample is built once on your computer from real data, and your own workspace is never touched by it. Opening the sample always starts from a fresh copy, so every visit begins the same way. Your own watchlists and saved runs return unchanged when you switch back.\n\nRelated terms: [watchlist](help:terms/watchlist), [analysis run](help:terms/analysis-run).",
+      "definition": "A separate workspace of example watchlists and saved runs for well-known companies, to explore. Anything you add there is discarded when you switch back to your own workspace.",
+      "group": "local-research-workspace",
+      "name": "Sample Workspace"
     },
     "score-complete": {
       "body": "See [Complete Score / Partial Score](help:terms/complete-and-partial-score) for the whole set of values.",
