@@ -81,7 +81,7 @@ The checks run in this order, before the request is routed:
 4. **Token.** As above.
 
 For an allowed origin every response carries `Access-Control-Allow-Origin` with that origin, `Vary: Origin` and
-`Access-Control-Expose-Headers: WWW-Authenticate`. The API never sets `Access-Control-Allow-Credentials`.
+`Access-Control-Expose-Headers: WWW-Authenticate, IAN-Workspace`, so a page served from another origin can read the `IAN-Workspace` header. The API never sets `Access-Control-Allow-Credentials`.
 
 ## Responses
 
