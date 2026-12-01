@@ -30,6 +30,7 @@ from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.data.repositories.readiness import ensure_database_ready
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
+from investment_analysis_engine.data.repositories.workspaces import workspace_settings
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
 from investment_analysis_engine.strategy_wiring import run_spec_for
 from investment_analysis_engine.workspace.capture import ExecutionCapture
@@ -85,7 +86,7 @@ def _run_and_save(  # noqa: PLR0913
     a durable instrument-profile cache over that same database.
     """
     request = AnalysisRequest(ticker=ticker, selection=selection)
-    database = SQLiteDatabase(context.settings)
+    database = SQLiteDatabase(workspace_settings(context.settings))
     try:
         ensure_database_ready(database)
         repository = SQLiteAnalysisRunRepository(database)

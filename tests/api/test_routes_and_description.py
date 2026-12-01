@@ -32,7 +32,9 @@ def test_every_route_declares_its_success_document_and_each_failure_status() -> 
         assert statuses == sorted(statuses)
         assert {400, 401, 405, 500} <= set(statuses)
         assert sum(status < 300 for status in statuses) == 1  # exactly one success status
-        assert route.success_status == {"create_watchlist": 201, "start_refresh": 202}.get(route.operation_id, 200)
+        assert route.success_status == {"create_watchlist": 201, "start_refresh": 202, "build_sample": 202}.get(
+            route.operation_id, 200
+        )
         assert dict(route.responses)[400][0].__name__ == "FailureEnvelope"
 
 
@@ -69,7 +71,10 @@ def test_every_response_of_every_operation_describes_the_headers_every_response_
         for operation in methods.values():
             for status, response in operation["responses"].items():
                 headers = response["headers"]
-                assert {"Content-Language", "Vary", "Cache-Control"} <= set(headers), (operation["operationId"], status)
+                assert {"Content-Language", "Vary", "Cache-Control", "IAN-Workspace"} <= set(headers), (
+                    operation["operationId"],
+                    status,
+                )
                 assert all(headers[name]["description"].strip() for name in headers)
                 seen += 1
     assert seen > 0

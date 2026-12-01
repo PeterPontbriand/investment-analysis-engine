@@ -60,11 +60,12 @@ def test_cli_schema_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
                         "analysis_runs",
                         "instrument_profiles",
                         "company_about",
+                        "workspace_state",
                     }
                 )
                 assert set(tables) == expected
                 versions = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars().all()
-                assert versions == ([] if operation == "downgrade" else ["0007_company_about"])
+                assert versions == ([] if operation == "downgrade" else ["0008_workspace_state"])
         finally:
             database.close()
     assert not unused.exists()
@@ -97,7 +98,7 @@ def test_workspace_revision_downgrade_retains_predecessor_data(tmp_path: Path) -
         command.upgrade(config, "head")
         with database.read() as connection:
             assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == (
-                "0007_company_about"
+                "0008_workspace_state"
             )
     finally:
         database.close()
@@ -223,7 +224,7 @@ def test_borrowed_transaction_is_not_committed_or_closed(tmp_path: Path) -> None
             assert not connection.closed
             assert connection.in_transaction()
             revision = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-            assert revision == "0007_company_about"
+            assert revision == "0008_workspace_state"
             raise RuntimeError("outer rollback")
 
     try:

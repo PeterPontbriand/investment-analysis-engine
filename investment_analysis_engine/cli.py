@@ -16,6 +16,8 @@ from investment_analysis_engine.cli_about import register as register_about_comm
 from investment_analysis_engine.cli_database import app as database_app
 from investment_analysis_engine.cli_health import register as register_health_command
 from investment_analysis_engine.cli_instrument import register as register_instrument_commands
+from investment_analysis_engine.cli_sample_workspace import print_sample_notice
+from investment_analysis_engine.cli_sample_workspace import register as register_sample_workspace_commands
 from investment_analysis_engine.cli_serve import register as register_serve_command
 from investment_analysis_engine.cli_strategy_wiring import add_strategy_commands
 from investment_analysis_engine.cli_support import get_cli_run_context, parameter_failures
@@ -51,6 +53,7 @@ app = typer.Typer(
 )
 app.add_typer(database_app, name="db", hidden=True)
 register_workspace_commands(app)
+register_sample_workspace_commands(app)
 register_instrument_commands(app)
 register_about_command(app)
 register_health_command(app)
@@ -68,11 +71,17 @@ class EvaluationCliMode(StrEnum):
 type EvaluationCommandResult = EvaluationReport | OllamaEvaluationResult
 
 
+SAMPLE_WORKSPACE_GROUPS = frozenset({"workspace", "sample"})
+"""The command groups that report the workspace themselves, so they print no notice about it."""
+
+
 @app.callback()
-def main_entry_point() -> None:
-    """Initialize one RunContext for this CLI invocation if main.py did not."""
+def main_entry_point(ctx: typer.Context) -> None:
+    """Initialize one RunContext for this CLI invocation if main.py did not, and note an active sample workspace."""
     if get_current_run_context() is None:
         set_current_run_context(RunContext.new())
+    if ctx.invoked_subcommand not in SAMPLE_WORKSPACE_GROUPS:
+        print_sample_notice()
 
 
 @app.command(name="evaluate")

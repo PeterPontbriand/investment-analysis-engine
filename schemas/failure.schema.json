@@ -98,7 +98,12 @@
         "help_term_not_found",
         "help_document_not_found",
         "instrument_profile_not_found",
-        "company_about_not_found"
+        "company_about_not_found",
+        "sample_not_built",
+        "sample_build_running",
+        "sample_active",
+        "sample_build_failed",
+        "workspace_switch_refused"
       ],
       "title": "FailureReasonCode",
       "type": "string"

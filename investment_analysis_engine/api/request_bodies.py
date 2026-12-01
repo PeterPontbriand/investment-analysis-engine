@@ -15,6 +15,7 @@ from starlette.requests import Request
 
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.workspace.refresh import DEFAULT_WORKERS, MAX_WORKERS, MIN_WORKERS
+from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceName
 
 BODY_PARAMETER = "body"
 """The parameter a body that is missing, not JSON or not an object is reported under."""
@@ -36,6 +37,17 @@ class WatchlistNameRequest(RequestBody):
     """The body that creates a watchlist or renames one."""
 
     name: str = Field(description="The watchlist's display name.")
+
+
+class WorkspaceRequest(RequestBody):
+    """The body that switches the workspace."""
+
+    kind: WorkspaceName = Field(
+        description=(
+            "The workspace to switch to. sample makes a fresh copy of the built sample and switches to it, "
+            "also when the sample is already active; user switches back and discards the copy and every change in it."
+        )
+    )
 
 
 class AddEntriesRequest(RequestBody):
@@ -239,6 +251,7 @@ __all__ = [
     "RemoveTickersRequest",
     "RequestBody",
     "WatchlistNameRequest",
+    "WorkspaceRequest",
     "read_body",
     "read_json_object",
     "read_request",
