@@ -100,6 +100,26 @@ Each entry pairs a [ticker](#ticker) with a [selection](#selection).
 
 Related terms: [entry](#entry).
 
+<a id="sample-workspace"></a>
+### Sample Workspace
+A separate workspace of example watchlists and saved runs for well-known companies, to explore. Anything you add there is discarded when you switch back to your own workspace.
+
+The sample is built once on your computer from real data, and your own workspace is never touched by it. Opening the sample always starts from a fresh copy, so every visit begins the same way. Your own watchlists and saved runs return unchanged when you switch back.
+
+Related terms: [watchlist](#watchlist), [analysis run](#analysis-run).
+
+<a id="own-workspace"></a>
+### Your Own Workspace
+Your own watchlists, saved runs and settings. It is where the application works unless you open the sample workspace, and nothing you do in the sample changes it.
+
+Related terms: [sample workspace](#sample-workspace).
+
+<a id="sample-status"></a>
+### Sample Status
+Where the sample stands: absent when it has not been built, building or failed while a build runs or ended badly, ready when it can be opened, or outdated when a newer sample is available.
+
+An outdated sample can still be opened. Building it again replaces it with the newer sample. See [sample workspace](#sample-workspace).
+
 <a id="headline"></a>
 ### Headline
 The few values a strategy picks to stand for one analysis run, so that runs can be compared side by side. It summarizes the run; it is not the full result.
@@ -1414,6 +1434,12 @@ The interface answers only the application that started it, on this computer.
 A refresh is already running, and only one runs at a time.
 
 Wait for it to finish or stop it, then start the next one. See [refresh](#refresh).
+
+<a id="failure-sample-workspace"></a>
+### Sample Workspace Unavailable
+The sample workspace could not be opened, built or removed. It has not been built, a build is still running, it is open, or it could not be completed.
+
+Build the sample first, wait for a running build or refresh to finish, or switch back to your own workspace before removing the sample. See [sample workspace](#sample-workspace).
 
 <a id="failure-port-unavailable"></a>
 ### Port Unavailable

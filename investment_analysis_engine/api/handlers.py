@@ -6,6 +6,7 @@ connection, as every application operation does. Failures never escape a handler
 
 import logging
 import re
+import threading
 from collections.abc import Awaitable, Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -45,6 +46,7 @@ from investment_analysis_engine.api.request_bodies import (
     RemoveTickersRequest,
     RequestBody,
     WatchlistNameRequest,
+    WorkspaceRequest,
     read_body,
     read_json_object,
     read_request,
@@ -78,7 +80,12 @@ from investment_analysis_engine.application.refresh import (
     RefreshTarget,
     prepare_refresh,
 )
-from investment_analysis_engine.application.refresh_jobs import RefreshJob, RefreshJobs, RefreshJobView
+from investment_analysis_engine.application.refresh_jobs import (
+    RefreshJob,
+    RefreshJobRunningError,
+    RefreshJobs,
+    RefreshJobView,
+)
 from investment_analysis_engine.application.runs import (
     RefreshQueryNames,
     RunQueryNames,
@@ -93,6 +100,8 @@ from investment_analysis_engine.application.runs import (
     replay_run_document,
     replay_run_text,
 )
+from investment_analysis_engine.application.sample_builds import SampleBuilds, SampleBuildState, SampleBuildView
+from investment_analysis_engine.application.sample_documents import build_sample_document, build_workspace_document
 from investment_analysis_engine.application.selections import build_selection
 from investment_analysis_engine.application.watchlists import (
     create_watchlist,
@@ -104,11 +113,21 @@ from investment_analysis_engine.application.watchlists import (
     remove_watchlist_tickers,
     rename_watchlist,
 )
+from investment_analysis_engine.application.workspaces import (
+    SampleBuildRunningError,
+    WorkspaceSwitchRefusedError,
+    remove_sample,
+    sample_status,
+    use_own_workspace,
+    use_sample,
+    workspace_status,
+)
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.failure_classification import classify_failure
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.core.tickers import normalize_ticker
+from investment_analysis_engine.data.repositories.workspaces import WorkspaceKind, active_workspace
 from investment_analysis_engine.help.bundle import load_help_bundle
 from investment_analysis_engine.help.locales import DEFAULT_LOCALE
 from investment_analysis_engine.reporting.documents.company_about import build_company_about_document
@@ -271,11 +290,17 @@ def endpoint_for(route: RouteSpec, operation: Operation, context: ApplicationCon
 
 
 def _info(settings: ProjectSettings) -> Operation:
-    document = build_info_document(
-        engine_version=installed_engine_version(),
-        sec_identity_configured=bool(settings.sec_user_agent and settings.sec_user_agent.strip()),
-    )
-    return lambda _context, _parameters: document
+    engine_version = installed_engine_version()
+    sec_identity_configured = bool(settings.sec_user_agent and settings.sec_user_agent.strip())
+
+    def operation(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+        return build_info_document(
+            engine_version=engine_version,
+            sec_identity_configured=sec_identity_configured,
+            workspace=active_workspace(context.settings).value,
+        )
+
+    return operation
 
 
 def _strategies(_context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
@@ -522,19 +547,22 @@ def _refresh_target(body: RefreshRequest) -> RefreshTarget:
         ) from None
 
 
-def _start_refresh(jobs: RefreshJobsOfServer) -> Operation:
+def _start_refresh(jobs: RefreshJobsOfServer, builds: SampleBuilds, gate: threading.Lock) -> Operation:
     """Return the operation that prepares a refresh and starts its job; the 202 is a view of the job at ``after`` 0."""
 
     def operation(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
         body = _body(parameters, RefreshRequest)
-        prepared = prepare_refresh(
-            context,
-            _refresh_target(body),
-            workers=body.workers,
-            save=body.save,
-            provider_check=context.settings.provider_check if body.provider_check is None else body.provider_check,
-        )
-        job = jobs.start(context, prepared)
+        with gate:
+            if builds.is_running():
+                raise SampleBuildRunningError("The sample is being built; a refresh can start when the build ends.")
+            prepared = prepare_refresh(
+                context,
+                _refresh_target(body),
+                workers=body.workers,
+                save=body.save,
+                provider_check=context.settings.provider_check if body.provider_check is None else body.provider_check,
+            )
+            job = jobs.start(context, prepared)
         return _job_document(job.view(DEFAULT_AFTER, MAX_REQUEST_BODY_BYTES))
 
     return operation
@@ -577,11 +605,94 @@ def _stop_refresh_job(jobs: RefreshJobsOfServer) -> Operation:
     return operation
 
 
-def operations(settings: ProjectSettings, refresh_jobs: RefreshJobsOfServer) -> Mapping[str, Operation]:
+def _sample_failure(build: SampleBuildView | None) -> FailureEnvelope | None:
+    """Return the failure envelope of a failed build, or None."""
+    if build is None or build.failure is None:
+        return None
+    return failure_envelope_of(build.failure)
+
+
+def _sample_document(context: ApplicationContext, builds: SampleBuilds) -> BaseModel:
+    """Build the sample document from the files and the server's latest build."""
+    build = builds.view()
+    building = build is not None and build.state is SampleBuildState.RUNNING
+    failed = build is not None and build.state is SampleBuildState.FAILED
+    return build_sample_document(
+        sample_status(context, building=building, failed=failed), build, _sample_failure(build)
+    )
+
+
+def _get_workspace(builds: SampleBuilds) -> Operation:
+    def operation(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+        build = builds.view()
+        status = workspace_status(
+            context,
+            building=build is not None and build.state is SampleBuildState.RUNNING,
+            failed=build is not None and build.state is SampleBuildState.FAILED,
+        )
+        return build_workspace_document(status, build, _sample_failure(build))
+
+    return operation
+
+
+def _switch_workspace(jobs: RefreshJobsOfServer, builds: SampleBuilds, gate: threading.Lock) -> Operation:
+    def operation(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+        kind = WorkspaceKind(_body(parameters, WorkspaceRequest).kind)
+        with gate:
+            if jobs.is_running():
+                raise WorkspaceSwitchRefusedError("The workspace cannot change while a refresh is running.")
+            if builds.is_running():
+                raise WorkspaceSwitchRefusedError("The workspace cannot change while the sample is being built.")
+            if kind is WorkspaceKind.SAMPLE:
+                use_sample(context)
+            else:
+                use_own_workspace(context)
+        build = builds.view()
+        return build_workspace_document(
+            workspace_status(context, failed=build is not None and build.state is SampleBuildState.FAILED),
+            build,
+            _sample_failure(build),
+        )
+
+    return operation
+
+
+def _get_sample(builds: SampleBuilds) -> Operation:
+    return lambda context, _parameters: _sample_document(context, builds)
+
+
+def _build_sample(jobs: RefreshJobsOfServer, builds: SampleBuilds, gate: threading.Lock) -> Operation:
+    def operation(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+        with gate:
+            if jobs.is_running():
+                raise RefreshJobRunningError("A refresh is running; the sample can be built when it ends.")
+            builds.start(context)
+        return _sample_document(context, builds)
+
+    return operation
+
+
+def _remove_sample(builds: SampleBuilds) -> Operation:
+    def operation(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+        if builds.is_running():
+            raise SampleBuildRunningError("The sample is being built; wait for the build to end.")
+        remove_sample(context)
+        builds.clear()
+        return _sample_document(context, builds)
+
+    return operation
+
+
+def operations(
+    settings: ProjectSettings, refresh_jobs: RefreshJobsOfServer, sample_builds: SampleBuilds
+) -> Mapping[str, Operation]:
     """Return the operation of each route in the table, keyed by the route's operation ID.
 
-    ``refresh_jobs`` is the server's one latest refresh job, which the four refresh routes share.
+    ``refresh_jobs`` is the server's one latest refresh job, which the four refresh routes share; ``sample_builds``
+    is its one latest sample build, which the sample routes share. One lock makes the check of the other background
+    work and the start of a refresh, a build or a workspace switch one step, so they never overlap.
     """
+    gate = threading.Lock()
     return {
         "get_info": _info(settings),
         "list_strategies": _strategies,
@@ -610,10 +721,15 @@ def operations(settings: ProjectSettings, refresh_jobs: RefreshJobsOfServer) -> 
         "remove_watchlist_tickers": _remove_tickers,
         "remove_watchlist_method": _remove_method,
         "analyze": _analyze,
-        "start_refresh": _start_refresh(refresh_jobs),
+        "start_refresh": _start_refresh(refresh_jobs, sample_builds, gate),
         "get_latest_refresh_job": _get_latest_refresh_job(refresh_jobs),
         "get_refresh_job": _get_refresh_job(refresh_jobs),
         "stop_refresh_job": _stop_refresh_job(refresh_jobs),
+        "get_workspace": _get_workspace(sample_builds),
+        "switch_workspace": _switch_workspace(refresh_jobs, sample_builds, gate),
+        "get_sample": _get_sample(sample_builds),
+        "build_sample": _build_sample(refresh_jobs, sample_builds, gate),
+        "remove_sample": _remove_sample(sample_builds),
     }
 
 

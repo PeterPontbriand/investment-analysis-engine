@@ -75,10 +75,10 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 | Issue 310 | [Served guides in investor words](#issue-310--served-guides-in-investor-words) | Complete | 2026-11-27 |
 | API.24 | [Explain why a result has no number](#api24--explain-why-a-result-has-no-number) | Complete | 2026-11-28 |
 | Issue 328 | [Result, not number, for an unavailable result](#issue-328--result-not-number-for-an-unavailable-result) | Complete | 2026-11-28 |
+| API.20 | [Sample workspace](#api20--sample-workspace) | Complete | 2026-12-01 |
 | API.27 | [Company details of a ticker](#api27--company-details-of-a-ticker) | In progress | |
 | API.26 | [Engine release production](#api26--engine-release-production) | In progress | |
-| API.20 | [Sample workspace](#api20--sample-workspace) | Next | |
-| API.21 | [The SEC identity through the API](#api21--the-sec-identity-through-the-api) | Planned | |
+| API.21 | [The SEC identity through the API](#api21--the-sec-identity-through-the-api) | Next | |
 | API.25 | [Database care through the API](#api25--database-care-through-the-api) | Planned | |
 
 ## 3. The slices
@@ -551,8 +551,8 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
   the active-workspace record; `openapi.json`, the JSON Schemas, `docs/user/API.md`, `docs/user/WORKSPACE.md` and
   `docs/user/DATABASE.md`; tests.
 - **Branch:** `feat/sample-workspace`.
-- **Detail:** ⚠ no slice plan yet. The slice plan fixes the sample's entries (W5), the storage layout under
-  `data/repositories/`, the endpoint documents and the failure codes before implementation starts.
+- **Detail:** [spec api-20](specs/api-20.md); the entries, storage layout, endpoint documents and failure codes are
+  decisions SW1 to SW14 ([A.30](#a30-sample-workspace-entries-storage-and-endpoints-2026-12-01)).
 
 ### API.21 — The SEC identity through the API
 
@@ -1508,3 +1508,30 @@ Approved by the project owner on 2026-11-30, as decisions ER1 to ER10, all as re
 | ER8 | Bundled issues. | None found related (open issues are Canadian track, API.20/21, flaky tests, contributor docs). |
 | ER9 | `docs/user/INSTALLATION.md`. | Add a short section "Install a release without Git" pointing to the release assets and the commands of ER5; the Git-checkout route stays as the developer route. |
 | ER10 | Dependencies. | None added. The workflow uses `astral-sh/setup-uv` (already used in CI) and `softprops`-style third-party release actions are NOT used: the release is created with `gh release create` in the publish job. |
+
+### A.30 Sample workspace: entries, storage and endpoints (2026-12-01)
+
+Approved by the project owner on 2026-12-01, as decisions SW1 to SW14, with SW4 and SW9 approved as proposed and SW11 as amended (the header is on every response). They sit under [A.18](#a18-sample-workspace-and-the-sec-identity-through-the-api-2026-11-22)'s W1 to W12, which are not reopened. The wording below is unchanged from the decision list.
+
+| # | Decision | Recommendation |
+| :--- | :--- | :--- |
+| SW1 | Unit split and bundling. A.18 puts API.20 and API.21 under one tracking issue (#296). | API.20 alone now, API.21 as the next unit. The API.20 PR says "Refs #296"; the API.21 PR carries "Closes #296". No other open issue fits (#316 remove-all-data stays separate; #319 to #324 excluded). |
+| SW2 | The sample's entries (W5). | Watchlist "Sample: well-known US companies" with six entries: AAPL Momentum, MSFT FCF Growth (as-of pinned to 2025-06-30, to show point-in-time analysis), KO Graham Number, JNJ Graham Growth, XOM Piotroski, KO Momentum. One completed refresh of that watchlist, and one saved direct analysis named "Sample: AAPL momentum". Every name starts with "Sample". Held as a typed constant with an integer definition version (starts at 1). |
+| SW3 | Storage layout (W6, SQLite). | Two files beside the user's database, named from its file name: `<name>.sample.sqlite3` (pristine) and `<name>.sample-working.sqlite3` (working copy). The working copy is made with SQLite's online backup, so it is consistent even if the pristine file is open. Everything stays inside `data/repositories/`; no document or output names a path. |
+| SW4 | Active workspace record (W8). | New table `workspace_state` (one row) in the user's database, added by migration 0008. It stores the active workspace only. This is a stored format, so it is yours to approve. A running server reads it per request; a request in flight finishes on the workspace it started on. |
+| SW5 | Build (W2, W7, W10). | A background job on its own thread, like the refresh job: it builds into a temporary file with the engine's own analyses and real providers, and renames it to the pristine file only on success, so a failure leaves nothing. It reports progress per entry. Only one background job at a time: a build is refused while a refresh runs and the reverse. No cancel in this unit. |
+| SW6 | Endpoints and documents (W7). | `GET /v1/workspace` returns `{active: "user"\|"sample", sample: {state: "absent"\|"building"\|"ready"\|"failed"\|"outdated", definition_version, build_progress}}`. `POST /v1/workspace` takes `{kind: "sample"\|"user"}`. `GET /v1/sample` returns the pristine sample's state and the build job's progress events. `POST /v1/sample` starts a build or rebuild (202, as refresh does). `DELETE /v1/sample` removes it. New JSON Schemas and `openapi.json` entries; the info document gains the active workspace and its schema version is raised as the API rules require. |
+| SW7 | Failure codes. | New: `sample_not_built` (opening with no ready sample), `sample_build_running`, `sample_active` (remove refused while active), `workspace_switch_refused` (a refresh or build is running; W8), `sample_build_failed` (state carries a short reason code, never a path). All named in the API reference and the glossary where investors meet them. |
+| SW8 | Opening the sample twice, or with none built. (W4 and W10 amendment.) | Opening while the sample is active makes a fresh copy again (a reset) and needs the same confirmation. Opening with no ready sample is refused with `sample_not_built`; the engine never builds as a side effect. The desktop calls build first. |
+| SW9 | Upgrades (W10 amendment, needs your approval). W10 says an upgrade rebuilds the pristine sample when its definition version changed. A rebuild calls the data providers, which an upgrade should not do unasked. | Replace "rebuilds" with "marks it `outdated`": the user's database upgrade still upgrades the pristine file's schema, and a changed definition version makes the state `outdated`, so the user can still open it or rebuild it. The desktop offers rebuilding. |
+| SW10 | Confirmation (W4). | The command line asks on a terminal and needs `--yes` elsewhere, as `watchlist delete` does. The API takes no confirmation field; the desktop asks before calling. |
+| SW11 | Notice (W9). | `IAN-Workspace: user` or `IAN-Workspace: sample` on every API response, errors included, always (amends W9, which said only while the sample is active). A missing header then means an engine without this feature, never "your own workspace". Every `ian` command prints the one-line notice on standard error when the sample is active; `--json` output is unchanged. New investor glossary entry "Sample workspace", in investor words (no "the engine", no "the provider"); the notice and API text name no data source. |
+| SW12 | Backward compatibility. | A database with no `workspace_state` row means the user's own workspace. Existing commands, documents and `openapi.json` paths are otherwise unchanged. Pre-release `0.2.0a1` clients keep working; a later pre-release carries this. |
+| SW13 | Dependencies and files. | No dependency or `pyproject.toml`/`uv.lock` change. Docs updated: `docs/user/API.md`, `WORKSPACE.md`, `DATABASE.md`, `GLOSSARY.md`, the API plan. |
+| SW14 | Verification. | CI tests build the sample with fake providers under the network guard, and cover: pristine unchanged by edits, a fresh copy each open, leaving discards changes and leaves the user's database byte-for-byte unchanged, switching refused during a job, the header, the notice, and a failed build leaving nothing. A real build against live providers is not run in CI; it is checked on a real engine with Try it (IAN #296 and IAD #36) after merge, and I will say so in the PR. |
+
+Notes recorded at implementation, none of which changes an approved decision:
+
+- Saved runs have no names, so SW2's "saved direct analysis named ..." is the saved AAPL momentum run; the sample watchlist's name is the only name that starts with "Sample".
+- SW9 is carried out by upgrading each fresh working copy to the current schema when it is made; the pristine file stays as built, and its definition version is stored in its SQLite `user_version`.
+- The active workspace is read per operation from the user's database, so a switch made by one process shows in the next operation of another. A switch is refused while a refresh or a sample build of the same server runs; a job in another process is not seen.

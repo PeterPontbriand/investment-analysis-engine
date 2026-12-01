@@ -284,6 +284,12 @@ class RefreshJobs[EventT]:
             raise RefreshJobNotFoundError("This server has not started a refresh job.")
         return latest
 
+    def is_running(self) -> bool:
+        """Return whether the latest job has not ended: it is running or stopping."""
+        with self._lock:
+            latest = self._latest
+        return latest is not None and latest.has_not_ended()
+
     def begin_shutdown(self) -> None:
         """Stop the latest job from admitting more jobs, if it is running; the server is stopping."""
         with self._lock:

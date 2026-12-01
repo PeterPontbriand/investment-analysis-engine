@@ -30,6 +30,7 @@ from investment_analysis_engine.api.request_bodies import (
     RemoveTickersRequest,
     RequestBody,
     WatchlistNameRequest,
+    WorkspaceRequest,
 )
 from investment_analysis_engine.api.selection_forms import SelectionFormDocument
 from investment_analysis_engine.reporting.documents.company_about import CompanyAboutDocument
@@ -40,6 +41,7 @@ from investment_analysis_engine.workspace_documents.refreshes import RefreshesLi
 from investment_analysis_engine.workspace_documents.run_overview import RunOverviewDocument
 from investment_analysis_engine.workspace_documents.runs import RunsListDocument
 from investment_analysis_engine.workspace_documents.runs_compare import RunsCompareDocument
+from investment_analysis_engine.workspace_documents.sample_workspace import SampleDocument, WorkspaceDocument
 from investment_analysis_engine.workspace_documents.watchlist import (
     EntriesAddedDocument,
     WatchlistDeleteDocument,
@@ -471,6 +473,49 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
             _after(f"The last event sequence already seen, from 0; {DEFAULT_AFTER} when absent."),
         ),
         _responses((RefreshJobDocument,), lookup=True, database=False),
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/workspace",
+        "get_workspace",
+        "Show the workspace the engine works on, and the state of the sample workspace.",
+        (),
+        _responses((WorkspaceDocument,), lookup=False, database=False),
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/workspace",
+        "switch_workspace",
+        "Switch to the sample workspace, made fresh from the built sample, or back to the user's own, which discards "
+        "the sample's copy and every change made in it. Refused while a refresh or a sample build runs.",
+        (),
+        _responses((WorkspaceDocument,), lookup=False, database=True, conflict=True),
+        WorkspaceRequest,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/sample",
+        "get_sample",
+        "Show the state of the built sample and of the latest build this server started.",
+        (),
+        _responses((SampleDocument,), lookup=False, database=False),
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/sample",
+        "build_sample",
+        "Start building, or rebuilding, the sample from the sample definition. Answers 202 at once; follow it with "
+        "GET /v1/sample.",
+        (),
+        _responses((SampleDocument,), lookup=False, database=False, status=202, conflict=True),
+    ),
+    RouteSpec(
+        "DELETE",
+        "/v1/sample",
+        "remove_sample",
+        "Remove the built sample. Refused while the sample workspace is active or a build runs.",
+        (),
+        _responses((SampleDocument,), lookup=False, database=False, conflict=True),
     ),
 )
 """Every endpoint, in the order the documentation lists them."""

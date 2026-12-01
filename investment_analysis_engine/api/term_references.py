@@ -33,10 +33,16 @@ from investment_analysis_engine.data.instrument_profile import INSTRUMENT_KIND_T
 from investment_analysis_engine.data.listing_venue import LISTING_VENUE_TERMS
 from investment_analysis_engine.reporting.headline import CELL_STATUS_TERMS
 from investment_analysis_engine.workspace_documents.runs_compare import HEADLINE_UNAVAILABLE_TERMS
+from investment_analysis_engine.workspace_documents.sample_workspace import (
+    BUILD_STATE_TERMS,
+    SAMPLE_STATE_TERMS,
+    WORKSPACE_TERMS,
+)
 
 SHARED_CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = {
     "AccountingScope": ACCOUNTING_SCOPE_TERMS,
     "AdjustmentWindow": ADJUSTMENT_WINDOW_TERMS,
+    "BuildStateName": BUILD_STATE_TERMS,
     "CalculationStatus": CALCULATION_STATUS_TERMS,
     "CapitalExpenditureSign": CAPITAL_EXPENDITURE_SIGN_TERMS,
     "CellStatusValue": CELL_STATUS_TERMS,
@@ -56,9 +62,11 @@ SHARED_CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = {
     "ReasonCode": REASON_CODE_TERMS,
     "RefreshEventKind": REFRESH_EVENT_KIND_TERMS,
     "RunOutcome": RUN_OUTCOME_TERMS,
+    "SampleStateName": SAMPLE_STATE_TERMS,
     "ShareCountBasis": SHARE_COUNT_BASIS_TERMS,
     "SourceKind": SOURCE_KIND_TERMS,
     "TrendStatus": TREND_STATUS_TERMS,
+    "WorkspaceName": WORKSPACE_TERMS,
 }
 """The term table of each shared code set, by the name of the OpenAPI component that carries it."""
 

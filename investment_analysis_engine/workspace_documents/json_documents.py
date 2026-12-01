@@ -24,6 +24,7 @@ from investment_analysis_engine.workspace_documents.refreshes import RefreshesLi
 from investment_analysis_engine.workspace_documents.run_overview import RunOverviewDocument
 from investment_analysis_engine.workspace_documents.runs import RunsListDocument
 from investment_analysis_engine.workspace_documents.runs_compare import RunsCompareDocument
+from investment_analysis_engine.workspace_documents.sample_workspace import SampleDocument, WorkspaceDocument
 from investment_analysis_engine.workspace_documents.watchlist import (
     EntriesAddedDocument,
     WatchlistDeleteDocument,
@@ -72,6 +73,8 @@ DOCUMENTS: Final = (
     JsonDocument("about.schema.json", AboutDocument, ("about",)),
     JsonDocument("instrument-profile.schema.json", InstrumentProfileDocument, ("instrument show",)),
     JsonDocument("company-about.schema.json", CompanyAboutDocument, ("instrument about",)),
+    JsonDocument("workspace.schema.json", WorkspaceDocument, ("workspace show", "workspace use")),
+    JsonDocument("sample.schema.json", SampleDocument, ("sample build", "sample remove")),
 )
 """Every document this module lists, in the order the schemas are published."""
 

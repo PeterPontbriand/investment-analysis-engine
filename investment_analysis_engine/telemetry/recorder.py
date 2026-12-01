@@ -15,6 +15,7 @@ from investment_analysis_engine.config import settings
 from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.trajectory_events import TelemetryMode, TrajectoryEvent, TrajectoryEventType
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
+from investment_analysis_engine.data.repositories.workspaces import workspace_settings
 from investment_analysis_engine.telemetry.recent_events import RecentEventSummary
 from investment_analysis_engine.telemetry.redaction import redact_value, sanitize_exception_message
 from investment_analysis_engine.telemetry.run_context import RunContext
@@ -109,7 +110,7 @@ class TrajectoryRecorder:
         """
         sink: TrajectorySink
         if settings.telemetry_sink == "sqlite":
-            sink = SQLiteTrajectorySink(SQLiteDatabase(settings), close_database=True)
+            sink = SQLiteTrajectorySink(SQLiteDatabase(workspace_settings(settings)), close_database=True)
         else:
             sink = JSONLTrajectorySink(
                 settings.telemetry_log_dir,
