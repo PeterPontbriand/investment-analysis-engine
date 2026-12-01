@@ -25,6 +25,7 @@ from investment_analysis_engine.workspace_documents.run_overview import RunOverv
 from investment_analysis_engine.workspace_documents.runs import RunsListDocument
 from investment_analysis_engine.workspace_documents.runs_compare import RunsCompareDocument
 from investment_analysis_engine.workspace_documents.sample_workspace import SampleDocument, WorkspaceDocument
+from investment_analysis_engine.workspace_documents.sec_identity import SecIdentityDocument
 from investment_analysis_engine.workspace_documents.watchlist import (
     EntriesAddedDocument,
     WatchlistDeleteDocument,
@@ -75,6 +76,9 @@ DOCUMENTS: Final = (
     JsonDocument("company-about.schema.json", CompanyAboutDocument, ("instrument about",)),
     JsonDocument("workspace.schema.json", WorkspaceDocument, ("workspace show", "workspace use")),
     JsonDocument("sample.schema.json", SampleDocument, ("sample build", "sample remove")),
+    JsonDocument(
+        "sec-identity.schema.json", SecIdentityDocument, ("sec-identity show", "sec-identity set", "sec-identity clear")
+    ),
 )
 """Every document this module lists, in the order the schemas are published."""
 

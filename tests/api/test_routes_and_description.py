@@ -21,7 +21,7 @@ def test_the_application_serves_exactly_the_routes_of_the_table(isolated_cli_set
         (method, route.path) for route in app.routes if isinstance(route, Route) for method in (route.methods or set())
     }
     assert served == {(route.method, route.path) for route in ROUTES}
-    assert {route.method for route in ROUTES} == {"GET", "POST", "PATCH", "DELETE"}
+    assert {route.method for route in ROUTES} == {"GET", "POST", "PUT", "PATCH", "DELETE"}
     assert len(app.routes) == len(ROUTES)
     assert len({route.operation_id for route in ROUTES}) == len(ROUTES)
 

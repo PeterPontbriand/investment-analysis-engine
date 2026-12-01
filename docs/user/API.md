@@ -151,7 +151,7 @@ The endpoints that read use `GET`; the actions are below.
 
 | Path | Query parameters | Response |
 | :--- | :--- | :--- |
-| `/v1/info` | none | `schema_version`, `api_versions`, `engine_version`, `sec_identity_configured`, `workspace` (`user` or `sample`), `locales` and `providers` (each data provider's `id` and `name`, the providers a provider check can name); never the identity itself |
+| `/v1/info` | none | `schema_version`, `api_versions`, `engine_version`, `sec_identity_configured`, `sec_identity_source` (`stored`, `environment`, `settings_file` or `none`), `workspace` (`user` or `sample`), `locales` and `providers` (each data provider's `id` and `name`, the providers a provider check can name); never the identity itself |
 | `/v1/strategies` | none | `schema_version` and `items`, each with `analysis`, `method` and `label` |
 | `/v1/watchlists` | none | the watchlist list document |
 | `/v1/watchlists/{watchlist_id}` | none | the watchlist document |
@@ -172,6 +172,7 @@ The endpoints that read use `GET`; the actions are below.
 | `/v1/refreshes/job` | `after` | the latest refresh job document |
 | `/v1/workspace` | none | the workspace document (see [Workspaces and the sample](#workspaces-and-the-sample)) |
 | `/v1/sample` | none | the sample document (see [Workspaces and the sample](#workspaces-and-the-sample)) |
+| `/v1/sec-identity` | none | the SEC identity document (see [The SEC identity](#the-sec-identity)) |
 
 On `/v1/runs`, `limit` is 1 to 100 and defaults to 20, and `offset` defaults to 0. `method_id` is the `method` value of
 an item in `/v1/strategies` (for example `sma_crossover`). The document says whether more rows follow with `has_more`; there is no total.
@@ -348,6 +349,8 @@ run's record can be read. A refresh with no saved run, an unknown ID and a refre
 | `DELETE /v1/watchlists/{watchlist_id}/entries/{entry_number}` | none | 200, the removal document |
 | `POST /v1/watchlists/{watchlist_id}/remove-tickers` | `tickers` | 200, the removal document |
 | `POST /v1/watchlists/{watchlist_id}/remove-method` | `method_id` | 200, the removal document |
+| `PUT /v1/sec-identity` | `identity` | 200, the SEC identity document (see [The SEC identity](#the-sec-identity)) |
+| `DELETE /v1/sec-identity` | none | 200, the SEC identity document |
 | `POST /v1/analyses` | `ticker`, `method_id`, `selection`, `save`, `provider_check` | 200, the analysis document |
 | `POST /v1/instrument-profiles/{ticker}/lookup` | none | 200, the instrument profile document (see [Instrument profiles](#instrument-profiles)) |
 | `POST /v1/company-about/{ticker}/lookup` | none | 200, the company details document (see [Company details](#company-details)) |
@@ -506,6 +509,30 @@ confirmation.
 | 409 | `sample_build_running` | starting a build, a refresh or a removal while a build runs |
 | 409 | `refresh_job_running` | starting a build while a refresh runs |
 | 409 | `sample_active` | removing the sample while it is the active workspace |
+
+### The SEC identity
+
+SEC asks every program that downloads its filings to declare who is asking, with a name and an email address. A client
+sets that identity through the API, so it works when the client and the server run on different computers. The server
+keeps it in the user's own database, never in the settings folder, and uses it for the next request to SEC: no restart
+is needed, and a refresh or a sample build already running finishes with the identity it started with.
+
+| Method and path | Does |
+| :--- | :--- |
+| `GET /v1/sec-identity` | the SEC identity document: `schema_version` (1), `configured`, `source` and `identity` |
+| `PUT /v1/sec-identity` | with `{"identity": "Your Name your-email@example.com"}`, stores the identity, replacing a stored one; answers the SEC identity document |
+| `DELETE /v1/sec-identity` | removes the stored identity; answers the document. Removing when nothing is stored is not an error |
+
+The identity in use is read in this order: the one stored through the API or `ian sec-identity set`, then the
+`SEC_USER_AGENT` environment variable, then the `SEC_USER_AGENT` entry of the settings folder's `.env` file. `source` says
+which one is in use: `stored`, `environment`, `settings_file` or `none`; treat a value you do not know as not
+configured. `identity` is the stored value and is `null` unless `source` is `stored`: a value from the environment or the
+settings folder is never served, and `GET /v1/info` never serves the identity at all. The stored identity lives in the
+user's own database whichever workspace is active, so opening or leaving the sample neither hides nor changes it.
+
+The server trims the identity and refuses one that is empty, has more than 200 characters, or has a line break or another
+control character; the refusal is `invalid_parameter` naming `identity`, and it never contains the value. A request that
+needs the identity while none is set fails with `configuration_error`, as before.
 
 ### Request bodies
 

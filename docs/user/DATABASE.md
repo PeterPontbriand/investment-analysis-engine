@@ -38,14 +38,16 @@ The command initializes fresh storage, upgrades a structurally valid recognized
 ancestor, or succeeds without changes when already ready. It does not prompt for
 confirmation. Unknown/newer revisions, unversioned nonempty storage and schema
 drift require inspection with matching application code, not a blind upgrade.
-The bundle holds seven revisions, `0001_persistence` to `0007_company_about`,
+The bundle holds nine revisions, `0001_persistence` to `0009_sec_identity`,
 and a database at any earlier one upgrades in place. The fifth rebuilds the
 run table without the `cancelled` outcome that no run ever had; it stops and changes
 nothing if a stored run somehow holds that outcome. The sixth adds the watchlist's ID
 and name to the run table, copied from each stored run's record, so that refreshes can
 be listed; a run that names no watchlist keeps them empty. The last adds a table of
 company details, one row per ticker, which a lookup replaces whole; it holds no data
-an earlier revision needs, so a downgrade drops it. Upgrade behavior is tested with
+an earlier revision needs, so a downgrade drops it. The eighth adds the record of the active workspace, and the
+ninth the SEC identity stored through `ian sec-identity set` or the API, each at most one row in your own database and
+never in the sample workspace's files; a downgrade drops them. Upgrade behavior is tested with
 synthetic migration history.
 
 Both maintenance commands accept `--database-url` and `--json`. An override is

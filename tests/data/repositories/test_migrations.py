@@ -61,11 +61,12 @@ def test_cli_schema_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
                         "instrument_profiles",
                         "company_about",
                         "workspace_state",
+                        "sec_identity",
                     }
                 )
                 assert set(tables) == expected
                 versions = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars().all()
-                assert versions == ([] if operation == "downgrade" else ["0008_workspace_state"])
+                assert versions == ([] if operation == "downgrade" else ["0009_sec_identity"])
         finally:
             database.close()
     assert not unused.exists()
@@ -98,7 +99,7 @@ def test_workspace_revision_downgrade_retains_predecessor_data(tmp_path: Path) -
         command.upgrade(config, "head")
         with database.read() as connection:
             assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == (
-                "0008_workspace_state"
+                "0009_sec_identity"
             )
     finally:
         database.close()
@@ -224,7 +225,7 @@ def test_borrowed_transaction_is_not_committed_or_closed(tmp_path: Path) -> None
             assert not connection.closed
             assert connection.in_transaction()
             revision = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-            assert revision == "0008_workspace_state"
+            assert revision == "0009_sec_identity"
             raise RuntimeError("outer rollback")
 
     try:
@@ -465,5 +466,26 @@ def test_watchlist_columns_revision_backfills_from_envelopes_and_downgrades(tmp_
                 .all()
             )
             assert "ix_analysis_runs_watchlist" not in indexes
+    finally:
+        database.close()
+
+
+def test_sec_identity_revision_downgrade_drops_only_its_table(tmp_path: Path) -> None:
+    path = tmp_path / "sec-identity-downgrade.sqlite3"
+    config = migration_config(path)
+    command.upgrade(config, "head")
+    database = SQLiteDatabase(ProjectSettings(database_url=f"sqlite:///{path.as_posix()}"))
+    try:
+        with database.transaction() as connection:
+            connection.exec_driver_sql("INSERT INTO workspace_state VALUES (1, 'user')")
+            connection.exec_driver_sql("INSERT INTO sec_identity VALUES (1, 'Someone someone@example.com', 'now')")
+        command.downgrade(config, "0008_workspace_state")
+        with database.read() as connection:
+            tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
+            assert "sec_identity" not in tables
+            assert connection.exec_driver_sql("SELECT active FROM workspace_state").scalar_one() == "user"
+        command.upgrade(config, "head")
+        with database.read() as connection:
+            assert connection.exec_driver_sql("SELECT count(*) FROM sec_identity").scalar_one() == 0
     finally:
         database.close()

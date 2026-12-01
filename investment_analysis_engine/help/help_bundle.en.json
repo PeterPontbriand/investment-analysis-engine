@@ -825,6 +825,8 @@
         "sample-workspace",
         "own-workspace",
         "sample-status",
+        "sec-identity",
+        "sec-identity-source",
         "headline",
         "refresh",
         "refresh-event",
@@ -2389,6 +2391,18 @@
       "definition": "The United States Securities and Exchange Commission, the federal securities regulator. Its public data is a source of company financial facts for the analyses.",
       "group": "market-data-and-timing",
       "name": "SEC"
+    },
+    "sec-identity": {
+      "body": "You enter it once. It is kept with your own workspace and sent only to the SEC, with each request for filing data. Nothing that reads filings works until one is set. A real name and a working email address are what the SEC expects.\n\nRelated terms: [SEC identity source](help:terms/sec-identity-source), [own workspace](help:terms/own-workspace).",
+      "definition": "A name and an email address that tell the SEC who is asking for its company filings. The SEC asks everyone who downloads filings automatically to declare one.",
+      "group": "local-research-workspace",
+      "name": "SEC Identity"
+    },
+    "sec-identity-source": {
+      "body": "An identity set up outside the application is never shown here. Removing the one you entered makes the one set up outside apply again, if there is one. See [SEC identity](help:terms/sec-identity).",
+      "definition": "Where the SEC identity in use comes from: entered in this application, set up outside it before it started, or none. One entered here always takes precedence over one set up outside.",
+      "group": "local-research-workspace",
+      "name": "SEC Identity Source"
     },
     "sec-ticker-list": {
       "body": "A company listed on an exchange outside the United States appears only under its US symbol, if it has one. Nutrien is NTR on the New York Stock Exchange, and NTR.TO on the Toronto Stock Exchange is not in the list. A company that does not file with the SEC is not in it at all. An analysis that reads a company's financial statements from SEC filings finds the company through this list, so it is unavailable for a ticker the list does not include. See [EDGAR](help:terms/edgar) and [listing venue](help:terms/listing-venue).",

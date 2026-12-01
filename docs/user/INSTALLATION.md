@@ -152,7 +152,7 @@ Configuration tells Investment Analysis Engine how to identify itself to certain
 
 Analysis strategies that use company filings can obtain public financial facts from the U.S. [SEC](GLOSSARY.md#sec) [EDGAR](GLOSSARY.md#edgar) system.
 
-The SEC asks automated software to identify itself in the HTTP `User-Agent` header. Investment Analysis Engine therefore requires `SEC_USER_AGENT` before requesting SEC data.
+The SEC asks automated software to identify itself in the HTTP `User-Agent` header. Investment Analysis Engine therefore requires an SEC identity before requesting SEC data: one stored with the application, or the `SEC_USER_AGENT` setting.
 
 Use a real, reachable identity such as:
 
@@ -164,7 +164,18 @@ This is **not** a financial assumption, brokerage identity, SEC account, or anal
 
 See the SEC's [Accessing EDGAR Data](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) and [Developer Resources](https://www.sec.gov/about/developer-resources).
 
-#### Recommended: create a `.env` configuration file
+#### Store it with the application
+
+```bash
+ian sec-identity set "Your Name your-email@example.com"
+ian sec-identity show
+```
+
+The identity is kept in your own database, not in the settings folder, and the next request to the SEC uses it; a running `ian serve` needs no restart. The desktop application and the local HTTP API set the same stored identity. `ian sec-identity clear` removes it.
+
+When several are present, the application reads them in this order: the stored identity, then `SEC_USER_AGENT` set in the terminal, then `SEC_USER_AGENT` in the `.env` file below. `ian sec-identity show` says which one is in use and never prints one that comes from the terminal or the `.env` file. Run `ian db upgrade` first if the application reports that the database needs an upgrade.
+
+#### Alternative: create a `.env` configuration file
 
 In the settings folder (see [Where the application keeps its files](#where-the-application-keeps-its-files)), create a plain-text file named `.env` containing:
 

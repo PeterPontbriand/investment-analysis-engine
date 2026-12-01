@@ -120,6 +120,20 @@ Where the sample stands: absent when it has not been built, building or failed w
 
 An outdated sample can still be opened. Building it again replaces it with the newer sample. See [sample workspace](#sample-workspace).
 
+<a id="sec-identity"></a>
+### SEC Identity
+A name and an email address that tell the SEC who is asking for its company filings. The SEC asks everyone who downloads filings automatically to declare one.
+
+You enter it once. It is kept with your own workspace and sent only to the SEC, with each request for filing data. Nothing that reads filings works until one is set. A real name and a working email address are what the SEC expects.
+
+Related terms: [SEC identity source](#sec-identity-source), [own workspace](#own-workspace).
+
+<a id="sec-identity-source"></a>
+### SEC Identity Source
+Where the SEC identity in use comes from: entered in this application, set up outside it before it started, or none. One entered here always takes precedence over one set up outside.
+
+An identity set up outside the application is never shown here. Removing the one you entered makes the one set up outside apply again, if there is one. See [SEC identity](#sec-identity).
+
 <a id="headline"></a>
 ### Headline
 The few values a strategy picks to stand for one analysis run, so that runs can be compared side by side. It summarizes the run; it is not the full result.

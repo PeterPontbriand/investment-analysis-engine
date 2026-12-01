@@ -57,10 +57,11 @@ def test_info_names_the_served_versions_and_never_the_sec_identity(isolated_cli_
 
     assert response.status_code == 200
     assert response.json() == {
-        "schema_version": 4,
+        "schema_version": 5,
         "api_versions": list(API_VERSIONS),
         "engine_version": version("investment-analysis-engine"),
         "sec_identity_configured": True,
+        "sec_identity_source": "settings_file",
         "workspace": "user",
         "locales": [{"tag": item.tag, "name": item.name} for item in LOCALES],
         "providers": [
@@ -74,6 +75,7 @@ def test_info_names_the_served_versions_and_never_the_sec_identity(isolated_cli_
         "api_versions",
         "engine_version",
         "sec_identity_configured",
+        "sec_identity_source",
         "workspace",
         "locales",
         "providers",
