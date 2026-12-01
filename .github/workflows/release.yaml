@@ -105,7 +105,7 @@ jobs:
           python-version: "3.12"
 
       - name: Download the release files
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: release-assets
           path: release-assets
@@ -131,7 +131,7 @@ jobs:
           python-version: "3.12"
 
       - name: Download the release files
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: release-assets
           path: release-assets
