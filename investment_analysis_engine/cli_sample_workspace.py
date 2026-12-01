@@ -13,6 +13,7 @@ from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.sample import build_sample
 from investment_analysis_engine.application.sample_documents import build_sample_document, build_workspace_document
 from investment_analysis_engine.application.workspaces import (
+    SampleActiveError,
     SampleStatus,
     WorkspaceStatus,
     remove_sample,
@@ -24,7 +25,13 @@ from investment_analysis_engine.application.workspaces import (
 from investment_analysis_engine.cli_support import application_context, document_json, workspace_failures
 from investment_analysis_engine.cli_workspace import _stdin_is_interactive
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
-from investment_analysis_engine.data.repositories.workspaces import WorkspaceKind, active_workspace
+from investment_analysis_engine.data.repositories.database_errors import DatabaseError
+from investment_analysis_engine.data.repositories.workspaces import (
+    SampleNotBuiltError,
+    WorkspaceKind,
+    active_workspace,
+    pristine_sample,
+)
 
 SAMPLE_WORKSPACE_NOTICE: Final = (
     "Sample workspace: anything you add is discarded when you switch back. Run `ian workspace use mine` to return."
@@ -41,7 +48,11 @@ def _context() -> ApplicationContext:
 
 def print_sample_notice() -> None:
     """Write the sample workspace notice to standard error when the sample is the active workspace."""
-    if active_workspace(_context().settings) is WorkspaceKind.SAMPLE:
+    try:
+        active = active_workspace(_context().settings)
+    except DatabaseError:
+        return  # the command that follows reports a database problem itself
+    if active is WorkspaceKind.SAMPLE:
         typer.echo(SAMPLE_WORKSPACE_NOTICE, err=True)
 
 
@@ -92,6 +103,8 @@ def workspace_use(
         if workspace not in ("sample", "mine"):
             raise InvalidParameterError("WORKSPACE must be sample or mine.", parameters=("WORKSPACE",))
         if workspace == "sample":
+            if not pristine_sample(context.settings).exists:
+                raise SampleNotBuiltError("The sample workspace has not been built. Build it first.")
             _confirm(
                 "Open the sample workspace? It starts from a fresh copy of the built sample, and anything you add "
                 "there is discarded when you switch back.",
@@ -140,6 +153,8 @@ def sample_remove(
     """Remove the built sample. It cannot be removed while the sample workspace is active."""
     context = _context()
     with workspace_failures("sample remove", json_output=json_output):
+        if active_workspace(context.settings) is WorkspaceKind.SAMPLE:
+            raise SampleActiveError("The sample workspace is active. Switch back to your own workspace first.")
         _confirm("Remove the built sample? It can be built again.", yes=yes)
         remove_sample(context)
         status = sample_status(context)

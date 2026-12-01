@@ -84,19 +84,18 @@ def sample_status(context: ApplicationContext, *, building: bool = False, failed
     Args:
         context: What the operation needs from its caller.
         building: Whether a build is running in this process.
-        failed: Whether the last build in this process failed and no later build or removal has replaced it.
+        failed: Whether the last build in this process failed and no later build or removal has replaced it. It
+            decides the state only when no sample is stored: a failed rebuild leaves the earlier sample as it was.
     """
     stored = pristine_sample(context.settings)
     if building:
         state = SampleState.BUILDING
+    elif stored.exists:
+        state = SampleState.READY if stored.definition_version == SAMPLE_DEFINITION_VERSION else SampleState.OUTDATED
     elif failed:
         state = SampleState.FAILED
-    elif not stored.exists:
-        state = SampleState.ABSENT
-    elif stored.definition_version == SAMPLE_DEFINITION_VERSION:
-        state = SampleState.READY
     else:
-        state = SampleState.OUTDATED
+        state = SampleState.ABSENT
     return SampleStatus(
         state=state, definition_version=stored.definition_version, current_definition_version=SAMPLE_DEFINITION_VERSION
     )

@@ -2,10 +2,12 @@
 
 import sqlite3
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
 from investment_analysis_engine.config import ProjectSettings
+from investment_analysis_engine.data.repositories.database_errors import DatabaseError
 from investment_analysis_engine.data.repositories.readiness import ensure_database_ready
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from investment_analysis_engine.data.repositories.workspaces import (
@@ -207,3 +209,23 @@ def test_a_private_memory_database_has_no_sample(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="file-backed"):
         settings_for_build(settings)
     assert not list(tmp_path.iterdir())
+
+
+def test_a_storage_problem_reading_the_record_is_raised_and_never_read_as_the_users_workspace(tmp_path: Path) -> None:
+    (tmp_path / "user.sqlite3").write_bytes(b"this is not a database" * 100)
+    with pytest.raises(DatabaseError):
+        active_workspace(_settings(tmp_path))
+
+
+def test_a_working_copy_that_cannot_be_removed_is_left_and_leaving_still_succeeds(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    _ready(settings)
+    _build_sample(settings, "Sample one")
+    make_working_copy(settings)
+    with patch.object(Path, "unlink", side_effect=PermissionError("in use")):
+        discard_working_copy(settings)
+    files = sample_files(settings)
+    assert files is not None
+    assert files.working.is_file()
+    discard_working_copy(settings)
+    assert not files.working.exists()

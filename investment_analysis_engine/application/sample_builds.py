@@ -62,16 +62,22 @@ class SampleBuilds:
             self._failure = None
             thread = threading.Thread(target=self._run, args=(context,), name="sample-build", daemon=True)
             self._thread = thread
-            thread.start()
+            try:
+                thread.start()
+            except RuntimeError:
+                self._state = None
+                raise
             return self._snapshot()
 
     def _run(self, context: ApplicationContext) -> None:
         try:
             build_sample(context, self._on_step)
-        except Exception as exc:
+        except BaseException as exc:
             with self._lock:
-                self._failure = exc
+                self._failure = exc if isinstance(exc, Exception) else RuntimeError("The sample build was interrupted.")
                 self._state = SampleBuildState.FAILED
+            if not isinstance(exc, Exception):
+                raise
             return
         with self._lock:
             self._completed = self._total

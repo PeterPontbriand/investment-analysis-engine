@@ -24,6 +24,7 @@ from sqlalchemy.engine import URL, make_url
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
+from investment_analysis_engine.data.repositories.database_errors import DatabaseError, storage_reason
 from investment_analysis_engine.data.repositories.readiness import upgrade_database
 from investment_analysis_engine.data.repositories.schema import workspace_state
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
@@ -107,22 +108,27 @@ def _read_only(path: Path, timeout_seconds: float) -> sqlite3.Connection:
 def active_workspace(settings: ProjectSettings) -> WorkspaceKind:
     """Return the workspace the settings' database says is active, reading it without creating or changing anything.
 
-    A database that does not exist, that has no ``workspace_state`` table (one not yet upgraded to the revision
-    that adds it) or that cannot be read is the user's own workspace; the readiness check reports a database problem.
+    A database that does not exist, or that has no ``workspace_state`` table (one not yet upgraded to the revision
+    that adds it), is the user's own workspace. A storage problem (busy, unreadable or invalid file) is raised, never
+    read as the user's own workspace, so work meant for the sample is never written to the user's database.
+
+    Raises:
+        DatabaseError: If the user's database cannot be read because of a storage problem.
     """
     path = _database_file(settings)
     if path is None or not path.is_file():
         return WorkspaceKind.USER
     try:
         connection = _read_only(path, settings.database_busy_timeout_ms / 1_000)
-    except sqlite3.Error:
+        try:
+            row = connection.execute("SELECT active FROM workspace_state WHERE singleton = 1").fetchone()
+        finally:
+            connection.close()
+    except sqlite3.Error as exc:
+        reason = storage_reason(exc)
+        if reason is not None:
+            raise DatabaseError(reason, path) from exc
         return WorkspaceKind.USER
-    try:
-        row = connection.execute("SELECT active FROM workspace_state WHERE singleton = 1").fetchone()
-    except sqlite3.Error:
-        return WorkspaceKind.USER
-    finally:
-        connection.close()
     return WorkspaceKind.SAMPLE if row == (WorkspaceKind.SAMPLE.value,) else WorkspaceKind.USER
 
 
@@ -276,10 +282,15 @@ def make_working_copy(settings: ProjectSettings) -> None:
 
 
 def discard_working_copy(settings: ProjectSettings) -> None:
-    """Remove the sample's working copy, and every change made in it."""
+    """Remove the sample's working copy, and every change made in it.
+
+    A file that cannot be removed now (held open by another program, for example) is left, and the next opening of
+    the sample replaces it; it is never read while the user's own workspace is active.
+    """
     files = sample_files(settings)
     if files is not None:
-        _remove_database_files(files.working)
+        with contextlib.suppress(OSError):
+            _remove_database_files(files.working)
 
 
 __all__ = [

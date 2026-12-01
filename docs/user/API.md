@@ -96,7 +96,7 @@ headers may be added, changed or removed within `/v1`.
 
 `IAN-Workspace` is on every response too, a failure and a rejected request included. Its value is `user`, or `sample` while
 the sample workspace is active (see [Workspaces and the sample](#workspaces-and-the-sample)). A response without it comes
-from an engine that has no sample workspace; it never means the user's own workspace.
+from an engine that has no sample workspace; it never means the user's own workspace. A response that fails because the database cannot be read at all says `user`.
 
 ## Errors
 
@@ -493,7 +493,7 @@ A sample's `state` is `absent`, `building`, `ready`, `failed` or `outdated` (bui
 which can still be opened; build it again to renew it); treat a value you do not know as not ready. `build` is the latest
 build this server started, or `null`: its `state` (`running`, `completed` or `failed`), `completed_steps`, `total_steps`
 and, for a failed build, a `failure` document whose code is `sample_build_failed`. Poll `GET /v1/sample` while it runs.
-The sample is built only on request; opening it never builds it. A build that fails leaves no sample behind.
+The sample is built only on request; opening it never builds it. A build that fails leaves any earlier sample as it was, and no part of the failed one.
 
 The workspace is recorded in the user's database, so a switch made by the command line shows in the next request a
 running server answers, and the reverse. A switch is confirmed by the client before it is sent; the API asks for no

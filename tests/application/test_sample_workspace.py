@@ -11,6 +11,7 @@ import pytest
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.runs import list_runs
 from investment_analysis_engine.application.sample import SampleBuildFailedError, build_sample
+from investment_analysis_engine.application.sample_builds import SampleBuilds
 from investment_analysis_engine.application.sample_definition import (
     SAMPLE_DEFINITION_VERSION,
     SAMPLE_ENTRIES,
@@ -251,3 +252,33 @@ def test_an_older_schema_in_the_pristine_sample_is_upgraded_in_the_working_copy(
 
     use_sample(context)  # the copy is upgraded to the current schema, so every operation works on it
     assert [item.display_name for item in list_watchlists(context)] == ["Old sample"]
+
+
+def test_a_failed_rebuild_leaves_the_earlier_sample_ready_and_openable(context: ApplicationContext) -> None:
+    with _fake_providers():
+        build_sample(context)
+    with _fake_providers(FakeRuns(raising=frozenset({"AAPL"}))), pytest.raises(SampleBuildFailedError):
+        build_sample(context)
+    assert sample_status(context, failed=True).state is SampleState.READY
+    use_sample(context)
+
+
+def test_a_failed_build_is_the_state_only_when_no_sample_is_stored(context: ApplicationContext) -> None:
+    assert sample_status(context, failed=True).state is SampleState.FAILED
+
+
+def test_a_build_with_no_file_backed_database_is_a_failed_build_with_its_own_code() -> None:
+    memory = ApplicationContext(settings=ProjectSettings(database_url="sqlite:///:memory:"))
+    with pytest.raises(SampleBuildFailedError, match="no file-backed database"):
+        build_sample(memory)
+
+
+def test_a_build_thread_that_cannot_start_leaves_no_running_build(context: ApplicationContext) -> None:
+    builds = SampleBuilds()
+    with (
+        patch("threading.Thread.start", side_effect=RuntimeError("can't start new thread")),
+        pytest.raises(RuntimeError),
+    ):
+        builds.start(context)
+    assert not builds.is_running()
+    assert builds.view() is None

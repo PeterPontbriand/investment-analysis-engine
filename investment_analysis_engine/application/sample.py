@@ -94,7 +94,10 @@ def build_sample(context: ApplicationContext, on_step: StepObserver | None = Non
         SampleBuildFailedError: If the build did not finish, whatever the cause; the cause is chained and logged, and
             its category is in the message. Nothing of the build remains.
     """
-    build_settings, path = settings_for_build(context.settings)
+    try:
+        build_settings, path = settings_for_build(context.settings)
+    except ValueError as exc:
+        raise SampleBuildFailedError("The sample could not be built (no file-backed database).") from exc
     try:
         _build(ApplicationContext(settings=build_settings), on_step)
         commit_build(context.settings, path, SAMPLE_DEFINITION_VERSION)

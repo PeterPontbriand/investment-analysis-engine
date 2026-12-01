@@ -260,7 +260,7 @@ A refresh's saved results are visible to `runs list`/`runs show` (see below) as 
 
 ## The sample workspace
 
-A new workspace is empty, so there is nothing to look at until you have added and refreshed something. The [sample workspace](GLOSSARY.md#sample-workspace) is a ready-made workspace of well-known US companies that you can open, explore and change freely. It has a watchlist of six entries across four of the analysis methods, one completed refresh of it, and one saved analysis. Your [own workspace](GLOSSARY.md#own-workspace) is never touched while you use it.
+A new workspace is empty, so there is nothing to look at until you have added and refreshed something. The [sample workspace](GLOSSARY.md#sample-workspace) is a ready-made workspace of well-known US companies that you can open, explore and change freely. It has a watchlist of six entries across several of the analysis methods, one completed refresh of it, and one saved analysis. Your [own workspace](GLOSSARY.md#own-workspace) is never touched while you use it.
 
 The sample is built once on your computer, from real data, so building it needs a network connection and can take a few minutes. Nothing builds it for you.
 

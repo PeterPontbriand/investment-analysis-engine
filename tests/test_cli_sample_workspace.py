@@ -141,3 +141,27 @@ def test_no_output_names_a_storage_path(tmp_path: Path) -> None:
     for result in outputs:
         assert str(tmp_path) not in result.output
         assert ".sample" not in result.output
+
+
+def test_a_refused_removal_and_an_unbuilt_sample_are_reported_before_any_question() -> None:
+    unbuilt = runner.invoke(app, ["workspace", "use", "sample"])  # no --yes and no input: a question would fail first
+    assert unbuilt.exit_code == 1
+    assert "has not been built" in unbuilt.stderr + unbuilt.stdout
+    with _fake_providers():
+        runner.invoke(app, ["sample", "build"])
+    runner.invoke(app, ["workspace", "use", "sample", "--yes"])
+    refused = runner.invoke(app, ["sample", "remove"])
+    assert refused.exit_code == 1
+    assert "Remove the built sample?" not in refused.stdout + refused.stderr
+    assert "sample workspace is active" in refused.stdout + refused.stderr
+
+
+def test_database_commands_and_a_database_override_print_no_notice() -> None:
+    with _fake_providers():
+        runner.invoke(app, ["sample", "build"])
+    runner.invoke(app, ["workspace", "use", "sample", "--yes"])
+    result = runner.invoke(app, ["db", "status"])
+    assert SAMPLE_WORKSPACE_NOTICE not in result.stderr
+    with patch("sys.argv", ["ian", "db", "status", "--database-url", "sqlite:///x.sqlite3"]):
+        other = runner.invoke(app, ["watchlist", "list"])
+    assert SAMPLE_WORKSPACE_NOTICE not in other.stderr

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import sys
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -71,8 +72,9 @@ class EvaluationCliMode(StrEnum):
 type EvaluationCommandResult = EvaluationReport | OllamaEvaluationResult
 
 
-SAMPLE_WORKSPACE_GROUPS = frozenset({"workspace", "sample"})
-"""The command groups that report the workspace themselves, so they print no notice about it."""
+SAMPLE_WORKSPACE_GROUPS = frozenset({"workspace", "sample", "db"})
+"""The command groups that report the workspace themselves, or that work on a database file and not on a workspace,
+so they print no notice about it."""
 
 
 @app.callback()
@@ -80,7 +82,9 @@ def main_entry_point(ctx: typer.Context) -> None:
     """Initialize one RunContext for this CLI invocation if main.py did not, and note an active sample workspace."""
     if get_current_run_context() is None:
         set_current_run_context(RunContext.new())
-    if ctx.invoked_subcommand not in SAMPLE_WORKSPACE_GROUPS:
+    if ctx.invoked_subcommand not in SAMPLE_WORKSPACE_GROUPS and not any(
+        argument == "--database-url" or argument.startswith("--database-url=") for argument in sys.argv[1:]
+    ):
         print_sample_notice()
 
 
