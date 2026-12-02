@@ -102,10 +102,10 @@ class RequestChecks:
 
 
 def add_cors_headers(headers: MutableHeaders, origin: str) -> None:
-    """Add the headers an allowed origin needs: the origin echoed, ``Origin`` added to ``Vary``, the exposed header."""
+    """Add the headers an allowed origin needs: the origin echoed, ``Origin`` added to ``Vary``, the exposed headers."""
     headers["Access-Control-Allow-Origin"] = origin
     headers.append("Vary", "Origin")
-    headers["Access-Control-Expose-Headers"] = "WWW-Authenticate"
+    headers["Access-Control-Expose-Headers"] = "WWW-Authenticate, IAN-Workspace"
 
 
 def _with_cors_headers(send: Send, origin: str) -> Send:
