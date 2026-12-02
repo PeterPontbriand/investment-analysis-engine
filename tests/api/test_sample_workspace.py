@@ -222,3 +222,18 @@ def test_a_switch_made_outside_the_server_shows_at_the_next_request(isolated_cli
 
 def test_the_sample_entries_the_tests_use_exist() -> None:
     assert SampleEntry("AAPL", "momentum").as_of is None
+
+
+def test_a_definition_that_misses_a_required_input_reports_the_sample_build_failure(
+    isolated_cli_settings: ProjectSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "investment_analysis_engine.application.sample.SAMPLE_ENTRIES", (SampleEntry("JNJ", "graham-growth"),)
+    )
+    with client_for(isolated_cli_settings) as client, _fake_providers():
+        assert client.post("/v1/sample", headers=AUTH).status_code == 202
+        document = _wait_for_build(client)
+
+    build = document["build"]
+    assert isinstance(build, dict)
+    assert build["failure"]["reason_code"] == "sample_build_failed"

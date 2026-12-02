@@ -8,7 +8,7 @@ marks a sample built from an older definition as outdated.
 from dataclasses import dataclass
 from typing import Final
 
-SAMPLE_DEFINITION_VERSION: Final = 1
+SAMPLE_DEFINITION_VERSION: Final = 2
 """The version of this definition, stored with the pristine sample."""
 
 SAMPLE_WATCHLIST_NAME: Final = "Sample: well-known US companies"
@@ -23,18 +23,27 @@ class SampleEntry:
         ticker: The company's ticker.
         alias: The strategy's command alias, which names the strategy without repeating its identifiers here.
         as_of: A past date, as ``YYYY-MM-DD``, that pins the entry to what was known then; ``None`` means now.
+        inputs: The selection fields the strategy requires of the caller, as ``(field, value)`` pairs.
     """
 
     ticker: str
     alias: str
     as_of: str | None = None
+    inputs: tuple[tuple[str, float], ...] = ()
+
+    def selection_fields(self) -> dict[str, object]:
+        """Return the fields the entry's selection is built from: its inputs and, when set, its ``as_of``."""
+        fields: dict[str, object] = dict(self.inputs)
+        if self.as_of is not None:
+            fields["as_of"] = self.as_of
+        return fields
 
 
 SAMPLE_ENTRIES: Final = (
     SampleEntry("AAPL", "momentum"),
     SampleEntry("MSFT", "fcf-growth", as_of="2025-06-30"),
     SampleEntry("KO", "graham-number"),
-    SampleEntry("JNJ", "graham-growth"),
+    SampleEntry("JNJ", "graham-growth", inputs=(("expected_growth", 5.3), ("aaa_yield_override", 3.6))),
     SampleEntry("XOM", "piotroski"),
     SampleEntry("KO", "momentum"),
 )
