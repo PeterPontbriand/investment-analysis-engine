@@ -11,6 +11,7 @@ from typing import ClassVar
 
 from investment_analysis_engine.application.analysis import analyze, exit_code_of
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.parameters import ActionParameterError
 from investment_analysis_engine.application.refresh import prepare_refresh, run_refresh
 from investment_analysis_engine.application.sample_definition import (
     SAMPLE_BUILD_STEPS,
@@ -18,7 +19,6 @@ from investment_analysis_engine.application.sample_definition import (
     SAMPLE_DIRECT_ANALYSIS,
     SAMPLE_ENTRIES,
     SAMPLE_WATCHLIST_NAME,
-    SampleEntry,
 )
 from investment_analysis_engine.application.sec_identity import effective_sec_identity
 from investment_analysis_engine.application.selections import build_selection
@@ -43,10 +43,6 @@ class SampleBuildFailedError(ValueError):
     reason_code: ClassVar[FailureReasonCode] = FailureReasonCode.SAMPLE_BUILD_FAILED
 
 
-def _selection_fields(entry: SampleEntry) -> dict[str, object]:
-    return {} if entry.as_of is None else {"as_of": entry.as_of}
-
-
 def _build(context: ApplicationContext, on_step: StepObserver | None) -> None:
     """Fill the build's database: the watchlist, its refresh and the saved direct analysis."""
 
@@ -57,7 +53,7 @@ def _build(context: ApplicationContext, on_step: StepObserver | None) -> None:
     report(0)
     watchlist = create_watchlist(context, SAMPLE_WATCHLIST_NAME)
     selections = [
-        (entry.ticker, build_selection(context, BY_ALIAS[entry.alias].method_id, _selection_fields(entry)))
+        (entry.ticker, build_selection(context, BY_ALIAS[entry.alias].method_id, entry.selection_fields()))
         for entry in SAMPLE_ENTRIES
     ]
     add_watchlist_entries(context, WatchlistId(watchlist.watchlist_id), selections)
@@ -79,7 +75,7 @@ def _build(context: ApplicationContext, on_step: StepObserver | None) -> None:
     analysis = analyze(
         context,
         direct.ticker,
-        build_selection(context, BY_ALIAS[direct.alias].method_id, _selection_fields(direct)),
+        build_selection(context, BY_ALIAS[direct.alias].method_id, direct.selection_fields()),
         save=True,
         provider_check=False,
     )
@@ -107,6 +103,10 @@ def build_sample(context: ApplicationContext, on_step: StepObserver | None = Non
     except SampleBuildFailedError:
         discard_build(path)
         raise
+    except ActionParameterError as exc:
+        discard_build(path)
+        logger.error("The sample definition holds an entry its strategy rejects.", exc_info=exc)
+        raise SampleBuildFailedError("The sample could not be built (its definition is invalid).") from exc
     except Exception as exc:
         discard_build(path)
         logger.error("The sample workspace could not be built.", exc_info=exc)

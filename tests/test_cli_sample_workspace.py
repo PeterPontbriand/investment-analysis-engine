@@ -40,7 +40,7 @@ def test_show_reports_the_users_own_workspace_and_an_absent_sample() -> None:
     assert document["sample"] == {
         "state": "absent",
         "definition_version": None,
-        "current_definition_version": 1,
+        "current_definition_version": 2,
         "build": None,
     }
 
