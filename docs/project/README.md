@@ -4,51 +4,62 @@ This section is for implementation, architectural review, project planning, and 
 
 If you want to install or use Investment Analysis Engine, start with the [Investor & User Documentation](../user/README.md).
 
+## Recommended reading paths
+
+Start with the route that matches your goal; the index below remains the catalogue for looking up a specific reference.
+
+- **Understand the project:** read the root [README](../../README.md) for what IAN does, then this index for the engineering documentation map. Follow the [Developer Setup](DEVELOPER_SETUP.md) only when preparing a checkout.
+- **Fix a bug or add tests:** begin with [Contributing](../../CONTRIBUTING.md) for the contribution flow, then [Developer Setup](DEVELOPER_SETUP.md) for the local environment and checks. Use [Architecture](ARCHITECTURE.md) to locate the relevant boundary; consult the owning module guide or tests as needed.
+- **Add or change an analysis strategy:** start with the [Analysis Strategy Development Guide](STRATEGY_DEVELOPMENT.md), which owns the strategy workflow. Read the applicable parts of [Architecture](ARCHITECTURE.md) and [Financial Math & Data Conventions](../user/FINANCE_MATH.md), and use an existing strategy implementation as a form reference only where the guide directs.
+- **Understand architecture or data flow:** start with the [Contributor Architectural Walkthrough](CONTRIBUTOR_WALKTHROUGH.md) for one concrete CLI analysis route, then read [Architecture](ARCHITECTURE.md), especially its architectural invariants, strategy boundary, and module boundaries. Use the [Discovery Workbook](DISCOVERY_WORKBOOK.md) for design rationale and alternatives; use the [Master Plan](MASTER_PLAN.md) for product direction.
+- **Understand project terminology:** use the [Contributor Glossary](CONTRIBUTOR_GLOSSARY.md) for engineering terms and the [Investor & User Glossary](../user/GLOSSARY.md) for financial and product terms. Consult [Financial Math & Data Conventions](../user/FINANCE_MATH.md) for formula semantics.
+
+These are starting points, not a requirement to read every linked reference. The [Strategy Development Guide](STRATEGY_DEVELOPMENT.md) is specialist guidance for strategy work, not introductory reading for every contribution.
+
+## Documentation areas and current guidance
+
+- **Project guidance and design contracts:** documents directly under `docs/project/` describe setup, current architecture, development workflows, and rationale. [Developer Setup](DEVELOPER_SETUP.md) is operational guidance; [Architecture](ARCHITECTURE.md) describes current boundaries and approved target seams; [Spec Workflow](SPEC_WORKFLOW.md) applies when work is handed off through a spec.
+- **Milestone plans and records:** [Milestone Documentation](milestones/README.md) routes to the current implementation plan and its supporting documents. That plan owns active scope and status; its sequencing and status list is linked from the milestone index. Companion plans own details. Reviews, evidence freezes, closeouts, and completed-work records document decisions and results at the time; they are historical context, not general contributor instructions. Draft plans are identified as drafts in their owning index.
+- **Specialist and supporting references:** the [Strategy Development Guide](STRATEGY_DEVELOPMENT.md) is for strategy contributors; the [Provider Debugging Runbook](PROVIDER_DEBUGGING.md) is for live provider checks; the [Evaluations & Golden Suite](../EVALUATIONS.md) and its milestone plan are for evaluation work. [Financial Math](../user/FINANCE_MATH.md), [Glossaries](CONTRIBUTOR_GLOSSARY.md), and [Analysis Strategy Guides](../user/strategies/README.md) define user-facing semantics and method details.
+- **User documentation:** [Investor & User Documentation](../user/README.md) is for installation, application use, and investor-facing analysis explanations. It is not the source for engineering workflow or project status.
+- **Planning indexes:** the [Master Plan](MASTER_PLAN.md) covers project direction and long-term scope. The [Evidence Provider Roadmap](EVIDENCE_PROVIDER_ROADMAP.md) is a non-authoritative candidate backlog. The [Contributor Onboarding Initiative Plan](CONTRIBUTOR_ONBOARDING_PLAN.md) records that initiative's goals and links to its issues; it does not replace current contributor guidance.
+
 ## Planning and status
 
-The [milestone table](milestones/v0.2/IMPLEMENTATION_PLAN.md#sequence-and-status)
+The [current sequencing and status list](milestones/README.md#milestones)
 is the work-package status and sequencing source. Companion plans own local
 slice tables. Review records retain evidence; Git retains approval and publication
 history. Update the owner instead of copying status into indexes or other guides.
 
 ## Project-wide documents
 
-- [Developer Setup](DEVELOPER_SETUP.md) — prepare a checkout, run the application and tests, and use the project's routine development checks.
+- [Contributor Architectural Walkthrough](CONTRIBUTOR_WALKTHROUGH.md) — one representative direct CLI analysis from invocation through result and provenance.
+- [Developer Setup](DEVELOPER_SETUP.md) — prepare a checkout, run the application and tests, and use routine development checks.
 - [Master Plan](MASTER_PLAN.md) — project direction, milestone ordering, and long-term scope.
 - [Evidence Provider Roadmap](EVIDENCE_PROVIDER_ROADMAP.md) — non-authoritative candidate backlog of future strategies and platform features; the Master Plan and implementation plan remain authoritative for scope and sequencing.
 - [Architecture](ARCHITECTURE.md) — current architectural boundaries and approved target seams.
-- [Analysis Strategy Development Guide](STRATEGY_DEVELOPMENT.md) — the one guide for adding a strategy: the step-by-step workflow, the edit sites, the settings convention, and how a strategy fits into the code (the analyzer contract, execution/capture flow, and what's strategy-specific versus shared).
-- [Contributor Onboarding Initiative Plan](CONTRIBUTOR_ONBOARDING_PLAN.md) — the initiative's goals, work packages, and guiding principles for helping newcomers make a first contribution.
-- [Spec Workflow](SPEC_WORKFLOW.md) — how a unit of work is handed off through a spec committed on its branch, with the [spec template](SPEC_TEMPLATE.md) it is written from; used for every unit.
-- [Provider Debugging Runbook](PROVIDER_DEBUGGING.md) — running the live provider checks and `ian health`, reading the scheduled run's kept results, and what a failed Yahoo or SEC EDGAR check means.
+- [Analysis Strategy Development Guide](STRATEGY_DEVELOPMENT.md) — strategy-specific contributor workflow and implementation references.
+- [Contributor Onboarding Initiative Plan](CONTRIBUTOR_ONBOARDING_PLAN.md) — initiative goals and links to its work-package issues.
+- [Spec Workflow](SPEC_WORKFLOW.md) — how a unit of work is handed off through a spec and the template used to write it.
+- [Provider Debugging Runbook](PROVIDER_DEBUGGING.md) — running live provider checks, reading results, and interpreting failures.
 - [Discovery Workbook](DISCOVERY_WORKBOOK.md) — rationale, alternatives, decisions, and product/engineering context.
-- [Evaluations & Golden Suite](../EVALUATIONS.md) — Step 2.5 benchmark purpose, execution modes, scoring boundaries, fixtures, and maintenance rules.
-- [Step 2.5 Golden Suite Slice Plan](milestones/v0.2/step-2.5/STEP_2_5_GOLDEN_SUITE_SLICE_PLAN.md) — component contracts and local review gates.
-- [Step 2.5 Gate M Review](milestones/v0.2/step-2.5/STEP_2_5_GATE_M_REVIEW.md) — independent checkpoint audit, blocking findings, mandatory Slice H scope, and Gate M re-entry criteria.
-- [Step 2.5 Closeout Verification Record](milestones/v0.2/step-2.5/STEP_2_5_CLOSEOUT_RECORD.md) — complete quality-gate evidence, final deterministic metrics, explicit empirical absence, acceptance reconciliation, and verification limits.
-- [SEC EDGAR FPI / IFRS D0 Mapping Record](milestones/v0.2/step-2.5a/SEC_EDGAR_FPI_IFRS_D0_MAPPING_RECORD.md) — approved corrected foreign annual-form/IFRS mapping and explicit deferrals.
-- [SEC EDGAR FPI / IFRS Slice Plan](milestones/v0.2/step-2.5a/SEC_EDGAR_FPI_IFRS_SLICE_PLAN.md) — completed Step 2.5A implementation order, review gates, and acceptance criteria.
-- [Step 2.5A D0 Evidence Freeze and Implementation Handoff](milestones/v0.2/step-2.5a/STEP_2_5A_D0_EVIDENCE_FREEZE.md) — frozen source/fixture checksums, exact test matrix, ownership audit, baseline, and mandatory Gate A decisions.
-- [Step 2.5A A0 Identity/Security-Unit Boundary Review](milestones/v0.2/step-2.5a/STEP_2_5A_A0_REVIEW.md) — bounded identity/unit correction, fail-closed preservation, deterministic proof, and complete quality-gate evidence.
-- [Step 2.5A Slice E Closeout Verification Record](milestones/v0.2/step-2.5a/STEP_2_5A_E_CLOSEOUT.md) — final approved scope, explicit deferrals, deterministic Golden result, and complete repository gate.
-- [Step 2.6 Reliability Limits Slice Plan](milestones/v0.2/step-2.6/STEP_2_6_RELIABILITY_SLICE_PLAN.md) — reliability contracts and verification evidence.
-- [Milestone plans](milestones/README.md) — index of implementation plans plus step/slice specifications for each milestone.
+- [Evaluations & Golden Suite](../EVALUATIONS.md) — benchmark purpose, execution modes, scoring boundaries, fixtures, and maintenance rules.
+- [Milestone plans and supporting records](milestones/README.md) — active and draft plans, detailed designs, reviews, evidence, and closeout records by work area.
 - [`deploy/`](deploy) — deployment/configuration artifacts intended for project development and review.
 
 User-facing financial semantics remain authoritative in:
 
 - [Financial Math & Data Conventions](../user/FINANCE_MATH.md)
-- [Glossary](../user/GLOSSARY.md)
+- [Investor & User Glossary](../user/GLOSSARY.md)
 - [Contributor Glossary](CONTRIBUTOR_GLOSSARY.md)
 - [Analysis Strategy Guides](../user/strategies/README.md)
-
 ## Documentation authority for implementation work
 
 Precedence between documents is defined once, in [`AGENTS.md` §2](../../AGENTS.md#2-documentation-precedence).
 
 ## Diagrams
 
-Documentation contains no Mermaid. Draw a diagram as a plain text block or express it as a table; `scripts/check_doc_links.py` fails on a fenced block whose language is `mermaid`. The packages under `investment_analysis_engine/` and the imports between them are declared once, in the table in [Architecture §13](ARCHITECTURE.md#13-module-boundaries).
+Documentation uses no diagrams or charts rendered by third-party libraries. Draw a diagram as a plain text block or express it as a table; `scripts/check_doc_links.py` rejects fenced diagram markup. The packages under `investment_analysis_engine/` and the imports between them are declared once, in the table in [Architecture §13](ARCHITECTURE.md#13-module-boundaries).
 
 ## Glossary entries
 
@@ -119,11 +130,11 @@ The wrappers run the same gates in both modes with `uv run --no-sync`; the slice
 
 Each wrapper writes its complete, unfiltered output (every command's standard output and standard error, in order) to `gate-output.txt` in that run's own directory, while still printing it; the last line it prints is the path of that file. Each step (each check, and each pytest pass separately) prints its elapsed time when it ends. Each pytest pass lists its failing and erroring tests by full name at the end of its output, read from the FAILED and ERROR lines of pytest's short summary, every skipped test by full name with its reason (`-rfEs`; `-rs` alone would replace pytest's default `-r fE` and drop the FAILED and ERROR lines), and its 20 slowest tests (`--durations=20`). A closing summary lists every step with its time and result, and the total time; a failing step stops the gate there, and the summary still prints. The PowerShell and shell wrappers print the same summary.
 
-Housekeeping keeps `/.tmp/quality-runs/` small. When every step has passed, the step `clean run folder` deletes everything in the run's own directory except `gate-output.txt` (pytest's base temp, the UV and Ruff caches, `.coverage`, `htmlcov`, `step-output.txt`) just before the closing summary; the coverage report and missing lines are already in `gate-output.txt`. A run that fails at any step keeps its whole directory. At the start of each run, the step `prune old runs` deletes whole run directories under `/.tmp/quality-runs/` beyond the newest 20, except any directory less than 24 hours old and any whose name is not a gate run directory's name in either wrapper's format (a hand-made folder is left alone); the run's own directory counts as one of the 20, and newest and age come from modification times. Both steps are implemented in `scripts/prune_quality_runs.py`, run with system Python. A deletion that fails, such as a locked file on Windows, prints a warning and never fails the gate. The first run after the backlog accumulated by earlier runs prunes it all at once, so its `prune old runs` step is slow just that once. The path a run prints for `gate-output.txt` stays valid only until its directory is pruned; for issue #116 evidence, copy the whole run directory outside `/.tmp/quality-runs/` before 20 more gate runs.
+Housekeeping keeps `/.tmp/quality-runs/` small. When every step has passed, the step `clean run folder` deletes everything in the run's own directory except `gate-output.txt` (pytest's base temp, the UV and Ruff caches, `.coverage`, `htmlcov`, `step-output.txt`) just before the closing summary; the coverage report and missing lines are already in `gate-output.txt`. A run that fails at any step keeps its whole directory. At the start of each run, the step `prune old runs` deletes whole run directories under `/.tmp/quality-runs/` beyond the newest 20, except any directory less than 24 hours old and any whose name is not a gate run directory's name in either wrapper's format (a hand-made folder is left alone); the run's own directory counts as one of the 20, and newest and age come from modification times. Both steps are implemented in `scripts/prune_quality_runs.py`, run with system Python. A deletion that fails, such as a locked file on Windows, prints a warning and never fails the gate. The first run after the backlog accumulated by earlier runs prunes it all at once, so its `prune old runs` step is slow just that once. The path a run prints for `gate-output.txt` stays valid only until its directory is pruned; for an issue investigating a gate failure, copy the whole run directory outside `/.tmp/quality-runs/` before 20 more gate runs. See [#116](https://github.com/PeterPontbriand/investment-analysis-engine/issues/116) for an example.
 
 The default gate runs on the interpreter pinned in `.python-version` (3.12, the floor of the supported range), so eager-annotation regressions fail locally; the reasoning is in [IR.4](milestones/v0.2/integration-readiness/IR4_PYTHON_VERSION_REPRODUCIBILITY.md#3-python-policy). Pass `-ExtraPython 3.14` to the PowerShell wrapper (`--extra-python 3.14` to the shell wrapper) to also run the test suite on that interpreter after the default gate, in a separate ignored environment under `/.tmp/envs/` that is built once from the lock file and leaves `.venv` untouched. The pass is optional and not part of either tier. CI on a pull request runs Ubuntu with Python 3.12 and 3.14, or, for a docs-only change, the documentation checks and pytest without `slow` tests; a push to `main` or a manual run runs Python 3.12, 3.13 and 3.14 on all three operating systems, and a failure there is reported in the open `main-red` issue. Use the extra pass only to reproduce a version-specific CI failure locally. It cannot be combined with the slice check.
 
-Pytest runs in parallel (pytest-xdist) in both tiers and in CI. The wrappers pass `-n auto --maxprocesses 4` by default: as many workers as the machine has cores, never more than four, because each worker opens its own sockets and [#116](https://github.com/PeterPontbriand/investment-analysis-engine/issues/116) is a Windows socket-buffer exhaustion failure. `-Workers <n>` (PowerShell) or `--workers <n>` (shell) changes the cap, and `-Workers 0` / `--workers 0` runs pytest serially in one process. Every worker collects the test ids itself and they must agree, so a parametrize id must not hold a random or time-dependent value. A test that must not share the machine with other workers belongs in the `slow` marker discussion with the project owner, not in an xdist-specific workaround.
+Pytest runs in parallel (pytest-xdist) in both tiers and in CI. The wrappers pass `-n auto --maxprocesses 4` by default: as many workers as the machine has cores, never more than four, because each worker opens its own sockets. The Windows socket-buffer exhaustion documented in [#116](https://github.com/PeterPontbriand/investment-analysis-engine/issues/116) is one example of the issue this cap helps prevent. `-Workers <n>` (PowerShell) or `--workers <n>` (shell) changes the cap, and `-Workers 0` / `--workers 0` runs pytest serially in one process. Every worker collects the test ids itself and they must agree, so a parametrize id must not hold a random or time-dependent value. A test that must not share the machine with other workers belongs in the `slow` marker discussion with the project owner, not in an xdist-specific workaround.
 
 Coverage is measured on one pass per run. With the extra pass, the extra pass carries it (terminal report with missing lines, and the HTML report) and the default pass runs without coverage; without the extra pass, the default pass carries it. coverage.py measures with `sys.monitoring` on Python 3.14, which costs far less than on 3.12. The gate fails below 85% total coverage on the pass that measures it, and CI's test step fails below 85% as well. `pyproject.toml` sets no threshold, so a focused run such as `uv run pytest tests/<file>` is not failed by it.
 
@@ -131,7 +142,7 @@ The test suite forces coloured CLI output itself (`tests/conftest.py` sets `FORC
 
 The suite fails on a `ResourceWarning` and on an unraisable exception, so a socket, file or `HTTPError` a test leaves open fails a test, which may be a different test from the one that created it because the warning is reported when the object is freed. An event loop left open is reported at the end of the session with no test named. In both cases rerun with `PYTHONTRACEMALLOC=25` to see where the object was created.
 
-When a test fails in its setup, call or teardown with an `OSError` whose `winerror` is 10055 (Windows ran out of socket buffers) anywhere in the exception's cause chain, a pytest hook (`tests/_socket_snapshot.py`) records the machine's state at that moment and prints it in that test's failure output as a `socket snapshot` section: TCP connections by state, the ten processes owning the most connections, the dynamic TCP port range, non-paged pool and available memory, and the number of Python processes with their total handle count. It appears once per pytest session, on the first such failure, so it is in `gate-output.txt` under either wrapper and in CI logs. It needs no admin rights and makes no network call. Off Windows the hook does nothing, and if the snapshot cannot be collected the section says why; the test's result never changes. Keep the `gate-output.txt` of a run that shows the section and add it to [#116](https://github.com/PeterPontbriand/investment-analysis-engine/issues/116).
+When a test fails in its setup, call or teardown with an `OSError` whose `winerror` is 10055 (Windows ran out of socket buffers) anywhere in the exception's cause chain, a pytest hook (`tests/_socket_snapshot.py`) records the machine's state at that moment and prints it in that test's failure output as a `socket snapshot` section: TCP connections by state, the ten processes owning the most connections, the dynamic TCP port range, non-paged pool and available memory, and the number of Python processes with their total handle count. It appears once per pytest session, on the first such failure, so it is in `gate-output.txt` under either wrapper and in CI logs. It needs no admin rights and makes no network call. Off Windows the hook does nothing, and if the snapshot cannot be collected the section says why; the test's result never changes. Keep the `gate-output.txt` of a run that shows the section and attach it to the issue tracking the failure; [#116](https://github.com/PeterPontbriand/investment-analysis-engine/issues/116) is an example.
 
 When local repair is required, the recommended order is:
 
