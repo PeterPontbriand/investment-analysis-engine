@@ -91,6 +91,10 @@ The slice check is the routine local gate for code changes. For documentation-on
 
 ## Next steps
 
+### Find a suitable first task
+
+Browse the repository's [open issues](https://github.com/PeterPontbriand/investment-analysis-engine/issues) for a task that explains the problem, defines a bounded outcome, and gives a way to verify completion. Read any linked design notes and recent discussion, and check that the issue is still open and is not already completed by a merged pull request. A small-looking task may still depend on an unresolved design choice, specialist financial evidence, or broad architectural context; those are better taken on after the decisions and evidence are settled. If the scope or expected result is unclear, ask a focused question on the issue before starting.
+
 - [Analysis Strategy Development Guide](STRATEGY_DEVELOPMENT.md) — workflow for changing or adding an analysis strategy.
 - [Architecture](ARCHITECTURE.md) — current module boundaries and design contracts.
 - [Project & Technical Documentation Index](README.md) — plans, quality gates, and other technical references.
