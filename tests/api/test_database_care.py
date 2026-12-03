@@ -1,4 +1,4 @@
-"""The database endpoints: status, backups, upgrade and restore.
+"""The database endpoints: status, backups, upgrade, restore and erase.
 
 It includes a server started over a database that needs its one-time upgrade.
 """
@@ -73,6 +73,18 @@ def test_restore_replaces_the_data_and_an_unknown_or_malformed_request_is_refuse
     assert (malformed.status_code, malformed.json()["reason_code"]) == (400, "invalid_parameter")
 
 
+def test_erase_deletes_everything_and_the_next_use_starts_empty(isolated_cli_settings: ProjectSettings) -> None:
+    with client_for(isolated_cli_settings) as client:
+        client.post(BACKUPS, headers=AUTH)
+        erased = client.post(f"{DATABASE}/erase", headers=AUTH)
+        listed = client.get("/v1/watchlists", headers=AUTH)
+
+    assert (erased.status_code, erased.json()["state"], erased.json()["backups"]) == (200, "missing", 0)
+    assert listed.status_code == 200
+    assert listed.json()["items"] == []
+    assert _path(isolated_cli_settings).exists()
+
+
 def test_a_server_over_a_database_that_needs_its_upgrade_serves_only_info_and_the_database_care(
     tmp_path: Path,
 ) -> None:
@@ -94,7 +106,7 @@ def test_a_server_over_a_database_that_needs_its_upgrade_serves_only_info_and_th
     assert after.status_code == 200
 
 
-def test_upgrade_and_restore_are_refused_while_a_refresh_runs(
+def test_upgrade_restore_and_erase_are_refused_while_a_refresh_runs(
     isolated_cli_settings: ProjectSettings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(RefreshJobs, "is_running", lambda _self: True)
@@ -104,8 +116,9 @@ def test_upgrade_and_restore_are_refused_while_a_refresh_runs(
         answers = [
             client.post(f"{DATABASE}/upgrade", headers=headers),
             client.post(f"{DATABASE}/restore", json={"backup_id": "bk-20200101T000000Z"}, headers=headers),
+            client.post(f"{DATABASE}/erase", headers=headers),
         ]
         backup = client.post(BACKUPS, headers=headers)
 
-    assert [(item.status_code, item.json()["reason_code"]) for item in answers] == [(409, "operation_in_progress")] * 2
+    assert [(item.status_code, item.json()["reason_code"]) for item in answers] == [(409, "operation_in_progress")] * 3
     assert backup.status_code == 201

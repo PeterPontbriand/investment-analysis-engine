@@ -355,6 +355,7 @@ run's record can be read. A refresh with no saved run, an unknown ID and a refre
 | `DELETE /v1/database/backups/{backup_id}` | none | 200, the backup list document |
 | `POST /v1/database/upgrade` | none | 200, the database upgrade document |
 | `POST /v1/database/restore` | `backup_id` | 200, the database status document |
+| `POST /v1/database/erase` | none | 200, the database status document |
 | `POST /v1/analyses` | `ticker`, `method_id`, `selection`, `save`, `provider_check` | 200, the analysis document |
 | `POST /v1/instrument-profiles/{ticker}/lookup` | none | 200, the instrument profile document (see [Instrument profiles](#instrument-profiles)) |
 | `POST /v1/company-about/{ticker}/lookup` | none | 200, the company details document (see [Company details](#company-details)) |
@@ -555,9 +556,10 @@ a path: a backup is named by an identifier and a time.
 | `DELETE /v1/database/backups/{backup_id}` | deletes one backup and answers the list of those that remain |
 | `POST /v1/database/upgrade` | makes a verified backup (kind `before_upgrade`) and then upgrades; answers `schema_version` (1), `outcome` (`upgraded`, `initialized` or `ready`), `backup` (null when there was nothing to back up, as for a new database), `from_revision` and `to_revision`. If the backup fails (`database_backup_failed`) nothing is changed |
 | `POST /v1/database/restore` | with `{"backup_id": "bk-20261201T120000Z"}`, makes a backup (kind `before_restore`) of the data being replaced and then replaces the database with the chosen backup; answers the status document. The sample workspace's copy is discarded, so the user's own workspace is active. A backup made before an upgrade leaves the database needing that upgrade again |
+| `POST /v1/database/erase` | deletes all the user's data, the sample workspace's files and every backup, and cannot be undone; answers the status document, whose `state` is `missing`. The settings folder is left alone. The next use creates an empty database |
 
-The server never asks for confirmation: a client asks the user first, as for a workspace switch. Upgrade and
-restore are refused with `operation_in_progress` while a refresh is running. The engine keeps the newest five of the
+The server never asks for confirmation: a client asks the user first, as for a workspace switch. Upgrade, restore and
+erase are refused with `operation_in_progress` while a refresh is running. The engine keeps the newest five of the
 backups it makes itself (kinds `before_upgrade` and `before_restore`) and deletes older ones; a `manual` backup stays until
 it is deleted. Backups are kept beside the database, so they protect against a bad upgrade or a mistake, not against
 losing the disk. Treat an unknown `state` as not ready and an unknown `kind` as a backup like any other.

@@ -18,6 +18,7 @@ from investment_analysis_engine.data.repositories.backups import (
     BackupRecord,
     create_backup,
     delete_backup,
+    erase_all,
     list_backups,
     restore_backup,
 )
@@ -201,6 +202,18 @@ def restore(context: ApplicationContext, backup_id: str) -> DatabaseCareStatus:
     return status
 
 
+def erase(context: ApplicationContext) -> DatabaseCareStatus:
+    """Delete all the user's data, the sample workspace's files and every backup, and return the state afterwards.
+
+    This cannot be undone. The settings folder is left as it is.
+
+    Raises:
+        DatabaseError: If a file cannot be deleted because another process uses it.
+    """
+    erase_all(context.settings)
+    return database_status(context)
+
+
 def build_backup_document(record: BackupRecord) -> BackupDocument:
     """Build the document of one backup; it names no path."""
     return BackupDocument(
@@ -250,6 +263,7 @@ __all__ = [
     "build_upgrade_document",
     "database_status",
     "engine_version",
+    "erase",
     "make_backup",
     "remove_backup",
     "restore",

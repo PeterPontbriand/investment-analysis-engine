@@ -16,6 +16,7 @@ from investment_analysis_engine.data.repositories.backups import (
     BackupNotFoundError,
     create_backup,
     delete_backup,
+    erase_all,
     list_backups,
     restore_backup,
 )
@@ -180,6 +181,25 @@ def test_a_backup_made_by_a_newer_version_or_damaged_is_refused_and_nothing_chan
     assert _marker(settings) == 5
     assert not [item for item in list_backups(settings) if item.kind is BackupKind.BEFORE_RESTORE]
     assert not list((tmp_path).glob("*restore*"))
+
+
+def test_erasing_deletes_the_database_the_sample_files_and_every_backup(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    create_backup(settings, BackupKind.MANUAL, VERSION)
+    working = tmp_path / "migrated.sample-working.sqlite3"
+    working.write_bytes(b"sample")
+    settings_folder_file = tmp_path / "settings" / ".env"
+    settings_folder_file.parent.mkdir()
+    settings_folder_file.write_text("A=1", encoding="utf-8")
+
+    erase_all(settings)
+
+    assert not _database_path(settings).exists()
+    assert not working.exists()
+    assert not (tmp_path / "backups").exists()
+    assert list_backups(settings) == ()
+    assert settings_folder_file.read_text(encoding="utf-8") == "A=1"
+    erase_all(settings)  # nothing left is not an error
 
 
 def test_a_backup_of_private_memory_is_refused() -> None:

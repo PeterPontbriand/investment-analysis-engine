@@ -580,6 +580,15 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         _responses((DatabaseStatusDocument,), lookup=True, database=True, conflict=True),
         RestoreRequest,
     ),
+    RouteSpec(
+        "POST",
+        "/v1/database/erase",
+        "erase_database",
+        "Delete all the user's data, the sample workspace's files and every backup. It cannot be undone. Refused "
+        "while a refresh runs.",
+        (),
+        _responses((DatabaseStatusDocument,), lookup=False, database=True, conflict=True),
+    ),
 )
 """Every endpoint, in the order the documentation lists them."""
 

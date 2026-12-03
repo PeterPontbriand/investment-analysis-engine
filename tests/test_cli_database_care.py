@@ -1,4 +1,4 @@
-"""The commands that back up and restore the database, and the backup an upgrade makes first."""
+"""The commands that back up, restore and erase the database, and the backup an upgrade makes first."""
 
 import json
 from pathlib import Path
@@ -55,12 +55,12 @@ def test_text_output_names_the_backup_and_says_when_there_are_none(tmp_path: Pat
     assert made.startswith("Backup made: bk-")
 
 
-def test_restore_and_delete_need_yes_when_input_is_not_interactive(tmp_path: Path) -> None:
+def test_restore_delete_and_erase_need_yes_when_input_is_not_interactive(tmp_path: Path) -> None:
     older_database_settings(tmp_path)
     _code, _text, made = _invoke("backup", "--json", folder=tmp_path)
     assert made is not None
 
-    for arguments in (("restore", str(made["id"])), ("backup-delete", str(made["id"]))):
+    for arguments in (("restore", str(made["id"])), ("backup-delete", str(made["id"])), ("erase",)):
         code, _text, document = _invoke(*arguments, "--json", folder=tmp_path)
         assert code == 1
         assert document is not None
@@ -76,6 +76,19 @@ def test_an_unknown_backup_is_not_found(tmp_path: Path) -> None:
     assert code == 1
     assert document is not None
     assert document["reason_code"] == "backup_not_found"
+
+
+def test_erase_deletes_the_database_and_the_backups(tmp_path: Path) -> None:
+    older_database_settings(tmp_path)
+    _invoke("backup", folder=tmp_path)
+
+    code, _text, status = _invoke("erase", "--yes", "--json", folder=tmp_path)
+
+    assert code == 0
+    assert status is not None
+    assert (status["state"], status["backups"]) == ("missing", 0)
+    assert not (tmp_path / "older.sqlite3").exists()
+    assert not (tmp_path / "backups").exists()
 
 
 def test_the_upgrade_makes_a_backup_first_unless_told_not_to(tmp_path: Path) -> None:

@@ -10,10 +10,9 @@
 
 ## Goal
 
-A user of the desktop application can see that their data needs its one-time upgrade, make, list, delete and restore
-backups and upgrade with a backup made first, without a terminal, a file path or stopping the engine. After merge `ian serve`
-starts over a database that needs its upgrade, and the command line has the same operations. Removing all the user's data
-(DC13, engine issue 316) is the second pull request of the unit, 25b.
+A user of the desktop application can see that their data needs its one-time upgrade, make and restore backups, upgrade
+with a backup made first and, in 25b, delete all their data, without a terminal, a file path or stopping the engine.
+After merge `ian serve` starts over a database that needs its upgrade, and the command line has the same operations.
 
 ## Decisions
 
@@ -22,8 +21,8 @@ none of its own. How each is carried out:
 
 - **DC3:** `cli_serve.serve` treats a `database_upgrade_required` readiness error as a warning in the log and goes on;
   every other readiness error still stops the launch. `database_upgrade_required` answers 503 (`api/responses.py`).
-- **DC4, DC12:** six routes in `api/routes.py` (`/v1/database`, `/v1/database/backups` twice, the backup delete, `upgrade` and
-  `restore`; 25b adds `erase`); the new codes `backup_not_found` (404), `backup_incompatible` (409), `database_backup_failed`
+- **DC4, DC12:** seven routes in `api/routes.py` (`/v1/database`, `/v1/database/backups`, the backup delete, `upgrade`,
+  `restore`, `erase`); the new codes `backup_not_found` (404), `backup_incompatible` (409), `database_backup_failed`
   (500) and `operation_in_progress` (409). `GET /v1/info` is unchanged.
 - **DC5, DC6, DC7, DC8:** `data/repositories/backups.py` makes the backup with SQLite's online backup into a `.partial`
   file, runs `PRAGMA integrity_check` on the copy, moves it into `backups/<database file stem>/<id>.sqlite3` and writes
@@ -33,12 +32,14 @@ none of its own. How each is carried out:
   upgrade and then calls the existing `upgrade_database`. `ian db upgrade` uses it and adds `--no-backup`.
 - **DC10, DC11:** restore copies the backup beside the database, inspects the copy with the readiness inspection (it must
   be `ready` or `upgrade_required`), makes the `before_restore` backup, and moves the copy over the database while
-  holding the readiness lock after removing the old `-wal` and `-shm`. The API handlers for upgrade and restore run
+  holding the readiness lock after removing the old `-wal` and `-shm`. The API handlers for upgrade, restore and erase run
   under the same gate as a workspace switch and refuse while a refresh runs. The sample workspace's copy is discarded
   after a restore.
-- **DC13:** not in this pull request. 25b adds `POST /v1/database/erase` and `ian db erase`, which delete the database, the
-  sample files and every backup.
-- **DC15:** `ian db backup`, `backups`, `restore`, `backup-delete` (25b adds `erase`).
+- **DC13:** (25b) `POST /v1/database/erase` and `ian db erase` delete the database, the sample workspace's files and every
+  backup (`data/repositories/backups.erase_all`), take the readiness lock, leave the settings folder alone, and are refused
+  while a refresh runs. 25b is a pull request of its own so that the destructive operation is reviewed alone; it is
+  written on top of 25a.
+- **DC15:** `ian db backup`, `backups`, `restore`, `backup-delete`, `erase`.
 - **DC17:** the `database_upgrade_required` message says a backup is made first.
 - **DC18:** no dependency, no migration.
 
@@ -92,5 +93,5 @@ The commit hash, the diff stat, the last slice-check result, each acceptance che
 
 ## Handoff
 
-The desktop unit (GUI.5d) calls `GET /v1/database` after `GET /v1/info`, asks the user before the upgrade and the restore (and, from 25b, the erase), and pins the
-pre-release that carries this unit.
+The desktop unit (GUI.5d) calls `GET /v1/database` after `GET /v1/info`, asks the user before the upgrade, the restore and
+the erase, and pins the pre-release that carries this unit.

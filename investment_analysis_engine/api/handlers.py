@@ -77,6 +77,7 @@ from investment_analysis_engine.application.database_care import (
     build_database_status_document,
     build_upgrade_document,
     database_status,
+    erase,
     make_backup,
     remove_backup,
     restore,
@@ -689,6 +690,10 @@ def _restore_database(context: ApplicationContext, parameters: RequestParameters
     return build_database_status_document(restore(context, _body(parameters, RestoreRequest).backup_id))
 
 
+def _erase_database(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+    return build_database_status_document(erase(context))
+
+
 def operations(refresh_jobs: RefreshJobsOfServer) -> Mapping[str, Operation]:
     """Return the operation of each route in the table, keyed by the route's operation ID.
 
@@ -739,6 +744,7 @@ def operations(refresh_jobs: RefreshJobsOfServer) -> Mapping[str, Operation]:
         "delete_backup": _delete_backup,
         "upgrade_database": _while_no_refresh_runs(refresh_jobs, gate, _upgrade_database),
         "restore_database": _while_no_refresh_runs(refresh_jobs, gate, _restore_database),
+        "erase_database": _while_no_refresh_runs(refresh_jobs, gate, _erase_database),
     }
 
 
