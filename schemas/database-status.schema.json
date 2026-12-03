@@ -1,0 +1,64 @@
+{
+  "$defs": {
+    "DatabaseStateName": {
+      "enum": [
+        "ready",
+        "missing",
+        "fresh",
+        "upgrade_required",
+        "incompatible"
+      ],
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The state of the user's database and how many backups it has.",
+  "properties": {
+    "backups": {
+      "description": "How many backups of the database there are.",
+      "title": "Backups",
+      "type": "integer"
+    },
+    "current_revision": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The revision of the structure the database holds; null if none.",
+      "title": "Current Revision"
+    },
+    "expected_revision": {
+      "description": "The revision this version needs.",
+      "title": "Expected Revision",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "state": {
+      "$ref": "#/$defs/DatabaseStateName",
+      "description": "ready: usable. missing: no database yet; the first use creates it. fresh: an empty database that the first use sets up. upgrade_required: it comes from an older version and needs its one-time upgrade, which keeps the data. incompatible: its structure does not match this version, for example because a newer version made it."
+    },
+    "upgrade_needed": {
+      "description": "Whether the database needs its one-time upgrade: state is upgrade_required.",
+      "title": "Upgrade Needed",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "state",
+    "current_revision",
+    "expected_revision",
+    "upgrade_needed",
+    "backups"
+  ],
+  "title": "DatabaseStatusDocument",
+  "type": "object"
+}

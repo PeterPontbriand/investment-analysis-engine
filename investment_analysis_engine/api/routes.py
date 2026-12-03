@@ -29,6 +29,7 @@ from investment_analysis_engine.api.request_bodies import (
     RemoveMethodRequest,
     RemoveTickersRequest,
     RequestBody,
+    RestoreRequest,
     SecIdentityRequest,
     WatchlistNameRequest,
     WorkspaceRequest,
@@ -38,6 +39,12 @@ from investment_analysis_engine.reporting.documents.company_about import Company
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.instrument_profile import InstrumentProfileDocument
 from investment_analysis_engine.strategy_wiring import STRATEGIES
+from investment_analysis_engine.workspace_documents.database_care import (
+    BackupDocument,
+    BackupListDocument,
+    DatabaseStatusDocument,
+    DatabaseUpgradeDocument,
+)
 from investment_analysis_engine.workspace_documents.refreshes import RefreshesListDocument
 from investment_analysis_engine.workspace_documents.run_overview import RunOverviewDocument
 from investment_analysis_engine.workspace_documents.runs import RunsListDocument
@@ -520,6 +527,58 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         (),
         _responses((WorkspaceDocument,), lookup=False, database=True, conflict=True),
         WorkspaceRequest,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/database",
+        "get_database",
+        "Show the state of the user's database, whether it needs its one-time upgrade, and how many backups it has. "
+        "Answers also when the database needs an upgrade.",
+        (),
+        _responses((DatabaseStatusDocument,), lookup=False, database=True),
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/database/backups",
+        "list_backups",
+        "List the backups of the user's database, newest first.",
+        (),
+        _responses((BackupListDocument,), lookup=False, database=True),
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/database/backups",
+        "create_backup",
+        "Make a verified backup of the user's database while the engine runs. It is kept until it is deleted.",
+        (),
+        _responses((BackupDocument,), lookup=False, database=True, status=201),
+    ),
+    RouteSpec(
+        "DELETE",
+        "/v1/database/backups/{backup_id}",
+        "delete_backup",
+        "Delete one backup, and answer the backups that remain.",
+        (_help_path("backup_id", "The backup's identifier, as the list gives it."),),
+        _responses((BackupListDocument,), lookup=True, database=True),
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/database/upgrade",
+        "upgrade_database",
+        "Bring the user's database up to date after a verified backup of its data. A new database is created with no "
+        "backup. Refused while a refresh runs.",
+        (),
+        _responses((DatabaseUpgradeDocument,), lookup=False, database=True, conflict=True),
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/database/restore",
+        "restore_database",
+        "Replace the user's database with a backup of it, after a backup of the data being replaced. Refused while a "
+        "refresh runs.",
+        (),
+        _responses((DatabaseStatusDocument,), lookup=True, database=True, conflict=True),
+        RestoreRequest,
     ),
 )
 """Every endpoint, in the order the documentation lists them."""

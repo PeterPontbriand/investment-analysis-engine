@@ -100,7 +100,11 @@
         "instrument_profile_not_found",
         "company_about_not_found",
         "sample_unavailable",
-        "workspace_switch_refused"
+        "workspace_switch_refused",
+        "backup_not_found",
+        "backup_incompatible",
+        "database_backup_failed",
+        "operation_in_progress"
       ],
       "title": "FailureReasonCode",
       "type": "string"

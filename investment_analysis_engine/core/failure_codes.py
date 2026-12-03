@@ -63,6 +63,10 @@ class FailureReasonCode(StrEnum):
     COMPANY_ABOUT_NOT_FOUND = "company_about_not_found"
     SAMPLE_UNAVAILABLE = "sample_unavailable"
     WORKSPACE_SWITCH_REFUSED = "workspace_switch_refused"
+    BACKUP_NOT_FOUND = "backup_not_found"
+    BACKUP_INCOMPATIBLE = "backup_incompatible"
+    DATABASE_BACKUP_FAILED = "database_backup_failed"
+    OPERATION_IN_PROGRESS = "operation_in_progress"
 
 
 type FailureStatus = Literal["error", "input_unavailable"]
@@ -150,6 +154,10 @@ FAILURE_REASON_CODE_TERMS: Final[Mapping[str, str]] = MappingProxyType(
         FailureReasonCode.COMPANY_ABOUT_NOT_FOUND.value: "failure-company-about-not-found",
         FailureReasonCode.SAMPLE_UNAVAILABLE.value: "failure-sample-workspace",
         FailureReasonCode.WORKSPACE_SWITCH_REFUSED.value: "failure-sample-workspace",
+        FailureReasonCode.BACKUP_NOT_FOUND.value: "failure-not-found",
+        FailureReasonCode.BACKUP_INCOMPATIBLE.value: "failure-backup",
+        FailureReasonCode.DATABASE_BACKUP_FAILED.value: "failure-backup",
+        FailureReasonCode.OPERATION_IN_PROGRESS.value: "failure-operation-in-progress",
     }
 )
 """The glossary term that explains each failure code; codes that differ only in detail share one term."""

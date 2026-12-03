@@ -15,6 +15,7 @@ import pandas as pd
 
 from investment_analysis_engine.api.help_documents import HelpDocumentNotFoundError, HelpTermNotFoundError
 from investment_analysis_engine.application.company_about import CompanyAboutNotFoundError
+from investment_analysis_engine.application.database_care import OperationInProgressError
 from investment_analysis_engine.application.failures import InternalDefectError
 from investment_analysis_engine.application.instrument_profiles import InstrumentProfileNotFoundError
 from investment_analysis_engine.application.refresh_jobs import RefreshJobNotFoundError, RefreshJobRunningError
@@ -32,6 +33,11 @@ from investment_analysis_engine.data.quality import (
     HistoricalDataQualityError,
     QualityContext,
     evaluate_historical_quality,
+)
+from investment_analysis_engine.data.repositories.backups import (
+    BackupFailedError,
+    BackupIncompatibleError,
+    BackupNotFoundError,
 )
 from investment_analysis_engine.data.repositories.database_errors import DatabaseError, DatabaseReason
 from investment_analysis_engine.data.repositories.workspaces import SampleUnavailableError
@@ -143,6 +149,10 @@ PINNED_CLASSIFICATIONS: tuple[PinnedClassification, ...] = (
     _row(RefreshJobRunningError, "refresh_job_running", "error"),
     _row(SampleUnavailableError, "sample_unavailable", "error"),
     _row(WorkspaceSwitchRefusedError, "workspace_switch_refused", "error"),
+    _row(BackupNotFoundError, "backup_not_found", "error"),
+    _row(BackupIncompatibleError, "backup_incompatible", "error"),
+    _row(BackupFailedError, "database_backup_failed", "error"),
+    _row(OperationInProgressError, "operation_in_progress", "error"),
     _row(HelpTermNotFoundError, "help_term_not_found", "error"),
     _row(HelpDocumentNotFoundError, "help_document_not_found", "error"),
     _row(InstrumentProfileNotFoundError, "instrument_profile_not_found", "error"),

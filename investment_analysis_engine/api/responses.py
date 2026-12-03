@@ -42,6 +42,10 @@ STATUS_BY_CODE: Mapping[FailureReasonCode, int] = MappingProxyType(
         FailureReasonCode.PROVIDER_ERROR: 502,
         FailureReasonCode.ENDPOINT_NOT_FOUND: 404,
         FailureReasonCode.DATABASE_BUSY: 503,
+        FailureReasonCode.DATABASE_UPGRADE_REQUIRED: 503,
+        FailureReasonCode.BACKUP_NOT_FOUND: 404,
+        FailureReasonCode.BACKUP_INCOMPATIBLE: 409,
+        FailureReasonCode.OPERATION_IN_PROGRESS: 409,
     }
 )
 """The HTTP status of a failure code; the code is what a client branches on, the status is coarse."""

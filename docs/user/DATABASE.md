@@ -27,8 +27,10 @@ the target, parent directory or readiness lock. It reports `missing`, `fresh`,
 `ready`, `upgrade_required` or `incompatible`. Inspection is a consistent snapshot,
 not a reservation; SQLite may still need normal journal/shared-memory access.
 
-To initialize in advance or explicitly upgrade supported existing storage, stop
-application processes and back up existing data, then run:
+To initialize in advance or explicitly upgrade supported existing storage, let
+other application processes finish, then run the command below. When the storage
+needs its upgrade, the command first makes a verified backup of your data (see
+[Back up and restore](#back-up-and-restore)); `--no-backup` skips it, for scripts.
 
 ```powershell
 ian db upgrade
@@ -186,7 +188,7 @@ published schema is `schemas/failure.schema.json`.
 
 | Reason | Next action |
 | :--- | :--- |
-| `database_upgrade_required` | Stop processes, back up, and explicitly upgrade the same configured target. |
+| `database_upgrade_required` | Let other processes finish and explicitly upgrade the same configured target; a backup is made first. |
 | `database_incompatible_schema` | Preserve contents and inspect with matching application code; do not stamp or blindly upgrade. |
 | `database_busy` | Close competing database operations and retry after the bounded wait. Do not delete lock or WAL sidecars. |
 | `database_permission_denied` | Check file and parent-directory permissions. |
@@ -215,24 +217,39 @@ network filesystems, hard-link aliases or external file replacement.
 
 ## Back up and restore
 
-Stop all processes using the database before a filesystem backup or restore.
+The engine makes consistent backups of your own database itself, while it runs, and keeps them in a `backups` folder
+beside the database file. A backup holds your watchlists, saved runs, refreshed data, workspace record and stored SEC
+identity; the sample workspace is not backed up, because opening the sample makes it again. Each backup is named by an
+identifier made from the time it was taken (`bk-20261201T120000Z`) and checked when it is made. These commands work with
+the engine stopped or running:
+
+| Command | Does |
+| :--- | :--- |
+| `ian db backup` | makes a backup, kept until you delete it |
+| `ian db backups` | lists the backups, newest first, with their kind, schema revision and size |
+| `ian db restore <id>` | replaces your database with that backup, after making a backup of the data it replaces. Asks first; `--yes` skips the question and is required without a terminal |
+| `ian db backup-delete <id>` | deletes one backup. Asks first, as above |
+
+`ian db upgrade` makes a backup first when the database needs its upgrade; `--no-backup` skips it, for scripts. If the
+backup cannot be made, the upgrade is not attempted and nothing changes. The application's own backups, before an
+upgrade or a restore, are pruned to the newest five of them; one you make with `ian db backup` stays until you delete
+it. The same operations are available through the [local HTTP API](API.md#database-care), which is how the desktop
+application offers them. Restoring a backup made before an upgrade leaves the database needing that upgrade, which
+`ian db upgrade` then does again. A backup made by a newer version than the one running is refused.
+
+Backups are on the same disk as the database, so they guard against a bad upgrade or a mistake, not against losing the
+disk. To keep a copy elsewhere, stop everything that uses the database and copy the data folder, the `backups` folder
+included.
+
+To copy the database file by hand instead, stop all processes using the database first.
 SQLite WAL files can contain committed changes that have not reached the main
 file. Do not copy just the main file while writers are active, and do not delete
-`-wal` or `-shm` files to fix a lock error.
-
-After every connection has closed, copy the database and any remaining matching
-`-wal` and `-shm` sidecars together into a new backup directory. Keep their names
-and record the application revision and Alembic revision with the backup. If
-shutdown was interrupted and sidecars remain, preserve the complete set before
-attempting recovery. A backup made while the application is running instead
-requires a SQLite-aware consistent backup mechanism, not sequential file copies.
-
-Restore only with all application processes stopped. Preserve the current file
-set first, then restore the matching backup set into a clean destination and
-point `IAN_DATABASE_URL` there. Do not mix sidecars from different backups. Check
-`ian db status`, review the needed migrations, and upgrade with compatible
-application code before resuming analysis. Database files and operational logs
-are local artifacts and must not be committed to Git.
+`-wal` or `-shm` files to fix a lock error. After every connection has closed, copy the database and any remaining matching
+`-wal` and `-shm` sidecars together into a new backup directory, keep their names, and record the revision with them. To
+restore such a copy, preserve the current file set first, put the matching set into a clean destination and point
+`IAN_DATABASE_URL` there; do not mix sidecars from different backups. Check `ian db status`, and upgrade with compatible
+application code before resuming analysis. Database files and operational logs are local artifacts and must not be
+committed to Git.
 
 ## Failed migrations
 

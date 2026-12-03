@@ -17,6 +17,7 @@ from investment_analysis_engine.cli import app
 from investment_analysis_engine.cli_serve import _allowed_origins
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from scripts.repository_root import REPOSITORY_ROOT
+from tests._older_database import older_database_settings
 from tests.application._unready_database import unready_database_url
 
 runner = CliRunner()
@@ -145,3 +146,19 @@ def test_one_process_prints_its_ready_line_serves_an_authenticated_request_and_e
 
         process.stdin.close()
         assert process.wait(timeout=30) == 0
+
+
+def test_a_server_starts_over_a_database_that_needs_its_upgrade_and_says_so(tmp_path: Path) -> None:
+    older_database_settings(tmp_path / "data", "investment-analysis-engine.sqlite3")
+    with _serving(tmp_path) as process:
+        assert process.stdout is not None
+        assert process.stdin is not None
+        ready = json.loads(process.stdout.readline())
+        headers = {"Authorization": f"Bearer {ready['token']}"}
+        request = urllib.request.Request(f"http://127.0.0.1:{ready['port']}/v1/database", headers=headers)
+        with urllib.request.urlopen(request, timeout=20) as response:  # noqa: S310 - a loopback URL
+            document = json.loads(response.read())
+        process.stdin.close()
+        process.wait(timeout=20)
+
+    assert (document["state"], document["upgrade_needed"]) == ("upgrade_required", True)

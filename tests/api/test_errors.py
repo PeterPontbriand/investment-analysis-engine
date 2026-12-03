@@ -41,6 +41,10 @@ _STATUS = {
     "provider_rate_limited": 429,
     "configuration_error": 409,
     "database_busy": 503,
+    "database_upgrade_required": 503,
+    "backup_not_found": 404,
+    "backup_incompatible": 409,
+    "operation_in_progress": 409,
 }
 _PROVIDER_KIND = {code: kind for kind, code in PROVIDER_CODE_BY_KIND.items()}
 

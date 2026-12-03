@@ -139,7 +139,7 @@ ian db status
 Read the `State:` line of the status:
 
 - `ready` or `missing`: the update is done. `missing` means this installation has not yet run an analysis, so there is no database yet (the command then exits with status 1, which is expected); it is created on first use.
-- `upgrade_required`: the new version needs an upgraded database. Stop any application processes, back up your data, and upgrade as [First use and explicit upgrades](DATABASE.md#first-use-and-explicit-upgrades) describes.
+- `upgrade_required`: the new version needs an upgraded database. Let any application processes finish and upgrade as [First use and explicit upgrades](DATABASE.md#first-use-and-explicit-upgrades) describes.
 - Any other state: use [Local Database Operations](DATABASE.md).
 
 ---
@@ -305,8 +305,8 @@ Once installation is working, continue with the [Usage Guide](USAGE.md). The [Sm
 
 The message identifies the selected database and a next action without requiring
 `--diagnostics`. Inspect it with `ian db status`.
-For an upgrade-required error, stop application processes and back up existing
-data before `ian db upgrade` against the same target.
+For an upgrade-required error, let application processes finish and run `ian db upgrade`
+against the same target; it makes a backup of your data first.
 Preserve incompatible or corrupt storage for inspection; do not delete it or
 stamp its revision. See [Local Database Operations](DATABASE.md) for error codes,
 target overrides, locking and recovery.

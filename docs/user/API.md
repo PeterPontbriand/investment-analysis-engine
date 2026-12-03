@@ -50,7 +50,7 @@ A launch that fails writes one [failure document](#errors) to standard output an
 | `--port` outside 0 to 65535 | `invalid_parameter` | `["--port"]` |
 | `--allow-origin` that is not `scheme://host[:port]` | `invalid_parameter` | `["--allow-origin"]` |
 | `--database-url` rejected, or naming private memory | `invalid_parameter` | `["--database-url"]` |
-| The database is not ready | its `database_*` code | `null` |
+| The database is not ready, other than needing its one-time upgrade (see [Database care](#database-care)) | its `database_*` code | `null` |
 | The port is in use, or not permitted | `port_unavailable` | `null` |
 
 ## Authentication
@@ -104,19 +104,19 @@ Every response that is not 2xx has a [failure document](../../schemas/failure.sc
 on `reason_code`; the HTTP status is coarse and `reason` is a message for people. `parameters` names the offending query
 or path parameter, or the body field by its path (see [Request bodies](#request-bodies)). The codes only the API and `ian serve` use are `not_authenticated`, `host_not_allowed`,
 `origin_not_allowed`, `endpoint_not_found`, `refresh_job_not_found`, `refresh_job_running`, `help_term_not_found`,
-`help_document_not_found`, `port_unavailable`, `sample_unavailable` and `workspace_switch_refused`.
+`help_document_not_found`, `port_unavailable`, `sample_unavailable`, `workspace_switch_refused`, `backup_not_found`, `backup_incompatible`, `database_backup_failed` and `operation_in_progress`.
 
 | HTTP status | `reason_code` |
 | :--- | :--- |
 | 400 | `invalid_parameter`, `host_not_allowed`, `origin_not_allowed` |
 | 401 | `not_authenticated` |
-| 404 | `analysis_run_not_found`, `watchlist_not_found`, `watchlist_entry_not_found`, `refresh_job_not_found`, `help_term_not_found`, `help_document_not_found`, `instrument_profile_not_found`, `company_about_not_found`, `provider_no_data`, `endpoint_not_found` |
-| 409 | `watchlist_name_conflict`, `stored_selection_unreadable` (an add or a refresh that an unreadable entry of the watchlist refuses), `watchlist_empty` (a watchlist to refresh has no entries), `refresh_job_running`, `sample_unavailable`, `workspace_switch_refused`, `configuration_error` |
+| 404 | `analysis_run_not_found`, `watchlist_not_found`, `watchlist_entry_not_found`, `refresh_job_not_found`, `help_term_not_found`, `help_document_not_found`, `instrument_profile_not_found`, `company_about_not_found`, `provider_no_data`, `backup_not_found`, `endpoint_not_found` |
+| 409 | `watchlist_name_conflict`, `stored_selection_unreadable` (an add or a refresh that an unreadable entry of the watchlist refuses), `watchlist_empty` (a watchlist to refresh has no entries), `refresh_job_running`, `sample_unavailable`, `workspace_switch_refused`, `backup_incompatible`, `operation_in_progress`, `configuration_error` |
 | 429 | `provider_rate_limited` |
 | 405 | `endpoint_not_found` (a method the endpoint does not declare, `HEAD` included), with an `Allow` header naming the declared method |
 | 502 | `provider_unreachable`, `provider_unexpected_response`, `provider_error` |
-| 503 | `database_busy` |
-| 500 | every other code, including every other `database_*` code and `execution_error` |
+| 503 | `database_busy`, `database_upgrade_required` |
+| 500 | every other code, including every other `database_*` code (`database_backup_failed` too) and `execution_error` |
 
 The provider codes and `configuration_error` have statuses of their own, so a client can tell a data provider's problem from a fault of the engine: `provider_no_data` is 404, `provider_rate_limited` 429 and `provider_unreachable`, `provider_unexpected_response` and `provider_error` 502. Only `POST /v1/instrument-profiles/{ticker}/lookup` answers them today, since an analysis or a refresh reports a provider failure inside its own document. A client still branches on `reason_code`.
 
@@ -171,6 +171,8 @@ The endpoints that read use `GET`; the actions are below.
 | `/v1/refreshes/job` | `after` | the latest refresh job document |
 | `/v1/workspace` | none | the workspace document (see [Workspaces and the sample](#workspaces-and-the-sample)) |
 | `/v1/sec-identity` | none | the SEC identity document (see [The SEC identity](#the-sec-identity)) |
+| `/v1/database` | none | the database status document (see [Database care](#database-care)) |
+| `/v1/database/backups` | none | the backup list document (see [Database care](#database-care)) |
 
 On `/v1/runs`, `limit` is 1 to 100 and defaults to 20, and `offset` defaults to 0. `method_id` is the `method` value of
 an item in `/v1/strategies` (for example `sma_crossover`). The document says whether more rows follow with `has_more`; there is no total.
@@ -349,6 +351,10 @@ run's record can be read. A refresh with no saved run, an unknown ID and a refre
 | `POST /v1/watchlists/{watchlist_id}/remove-method` | `method_id` | 200, the removal document |
 | `PUT /v1/sec-identity` | `identity` | 200, the SEC identity document (see [The SEC identity](#the-sec-identity)) |
 | `DELETE /v1/sec-identity` | none | 200, the SEC identity document |
+| `POST /v1/database/backups` | none | 201, the backup document (see [Database care](#database-care)) |
+| `DELETE /v1/database/backups/{backup_id}` | none | 200, the backup list document |
+| `POST /v1/database/upgrade` | none | 200, the database upgrade document |
+| `POST /v1/database/restore` | `backup_id` | 200, the database status document |
 | `POST /v1/analyses` | `ticker`, `method_id`, `selection`, `save`, `provider_check` | 200, the analysis document |
 | `POST /v1/instrument-profiles/{ticker}/lookup` | none | 200, the instrument profile document (see [Instrument profiles](#instrument-profiles)) |
 | `POST /v1/company-about/{ticker}/lookup` | none | 200, the company details document (see [Company details](#company-details)) |
@@ -529,6 +535,41 @@ user's own database whichever workspace is active, so opening or leaving the sam
 The server trims the identity and refuses one that is empty, has more than 200 characters, or has a line break or another
 control character; the refusal is `invalid_parameter` naming `identity`, and it never contains the value. A request that
 needs the identity while none is set fails with `configuration_error`, as before.
+
+### Database care
+
+The server keeps the user's data in one database. After the engine is updated, that database may come from an older
+version and need a one-time upgrade. In that case `ian serve` still starts and serves the endpoints below. An endpoint
+that needs the stored data answers `database_upgrade_required` with status 503; one that never reads the database,
+such as `GET /v1/info`, the strategies, the help and the workspace document, answers as usual. After an upgrade or a
+restore makes the database ready the next request works, with no restart. A database in any other
+state that is not ready (a corrupt file, one a newer version made, one that is busy) still stops the launch with its own
+`database_*` code. The endpoints act on the user's own database whichever workspace is active, and a client never needs
+a path: a backup is named by an identifier and a time.
+
+| Method and path | Does |
+| :--- | :--- |
+| `GET /v1/database` | the database status document: `schema_version` (1), `state` (`ready`, `missing`, `fresh`, `upgrade_required` or `incompatible`), `current_revision`, `expected_revision`, `upgrade_needed` and `backups` (how many). Creates and changes nothing |
+| `GET /v1/database/backups` | the backup list document: `schema_version` (1) and `backups`, newest first |
+| `POST /v1/database/backups` | makes a verified backup while the server runs, kept until it is deleted; 201 with the backup document: `schema_version` (1), `id`, `created_at` (UTC), `kind`, `engine_version`, `revision` and `size_bytes` |
+| `DELETE /v1/database/backups/{backup_id}` | deletes one backup and answers the list of those that remain |
+| `POST /v1/database/upgrade` | makes a verified backup (kind `before_upgrade`) and then upgrades; answers `schema_version` (1), `outcome` (`upgraded`, `initialized` or `ready`), `backup` (null when there was nothing to back up, as for a new database), `from_revision` and `to_revision`. If the backup fails (`database_backup_failed`) nothing is changed |
+| `POST /v1/database/restore` | with `{"backup_id": "bk-20261201T120000Z"}`, makes a backup (kind `before_restore`) of the data being replaced and then replaces the database with the chosen backup; answers the status document. The sample workspace's copy is discarded, so the user's own workspace is active. A backup made before an upgrade leaves the database needing that upgrade again |
+
+The server never asks for confirmation: a client asks the user first, as for a workspace switch. Upgrade and
+restore are refused with `operation_in_progress` while a refresh is running. The engine keeps the newest five of the
+backups it makes itself (kinds `before_upgrade` and `before_restore`) and deletes older ones; a `manual` backup stays until
+it is deleted. Backups are kept beside the database, so they protect against a bad upgrade or a mistake, not against
+losing the disk. Treat an unknown `state` as not ready and an unknown `kind` as a backup like any other.
+
+| Status | `reason_code` | Cause |
+| :--- | :--- | :--- |
+| 404 | `backup_not_found` | no backup has that identifier |
+| 409 | `backup_incompatible` | the backup was made by a newer version, or is damaged |
+| 409 | `operation_in_progress` | a refresh is running |
+| 500 | `database_backup_failed` | a backup could not be made or verified; nothing was changed |
+| 503 | `database_busy` | another process uses the database file |
+| 503 | `database_upgrade_required` | any other endpoint while the database needs its upgrade |
 
 ### Request bodies
 

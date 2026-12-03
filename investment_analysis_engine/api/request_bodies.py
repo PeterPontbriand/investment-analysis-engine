@@ -50,6 +50,12 @@ class WorkspaceRequest(RequestBody):
     )
 
 
+class RestoreRequest(RequestBody):
+    """The body that restores a backup of the user's database."""
+
+    backup_id: str = Field(description="The identifier of the backup to restore, as GET /v1/database/backups lists it.")
+
+
 class SecIdentityRequest(RequestBody):
     """The body that stores the SEC identity."""
 

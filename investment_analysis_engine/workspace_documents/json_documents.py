@@ -19,6 +19,11 @@ from investment_analysis_engine.reporting.documents.database import DatabaseMain
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.health import ProviderHealthDocument
 from investment_analysis_engine.reporting.documents.instrument_profile import InstrumentProfileDocument
+from investment_analysis_engine.workspace_documents.database_care import (
+    BackupDocument,
+    BackupListDocument,
+    DatabaseStatusDocument,
+)
 from investment_analysis_engine.workspace_documents.refresh import RefreshSummaryDocument
 from investment_analysis_engine.workspace_documents.refreshes import RefreshesListDocument
 from investment_analysis_engine.workspace_documents.run_overview import RunOverviewDocument
@@ -78,6 +83,9 @@ DOCUMENTS: Final = (
     JsonDocument(
         "sec-identity.schema.json", SecIdentityDocument, ("sec-identity show", "sec-identity set", "sec-identity clear")
     ),
+    JsonDocument("database-status.schema.json", DatabaseStatusDocument, ("db restore",)),
+    JsonDocument("backup.schema.json", BackupDocument, ("db backup",)),
+    JsonDocument("backup-list.schema.json", BackupListDocument, ("db backups", "db backup-delete")),
 )
 """Every document this module lists, in the order the schemas are published."""
 
