@@ -118,6 +118,8 @@ _STEPS: tuple[tuple[str, list[str]], ...] = (
     ("db-restore", ["db", "restore", "<backup>", "--yes", "--database-url", "<new2>"]),
     ("db-restore-json", ["db", "restore", "<backup>", "--yes", "--database-url", "<new2>", "--json"]),
     ("db-backup-delete", ["db", "backup-delete", "<backup>", "--yes", "--database-url", "<new2>"]),
+    ("db-erase", ["db", "erase", "--yes", "--database-url", "<new2>"]),
+    ("db-erase-json", ["db", "erase", "--yes", "--database-url", "<new2>", "--json"]),
     # Steps below pin what the masked steps above cannot: the spelling of each timestamp (the offset is kept in the
     # stored text), a watchlist with no entries (so a null `updated_at`), and a refresh in which one job raises.
     ("watchlist-create-single-entry-setup", ["watchlist", "create", "Fresh"]),

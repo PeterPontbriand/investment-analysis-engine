@@ -1,4 +1,4 @@
-"""The database care operations: status, backups, the upgrade with its backup and restore."""
+"""The database care operations: status, backups, the upgrade with its backup, restore and erase."""
 
 from pathlib import Path
 
@@ -93,15 +93,17 @@ def test_the_upgrade_can_skip_its_backup_when_asked_to(tmp_path: Path) -> None:
     assert database_care.backups(context) == ()
 
 
-def test_deleting_a_backup_removes_it_and_an_unknown_one_is_not_found(tmp_path: Path) -> None:
+def test_deleting_and_erasing_leave_a_missing_database_and_no_backups(tmp_path: Path) -> None:
     context = ApplicationContext(settings=ProjectSettings(database_url=migrated_database_url(tmp_path)))
     record = database_care.make_backup(context)
-
     database_care.remove_backup(context, record.id)
-
-    assert database_care.backups(context) == ()
     with pytest.raises(BackupNotFoundError):
         database_care.remove_backup(context, record.id)
+    database_care.make_backup(context)
+
+    status = database_care.erase(context)
+
+    assert (status.state, status.backups) == (DatabaseState.MISSING, 0)
 
 
 def test_the_documents_name_no_path(tmp_path: Path) -> None:

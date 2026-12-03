@@ -11,6 +11,7 @@ from investment_analysis_engine.application.database_care import (
     build_backup_document,
     build_backup_list_document,
     build_database_status_document,
+    erase,
     make_backup,
     remove_backup,
     restore,
@@ -256,4 +257,27 @@ def backup_delete(
         records = backups(context)
     typer.echo(
         document_json(build_backup_list_document(records)) if json_output else f"Deleted. {len(records)} remain."
+    )
+
+
+@app.command("erase")
+def erase_all_data(
+    database_url: _DATABASE_URL = None,
+    *,
+    yes: Annotated[bool, typer.Option("--yes", help="Delete without asking for confirmation.")] = False,
+    json_output: _JSON = False,
+) -> None:
+    """Delete all the user's data, the sample workspace's files and every backup. It cannot be undone."""
+    context = _context(database_url, json_output=json_output)
+    with workspace_failures("db erase", json_output=json_output):
+        confirm_action(
+            "Delete ALL your data: watchlists, saved runs, refreshed data and the stored SEC identity, with the "
+            "sample workspace's files and every backup? This cannot be undone. Your settings folder is not touched.",
+            yes=yes,
+        )
+        status = erase(context)
+    typer.echo(
+        document_json(build_database_status_document(status))
+        if json_output
+        else "All your data was deleted. The next use creates an empty database."
     )

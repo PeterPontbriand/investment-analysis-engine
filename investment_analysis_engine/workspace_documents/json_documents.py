@@ -83,7 +83,7 @@ DOCUMENTS: Final = (
     JsonDocument(
         "sec-identity.schema.json", SecIdentityDocument, ("sec-identity show", "sec-identity set", "sec-identity clear")
     ),
-    JsonDocument("database-status.schema.json", DatabaseStatusDocument, ("db restore",)),
+    JsonDocument("database-status.schema.json", DatabaseStatusDocument, ("db restore", "db erase")),
     JsonDocument("backup.schema.json", BackupDocument, ("db backup",)),
     JsonDocument("backup-list.schema.json", BackupListDocument, ("db backups", "db backup-delete")),
 )

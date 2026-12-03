@@ -39,6 +39,7 @@ from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from investment_analysis_engine.data.repositories.workspaces import (
     COPY_MARKER,
     database_file,
+    sample_files,
 )
 
 BACKUPS_FOLDER: Final = "backups"
@@ -343,6 +344,37 @@ def _url_of(path: Path) -> str:
     return URL.create("sqlite", database=path.as_posix()).render_as_string()
 
 
+def erase_all(settings: ProjectSettings) -> None:
+    """Delete the user's database, the sample workspace's files and every backup.
+
+    The settings folder is not touched: it holds settings, not data. A step that fails leaves the rest undone, so
+    running the operation again finishes it.
+
+    Raises:
+        DatabaseError: If a file cannot be deleted because another process uses it or access is denied.
+    """
+    path = _database_path(settings)
+    files = sample_files(settings)
+    try:
+        with readiness_lock(path, settings.database_busy_timeout_ms):
+            with contextlib.suppress(FileNotFoundError):
+                path.unlink()
+            _remove_side_files(path)
+            if files is not None:
+                with contextlib.suppress(FileNotFoundError):
+                    files.working.unlink()
+                _remove_side_files(files.working)
+                for leftover in files.directory.glob(f"{files.stem}{COPY_MARKER}*"):
+                    with contextlib.suppress(FileNotFoundError):
+                        leftover.unlink()
+            if _folder(path).exists():
+                shutil.rmtree(_folder(path))
+            with contextlib.suppress(OSError):
+                (path.parent / BACKUPS_FOLDER).rmdir()
+    except (OSError, TimeoutError) as exc:
+        raise DatabaseError(storage_reason(exc) or DatabaseReason.IO_ERROR, path) from exc
+
+
 __all__ = [
     "BACKUPS_FOLDER",
     "KEEP_AUTOMATIC",
@@ -353,6 +385,7 @@ __all__ = [
     "BackupRecord",
     "create_backup",
     "delete_backup",
+    "erase_all",
     "list_backups",
     "restore_backup",
 ]

@@ -138,7 +138,7 @@ An upgrade is needed after you install a newer version that stores data differen
 ### Backup
 A complete, checked copy of your saved data, kept by this application on the same computer and named by the time it was made. Restoring one brings your data back to how it was then.
 
-A backup you ask for stays until you delete it. The application also makes one before an upgrade and before a restore, and keeps only the newest few of those. Backups keep the data on the same disk, so copy your data folder elsewhere to guard against losing the disk.
+A backup you ask for stays until you delete it. The application also makes one before an upgrade and before a restore, and keeps only the newest few of those. Backups keep the data on the same disk, so copy your data folder elsewhere to guard against losing the disk. Deleting all your data deletes the backups too.
 
 <a id="database-upgrade"></a>
 ### Database Upgrade

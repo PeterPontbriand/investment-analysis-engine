@@ -1209,7 +1209,7 @@
       "name": "Available At / Filing Date / Publication Date"
     },
     "backup": {
-      "body": "A backup you ask for stays until you delete it. The application also makes one before an upgrade and before a restore, and keeps only the newest few of those. Backups keep the data on the same disk, so copy your data folder elsewhere to guard against losing the disk.",
+      "body": "A backup you ask for stays until you delete it. The application also makes one before an upgrade and before a restore, and keeps only the newest few of those. Backups keep the data on the same disk, so copy your data folder elsewhere to guard against losing the disk. Deleting all your data deletes the backups too.",
       "definition": "A complete, checked copy of your saved data, kept by this application on the same computer and named by the time it was made. Restoring one brings your data back to how it was then.",
       "group": "local-research-workspace",
       "name": "Backup"
