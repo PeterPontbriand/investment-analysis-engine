@@ -1,0 +1,69 @@
+{
+  "$defs": {
+    "BackupKindName": {
+      "enum": [
+        "manual",
+        "before_upgrade",
+        "before_restore"
+      ],
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One backup of the user's database.",
+  "properties": {
+    "created_at": {
+      "description": "When the backup was taken, in UTC.",
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "engine_version": {
+      "description": "The version of the engine that made the backup.",
+      "title": "Engine Version",
+      "type": "string"
+    },
+    "id": {
+      "description": "The backup's identifier, made from the time it was taken; the only way to name it.",
+      "title": "Id",
+      "type": "string"
+    },
+    "kind": {
+      "$ref": "#/$defs/BackupKindName",
+      "description": "manual: asked for, kept until deleted. before_upgrade and before_restore: made automatically, and only the newest few of those are kept."
+    },
+    "revision": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The revision of the structure the backup holds; null if none.",
+      "title": "Revision"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "size_bytes": {
+      "description": "The size of the backup in bytes.",
+      "title": "Size Bytes",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id",
+    "created_at",
+    "kind",
+    "engine_version",
+    "revision",
+    "size_bytes"
+  ],
+  "title": "BackupDocument",
+  "type": "object"
+}

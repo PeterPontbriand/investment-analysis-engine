@@ -37,8 +37,8 @@ _MESSAGES = {
     ),
     DatabaseReason.UPGRADE_REQUIRED: (
         "Database schema upgrade required to revision {expected_revision}. This is a one-time upgrade of your "
-        "existing local database, not new setup — your data is not lost. Back up the database file before "
-        "upgrading it, and let any other process using it finish first."
+        "existing local database, not new setup — your data is not lost. A backup is made "
+        "first, and any other process using the database should finish first."
     ),
     DatabaseReason.INCOMPATIBLE_SCHEMA: (
         "Database schema is incompatible or incomplete. Preserve this database and inspect it with the matching "

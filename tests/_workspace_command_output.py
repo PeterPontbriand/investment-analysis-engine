@@ -39,6 +39,9 @@ EXPECTED_DIRECTORY = Path(__file__).resolve().parent / "expected_output" / "work
 
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _DATABASE_SUFFIX = re.compile(r"<database>(?:[\\/]+[\w.\-]+)+")
+_BACKUP_ID = re.compile(r"bk-\d{8}T\d{6}Z(?:-\d+)?")
+_BACKUP_SIZE = re.compile(r"\d+ bytes|(?<=\"size_bytes\": )\d+")
+_ENGINE_VERSION = re.compile(r'(?<="engine_version": ")[^"]+')
 _TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?")
 
 # Offset-preserving mask for the steps that pin timestamp spelling: only the digits are replaced, so ``Z`` and
@@ -107,6 +110,14 @@ _STEPS: tuple[tuple[str, list[str]], ...] = (
     ("db-upgrade-new", ["db", "upgrade", "--database-url", "<new>"]),
     ("db-upgrade-new-json", ["db", "upgrade", "--database-url", "<new2>", "--json"]),
     ("db-status-new", ["db", "status", "--database-url", "<new>"]),
+    ("db-backups-none", ["db", "backups", "--database-url", "<new2>"]),
+    ("db-backup", ["db", "backup", "--database-url", "<new2>"]),
+    ("db-backup-json", ["db", "backup", "--database-url", "<new2>", "--json"]),
+    ("db-backups", ["db", "backups", "--database-url", "<new2>"]),
+    ("db-backups-json", ["db", "backups", "--database-url", "<new2>", "--json"]),
+    ("db-restore", ["db", "restore", "<backup>", "--yes", "--database-url", "<new2>"]),
+    ("db-restore-json", ["db", "restore", "<backup>", "--yes", "--database-url", "<new2>", "--json"]),
+    ("db-backup-delete", ["db", "backup-delete", "<backup>", "--yes", "--database-url", "<new2>"]),
     # Steps below pin what the masked steps above cannot: the spelling of each timestamp (the offset is kept in the
     # stored text), a watchlist with no entries (so a null `updated_at`), and a refresh in which one job raises.
     ("watchlist-create-single-entry-setup", ["watchlist", "create", "Fresh"]),
@@ -211,6 +222,7 @@ def _mask(text: str, paths: list[Path], *, keep_offset: bool = False) -> str:
             text = text.replace(spelling, "<database>")
     text = _DATABASE_SUFFIX.sub("<database>", text)
     pattern = _TIMESTAMP_DIGITS if keep_offset else _TIMESTAMP
+    text = _BACKUP_SIZE.sub("<size>", _BACKUP_ID.sub("<backup>", _ENGINE_VERSION.sub("<version>", text)))
     return pattern.sub("<time>", _UUID.sub("<uuid>", text))
 
 
@@ -255,12 +267,17 @@ def run_scenario() -> list[Step]:
         paths = [root]
         run_id = ""
         refresh_id = ""
+        backup_id = ""
         for name, arguments in _STEPS:
             resolved = [
-                substitutions.get(item, {"<run>": run_id, "<refresh>": refresh_id}.get(item, item))
+                substitutions.get(
+                    item, {"<run>": run_id, "<refresh>": refresh_id, "<backup>": backup_id}.get(item, item)
+                )
                 for item in arguments
             ]
             result = runner.invoke(app, resolved)
+            if name == "db-backup-json":
+                backup_id = json.loads(result.stdout)["id"]
             if name == "refresh-json":
                 refresh_id = json.loads(result.stdout)["refresh_id"]
             if name == "runs-list-json":

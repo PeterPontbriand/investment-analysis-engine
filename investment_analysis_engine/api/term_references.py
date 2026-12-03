@@ -32,6 +32,11 @@ from investment_analysis_engine.data.financial.quote_freshness import QUOTE_FRES
 from investment_analysis_engine.data.instrument_profile import INSTRUMENT_KIND_TERMS
 from investment_analysis_engine.data.listing_venue import LISTING_VENUE_TERMS
 from investment_analysis_engine.reporting.headline import CELL_STATUS_TERMS
+from investment_analysis_engine.workspace_documents.database_care import (
+    BACKUP_KIND_TERMS,
+    DATABASE_STATE_TERMS,
+    UPGRADE_OUTCOME_TERMS,
+)
 from investment_analysis_engine.workspace_documents.runs_compare import HEADLINE_UNAVAILABLE_TERMS
 from investment_analysis_engine.workspace_documents.sample_workspace import WORKSPACE_TERMS
 from investment_analysis_engine.workspace_documents.sec_identity import SEC_IDENTITY_SOURCE_TERMS
@@ -39,9 +44,11 @@ from investment_analysis_engine.workspace_documents.sec_identity import SEC_IDEN
 SHARED_CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = {
     "AccountingScope": ACCOUNTING_SCOPE_TERMS,
     "AdjustmentWindow": ADJUSTMENT_WINDOW_TERMS,
+    "BackupKindName": BACKUP_KIND_TERMS,
     "CalculationStatus": CALCULATION_STATUS_TERMS,
     "CapitalExpenditureSign": CAPITAL_EXPENDITURE_SIGN_TERMS,
     "CellStatusValue": CELL_STATUS_TERMS,
+    "DatabaseStateName": DATABASE_STATE_TERMS,
     "EntryWarningCode": ENTRY_WARNING_CODE_TERMS,
     "FailureReasonCode": FAILURE_REASON_CODE_TERMS,
     "FailureStatus": FAILURE_STATUS_TERMS,
@@ -62,6 +69,7 @@ SHARED_CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = {
     "ShareCountBasis": SHARE_COUNT_BASIS_TERMS,
     "SourceKind": SOURCE_KIND_TERMS,
     "TrendStatus": TREND_STATUS_TERMS,
+    "UpgradeOutcomeName": UPGRADE_OUTCOME_TERMS,
     "WorkspaceName": WORKSPACE_TERMS,
 }
 """The term table of each shared code set, by the name of the OpenAPI component that carries it."""

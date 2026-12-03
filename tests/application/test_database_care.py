@@ -1,0 +1,115 @@
+"""The database care operations: status, backups, the upgrade with its backup and restore."""
+
+from pathlib import Path
+
+import pytest
+
+from investment_analysis_engine.application import database_care
+from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.config import ProjectSettings
+from investment_analysis_engine.data.repositories.backups import BackupFailedError, BackupKind, BackupNotFoundError
+from investment_analysis_engine.data.repositories.readiness import DatabaseState, ReadinessOutcome
+from tests._migrated_database import migrated_database_url
+from tests._older_database import OLDER_REVISION, older_database_settings
+
+
+def test_the_status_of_a_ready_database_counts_its_backups(tmp_path: Path) -> None:
+    context = ApplicationContext(settings=ProjectSettings(database_url=migrated_database_url(tmp_path)))
+
+    before = database_care.database_status(context)
+    database_care.make_backup(context)
+    after = database_care.database_status(context)
+
+    assert (before.state, before.upgrade_needed, before.backups) == (DatabaseState.READY, False, 0)
+    assert after.backups == 1
+
+
+def test_the_status_of_a_missing_database_says_so_and_creates_nothing(tmp_path: Path) -> None:
+    settings = ProjectSettings(database_url=f"sqlite:///{(tmp_path / 'none.sqlite3').as_posix()}")
+
+    status = database_care.database_status(ApplicationContext(settings=settings))
+
+    assert (status.state, status.current_revision) == (DatabaseState.MISSING, None)
+    assert not (tmp_path / "none.sqlite3").exists()
+
+
+def test_an_upgrade_backs_up_first_and_reports_both_revisions(tmp_path: Path) -> None:
+    context = ApplicationContext(settings=older_database_settings(tmp_path))
+    assert database_care.database_status(context).upgrade_needed
+
+    result = database_care.upgrade(context)
+
+    assert result.outcome is ReadinessOutcome.UPGRADED
+    assert (result.from_revision, result.to_revision == result.to_revision) == (OLDER_REVISION, True)
+    assert result.backup is not None
+    assert (result.backup.kind, result.backup.revision) == (BackupKind.BEFORE_UPGRADE, OLDER_REVISION)
+    status = database_care.database_status(context)
+    assert (status.state, status.backups) == (DatabaseState.READY, 1)
+
+
+def test_restoring_the_backup_made_before_an_upgrade_brings_the_old_data_back_to_be_upgraded_again(
+    tmp_path: Path,
+) -> None:
+    context = ApplicationContext(settings=older_database_settings(tmp_path))
+    result = database_care.upgrade(context)
+    assert result.backup is not None
+
+    restored = database_care.restore(context, result.backup.id)
+
+    assert (restored.state, restored.current_revision) == (DatabaseState.UPGRADE_REQUIRED, OLDER_REVISION)
+    assert database_care.upgrade(context).outcome is ReadinessOutcome.UPGRADED
+
+
+def test_an_upgrade_of_a_new_or_current_database_makes_no_backup(tmp_path: Path) -> None:
+    fresh = ApplicationContext(
+        settings=ProjectSettings(database_url=f"sqlite:///{(tmp_path / 'new.sqlite3').as_posix()}")
+    )
+    first = database_care.upgrade(fresh)
+    second = database_care.upgrade(fresh)
+
+    assert (first.outcome, first.backup, first.from_revision) == (ReadinessOutcome.INITIALIZED, None, None)
+    assert (second.outcome, second.backup) == (ReadinessOutcome.READY, None)
+
+
+def test_a_failed_backup_stops_the_upgrade_and_changes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    context = ApplicationContext(settings=older_database_settings(tmp_path))
+
+    def refuse(*_arguments: object) -> None:
+        raise BackupFailedError("no space")
+
+    monkeypatch.setattr(database_care, "create_backup", refuse)
+
+    with pytest.raises(BackupFailedError):
+        database_care.upgrade(context)
+    assert database_care.database_status(context).state is DatabaseState.UPGRADE_REQUIRED
+
+
+def test_the_upgrade_can_skip_its_backup_when_asked_to(tmp_path: Path) -> None:
+    context = ApplicationContext(settings=older_database_settings(tmp_path))
+
+    result = database_care.upgrade(context, backup_first=False)
+
+    assert (result.outcome, result.backup) == (ReadinessOutcome.UPGRADED, None)
+    assert database_care.backups(context) == ()
+
+
+def test_deleting_a_backup_removes_it_and_an_unknown_one_is_not_found(tmp_path: Path) -> None:
+    context = ApplicationContext(settings=ProjectSettings(database_url=migrated_database_url(tmp_path)))
+    record = database_care.make_backup(context)
+
+    database_care.remove_backup(context, record.id)
+
+    assert database_care.backups(context) == ()
+    with pytest.raises(BackupNotFoundError):
+        database_care.remove_backup(context, record.id)
+
+
+def test_the_documents_name_no_path(tmp_path: Path) -> None:
+    context = ApplicationContext(settings=ProjectSettings(database_url=migrated_database_url(tmp_path)))
+    record = database_care.make_backup(context)
+
+    text = database_care.build_backup_list_document((record,)).model_dump_json()
+    status_text = database_care.build_database_status_document(database_care.database_status(context)).model_dump_json()
+
+    assert str(tmp_path) not in text + status_text
+    assert record.id in text

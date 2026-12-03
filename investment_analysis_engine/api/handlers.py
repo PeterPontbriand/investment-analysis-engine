@@ -45,6 +45,7 @@ from investment_analysis_engine.api.request_bodies import (
     RemoveMethodRequest,
     RemoveTickersRequest,
     RequestBody,
+    RestoreRequest,
     SecIdentityRequest,
     WatchlistNameRequest,
     WorkspaceRequest,
@@ -68,6 +69,19 @@ from investment_analysis_engine.api.selection_forms import build_selection_form_
 from investment_analysis_engine.application.analysis import analyze
 from investment_analysis_engine.application.company_about import get_company_about, lookup_company_about
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.database_care import (
+    OperationInProgressError,
+    backups,
+    build_backup_document,
+    build_backup_list_document,
+    build_database_status_document,
+    build_upgrade_document,
+    database_status,
+    make_backup,
+    remove_backup,
+    restore,
+    upgrade,
+)
 from investment_analysis_engine.application.entry_check import add_watchlist_entries_checked
 from investment_analysis_engine.application.failures import SavingFailureError, describe_failure
 from investment_analysis_engine.application.instrument_profiles import (
@@ -634,6 +648,47 @@ def _switch_workspace(jobs: RefreshJobsOfServer, gate: threading.Lock) -> Operat
     return operation
 
 
+def _get_database(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+    return build_database_status_document(database_status(context))
+
+
+def _list_backups(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+    return build_backup_list_document(backups(context))
+
+
+def _create_backup(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+    return build_backup_document(make_backup(context))
+
+
+def _delete_backup(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    remove_backup(context, parameters.path["backup_id"])
+    return build_backup_list_document(backups(context))
+
+
+def _while_no_refresh_runs(
+    jobs: RefreshJobsOfServer,
+    gate: threading.Lock,
+    action: Callable[[ApplicationContext, RequestParameters], BaseModel],
+) -> Operation:
+    """Return ``action`` as an operation that is refused while a refresh runs, checked under the one gate."""
+
+    def operation(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+        with gate:
+            if jobs.is_running():
+                raise OperationInProgressError("This cannot be done while a refresh is running.")
+            return action(context, parameters)
+
+    return operation
+
+
+def _upgrade_database(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+    return build_upgrade_document(upgrade(context))
+
+
+def _restore_database(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    return build_database_status_document(restore(context, _body(parameters, RestoreRequest).backup_id))
+
+
 def operations(refresh_jobs: RefreshJobsOfServer) -> Mapping[str, Operation]:
     """Return the operation of each route in the table, keyed by the route's operation ID.
 
@@ -678,6 +733,12 @@ def operations(refresh_jobs: RefreshJobsOfServer) -> Mapping[str, Operation]:
         "stop_refresh_job": _stop_refresh_job(refresh_jobs),
         "get_workspace": _get_workspace,
         "switch_workspace": _switch_workspace(refresh_jobs, gate),
+        "get_database": _get_database,
+        "list_backups": _list_backups,
+        "create_backup": _create_backup,
+        "delete_backup": _delete_backup,
+        "upgrade_database": _while_no_refresh_runs(refresh_jobs, gate, _upgrade_database),
+        "restore_database": _while_no_refresh_runs(refresh_jobs, gate, _restore_database),
     }
 
 

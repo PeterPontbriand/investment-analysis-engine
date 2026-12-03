@@ -826,6 +826,9 @@
         "own-workspace",
         "sec-identity",
         "sec-identity-source",
+        "database-state",
+        "backup",
+        "database-upgrade",
         "headline",
         "refresh",
         "refresh-event",
@@ -1083,6 +1086,8 @@
         "failure-watchlist-empty",
         "failure-name-conflict",
         "failure-request-refused",
+        "failure-backup",
+        "failure-operation-in-progress",
         "failure-refresh-running",
         "failure-sample-workspace",
         "failure-port-unavailable",
@@ -1202,6 +1207,12 @@
       "definition": "The date a fact became knowable to an investor. A financial statement's fiscal-period end can precede its filing date by weeks or months.",
       "group": "market-data-and-timing",
       "name": "Available At / Filing Date / Publication Date"
+    },
+    "backup": {
+      "body": "A backup you ask for stays until you delete it. The application also makes one before an upgrade and before a restore, and keeps only the newest few of those. Backups keep the data on the same disk, so copy your data folder elsewhere to guard against losing the disk.",
+      "definition": "A complete, checked copy of your saved data, kept by this application on the same computer and named by the time it was made. Restoring one brings your data back to how it was then.",
+      "group": "local-research-workspace",
+      "name": "Backup"
     },
     "base-pe": {
       "body": "The initial conventional value is 8.5.",
@@ -1359,6 +1370,18 @@
       "group": "market-data-and-timing",
       "name": "Data Vintage"
     },
+    "database-state": {
+      "body": "An upgrade is needed after you install a newer version that stores data differently; it keeps everything you saved, and a backup is made first. Incompatible means a newer version made the data, so use that version or restore a backup. See [database upgrade](help:terms/database-upgrade) and [backup](help:terms/backup).",
+      "definition": "Whether your saved data is ready to use. It can be ready, missing, new, in need of a one-time upgrade, or incompatible with this version of the application.",
+      "group": "local-research-workspace",
+      "name": "Database State"
+    },
+    "database-upgrade": {
+      "body": "A backup is made first, so a problem can be undone by restoring it. If a new, empty database is created instead, there is nothing to back up. See [database state](help:terms/database-state).",
+      "definition": "A one-time update of your saved data to the form a newer version of the application needs. It keeps everything you saved.",
+      "group": "local-research-workspace",
+      "name": "Database Upgrade"
+    },
     "defensive-investor": {
       "body": "His complete defensive-stock framework included additional size, financial-strength, earnings-stability, dividend, and growth criteria beyond the two ratios represented by the Graham Number.",
       "definition": "Graham's term for an investor seeking a relatively conservative, low-maintenance approach.",
@@ -1443,6 +1466,12 @@
       "group": "piotroski-f-score-strategy-terms",
       "name": "F-Score"
     },
+    "failure-backup": {
+      "body": "Check the free storage and try again, or choose another backup. See [backup](help:terms/backup).",
+      "definition": "A backup could not be made, checked or restored, so nothing was changed. The code says whether the backup could not be made, or was made by a newer version or is damaged and cannot be restored.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Backup Failure"
+    },
     "failure-category-error": {
       "body": "The other category is [input unavailable](help:terms/status-input-unavailable). A failure that fits neither category is treated as this one.",
       "definition": "The category of a failure that is not about unusable data. The failure code says what went wrong.",
@@ -1508,6 +1537,12 @@
       "definition": "The watchlist, entry, saved run, refresh job, help term, help document or address that was asked for does not exist.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Not Found"
+    },
+    "failure-operation-in-progress": {
+      "body": "Wait for the refresh to finish or stop it, then try again. See [refresh](help:terms/refresh).",
+      "definition": "This cannot be done while a refresh is running, because it would change the data the refresh is using.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Operation In Progress"
     },
     "failure-port-unavailable": {
       "body": "Choose another port, or stop whatever is using this one.",

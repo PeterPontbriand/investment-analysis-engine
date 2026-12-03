@@ -1,6 +1,8 @@
 """The ``serve`` command: run the local HTTP interface until standard input closes.
 
-The command validates its options, checks that the database is ready, binds its own loopback socket, and hands that
+The command validates its options, checks that the database is ready (a database that only needs its one-time upgrade
+does not stop it: the server then serves the database care operations while every other endpoint answers
+``database_upgrade_required``), binds its own loopback socket, and hands that
 socket to uvicorn. It writes one JSON line holding the port and the per-launch bearer token to standard output once
 uvicorn reports that it has started, and exits when standard input reaches end of file or on Ctrl+C. Every launch
 failure is a failure envelope on standard output and exit code 1.
@@ -31,6 +33,7 @@ from investment_analysis_engine.cli_support import operator_message, report_fail
 from investment_analysis_engine.core.failure_classification import classify_failure
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
+from investment_analysis_engine.data.repositories.database_errors import DatabaseError, DatabaseReason
 from investment_analysis_engine.reporting.failure_envelope import failure_envelope
 
 logger = logging.getLogger(__name__)
@@ -222,8 +225,13 @@ def serve(
         origins = _allowed_origins(allow_origin or [])
         selected = file_backed_settings(database_url)
         context = ApplicationContext(settings=selected)
-        with open_database(context):
-            pass
+        try:
+            with open_database(context):
+                pass
+        except DatabaseError as exc:
+            if exc.reason is not DatabaseReason.UPGRADE_REQUIRED:
+                raise
+            logger.warning("The database needs its one-time upgrade; serving only the database care operations.")
         listener = _bind_loopback(port)
     token = secrets.token_urlsafe(32)
     bound_port = int(listener.getsockname()[1])

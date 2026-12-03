@@ -128,6 +128,24 @@ Where the SEC identity in use comes from: entered in this application, set up ou
 
 An identity set up outside the application is never shown here. Removing the one you entered makes the one set up outside apply again, if there is one. See [SEC identity](#sec-identity).
 
+<a id="database-state"></a>
+### Database State
+Whether your saved data is ready to use. It can be ready, missing, new, in need of a one-time upgrade, or incompatible with this version of the application.
+
+An upgrade is needed after you install a newer version that stores data differently; it keeps everything you saved, and a backup is made first. Incompatible means a newer version made the data, so use that version or restore a backup. See [database upgrade](#database-upgrade) and [backup](#backup).
+
+<a id="backup"></a>
+### Backup
+A complete, checked copy of your saved data, kept by this application on the same computer and named by the time it was made. Restoring one brings your data back to how it was then.
+
+A backup you ask for stays until you delete it. The application also makes one before an upgrade and before a restore, and keeps only the newest few of those. Backups keep the data on the same disk, so copy your data folder elsewhere to guard against losing the disk.
+
+<a id="database-upgrade"></a>
+### Database Upgrade
+A one-time update of your saved data to the form a newer version of the application needs. It keeps everything you saved.
+
+A backup is made first, so a problem can be undone by restoring it. If a new, empty database is created instead, there is nothing to back up. See [database state](#database-state).
+
 <a id="headline"></a>
 ### Headline
 The few values a strategy picks to stand for one analysis run, so that runs can be compared side by side. It summarizes the run; it is not the full result.
@@ -1436,6 +1454,18 @@ Choose another name, or change the existing watchlist.
 The local interface refused the request, because it carried no valid token or came from a host or origin that is not allowed.
 
 The interface answers only the application that started it, on this computer.
+
+<a id="failure-backup"></a>
+### Backup Failure
+A backup could not be made, checked or restored, so nothing was changed. The code says whether the backup could not be made, or was made by a newer version or is damaged and cannot be restored.
+
+Check the free storage and try again, or choose another backup. See [backup](#backup).
+
+<a id="failure-operation-in-progress"></a>
+### Operation In Progress
+This cannot be done while a refresh is running, because it would change the data the refresh is using.
+
+Wait for the refresh to finish or stop it, then try again. See [refresh](#refresh).
 
 <a id="failure-refresh-running"></a>
 ### Refresh Already Running

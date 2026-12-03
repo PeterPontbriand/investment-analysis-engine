@@ -305,7 +305,7 @@ def test_no_command_remediates_for_the_caller(monkeypatch: pytest.MonkeyPatch) -
         pytest.fail("db upgrade must never run for a caller")
 
     monkeypatch.setattr("investment_analysis_engine.data.repositories.readiness.upgrade_database", refuse)
-    monkeypatch.setattr("investment_analysis_engine.cli_database.upgrade_database", refuse)
+    monkeypatch.setattr("investment_analysis_engine.application.database_care.upgrade_database", refuse)
     error = DatabaseError(DatabaseReason.UPGRADE_REQUIRED, Path("x.sqlite3"), "0001_head")
     monkeypatch.setattr(
         "investment_analysis_engine.application.providers.ensure_database_ready",

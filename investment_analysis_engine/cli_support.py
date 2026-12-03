@@ -397,8 +397,8 @@ _DATABASE_CLI_DETAILS: Final[Mapping[DatabaseReason, str]] = MappingProxyType(
         ),
         DatabaseReason.UPGRADE_REQUIRED: (
             "schema upgrade required to revision {expected_revision}. This is a one-time upgrade of your "
-            "existing local database, not new setup \u2014 your data is not lost. Back up this database file, "
-            "then run:\n\n    ian db upgrade\n\nAdd --database-url to target a database "
+            "existing local database, not new setup \u2014 your data is not lost. A backup is made "
+            "first. Run:\n\n    ian db upgrade\n\nAdd --database-url to target a database "
             "other than your configured default. Let any other ian command using this same "
             "file finish first."
         ),
