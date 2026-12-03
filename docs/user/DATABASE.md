@@ -171,7 +171,7 @@ its stable pathname is part of coordination. Keep it out of Git.
 
 ## The sample workspace
 
-Besides your own database, the [sample workspace](GLOSSARY.md#sample-workspace) keeps two more database files beside it, in the same folder: the built sample, which is never worked on, and a working copy that opening the sample makes fresh from it. Switching back to your own workspace deletes the working copy. Which workspace is active is recorded in your own database. [Back up](#back-up-and-restore) your own database as usual; the sample files hold nothing of yours and can be rebuilt with `ian sample build`. See [the sample workspace](WORKSPACE.md#the-sample-workspace) for the commands.
+Besides your own database, the [sample workspace](GLOSSARY.md#sample-workspace) keeps one more database file beside it, in the same folder: a working copy that opening the sample makes fresh from the sample the engine ships inside its package, which is never worked on. Switching back to your own workspace deletes the working copy. Which workspace is active is recorded in your own database. [Back up](#back-up-and-restore) your own database as usual; the working copy holds nothing of yours and is made again each time the sample is opened. See [the sample workspace](WORKSPACE.md#the-sample-workspace) for the commands.
 
 ## Readiness errors and recovery
 

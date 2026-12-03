@@ -104,15 +104,14 @@ Every response that is not 2xx has a [failure document](../../schemas/failure.sc
 on `reason_code`; the HTTP status is coarse and `reason` is a message for people. `parameters` names the offending query
 or path parameter, or the body field by its path (see [Request bodies](#request-bodies)). The codes only the API and `ian serve` use are `not_authenticated`, `host_not_allowed`,
 `origin_not_allowed`, `endpoint_not_found`, `refresh_job_not_found`, `refresh_job_running`, `help_term_not_found`,
-`help_document_not_found`, `port_unavailable`, `sample_not_built`, `sample_build_running`, `sample_active`,
-`sample_build_failed` and `workspace_switch_refused`.
+`help_document_not_found`, `port_unavailable`, `sample_unavailable` and `workspace_switch_refused`.
 
 | HTTP status | `reason_code` |
 | :--- | :--- |
 | 400 | `invalid_parameter`, `host_not_allowed`, `origin_not_allowed` |
 | 401 | `not_authenticated` |
 | 404 | `analysis_run_not_found`, `watchlist_not_found`, `watchlist_entry_not_found`, `refresh_job_not_found`, `help_term_not_found`, `help_document_not_found`, `instrument_profile_not_found`, `company_about_not_found`, `provider_no_data`, `endpoint_not_found` |
-| 409 | `watchlist_name_conflict`, `stored_selection_unreadable` (an add or a refresh that an unreadable entry of the watchlist refuses), `watchlist_empty` (a watchlist to refresh has no entries), `refresh_job_running`, `sample_not_built`, `sample_build_running`, `sample_active`, `sample_build_failed`, `workspace_switch_refused`, `configuration_error` |
+| 409 | `watchlist_name_conflict`, `stored_selection_unreadable` (an add or a refresh that an unreadable entry of the watchlist refuses), `watchlist_empty` (a watchlist to refresh has no entries), `refresh_job_running`, `sample_unavailable`, `workspace_switch_refused`, `configuration_error` |
 | 429 | `provider_rate_limited` |
 | 405 | `endpoint_not_found` (a method the endpoint does not declare, `HEAD` included), with an `Allow` header naming the declared method |
 | 502 | `provider_unreachable`, `provider_unexpected_response`, `provider_error` |
@@ -171,7 +170,6 @@ The endpoints that read use `GET`; the actions are below.
 | `/v1/refreshes/{refresh_id}/job` | `after` | the refresh job document (see [Refresh jobs](#refresh-jobs)) |
 | `/v1/refreshes/job` | `after` | the latest refresh job document |
 | `/v1/workspace` | none | the workspace document (see [Workspaces and the sample](#workspaces-and-the-sample)) |
-| `/v1/sample` | none | the sample document (see [Workspaces and the sample](#workspaces-and-the-sample)) |
 | `/v1/sec-identity` | none | the SEC identity document (see [The SEC identity](#the-sec-identity)) |
 
 On `/v1/runs`, `limit` is 1 to 100 and defaults to 20, and `offset` defaults to 0. `method_id` is the `method` value of
@@ -414,7 +412,6 @@ before the 202, and its failure is the response:
 | 409 | `watchlist_empty` | the watchlist has no entries |
 | 409 | `stored_selection_unreadable` | the watchlist holds an entry this version cannot read |
 | 409 | `refresh_job_running` | a job is already running; a server runs one at a time |
-| 409 | `sample_build_running` | a sample build is running |
 | 503 | `database_busy` | the database is busy |
 
 The same ticker with the same method under a different as-of date or different options is not a duplicate. The 202 carries the job document, as a
@@ -477,26 +474,28 @@ runs.
 
 ### Workspaces and the sample
 
-A new user's database is empty, so every list is empty until it is filled. The engine keeps a separate **sample
-workspace**, built on this computer from real data, so a client can show something at once. The engine works on one
-workspace at a time, for every interface: the user's own (`user`) or the sample (`sample`). The sample is built once from a
-definition the engine owns, into a pristine sample the engine never works on. Opening the sample makes a fresh working
-copy of it and switches to that copy; switching back discards the copy and everything added to it. The user's own
-workspace is never touched, and no document names where anything is stored.
+A new user's database is empty, so every list is empty until it is filled. The engine ships a **sample workspace**, so a
+client can show something at once with no network connection and nothing to build. The engine works on one workspace at a
+time, for every interface: the user's own (`user`) or the sample (`sample`). The sample is a snapshot prepared once, from
+a definition the engine owns, and shipped unchanged inside the engine; the engine never works on it directly. Opening the
+sample makes a fresh working copy of it and switches to that copy; switching back discards the copy and everything added
+to it. The user's own workspace is never touched, and no document names where anything is stored.
 
 | Method and path | Does |
 | :--- | :--- |
-| `GET /v1/workspace` | `schema_version`, `active` and `sample`: the pristine sample's `state`, `definition_version`, `current_definition_version` and `build` |
-| `POST /v1/workspace` | with `{"kind": "sample"}`, makes a fresh copy of the built sample and switches to it, also when the sample is already active (a reset); with `{"kind": "user"}`, switches back and discards the copy. Answers the workspace document |
-| `GET /v1/sample` | `schema_version`, then the same fields as the workspace document's `sample` |
-| `POST /v1/sample` | starts building, or rebuilding, the sample as a job; answers 202 at once with the sample document |
-| `DELETE /v1/sample` | removes the built sample; answers the sample document |
+| `GET /v1/workspace` | `schema_version` (2), `active` and `sample`: `available`, `definition_version` and `built_on` (the date the snapshot was prepared, `YYYY-MM-DD`) |
+| `POST /v1/workspace` | with `{"kind": "sample"}`, makes a fresh copy of the shipped sample and switches to it, also when the sample is already active (a reset); with `{"kind": "user"}`, switches back and discards the copy. Answers the workspace document |
 
-A sample's `state` is `absent`, `building`, `ready`, `failed` or `outdated` (built from an older definition of the sample,
-which can still be opened; build it again to renew it); treat a value you do not know as not ready. `build` is the latest
-build this server started, or `null`: its `state` (`running`, `completed` or `failed`), `completed_steps`, `total_steps`
-and, for a failed build, a `failure` document whose code is `sample_build_failed`. Poll `GET /v1/sample` while it runs.
-The sample is built only on request; opening it never builds it. A build that fails leaves any earlier sample as it was, and no part of the failed one.
+`available` is `false` only when this installation lacks its sample or the file is damaged; `definition_version` and
+`built_on` are then `null`. A client that shows the sample's age reads `built_on`: the sample's figures are those of that
+day, not today's. Opening the sample needs no network connection and no SEC identity; adding an entry to it and refreshing
+it work as in the user's own workspace, and need both.
+
+The engine no longer builds the sample. `POST /v1/sample`, `GET /v1/sample`, `DELETE /v1/sample`, `ian sample build` and `ian sample remove`
+are removed, with the failure codes `sample_build_running`, `sample_active` and `sample_build_failed`, and
+`sample_not_built` is now `sample_unavailable`. This is an incompatible change within `/v1`, allowed before the first
+release that is not a pre-release (`v0.2.0`) because it is recorded: in this section, in the
+[`0.2.0a4` release notes](../releases/0.2.0a4.md) and in [A.32](../project/milestones/v0.2/api/API_CONTRACT_AND_SLICE_PLAN.md#a32-a-sample-prepared-once-and-shipped-in-the-engine-2026-12-03).
 
 The workspace is recorded in the user's database, so a switch made by the command line shows in the next request a
 running server answers, and the reverse. A switch is confirmed by the client before it is sent; the API asks for no
@@ -504,18 +503,15 @@ confirmation.
 
 | Status | `reason_code` | Cause |
 | :--- | :--- | :--- |
-| 409 | `sample_not_built` | opening the sample before it is built, or the built sample cannot be opened |
-| 409 | `workspace_switch_refused` | a refresh or a sample build is running |
-| 409 | `sample_build_running` | starting a build, a refresh or a removal while a build runs |
-| 409 | `refresh_job_running` | starting a build while a refresh runs |
-| 409 | `sample_active` | removing the sample while it is the active workspace |
+| 409 | `sample_unavailable` | opening the sample when this installation lacks it or it is damaged; reinstall the engine |
+| 409 | `workspace_switch_refused` | a refresh is running |
 
 ### The SEC identity
 
 SEC asks every program that downloads its filings to declare who is asking, with a name and an email address. A client
 sets that identity through the API, so it works when the client and the server run on different computers. The server
 keeps it in the user's own database, never in the settings folder, and uses it for the next request to SEC: no restart
-is needed, and a refresh or a sample build already running finishes with the identity it started with.
+is needed, and a refresh already running finishes with the identity it started with.
 
 | Method and path | Does |
 | :--- | :--- |

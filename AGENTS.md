@@ -48,6 +48,9 @@ generated lists, test data that pins identifiers or snapshots, and dated records
 ## 3. Absolute forbidden actions
 
 - NEVER commit secrets, API keys, `.env` files, SQLite/database files, or raw operational/trajectory logs.
+  - Exception, scoped exactly: `investment_analysis_engine/sample_data/sample.sqlite3`, the sample the engine ships. It is
+    written only by `python -m scripts.build_sample` after the project owner has reviewed that script's audit of what the
+    file stores, and `.gitignore` names it for that reason.
 - NEVER install dependencies or edit `pyproject.toml` / `uv.lock` without explicit user permission.
 - NEVER introduce `print()` statements, bare `except:`, or silently propagate NaN/Inf values in production code.
 - NEVER bury financial assumptions as unexplained magic constants in calculation bodies. Intentional defaults belong in typed configuration/models and must be documented.

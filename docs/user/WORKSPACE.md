@@ -260,16 +260,15 @@ A refresh's saved results are visible to `runs list`/`runs show` (see below) as 
 
 ## The sample workspace
 
-A new workspace is empty, so there is nothing to look at until you have added and refreshed something. The [sample workspace](GLOSSARY.md#sample-workspace) is a ready-made workspace of well-known US companies that you can open, explore and change freely. It has a watchlist of six entries across several of the analysis methods, one completed refresh of it, and one saved analysis. Your [own workspace](GLOSSARY.md#own-workspace) is never touched while you use it.
+A new workspace is empty, so there is nothing to look at until you have added and refreshed something. The [sample workspace](GLOSSARY.md#sample-workspace) is a ready-made workspace of well-known US companies that you can open, explore and change freely. It has a watchlist of four entries across several of the analysis methods, one completed refresh of it, and one saved analysis. Your [own workspace](GLOSSARY.md#own-workspace) is never touched while you use it.
 
-The sample is built once on your computer, from real data, so building it needs a network connection and can take a few minutes. Nothing builds it for you.
+The sample comes with the engine, so opening it needs no network connection and nothing to build. It is a snapshot prepared on the date `workspace show` reports, so its figures are those of that day and are not today's.
 
 ```bash
-ian sample build
 ian workspace use sample
 ```
 
-Opening the sample always starts from a fresh copy of the built sample. Anything you add or change in it is discarded when you switch back, or when you open the sample again:
+Opening the sample always starts from a fresh copy of it. Anything you add or change in it is discarded when you switch back, or when you open the sample again:
 
 ```bash
 ian workspace use mine
@@ -279,10 +278,11 @@ ian workspace use mine
 
 ```bash
 ian workspace show
-ian sample remove
 ```
 
-`workspace show` reports which workspace is active and the [sample status](GLOSSARY.md#sample-status): not built, building, ready, failed, or outdated. An outdated sample was built from an older sample definition; you can still open it, or build it again to renew it. `sample remove` deletes the built sample and is refused while the sample workspace is active. A refresh or a sample build running at the time blocks a switch, and a sample build and a refresh cannot run together. Add `--json` to `workspace show`, `workspace use`, `sample build` and `sample remove` for the document the [local API](API.md#workspaces-and-the-sample) uses.
+`workspace show` reports which workspace is active and whether the sample is available, with the date it was prepared. It is unavailable only when your installation lacks it; reinstall the engine. A refresh running at the time blocks a switch. Add `--json` to `workspace show` and `workspace use` for the document the [local API](API.md#workspaces-and-the-sample) uses.
+
+The sample has no Momentum entry, so you can add one yourself and refresh the watchlist to see a result appear. Adding an entry or refreshing it in the sample asks the data sources for real data, so it needs a network connection and your [SEC identity](API.md#the-sec-identity); the sample itself does not.
 
 ## Saving vs. caching (they're not the same thing)
 

@@ -238,14 +238,6 @@
         "title": "BaseModel",
         "type": "object"
       },
-      "BuildStateName": {
-        "enum": [
-          "running",
-          "completed",
-          "failed"
-        ],
-        "type": "string"
-      },
       "CalculationStatus": {
         "description": "Machine-readable outcome of a calculation attempt.\n\nPure calculators (Slice B) may return:\n\n- ``OK`` — required inputs resolved and calculation completed.\n- ``NOT_APPLICABLE`` — inputs are valid but the selected method is\n  inapplicable (e.g. non-positive EPS or BVPS for the Graham Number).\n- ``INVALID_INPUT`` — supplied value, unit, basis, or method/flag\n  combination is invalid.\n\nResolver/provider layers (Slice C and later) will additionally return:\n\n- ``INPUT_UNAVAILABLE`` — a required input could not be resolved under\n  the requested time boundary.\n- ``PROVIDER_ERROR`` — the configured provider failed in a way that\n  should be distinguished from an absent fact.",
         "enum": [
@@ -2460,10 +2452,7 @@
           "help_document_not_found",
           "instrument_profile_not_found",
           "company_about_not_found",
-          "sample_not_built",
-          "sample_build_running",
-          "sample_active",
-          "sample_build_failed",
+          "sample_unavailable",
           "workspace_switch_refused"
         ],
         "title": "FailureReasonCode",
@@ -6727,126 +6716,27 @@
         "title": "RunsListDocument",
         "type": "object"
       },
-      "SampleBuildDocument": {
-        "additionalProperties": false,
-        "description": "The latest sample build of this server.",
-        "properties": {
-          "completed_steps": {
-            "description": "The steps done so far.",
-            "title": "Completed Steps",
-            "type": "integer"
-          },
-          "failure": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FailureEnvelope"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the build failed; null unless it did."
-          },
-          "state": {
-            "$ref": "#/components/schemas/BuildStateName",
-            "description": "Where the build is."
-          },
-          "total_steps": {
-            "description": "The steps in all.",
-            "title": "Total Steps",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "state",
-          "completed_steps",
-          "total_steps",
-          "failure"
-        ],
-        "title": "SampleBuildDocument",
-        "type": "object"
-      },
-      "SampleDocument": {
-        "additionalProperties": false,
-        "description": "The pristine sample, as ``GET /v1/sample`` and ``ian sample`` commands report it.",
-        "properties": {
-          "build": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SampleBuildDocument"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The latest build this server started; null when it has started none."
-          },
-          "current_definition_version": {
-            "description": "The version of the sample definition this build offers.",
-            "title": "Current Definition Version",
-            "type": "integer"
-          },
-          "definition_version": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The version of the sample definition the pristine sample was built from; null when there is none.",
-            "title": "Definition Version"
-          },
-          "schema_version": {
-            "const": 1,
-            "default": 1,
-            "title": "Schema Version",
-            "type": "integer"
-          },
-          "state": {
-            "$ref": "#/components/schemas/SampleStateName",
-            "description": "Where the pristine sample is."
-          }
-        },
-        "required": [
-          "state",
-          "definition_version",
-          "current_definition_version",
-          "build"
-        ],
-        "title": "SampleDocument",
-        "type": "object"
-      },
-      "SampleStateName": {
-        "enum": [
-          "absent",
-          "building",
-          "ready",
-          "failed",
-          "outdated"
-        ],
-        "type": "string"
-      },
       "SampleStatusDocument": {
         "additionalProperties": false,
-        "description": "The pristine sample's state.",
+        "description": "The sample this engine ships.",
         "properties": {
-          "build": {
+          "available": {
+            "description": "Whether the sample can be opened; false only when this installation lacks it or it is damaged.",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "built_on": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SampleBuildDocument"
+                "format": "date",
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The latest build this server started; null when it has started none."
-          },
-          "current_definition_version": {
-            "description": "The version of the sample definition this build offers.",
-            "title": "Current Definition Version",
-            "type": "integer"
+            "description": "The date the sample was prepared; null when not available.",
+            "title": "Built On"
           },
           "definition_version": {
             "anyOf": [
@@ -6857,19 +6747,14 @@
                 "type": "null"
               }
             ],
-            "description": "The version of the sample definition the pristine sample was built from; null when there is none.",
+            "description": "The version of the sample definition the sample was prepared from; null when not available.",
             "title": "Definition Version"
-          },
-          "state": {
-            "$ref": "#/components/schemas/SampleStateName",
-            "description": "Where the pristine sample is."
           }
         },
         "required": [
-          "state",
+          "available",
           "definition_version",
-          "current_definition_version",
-          "build"
+          "built_on"
         ],
         "title": "SampleStatusDocument",
         "type": "object"
@@ -7688,7 +7573,7 @@
       },
       "WorkspaceDocument": {
         "additionalProperties": false,
-        "description": "The active workspace and the pristine sample's state.",
+        "description": "The active workspace and the shipped sample's status.",
         "properties": {
           "active": {
             "$ref": "#/components/schemas/WorkspaceName",
@@ -7698,8 +7583,8 @@
             "$ref": "#/components/schemas/SampleStatusDocument"
           },
           "schema_version": {
-            "const": 1,
-            "default": 1,
+            "const": 2,
+            "default": 2,
             "title": "Schema Version",
             "type": "integer"
           }
@@ -7744,7 +7629,7 @@
   "info": {
     "description": "The endpoints of `ian serve`. Every request carries the per-launch bearer token. A client must tolerate unknown fields, unknown values and a higher schema_version.",
     "title": "Investment Analysis Engine local API",
-    "version": "0.2.0a3 (v1)"
+    "version": "0.2.0a4 (v1)"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -13064,659 +12949,6 @@
         "summary": "Show one saved run as text in one presentation mode."
       }
     },
-    "/v1/sample": {
-      "delete": {
-        "operationId": "remove_sample",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SampleDocument"
-                }
-              }
-            },
-            "description": "The document.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailureEnvelope"
-                }
-              }
-            },
-            "description": "A rejected parameter, or a Host or Origin the server does not allow.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailureEnvelope"
-                }
-              }
-            },
-            "description": "No valid bearer token.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "WWW-Authenticate": {
-                "description": "The challenge: Bearer.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "405": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailureEnvelope"
-                }
-              }
-            },
-            "description": "The endpoint does not accept this method.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailureEnvelope"
-                }
-              }
-            },
-            "description": "The stored data or the setup refuses the request: a name already in use, an entry this version cannot read, an empty watchlist to refresh, a refresh job already running, or a setup the request needs that is missing.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailureEnvelope"
-                }
-              }
-            },
-            "description": "An unexpected failure.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Remove the built sample. Refused while the sample workspace is active or a build runs."
-      },
-      "get": {
-        "operationId": "get_sample",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SampleDocument"
-                }
-              }
-            },
-            "description": "The document.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailureEnvelope"
-                }
-              }
-            },
-            "description": "A rejected parameter, or a Host or Origin the server does not allow.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailureEnvelope"
-                }
-              }
-            },
-            "description": "No valid bearer token.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "WWW-Authenticate": {
-                "description": "The challenge: Bearer.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "405": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailureEnvelope"
-                }
-              }
-            },
-            "description": "The endpoint does not accept this method.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailureEnvelope"
-                }
-              }
-            },
-            "description": "An unexpected failure.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Show the state of the built sample and of the latest build this server started."
-      },
-      "post": {
-        "operationId": "build_sample",
-        "parameters": [],
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SampleDocument"
-                }
-              }
-            },
-            "description": "The refresh job was accepted; its document says where it is and the Location header names its URL.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailureEnvelope"
-                }
-              }
-            },
-            "description": "A rejected parameter, or a Host or Origin the server does not allow.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailureEnvelope"
-                }
-              }
-            },
-            "description": "No valid bearer token.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "WWW-Authenticate": {
-                "description": "The challenge: Bearer.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "405": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailureEnvelope"
-                }
-              }
-            },
-            "description": "The endpoint does not accept this method.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailureEnvelope"
-                }
-              }
-            },
-            "description": "The stored data or the setup refuses the request: a name already in use, an entry this version cannot read, an empty watchlist to refresh, a refresh job already running, or a setup the request needs that is missing.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailureEnvelope"
-                }
-              }
-            },
-            "description": "An unexpected failure.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Start building, or rebuilding, the sample from the sample definition. Answers 202 at once; follow it with GET /v1/sample."
-      }
-    },
     "/v1/sec-identity": {
       "delete": {
         "operationId": "clear_sec_identity",
@@ -17621,7 +16853,7 @@
             }
           }
         },
-        "summary": "Show the workspace the engine works on, and the state of the sample workspace."
+        "summary": "Show the workspace the engine works on, and whether the sample this engine ships can be opened."
       },
       "post": {
         "operationId": "switch_workspace",
@@ -17896,7 +17128,7 @@
             }
           }
         },
-        "summary": "Switch to the sample workspace, made fresh from the built sample, or back to the user's own, which discards the sample's copy and every change made in it. Refused while a refresh or a sample build runs."
+        "summary": "Switch to the sample workspace, a fresh copy of the sample this engine ships, or back to the user's own, which discards the sample's copy and every change made in it. Refused while a refresh runs."
       }
     }
   },

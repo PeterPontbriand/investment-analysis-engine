@@ -14,6 +14,7 @@ from typing import Final
 
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.database import open_user_database
+from investment_analysis_engine.config import DOTENV_SUPPLIED_NAMES
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.data.repositories.sec_identity import (
     clear_identity,
@@ -57,7 +58,11 @@ class SecIdentityStatus:
 
 
 def _environment_has_identity() -> bool:
-    return any(name.upper() == ENVIRONMENT_NAME and value.strip() for name, value in os.environ.items())
+    """Return whether the identity is in the process environment, as opposed to only in the settings folder's file."""
+    return any(
+        name.upper() == ENVIRONMENT_NAME and value.strip() and name.upper() not in DOTENV_SUPPLIED_NAMES
+        for name, value in os.environ.items()
+    )
 
 
 def sec_identity_status(context: ApplicationContext) -> SecIdentityStatus:

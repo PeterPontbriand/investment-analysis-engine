@@ -3,15 +3,15 @@
 import pytest
 
 from investment_analysis_engine.application.context import ApplicationContext
-from investment_analysis_engine.application.sample import SampleBuildFailedError, build_sample
 from investment_analysis_engine.application.sample_definition import (
+    SAMPLE_DEFINITION_VERSION,
     SAMPLE_DIRECT_ANALYSIS,
     SAMPLE_ENTRIES,
+    SAMPLE_WATCHLIST_NAME,
     SampleEntry,
 )
 from investment_analysis_engine.application.selections import build_selection
 from investment_analysis_engine.config import ProjectSettings
-from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.strategy_wiring import BY_ALIAS
 
 
@@ -28,17 +28,15 @@ def test_every_sample_entry_supplies_the_inputs_its_strategy_requires(
     build_selection(context, BY_ALIAS[entry.alias].method_id, entry.selection_fields())
 
 
-def test_a_definition_that_misses_a_required_input_fails_the_build_with_the_sample_code(
-    isolated_cli_settings: ProjectSettings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(
-        "investment_analysis_engine.application.sample.SAMPLE_ENTRIES", (SampleEntry("JNJ", "graham-growth"),)
-    )
-    context = ApplicationContext(settings=isolated_cli_settings)
-
-    with pytest.raises(SampleBuildFailedError) as caught:
-        build_sample(context)
-
-    assert caught.value.reason_code is FailureReasonCode.SAMPLE_BUILD_FAILED
-    assert "invalid_parameter" not in str(caught.value)
-    assert "definition is invalid" in str(caught.value)
+def test_the_definition_names_the_approved_entries_and_leaves_momentum_to_the_user() -> None:
+    assert SAMPLE_DEFINITION_VERSION == 3
+    assert [(entry.ticker, entry.alias, entry.as_of) for entry in SAMPLE_ENTRIES] == [
+        ("MSFT", "fcf-growth", "2025-06-30"),
+        ("KO", "graham-number", None),
+        ("JNJ", "graham-growth", None),
+        ("CVX", "piotroski", None),
+    ]
+    assert dict(SAMPLE_ENTRIES[2].inputs) == {"expected_growth": 5.3, "aaa_yield_override": 3.6}
+    assert (SAMPLE_DIRECT_ANALYSIS.ticker, SAMPLE_DIRECT_ANALYSIS.alias) == ("MSFT", "piotroski")
+    assert "momentum" not in {entry.alias for entry in (*SAMPLE_ENTRIES, SAMPLE_DIRECT_ANALYSIS)}
+    assert SAMPLE_WATCHLIST_NAME.startswith("Sample")

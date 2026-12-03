@@ -1,4 +1,4 @@
-"""The workspace storage: the active workspace record, the sample's files and the fresh working copy."""
+"""The workspace storage: the active workspace record, the bundled sample and the fresh working copy."""
 
 import sqlite3
 from pathlib import Path
@@ -11,23 +11,23 @@ from investment_analysis_engine.data.repositories.database_errors import Databas
 from investment_analysis_engine.data.repositories.readiness import ensure_database_ready
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from investment_analysis_engine.data.repositories.workspaces import (
-    SampleNotBuiltError,
+    BUNDLE_DATABASE_NAME,
+    BUNDLE_DESCRIPTION_NAME,
+    MAX_BUNDLE_BYTES,
+    SampleUnavailableError,
     WorkspaceKind,
     active_workspace,
-    commit_build,
-    discard_build,
+    bundled_sample,
     discard_working_copy,
     make_working_copy,
-    pristine_sample,
-    remove_pristine,
     sample_files,
     set_active_workspace,
-    settings_for_build,
     workspace_database,
     workspace_settings,
 )
+from tests._sample_bundle import TEST_BUILT_ON, write_test_bundle
 
-_VERSION = 7
+_VERSION = 3
 
 
 def _settings(tmp_path: Path) -> ProjectSettings:
@@ -42,21 +42,9 @@ def _ready(settings: ProjectSettings) -> None:
         database.close()
 
 
-def _build_sample(settings: ProjectSettings, *watchlist: str) -> None:
-    """Build a pristine sample holding the named watchlists, by the same steps a build takes."""
-    build_settings, path = settings_for_build(settings)
-    database = SQLiteDatabase(build_settings)
-    try:
-        ensure_database_ready(database)
-        with database.transaction() as connection:
-            for name in watchlist:
-                connection.exec_driver_sql(
-                    "INSERT INTO watchlists VALUES (?, ?, ?, '2026-09-15T12:00:00.000000Z', NULL)",
-                    (f"id-{name}", name.casefold(), name),
-                )
-    finally:
-        database.close()
-    commit_build(settings, path, _VERSION)
+def _build_sample(directory: Path, scratch: Path, *watchlist: str) -> None:
+    """Install a bundled sample holding the named watchlists."""
+    write_test_bundle(directory, scratch, *watchlist, definition_version=_VERSION)
 
 
 def _watchlist_names(settings: ProjectSettings) -> list[str]:
@@ -104,10 +92,12 @@ def test_the_active_workspace_is_recorded_in_the_users_database_and_read_each_ti
         database.close()
 
 
-def test_the_sample_workspace_database_is_the_working_copy_and_never_the_pristine_sample(tmp_path: Path) -> None:
+def test_the_sample_workspace_database_is_the_working_copy_and_never_the_bundled_sample(
+    tmp_path: Path, bundled_sample_directory: Path
+) -> None:
     settings = _settings(tmp_path)
     _ready(settings)
-    _build_sample(settings, "Sample one")
+    _build_sample(bundled_sample_directory, tmp_path, "Sample one")
     files = sample_files(settings)
     assert files is not None
     make_working_copy(settings)
@@ -122,13 +112,15 @@ def test_the_sample_workspace_database_is_the_working_copy_and_never_the_pristin
     assert _watchlist_names(settings) == ["Sample one"]
 
 
-def test_changes_in_the_working_copy_never_reach_the_pristine_sample_and_each_copy_is_fresh(tmp_path: Path) -> None:
+def test_changes_in_the_working_copy_never_reach_the_bundled_sample_and_each_copy_is_fresh(
+    tmp_path: Path, bundled_sample_directory: Path
+) -> None:
     settings = _settings(tmp_path)
     _ready(settings)
-    _build_sample(settings, "Sample one")
+    _build_sample(bundled_sample_directory, tmp_path, "Sample one")
     files = sample_files(settings)
     assert files is not None
-    pristine_before = files.pristine.read_bytes()
+    bundled_before = (bundled_sample_directory / BUNDLE_DATABASE_NAME).read_bytes()
 
     make_working_copy(settings)
     working = SQLiteDatabase(settings.model_copy(update={"database_url": f"sqlite:///{files.working.as_posix()}"}))
@@ -140,48 +132,87 @@ def test_changes_in_the_working_copy_never_reach_the_pristine_sample_and_each_co
     finally:
         working.close()
     assert _rows(files.working) == [("Mine",), ("Sample one",)]
-    assert files.pristine.read_bytes() == pristine_before
+    assert (bundled_sample_directory / BUNDLE_DATABASE_NAME).read_bytes() == bundled_before
 
-    make_working_copy(settings)  # opening again starts from the pristine sample
+    make_working_copy(settings)  # opening again starts from the bundled sample
     assert _rows(files.working) == [("Sample one",)]
-    assert files.pristine.read_bytes() == pristine_before
+    assert (bundled_sample_directory / BUNDLE_DATABASE_NAME).read_bytes() == bundled_before
+    assert sorted(item.name for item in tmp_path.iterdir() if "copy" in item.name) == []  # no staging file is left
 
 
-def test_the_pristine_sample_keeps_the_definition_version_it_was_built_from(tmp_path: Path) -> None:
+def test_the_bundled_sample_reports_the_version_date_and_engine_it_was_prepared_with(
+    tmp_path: Path, bundled_sample_directory: Path
+) -> None:
+    assert bundled_sample().available is False
+    _build_sample(bundled_sample_directory, tmp_path, "Sample one")
+    stored = bundled_sample()
+    assert (stored.available, stored.definition_version, stored.built_on, stored.engine_version) == (
+        True,
+        _VERSION,
+        TEST_BUILT_ON,
+        "0.2.0a4",
+    )
+
+
+def test_a_bundled_sample_that_differs_from_its_checksum_or_is_too_large_is_not_available(
+    tmp_path: Path, bundled_sample_directory: Path
+) -> None:
+    _build_sample(bundled_sample_directory, tmp_path, "Sample one")
+    database = bundled_sample_directory / BUNDLE_DATABASE_NAME
+    original = database.read_bytes()
+
+    database.write_bytes(original + b"x")
+    assert bundled_sample().available is False
+
+    database.write_bytes(original)
+    assert bundled_sample().available is True
+
+    database.write_bytes(b"\0" * (MAX_BUNDLE_BYTES + 1))
+    assert bundled_sample().available is False
+
+
+@pytest.mark.parametrize("description", ["not json", "{}", '{"definition_version": "3"}', "[]"])
+def test_a_bundled_sample_with_an_unreadable_description_is_not_available(
+    tmp_path: Path, bundled_sample_directory: Path, description: str
+) -> None:
+    _build_sample(bundled_sample_directory, tmp_path, "Sample one")
+    (bundled_sample_directory / BUNDLE_DESCRIPTION_NAME).write_text(description, encoding="utf-8")
+    assert bundled_sample().available is False
+
+
+def test_the_bundled_file_can_be_read_from_a_folder_nothing_can_be_written_to(
+    tmp_path: Path, bundled_sample_directory: Path
+) -> None:
     settings = _settings(tmp_path)
-    assert pristine_sample(settings).exists is False
-    _build_sample(settings, "Sample one")
-    stored = pristine_sample(settings)
-    assert (stored.exists, stored.definition_version) == (True, _VERSION)
-    remove_pristine(settings)
-    assert pristine_sample(settings).exists is False
-
-
-def test_a_build_that_is_not_committed_leaves_no_pristine_sample_and_no_file(tmp_path: Path) -> None:
-    settings = _settings(tmp_path)
-    build_settings, path = settings_for_build(settings)
-    database = SQLiteDatabase(build_settings)
+    _ready(settings)
+    _build_sample(bundled_sample_directory, tmp_path, "Sample one")
+    bundled_sample_directory.chmod(0o555)
     try:
-        ensure_database_ready(database)
-    finally:
-        database.close()
-    assert path.exists()
-    discard_build(path)
-    assert sorted(item.name for item in tmp_path.iterdir()) == []
-    assert pristine_sample(settings).exists is False
-
-
-def test_opening_with_no_pristine_sample_is_refused(tmp_path: Path) -> None:
-    settings = _settings(tmp_path)
-    _ready(settings)
-    with pytest.raises(SampleNotBuiltError, match="has not been built"):
         make_working_copy(settings)
+    finally:
+        bundled_sample_directory.chmod(0o755)
+    assert sorted(item.name for item in bundled_sample_directory.iterdir()) == [
+        BUNDLE_DESCRIPTION_NAME,
+        BUNDLE_DATABASE_NAME,
+    ]
 
 
-def test_an_active_sample_whose_working_copy_is_missing_is_reported_without_a_path(tmp_path: Path) -> None:
+def test_opening_with_no_bundled_sample_is_refused_and_says_to_reinstall(
+    tmp_path: Path, bundled_sample_directory: Path
+) -> None:
     settings = _settings(tmp_path)
     _ready(settings)
-    _build_sample(settings, "Sample one")
+    with pytest.raises(SampleUnavailableError, match="Reinstall the engine"):
+        make_working_copy(settings)
+    assert bundled_sample_directory.is_dir()
+
+
+def test_an_active_sample_whose_working_copy_is_missing_is_reported_without_a_path(
+    tmp_path: Path, bundled_sample_directory: Path
+) -> None:
+    settings = _settings(tmp_path)
+    _ready(settings)
+    _build_sample(bundled_sample_directory, tmp_path, "Sample one")
     make_working_copy(settings)
     database = SQLiteDatabase(settings)
     try:
@@ -190,7 +221,7 @@ def test_an_active_sample_whose_working_copy_is_missing_is_reported_without_a_pa
         database.close()
     discard_working_copy(settings)
 
-    with pytest.raises(SampleNotBuiltError) as caught:
+    with pytest.raises(SampleUnavailableError) as caught:
         workspace_settings(settings)
     assert str(tmp_path) not in str(caught.value)
     set_active = SQLiteDatabase(settings)
@@ -201,14 +232,15 @@ def test_an_active_sample_whose_working_copy_is_missing_is_reported_without_a_pa
     assert workspace_settings(settings) is settings
 
 
-def test_a_private_memory_database_has_no_sample(tmp_path: Path) -> None:
+def test_a_private_memory_database_has_no_working_copy_to_make(tmp_path: Path, bundled_sample_directory: Path) -> None:
+    _build_sample(bundled_sample_directory, tmp_path, "Sample one")
+    before = sorted(item.name for item in tmp_path.iterdir())
     settings = ProjectSettings(database_url="sqlite:///:memory:")
     assert sample_files(settings) is None
     assert active_workspace(settings) is WorkspaceKind.USER
-    assert pristine_sample(settings).exists is False
-    with pytest.raises(ValueError, match="file-backed"):
-        settings_for_build(settings)
-    assert not list(tmp_path.iterdir())
+    with pytest.raises(SampleUnavailableError):
+        make_working_copy(settings)
+    assert sorted(item.name for item in tmp_path.iterdir()) == before
 
 
 def test_a_storage_problem_reading_the_record_is_raised_and_never_read_as_the_users_workspace(tmp_path: Path) -> None:
@@ -217,10 +249,12 @@ def test_a_storage_problem_reading_the_record_is_raised_and_never_read_as_the_us
         active_workspace(_settings(tmp_path))
 
 
-def test_a_working_copy_that_cannot_be_removed_is_left_and_leaving_still_succeeds(tmp_path: Path) -> None:
+def test_a_working_copy_that_cannot_be_removed_is_left_and_leaving_still_succeeds(
+    tmp_path: Path, bundled_sample_directory: Path
+) -> None:
     settings = _settings(tmp_path)
     _ready(settings)
-    _build_sample(settings, "Sample one")
+    _build_sample(bundled_sample_directory, tmp_path, "Sample one")
     make_working_copy(settings)
     with patch.object(Path, "unlink", side_effect=PermissionError("in use")):
         discard_working_copy(settings)

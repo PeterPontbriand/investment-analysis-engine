@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "investment-analysis-engine"
-version = "0.2.0a3"
+version = "0.2.0a4"
 description = "Deterministic, provenance-aware investment analysis engine, usable from a CLI and designed for consumption by AI agents"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -68,6 +68,9 @@ include = ["investment_analysis_engine*"]
 [tool.setuptools.package-data]
 investment_analysis_engine = [
     "orchestrator/RUNTIME_AGENTS.md",
+    "sample_data/sample.sqlite3",
+    "sample_data/sample.json",
+    "sample_data/NOTICE",
     "help/help_bundle.*.json",
     "strategies/*/settings.toml",
     "data/sec_edgar/settings.toml",

@@ -78,6 +78,7 @@ __pycache__/
 *.sqlite
 *.db
 *.sqlite3
+!investment_analysis_engine/sample_data/sample.sqlite3
 *-wal
 *-shm
 *-journal

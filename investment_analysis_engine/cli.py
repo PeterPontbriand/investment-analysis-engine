@@ -74,7 +74,7 @@ class EvaluationCliMode(StrEnum):
 type EvaluationCommandResult = EvaluationReport | OllamaEvaluationResult
 
 
-SAMPLE_WORKSPACE_GROUPS = frozenset({"workspace", "sample", "db"})
+SAMPLE_WORKSPACE_GROUPS = frozenset({"workspace", "db"})
 """The command groups that report the workspace themselves, or that work on a database file and not on a workspace,
 so they print no notice about it."""
 

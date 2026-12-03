@@ -16,6 +16,7 @@ from investment_analysis_engine.config import (
     ProjectSettings,
     describe_validation_error,
     load_user_dotenv,
+    names_supplied_by_dotenv,
 )
 from investment_analysis_engine.config.user_folders import (
     APPLICATION_FOLDER_NAME,
@@ -246,6 +247,18 @@ def test_a_process_variable_beats_the_env_file(tmp_path: Path, monkeypatch: pyte
     load_user_dotenv({"IAN_CONFIG_DIR": str(tmp_path)})
 
     assert os.environ[name] == "WARNING"
+
+
+def test_the_names_the_env_file_supplies_exclude_those_already_in_the_environment(tmp_path: Path) -> None:
+    (tmp_path / ".env").write_text("Sec_User_Agent=file\nOTHER=1\nIAN_LOG_LEVEL=DEBUG\n", encoding="utf-8")
+    environ = {"IAN_CONFIG_DIR": str(tmp_path), "ian_log_level": "INFO"}
+
+    assert names_supplied_by_dotenv(environ) == {"SEC_USER_AGENT", "OTHER"}
+    assert names_supplied_by_dotenv({"IAN_CONFIG_DIR": str(tmp_path), "sec_user_agent": "process"}) == {
+        "OTHER",
+        "IAN_LOG_LEVEL",
+    }
+    assert names_supplied_by_dotenv({"IAN_CONFIG_DIR": str(tmp_path / "absent")}) == frozenset()
 
 
 def test_a_missing_env_file_is_normal(tmp_path: Path) -> None:

@@ -1,13 +1,11 @@
 """The SEC identity operations: reading order, storing, clearing, validation and the workspaces; no network."""
 
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.providers import build_provider_clients, build_sec_edgar_adapter
-from investment_analysis_engine.application.sample import build_sample
 from investment_analysis_engine.application.sec_identity import (
     MAX_IDENTITY_LENGTH,
     SecIdentitySource,
@@ -23,10 +21,7 @@ from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.operator_errors import AnalysisConfigurationError, InvalidParameterError
 from investment_analysis_engine.data.provider_checks import SecTransport, SecUnavailable
 from investment_analysis_engine.data.repositories.sec_identity import read_stored_identity
-from tests.application.test_sample_workspace import (  # noqa: F401 - the autouse fixture
-    _fake_providers,
-    small_definition,
-)
+from tests._sample_bundle import write_test_bundle
 
 pytestmark = pytest.mark.usefixtures("stub_yahoo_identity_metadata")
 
@@ -65,6 +60,20 @@ def test_a_value_from_the_settings_is_named_by_where_it_came_from(
     assert (from_file.source, from_file.stored) == (SecIdentitySource.SETTINGS_FILE, None)
     assert (from_environment.source, from_environment.stored) == (SecIdentitySource.ENVIRONMENT, None)
     assert effective_sec_identity(context) == IDENTITY
+
+
+def test_a_value_the_settings_folders_file_put_in_the_environment_is_a_settings_file_value(
+    isolated_cli_settings: ProjectSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    context = _context(isolated_cli_settings, IDENTITY)
+    monkeypatch.setenv("SEC_USER_AGENT", IDENTITY)  # what loading the file does to the process environment
+
+    monkeypatch.setattr("investment_analysis_engine.application.sec_identity.DOTENV_SUPPLIED_NAMES", frozenset())
+    assert sec_identity_status(context).source is SecIdentitySource.ENVIRONMENT
+    monkeypatch.setattr(
+        "investment_analysis_engine.application.sec_identity.DOTENV_SUPPLIED_NAMES", frozenset({"SEC_USER_AGENT"})
+    )
+    assert sec_identity_status(context).source is SecIdentitySource.SETTINGS_FILE
 
 
 def test_a_blank_value_from_the_settings_is_not_an_identity(isolated_cli_settings: ProjectSettings) -> None:
@@ -169,38 +178,17 @@ def test_the_provider_composition_uses_the_stored_identity_and_names_every_route
 
 
 def test_the_sample_workspace_neither_hides_nor_receives_the_identity(
-    isolated_cli_settings: ProjectSettings,
+    isolated_cli_settings: ProjectSettings, bundled_sample_directory: Path, tmp_path: Path
 ) -> None:
+    write_test_bundle(bundled_sample_directory, tmp_path, "Shipped sample")
     context = _context(isolated_cli_settings)
     set_sec_identity(context, IDENTITY)
-    with _fake_providers():
-        build_sample(context)
     use_sample(context)
 
-    assert effective_sec_identity(context) == IDENTITY
+    assert effective_sec_identity(context) == IDENTITY  # the shipped sample holds none, so the user's still applies
     set_sec_identity(context, OTHER)
     use_own_workspace(context)
     assert effective_sec_identity(context) == OTHER
-
-
-def test_a_sample_build_is_given_the_identity_in_use_because_its_own_file_stores_none(
-    isolated_cli_settings: ProjectSettings,
-) -> None:
-    context = _context(isolated_cli_settings, OTHER)
-    set_sec_identity(context, IDENTITY)
-    seen: list[str | None] = []
-
-    def capture(built: ApplicationContext, _on_step: object = None) -> None:
-        seen.append(effective_sec_identity(built))
-        raise RuntimeError("stop after the identity is read")
-
-    with (
-        patch("investment_analysis_engine.application.sample._build", capture),
-        pytest.raises(Exception, match="could not be built"),
-    ):
-        build_sample(context)
-
-    assert seen == [IDENTITY]
 
 
 def test_the_database_file_is_not_touched_by_reading(isolated_cli_settings: ProjectSettings) -> None:

@@ -15,3 +15,23 @@ Thanks for helping improve Investment Analysis Engine (IAN). Contributions can i
 [`AGENTS.md`](AGENTS.md) contains detailed instructions for coding agents working in this repository. It is authoritative for those agents, but it is not a prerequisite for understanding every contribution. Contributors should use the relevant project documentation and the task’s scope; consult `AGENTS.md` when its instructions apply to agent-assisted work.
 
 The [Project & Technical Documentation Index](docs/project/README.md) is the starting point for deeper engineering guidance.
+
+## Refreshing the sample
+
+The engine ships a sample workspace as a committed file, `investment_analysis_engine/sample_data/sample.sqlite3`, with a
+description beside it, `sample.json`. It is prepared once from live data by a maintainer and never built on a user's
+computer. Prepare it again when the definition in `investment_analysis_engine/application/sample_definition.py` changes
+(CI fails until you do), when a release is within a month of the 180-day limit (a monthly workflow fails at 120 days and
+emails the owner), and as a step of the release checklist before a tag is pushed.
+
+1. Set a real SEC identity (`SEC_USER_AGENT`, or `--sec-identity "Your Name you@example.com"`) and be online.
+2. Run `uv run python -m scripts.build_sample` from the repository root. It runs every sample entry, prints one line for each
+   (`ok` or `FAIL`, with the reason) and writes nothing unless every entry completed. When one fails, change the
+   definition (and its version) only with the project owner's approval, then run it again.
+3. Read the `AUDIT:` lines it prints: the tables the file holds, and each saved input with the data source it came from. The
+   project owner decides whether the remaining data from each source may ship; `--check-only` prints the audit of the
+   committed file again.
+4. Commit `sample.sqlite3` and `sample.json` together. `uv run python -m scripts.check_sample --max-age-days 180` and
+   `uv run pytest tests/test_bundled_sample.py` must pass.
+
+The release workflow runs the same age check, so a release cannot ship a sample older than 180 days.

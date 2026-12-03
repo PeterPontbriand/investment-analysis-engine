@@ -1,0 +1,192 @@
+"""The maintainer script that prepares the shipped sample: reports, audit, file finishing and bundle writing.
+
+Fake providers only: the script's own logic runs for real, against runs a fake analyzer returns.
+"""
+
+import json
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import date
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+from investment_analysis_engine.application.sample_definition import (
+    SAMPLE_DEFINITION_VERSION,
+    SampleEntry,
+)
+from investment_analysis_engine.config import ProjectSettings
+from investment_analysis_engine.data.repositories.workspaces import (
+    BUNDLE_DATABASE_NAME,
+    BUNDLE_DESCRIPTION_NAME,
+    bundled_sample,
+)
+from scripts import build_sample
+from scripts.build_sample import audit_lines, entry_reports, finish_database, prepare
+from tests.application._refresh_fakes import FakeRuns, Probe, fakes
+
+pytestmark = pytest.mark.usefixtures("stub_yahoo_identity_metadata")
+
+_ENTRIES = (SampleEntry("AAPL", "momentum"), SampleEntry("MSFT", "momentum", as_of="2025-06-30"))
+_DIRECT = SampleEntry("AAPL", "momentum")
+BUILT_ON = date(2026, 12, 3)
+
+
+@contextmanager
+def _fake_providers(runs: FakeRuns | None = None) -> Iterator[FakeRuns]:
+    """Replace every provider the build reaches: the refresh's and the saved analysis' run functions and probes."""
+    with fakes(Probe(), runs) as chosen:
+
+        def runner(_selection: object) -> FakeRuns:
+            return chosen
+
+        with (
+            patch("investment_analysis_engine.application.analysis.analysis_runner_for", runner),
+            patch("investment_analysis_engine.application.analysis.build_provider_probe", return_value=Probe()),
+        ):
+            yield chosen
+
+
+@pytest.fixture(autouse=True)
+def small_definition(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Shrink the sample to two Momentum entries, the one strategy the fakes can run."""
+    monkeypatch.setattr(build_sample, "SAMPLE_ENTRIES", _ENTRIES)
+    monkeypatch.setattr(build_sample, "SAMPLE_DIRECT_ANALYSIS", _DIRECT)
+
+
+def _lines(database: Path, sql: str) -> list[tuple[object, ...]]:
+    connection = sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)
+    try:
+        return connection.execute(sql).fetchall()
+    finally:
+        connection.close()
+
+
+def test_a_build_of_completed_entries_writes_the_bundle_with_its_description(
+    isolated_cli_settings: ProjectSettings, tmp_path: Path
+) -> None:
+    out = tmp_path / "bundle"
+    printed: list[str] = []
+    with _fake_providers():
+        reports = prepare(isolated_cli_settings, out, built_on=BUILT_ON, print_line=printed.append)
+
+    assert [(r.ticker, r.alias, r.as_of, r.outcome) for r in reports] == [
+        ("AAPL", "momentum", None, "completed"),
+        ("MSFT", "momentum", "2025-06-30", "completed"),
+        ("AAPL", "momentum", None, "completed"),
+    ]
+    assert printed[0].startswith("ok   AAPL")
+    description = json.loads((out / BUNDLE_DESCRIPTION_NAME).read_text(encoding="utf-8"))
+    assert description["definition_version"] == SAMPLE_DEFINITION_VERSION
+    assert description["built_on"] == "2026-12-03"
+    assert description["engine_version"].startswith("0.2.0a")
+    assert sorted(path.name for path in out.iterdir()) == sorted([BUNDLE_DATABASE_NAME, BUNDLE_DESCRIPTION_NAME])
+    assert bundled_sample(out).available is True
+    assert any(line.startswith("AUDIT: rows per table") for line in printed)
+    runs = _lines(out / BUNDLE_DATABASE_NAME, "SELECT refresh_id IS NOT NULL FROM analysis_runs")
+    assert sorted(int(str(run[0])) for run in runs) == [0, 1, 1]  # two refreshed entries and the saved analysis
+
+
+def test_every_entry_is_run_and_reported_and_one_failure_writes_nothing(
+    isolated_cli_settings: ProjectSettings, tmp_path: Path
+) -> None:
+    out = tmp_path / "bundle"
+    printed: list[str] = []
+    with _fake_providers(FakeRuns(failing=frozenset({"MSFT"}))):
+        reports = prepare(isolated_cli_settings, out, built_on=BUILT_ON, print_line=printed.append)
+
+    assert [r.completed for r in reports] == [True, False, True]  # the entry after the failure still ran
+    assert printed[1].startswith("FAIL MSFT")
+    assert "2025-06-30" in printed[1]
+    assert not out.exists()
+
+
+def test_a_saved_analysis_that_raises_is_reported_missing_and_writes_nothing(
+    isolated_cli_settings: ProjectSettings, tmp_path: Path
+) -> None:
+    out = tmp_path / "bundle"
+    with _fake_providers(), patch.object(build_sample, "analyze", side_effect=RuntimeError("provider down")):
+        reports = prepare(isolated_cli_settings, out, built_on=BUILT_ON, print_line=lambda _line: None)
+
+    assert [r.outcome for r in reports] == ["completed", "completed", "missing"]
+    assert not out.exists()
+
+
+def test_the_database_is_finished_without_caches_telemetry_or_sidecar_files(tmp_path: Path) -> None:
+    database = tmp_path / "built.sqlite3"
+    connection = sqlite3.connect(database)
+    try:
+        connection.execute("CREATE TABLE market_price_observations (x)")
+        connection.execute("INSERT INTO market_price_observations VALUES (1)")
+        for name in ("trajectory_events", "resolved_input_cache", "market_data_cache_entries"):
+            connection.execute(f"CREATE TABLE {name} (x)")
+            connection.execute(f"INSERT INTO {name} VALUES (1)")
+        connection.execute("CREATE TABLE keep (x)")
+        connection.execute("INSERT INTO keep VALUES (1)")
+        connection.execute("PRAGMA journal_mode = WAL")
+        connection.commit()
+    finally:
+        connection.close()
+
+    finish_database(database, 7)
+
+    assert sorted(item.name for item in tmp_path.iterdir()) == ["built.sqlite3"]
+    assert _lines(database, "PRAGMA user_version") == [(7,)]
+    assert _lines(database, "PRAGMA journal_mode") == [("delete",)]
+    assert _lines(database, "SELECT COUNT(*) FROM keep") == [(1,)]
+    for name in ("trajectory_events", "resolved_input_cache", "market_data_cache_entries", "market_price_observations"):
+        assert _lines(database, f"SELECT COUNT(*) FROM {name}") == [(0,)]
+
+
+def test_the_audit_lists_each_retained_input_with_its_data_source(
+    isolated_cli_settings: ProjectSettings, tmp_path: Path
+) -> None:
+    with _fake_providers():
+        prepare(isolated_cli_settings, tmp_path / "bundle", built_on=BUILT_ON, print_line=lambda _line: None)
+    connection = sqlite3.connect(tmp_path / "bundle" / BUNDLE_DATABASE_NAME)
+    try:
+        connection.execute(
+            "UPDATE analysis_runs SET envelope_json = ?",
+            (
+                json.dumps(
+                    {
+                        "inputs": [
+                            {"provider_id": "yfinance", "field_name": "price", "value": 1.5},
+                            {"provider_id": "sec_edgar", "field_name": "eps"},
+                        ]
+                    },
+                    ensure_ascii=False,
+                ),
+            ),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    lines = audit_lines(tmp_path / "bundle" / BUNDLE_DATABASE_NAME)
+
+    assert "AUDIT: rows per table" in lines
+    assert any("analysis_runs: 3" in line for line in lines)
+    assert any("[yfinance] inputs[0] price = 1.5" in line for line in lines)
+    assert any("[sec_edgar] inputs[1] eps" in line for line in lines)
+    assert "  yfinance: 3" in lines
+    assert "  sec_edgar: 3" in lines
+
+
+def test_entry_reports_say_missing_for_an_entry_with_no_run(
+    isolated_cli_settings: ProjectSettings, tmp_path: Path
+) -> None:
+    with _fake_providers():
+        prepare(isolated_cli_settings, tmp_path / "bundle", built_on=BUILT_ON, print_line=lambda _line: None)
+    connection = sqlite3.connect(tmp_path / "bundle" / BUNDLE_DATABASE_NAME)
+    try:
+        connection.execute("DELETE FROM analysis_runs WHERE batch_position = 1")
+        connection.commit()
+    finally:
+        connection.close()
+
+    reports = entry_reports(tmp_path / "bundle" / BUNDLE_DATABASE_NAME)
+
+    assert [r.outcome for r in reports] == ["completed", "missing", "completed"]
+    assert "no matching run" in reports[1].line()

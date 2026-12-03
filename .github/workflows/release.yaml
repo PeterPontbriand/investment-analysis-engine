@@ -61,6 +61,9 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: python -m scripts.release_assets check-notes --version "$VERSION"
 
+      - name: Check the bundled sample is intact, current and less than 180 days old
+        run: uv run --frozen python -m scripts.check_sample --max-age-days 180
+
       - name: Build the wheel
         run: uv build --wheel -o release-assets
 
