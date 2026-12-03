@@ -1,3 +1,4 @@
 * text=auto eol=lf
 
 tests/expected_output/** -text
+investment_analysis_engine/sample_data/sample.sqlite3 binary

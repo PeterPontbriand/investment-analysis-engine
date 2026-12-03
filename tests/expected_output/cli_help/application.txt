@@ -23,7 +23,6 @@ watchlist Manage named watchlists of tickers and their analysis
 selections.
 runs Browse persisted Analysis Run history.
 workspace Show or switch the workspace: your own, or the sample.
-sample Build or remove the sample that the sample workspace opens.
 sec-identity Show, set or clear the SEC identity: who you tell SEC is
 asking for its filings.
 instrument Show what the engine knows about an instrument.

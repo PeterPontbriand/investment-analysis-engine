@@ -61,10 +61,7 @@ class FailureReasonCode(StrEnum):
     HELP_DOCUMENT_NOT_FOUND = "help_document_not_found"
     INSTRUMENT_PROFILE_NOT_FOUND = "instrument_profile_not_found"
     COMPANY_ABOUT_NOT_FOUND = "company_about_not_found"
-    SAMPLE_NOT_BUILT = "sample_not_built"
-    SAMPLE_BUILD_RUNNING = "sample_build_running"
-    SAMPLE_ACTIVE = "sample_active"
-    SAMPLE_BUILD_FAILED = "sample_build_failed"
+    SAMPLE_UNAVAILABLE = "sample_unavailable"
     WORKSPACE_SWITCH_REFUSED = "workspace_switch_refused"
 
 
@@ -151,10 +148,7 @@ FAILURE_REASON_CODE_TERMS: Final[Mapping[str, str]] = MappingProxyType(
         FailureReasonCode.HELP_DOCUMENT_NOT_FOUND.value: "failure-not-found",
         FailureReasonCode.INSTRUMENT_PROFILE_NOT_FOUND.value: "failure-instrument-profile-not-found",
         FailureReasonCode.COMPANY_ABOUT_NOT_FOUND.value: "failure-company-about-not-found",
-        FailureReasonCode.SAMPLE_NOT_BUILT.value: "failure-sample-workspace",
-        FailureReasonCode.SAMPLE_BUILD_RUNNING.value: "failure-sample-workspace",
-        FailureReasonCode.SAMPLE_ACTIVE.value: "failure-sample-workspace",
-        FailureReasonCode.SAMPLE_BUILD_FAILED.value: "failure-sample-workspace",
+        FailureReasonCode.SAMPLE_UNAVAILABLE.value: "failure-sample-workspace",
         FailureReasonCode.WORKSPACE_SWITCH_REFUSED.value: "failure-sample-workspace",
     }
 )

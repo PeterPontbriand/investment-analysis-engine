@@ -1,7 +1,7 @@
-"""The ``workspace`` and ``sample`` command groups: which workspace the engine works on, and the sample it can open.
+"""The ``workspace`` command group: which workspace the engine works on, and the sample it can open.
 
-Both groups call the same application operations as the API's ``/v1/workspace`` and ``/v1/sample`` endpoints. No
-output names a storage path. While the sample workspace is active, every command other than these two groups prints
+The group calls the same application operations as the API's ``/v1/workspace`` endpoints. No output names a storage
+path. While the sample workspace is active, every command other than this group and ``db`` prints
 :data:`SAMPLE_WORKSPACE_NOTICE` on standard error, so ``--json`` output on standard output is unchanged.
 """
 
@@ -10,14 +10,10 @@ from typing import Annotated, Final
 import typer
 
 from investment_analysis_engine.application.context import ApplicationContext
-from investment_analysis_engine.application.sample import build_sample
-from investment_analysis_engine.application.sample_documents import build_sample_document, build_workspace_document
+from investment_analysis_engine.application.sample_documents import build_workspace_document
 from investment_analysis_engine.application.workspaces import (
-    SampleActiveError,
     SampleStatus,
     WorkspaceStatus,
-    remove_sample,
-    sample_status,
     use_own_workspace,
     use_sample,
     workspace_status,
@@ -27,10 +23,10 @@ from investment_analysis_engine.cli_workspace import _stdin_is_interactive
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.data.repositories.database_errors import DatabaseError
 from investment_analysis_engine.data.repositories.workspaces import (
-    SampleNotBuiltError,
+    SampleUnavailableError,
     WorkspaceKind,
     active_workspace,
-    pristine_sample,
+    bundled_sample,
 )
 
 SAMPLE_WORKSPACE_NOTICE: Final = (
@@ -39,7 +35,6 @@ SAMPLE_WORKSPACE_NOTICE: Final = (
 """The one line every command prints on standard error while the sample workspace is active."""
 
 workspace_app = typer.Typer(help="Show or switch the workspace: your own, or the sample.")
-sample_app = typer.Typer(help="Build or remove the sample that the sample workspace opens.")
 
 
 def _context() -> ApplicationContext:
@@ -57,7 +52,9 @@ def print_sample_notice() -> None:
 
 
 def _sample_line(status: SampleStatus) -> str:
-    return f"Sample: {status.state.value}"
+    if not status.available:
+        return "Sample: unavailable (this installation lacks its sample; reinstall the engine)"
+    return f"Sample: available (prepared on {status.built_on})"
 
 
 def _workspace_text(status: WorkspaceStatus) -> str:
@@ -80,10 +77,10 @@ def confirm_action(question: str, *, yes: bool) -> None:
 def workspace_show(
     *, json_output: Annotated[bool, typer.Option("--json", help="Emit the workspace document.")] = False
 ) -> None:
-    """Show the workspace the engine works on, and the state of the sample."""
+    """Show the workspace the engine works on, and whether the sample can be opened."""
     with workspace_failures("workspace show", json_output=json_output):
         status = workspace_status(_context())
-    typer.echo(document_json(build_workspace_document(status, None, None)) if json_output else _workspace_text(status))
+    typer.echo(document_json(build_workspace_document(status)) if json_output else _workspace_text(status))
 
 
 @workspace_app.command("use")
@@ -95,7 +92,8 @@ def workspace_use(
 ) -> None:
     """Switch to the sample workspace, or back to your own.
 
-    Opening the sample always starts from a fresh copy of the built sample. Switching back discards that copy and
+    Opening the sample always starts from a fresh copy of the sample this engine ships. Switching back discards that
+    copy and
     everything added to it. Asks for confirmation on an interactive terminal; without one, --yes is required.
     """
     context = _context()
@@ -103,10 +101,10 @@ def workspace_use(
         if workspace not in ("sample", "mine"):
             raise InvalidParameterError("WORKSPACE must be sample or mine.", parameters=("WORKSPACE",))
         if workspace == "sample":
-            if not pristine_sample(context.settings).exists:
-                raise SampleNotBuiltError("The sample workspace has not been built. Build it first.")
+            if not bundled_sample().available:
+                raise SampleUnavailableError("This engine installation lacks its sample. Reinstall the engine.")
             confirm_action(
-                "Open the sample workspace? It starts from a fresh copy of the built sample, and anything you add "
+                "Open the sample workspace? It starts from a fresh copy of the sample, and anything you add "
                 "there is discarded when you switch back.",
                 yes=yes,
             )
@@ -120,52 +118,12 @@ def workspace_use(
                 )
             use_own_workspace(context)
         status = workspace_status(context)
-    typer.echo(document_json(build_workspace_document(status, None, None)) if json_output else _workspace_text(status))
-
-
-@sample_app.command("build")
-def sample_build(
-    *, json_output: Annotated[bool, typer.Option("--json", help="Emit the sample document.")] = False
-) -> None:
-    """Build, or rebuild, the sample from the sample definition.
-
-    This asks the data sources for real data, so it needs a network connection and can take a few minutes.
-    """
-    context = _context()
-
-    def on_step(done: int, total: int) -> None:
-        if not json_output and done > 0:
-            typer.echo(f"Building the sample: step {done} of {total}.", err=True)
-
-    with workspace_failures("sample build", json_output=json_output):
-        build_sample(context, on_step)
-        status = sample_status(context)
-    text = f"Sample built. {_sample_line(status)}"
-    typer.echo(document_json(build_sample_document(status, None, None)) if json_output else text)
-
-
-@sample_app.command("remove")
-def sample_remove(
-    *,
-    yes: Annotated[bool, typer.Option("--yes", help="Remove without asking for confirmation.")] = False,
-    json_output: Annotated[bool, typer.Option("--json", help="Emit the sample document.")] = False,
-) -> None:
-    """Remove the built sample. It cannot be removed while the sample workspace is active."""
-    context = _context()
-    with workspace_failures("sample remove", json_output=json_output):
-        if active_workspace(context.settings) is WorkspaceKind.SAMPLE:
-            raise SampleActiveError("The sample workspace is active. Switch back to your own workspace first.")
-        confirm_action("Remove the built sample? It can be built again.", yes=yes)
-        remove_sample(context)
-        status = sample_status(context)
-    text = f"Sample removed. {_sample_line(status)}"
-    typer.echo(document_json(build_sample_document(status, None, None)) if json_output else text)
+    typer.echo(document_json(build_workspace_document(status)) if json_output else _workspace_text(status))
 
 
 def register(app: typer.Typer) -> None:
-    """Register the ``workspace`` and ``sample`` groups on the root Typer app."""
+    """Register the ``workspace`` group on the root Typer app."""
     app.add_typer(workspace_app, name="workspace")
-    app.add_typer(sample_app, name="sample")
 
 
 __all__ = [
@@ -173,6 +131,5 @@ __all__ = [
     "confirm_action",
     "print_sample_notice",
     "register",
-    "sample_app",
     "workspace_app",
 ]

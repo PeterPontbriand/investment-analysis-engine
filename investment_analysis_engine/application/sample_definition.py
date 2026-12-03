@@ -1,15 +1,16 @@
 """The sample workspace's definition: which companies, strategies and as-of dates make a good demonstration.
 
 The definition is analysis content that the engine owns; the desktop application and every other client ask for the
-sample and never define content of their own. A change to any entry raises :data:`SAMPLE_DEFINITION_VERSION`, which
-marks a sample built from an older definition as outdated.
+sample and never define content of their own. A change to any entry raises :data:`SAMPLE_DEFINITION_VERSION`; the
+bundled sample records the version it was prepared from, and a test fails while the two differ, which is the prompt to
+prepare it again.
 """
 
 from dataclasses import dataclass
 from typing import Final
 
-SAMPLE_DEFINITION_VERSION: Final = 2
-"""The version of this definition, stored with the pristine sample."""
+SAMPLE_DEFINITION_VERSION: Final = 3
+"""The version of this definition, stored with the bundled sample."""
 
 SAMPLE_WATCHLIST_NAME: Final = "Sample: well-known US companies"
 """The name of the one watchlist the sample holds."""
@@ -40,23 +41,18 @@ class SampleEntry:
 
 
 SAMPLE_ENTRIES: Final = (
-    SampleEntry("AAPL", "momentum"),
     SampleEntry("MSFT", "fcf-growth", as_of="2025-06-30"),
     SampleEntry("KO", "graham-number"),
     SampleEntry("JNJ", "graham-growth", inputs=(("expected_growth", 5.3), ("aaa_yield_override", 3.6))),
-    SampleEntry("XOM", "piotroski"),
-    SampleEntry("KO", "momentum"),
+    SampleEntry("CVX", "piotroski"),
 )
-"""The watchlist's entries, in order; each strategy of the demonstration appears at least once."""
+"""The watchlist's entries, in order. Momentum is left out on purpose: its prices come from a data source whose figures
+the engine does not redistribute, and a user adds a Momentum entry to the sample to try it."""
 
-SAMPLE_DIRECT_ANALYSIS: Final = SampleEntry("AAPL", "momentum")
+SAMPLE_DIRECT_ANALYSIS: Final = SampleEntry("MSFT", "piotroski")
 """The one analysis the sample saves outside the refresh."""
 
-SAMPLE_BUILD_STEPS: Final = len(SAMPLE_ENTRIES) + 1
-"""The steps a build reports: one per refreshed entry and the saved direct analysis."""
-
 __all__ = [
-    "SAMPLE_BUILD_STEPS",
     "SAMPLE_DEFINITION_VERSION",
     "SAMPLE_DIRECT_ANALYSIS",
     "SAMPLE_ENTRIES",

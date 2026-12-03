@@ -1,18 +1,23 @@
 """Where the engine works: the user's own workspace or the sample workspace, and the files that hold the sample.
 
 The user's database records which workspace is active in its ``workspace_state`` table; no row means the user's own
-workspace. The sample workspace has two files beside the user's database: the pristine sample, which the engine never
-works on, and a working copy that opening the sample makes fresh from the pristine one and that leaving discards. The
-engine alone decides where the files are; nothing here returns a path to a caller outside this package.
+workspace. The sample itself is a bundled file, prepared once by a maintainer and shipped unchanged inside the package
+(``sample_data/sample.sqlite3``, described by ``sample_data/sample.json``); the engine never opens it in place and
+never writes to it. The sample workspace's one file beside the user's database is a working copy that opening the
+sample makes fresh from the bundled file and that leaving discards. The engine alone decides where the files are;
+nothing here returns a path to a caller outside this package.
 
 Every operation that opens a database for an analysis, a watchlist or a run asks :func:`workspace_database` or
 :func:`workspace_settings`, so a switch made by any process shows at the next operation.
 """
 
 import contextlib
+import hashlib
+import json
 import os
 import sqlite3
 from dataclasses import dataclass
+from datetime import date
 from enum import StrEnum
 from pathlib import Path
 from typing import ClassVar, Final
@@ -22,24 +27,30 @@ import sqlalchemy as sa
 from sqlalchemy.engine import URL, make_url
 
 from investment_analysis_engine.config import ProjectSettings
-from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
+from investment_analysis_engine.core.package_root import PACKAGE_ROOT
 from investment_analysis_engine.data.repositories.database_errors import DatabaseError, storage_reason
 from investment_analysis_engine.data.repositories.readiness import upgrade_database
 from investment_analysis_engine.data.repositories.schema import workspace_state
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 
-PRISTINE_SUFFIX: Final = ".sample.sqlite3"
-"""Appended to the user's database file name (without its extension) to name the pristine sample."""
+BUNDLE_DIRECTORY: Final = PACKAGE_ROOT / "sample_data"
+"""The package folder that holds the bundled sample and its description."""
+
+BUNDLE_DATABASE_NAME: Final = "sample.sqlite3"
+"""The bundled sample's file name in :data:`BUNDLE_DIRECTORY`."""
+
+BUNDLE_DESCRIPTION_NAME: Final = "sample.json"
+"""The file in :data:`BUNDLE_DIRECTORY` that describes the bundled sample."""
 
 WORKING_SUFFIX: Final = ".sample-working.sqlite3"
 """Appended to the user's database file name (without its extension) to name the sample's working copy."""
 
-BUILD_MARKER: Final = ".sample-build-"
-"""Between the user's database file name and a unique suffix, it names a sample being built."""
+COPY_MARKER: Final = ".sample-copy-"
+"""Between the user's database file name and a unique suffix, it names a working copy being made."""
 
-_STALE_BUILD_SECONDS: Final = 3_600
-"""How old an unfinished build's file must be before a new build removes it."""
+MAX_BUNDLE_BYTES: Final = 5_000_000
+"""The largest bundled sample the engine accepts; a larger file counts as damaged."""
 
 _SIDECARS: Final = ("-wal", "-shm", "-journal", ".readiness.lock")
 """The files SQLite and the readiness check keep beside a database file."""
@@ -52,28 +63,37 @@ class WorkspaceKind(StrEnum):
     SAMPLE = "sample"
 
 
-class SampleNotBuiltError(ValueError):
-    """The sample workspace has no pristine sample to open, or its working copy is missing while it is active."""
+class SampleUnavailableError(ValueError):
+    """The bundled sample is missing or damaged, or the working copy is missing while the sample is active."""
 
-    reason_code: ClassVar[FailureReasonCode] = FailureReasonCode.SAMPLE_NOT_BUILT
+    reason_code: ClassVar[FailureReasonCode] = FailureReasonCode.SAMPLE_UNAVAILABLE
 
 
 @dataclass(frozen=True)
 class SampleFiles:
-    """The files of the sample workspace, beside the user's database."""
+    """The sample workspace's working copy, beside the user's database."""
 
-    pristine: Path
     working: Path
     directory: Path
     stem: str
 
 
 @dataclass(frozen=True)
-class PristineSample:
-    """The pristine sample as stored: whether it exists and the version of the definition it was built from."""
+class BundledSample:
+    """The bundled sample as shipped.
 
-    exists: bool
+    Attributes:
+        available: Whether the file is present, within the size limit and equal to the checksum its description
+            records.
+        definition_version: The version of the sample definition it was prepared from; ``None`` when not available.
+        built_on: The date it was prepared; ``None`` when not available.
+        engine_version: The engine version that prepared it; ``None`` when not available.
+    """
+
+    available: bool
     definition_version: int | None
+    built_on: date | None
+    engine_version: str | None
 
 
 def database_file(settings: ProjectSettings) -> Path | None:
@@ -89,12 +109,7 @@ def sample_files(settings: ProjectSettings) -> SampleFiles | None:
         return None
     stem = path.stem
     directory = path.parent
-    return SampleFiles(
-        pristine=directory / f"{stem}{PRISTINE_SUFFIX}",
-        working=directory / f"{stem}{WORKING_SUFFIX}",
-        directory=directory,
-        stem=stem,
-    )
+    return SampleFiles(working=directory / f"{stem}{WORKING_SUFFIX}", directory=directory, stem=stem)
 
 
 def _url_of(path: Path) -> str:
@@ -136,13 +151,13 @@ def workspace_settings(settings: ProjectSettings) -> ProjectSettings:
     """Return the settings that point at the active workspace's database.
 
     Raises:
-        SampleNotBuiltError: If the sample workspace is active and its working copy is missing.
+        SampleUnavailableError: If the sample workspace is active and its working copy is missing.
     """
     if active_workspace(settings) is WorkspaceKind.USER:
         return settings
     files = sample_files(settings)
     if files is None or not files.working.is_file():
-        raise SampleNotBuiltError(
+        raise SampleUnavailableError(
             "The sample workspace is active but its working copy is missing. Switch back to your own workspace."
         )
     return settings.model_copy(update={"database_url": _url_of(files.working)})
@@ -160,22 +175,50 @@ def set_active_workspace(database: SQLiteDatabase, kind: WorkspaceKind) -> None:
         connection.execute(sa.insert(workspace_state).values(singleton=1, active=kind.value))
 
 
-def pristine_sample(settings: ProjectSettings) -> PristineSample:
-    """Return whether the pristine sample exists and the definition version it was built from."""
-    files = sample_files(settings)
-    if files is None or not files.pristine.is_file():
-        return PristineSample(exists=False, definition_version=None)
+def bundled_sample_path(directory: Path | None = None) -> Path:
+    """Return the bundled sample's file, in ``directory`` or the package's own folder; it may not exist."""
+    return (BUNDLE_DIRECTORY if directory is None else directory) / BUNDLE_DATABASE_NAME
+
+
+def _sha256_of(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(65_536), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def bundled_sample(directory: Path | None = None) -> BundledSample:
+    """Read the bundled sample's description and check the file against it; nothing is created or changed.
+
+    Args:
+        directory: The folder that holds the bundle; the package's own by default.
+    """
+    absent = BundledSample(available=False, definition_version=None, built_on=None, engine_version=None)
+    database = bundled_sample_path(directory)
     try:
-        connection = read_only_connection(files.pristine, settings.database_busy_timeout_ms / 1_000)
-    except sqlite3.Error:
-        return PristineSample(exists=True, definition_version=None)
-    try:
-        version = connection.execute("PRAGMA user_version").fetchone()[0]
-    except sqlite3.Error:
-        return PristineSample(exists=True, definition_version=None)
-    finally:
-        connection.close()
-    return PristineSample(exists=True, definition_version=int(version) or None)
+        description = json.loads(
+            ((BUNDLE_DIRECTORY if directory is None else directory) / BUNDLE_DESCRIPTION_NAME).read_text(
+                encoding="utf-8"
+            )
+        )
+        version = description["definition_version"]
+        built_on = date.fromisoformat(description["built_on"])
+        engine_version = description["engine_version"]
+        checksum = description["sha256"]
+        if (
+            not isinstance(version, int)
+            or isinstance(version, bool)
+            or not isinstance(engine_version, str)
+            or not isinstance(checksum, str)
+            or not database.is_file()
+            or database.stat().st_size > MAX_BUNDLE_BYTES
+            or _sha256_of(database) != checksum
+        ):
+            return absent
+    except (OSError, ValueError, KeyError, TypeError):
+        return absent
+    return BundledSample(available=True, definition_version=version, built_on=built_on, engine_version=engine_version)
 
 
 def _remove_database_files(path: Path) -> None:
@@ -185,80 +228,30 @@ def _remove_database_files(path: Path) -> None:
             candidate.unlink()
 
 
-def settings_for_build(settings: ProjectSettings) -> tuple[ProjectSettings, Path]:
-    """Return settings over a new temporary database for a build, and its path.
-
-    Raises:
-        ValueError: If the database is private memory, which has no place to keep a sample.
-    """
-    files = sample_files(settings)
-    if files is None:
-        raise ValueError("A sample workspace needs a file-backed database.")
-    _remove_stale_builds(files)
-    path = files.directory / f"{files.stem}{BUILD_MARKER}{uuid4().hex}.sqlite3"
-    return settings.model_copy(update={"database_url": _url_of(path)}), path
-
-
-def _remove_stale_builds(files: SampleFiles) -> None:
-    now = utc_now().timestamp()
-    for candidate in files.directory.glob(f"{files.stem}{BUILD_MARKER}*.sqlite3"):
-        with contextlib.suppress(OSError):
-            if now - candidate.stat().st_mtime > _STALE_BUILD_SECONDS:
-                _remove_database_files(candidate)
-
-
-def commit_build(settings: ProjectSettings, built: Path, definition_version: int) -> None:
-    """Make a finished build the pristine sample: stamp its definition version and move it into place."""
-    files = sample_files(settings)
-    assert files is not None  # settings_for_build refused memory
-    connection = sqlite3.connect(built)
-    try:
-        connection.execute(f"PRAGMA user_version = {int(definition_version)}")
-        connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-        connection.commit()
-    finally:
-        connection.close()
-    for suffix in _SIDECARS:
-        with contextlib.suppress(FileNotFoundError):
-            built.with_name(built.name + suffix).unlink()
-    _remove_database_files_except_lock(files.pristine)
-    os.replace(built, files.pristine)
-
-
 def _remove_database_files_except_lock(path: Path) -> None:
     for candidate in (path, *(path.with_name(path.name + suffix) for suffix in _SIDECARS[:-1])):
         with contextlib.suppress(FileNotFoundError):
             candidate.unlink()
 
 
-def discard_build(built: Path) -> None:
-    """Remove the files of a build that failed or was not committed."""
-    _remove_database_files(built)
-
-
-def remove_pristine(settings: ProjectSettings) -> None:
-    """Remove the pristine sample; the working copy is left alone."""
-    files = sample_files(settings)
-    if files is not None:
-        _remove_database_files(files.pristine)
-
-
 def make_working_copy(settings: ProjectSettings) -> None:
-    """Replace the working copy with a fresh, ready copy of the pristine sample.
+    """Replace the working copy with a fresh, ready copy of the bundled sample.
 
     The copy is made with SQLite's online backup into a temporary file, brought to the current schema, and moved into
     place, so the working copy is either the old one or the new one and never a partial one.
 
     Raises:
-        SampleNotBuiltError: If there is no pristine sample.
+        SampleUnavailableError: If the bundled sample is missing or damaged, or the settings' database is private
+            memory, which has no place to keep a working copy.
         DatabaseError: If the copy cannot be made ready.
     """
     files = sample_files(settings)
-    if files is None or not files.pristine.is_file():
-        raise SampleNotBuiltError("The sample workspace has not been built. Build it first.")
-    staging = files.directory / f"{files.stem}{BUILD_MARKER}copy-{uuid4().hex}.sqlite3"
+    if files is None or not bundled_sample().available:
+        raise SampleUnavailableError("This engine installation lacks its sample. Reinstall the engine.")
+    staging = files.directory / f"{files.stem}{COPY_MARKER}{uuid4().hex}.sqlite3"
     try:
-        source = read_only_connection(files.pristine, settings.database_busy_timeout_ms / 1_000)
+        # The bundled file may sit in a folder the user cannot write to, so it is read as immutable.
+        source = sqlite3.connect(bundled_sample_path().as_uri() + "?mode=ro&immutable=1", uri=True)
         try:
             destination = sqlite3.connect(staging)
             try:
@@ -294,23 +287,23 @@ def discard_working_copy(settings: ProjectSettings) -> None:
 
 
 __all__ = [
-    "BUILD_MARKER",
-    "PRISTINE_SUFFIX",
+    "BUNDLE_DATABASE_NAME",
+    "BUNDLE_DESCRIPTION_NAME",
+    "BUNDLE_DIRECTORY",
+    "COPY_MARKER",
+    "MAX_BUNDLE_BYTES",
     "WORKING_SUFFIX",
-    "PristineSample",
+    "BundledSample",
     "SampleFiles",
-    "SampleNotBuiltError",
+    "SampleUnavailableError",
     "WorkspaceKind",
     "active_workspace",
-    "commit_build",
-    "discard_build",
+    "bundled_sample",
+    "bundled_sample_path",
     "discard_working_copy",
     "make_working_copy",
-    "pristine_sample",
-    "remove_pristine",
     "sample_files",
     "set_active_workspace",
-    "settings_for_build",
     "workspace_database",
     "workspace_settings",
 ]

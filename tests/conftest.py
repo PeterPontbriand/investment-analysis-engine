@@ -44,6 +44,7 @@ from tests._collection_hint import pytest_make_collect_report  # noqa: E402
 from tests._live_selection import pytest_addoption, pytest_collection_modifyitems, pytest_configure  # noqa: E402
 from tests._migrated_database import migrated_database  # noqa: E402
 from tests._network_guard import block_external_sockets, block_live_yahoo  # noqa: E402
+from tests._sample_bundle import bundled_sample_directory  # noqa: E402
 from tests._session_isolation import (  # noqa: E402
     SESSION_DATABASE_RULE,
     SESSION_TELEMETRY_RULE,
@@ -56,6 +57,7 @@ from tests._socket_snapshot import pytest_runtest_makereport  # noqa: E402
 __all__ = [
     "block_external_sockets",
     "block_live_yahoo",
+    "bundled_sample_directory",
     "cleanup_logging_handlers",
     "isolated_cli_settings",
     "migrated_database",

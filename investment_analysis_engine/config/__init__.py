@@ -7,7 +7,7 @@ import re
 from collections import defaultdict
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Literal, Self
+from typing import Any, Final, Literal, Self
 
 from dotenv import dotenv_values, load_dotenv
 from pydantic import BaseModel, Field, ValidationError, model_validator
@@ -61,6 +61,26 @@ def load_user_dotenv(environ: Mapping[str, str]) -> Path:
         load_dotenv(path, override=False)
     return folder
 
+
+def names_supplied_by_dotenv(environ: Mapping[str, str]) -> frozenset[str]:
+    """Return, in upper case, the names the settings folder's ``.env`` file would add to ``environ``.
+
+    A name already in ``environ`` (in any letter case) keeps its value, so the file does not supply it. The file is read
+    only when it exists, and nothing is changed.
+
+    Args:
+        environ: The process environment before the file is loaded; ``IAN_CONFIG_DIR`` is read from it.
+    """
+    path = resolve_settings_folder(environ) / DOTENV_FILE_NAME
+    if not path.is_file():
+        return frozenset()
+    present = {name.upper() for name in environ}
+    return frozenset(key.upper() for key in dotenv_values(path) if key.upper() not in present)
+
+
+# The names the file supplies, recorded before it is loaded, so a value that came from the file can be told from one
+# that was in the process environment; the SEC identity's source depends on it.
+DOTENV_SUPPLIED_NAMES: Final = names_supplied_by_dotenv(os.environ)
 
 # Populate the process environment from the user's .env file before any setting is read.
 load_user_dotenv(os.environ)

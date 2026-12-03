@@ -104,7 +104,7 @@ Related terms: [entry](#entry).
 ### Sample Workspace
 A separate workspace of example watchlists and saved runs for well-known companies, to explore. Anything you add there is discarded when you switch back to your own workspace.
 
-The sample is built once on your computer from real data, and your own workspace is never touched by it. Opening the sample always starts from a fresh copy, so every visit begins the same way. Your own watchlists and saved runs return unchanged when you switch back.
+The sample is a snapshot of real figures prepared on a past date and supplied with the application, so it opens at once, with no network connection, and its figures are those of that day, not today's. Your own workspace is never touched by it. Opening the sample always starts from a fresh copy, so every visit begins the same way. Your own watchlists and saved runs return unchanged when you switch back.
 
 Related terms: [watchlist](#watchlist), [analysis run](#analysis-run).
 
@@ -113,12 +113,6 @@ Related terms: [watchlist](#watchlist), [analysis run](#analysis-run).
 Your own watchlists, saved runs and settings. It is where the application works unless you open the sample workspace, and nothing you do in the sample changes it.
 
 Related terms: [sample workspace](#sample-workspace).
-
-<a id="sample-status"></a>
-### Sample Status
-Where the sample stands: absent when it has not been built, building or failed while a build runs or ended badly, ready when it can be opened, or outdated when a newer sample is available.
-
-An outdated sample can still be opened. Building it again replaces it with the newer sample. See [sample workspace](#sample-workspace).
 
 <a id="sec-identity"></a>
 ### SEC Identity
@@ -1451,9 +1445,9 @@ Wait for it to finish or stop it, then start the next one. See [refresh](#refres
 
 <a id="failure-sample-workspace"></a>
 ### Sample Workspace Unavailable
-The sample workspace could not be opened, built or removed. It has not been built, a build is still running, it is open, or it could not be completed.
+The sample workspace could not be opened or the workspace could not be switched. The sample that comes with the application is missing or damaged, or a refresh is still running.
 
-Build the sample first, wait for a running build or refresh to finish, or switch back to your own workspace before removing the sample. See [sample workspace](#sample-workspace).
+Reinstall the application if the sample is missing, or wait for the refresh to finish or stop it. See [sample workspace](#sample-workspace).
 
 <a id="failure-port-unavailable"></a>
 ### Port Unavailable

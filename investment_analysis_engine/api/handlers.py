@@ -83,7 +83,6 @@ from investment_analysis_engine.application.refresh import (
 )
 from investment_analysis_engine.application.refresh_jobs import (
     RefreshJob,
-    RefreshJobRunningError,
     RefreshJobs,
     RefreshJobView,
 )
@@ -101,8 +100,7 @@ from investment_analysis_engine.application.runs import (
     replay_run_document,
     replay_run_text,
 )
-from investment_analysis_engine.application.sample_builds import SampleBuilds, SampleBuildState, SampleBuildView
-from investment_analysis_engine.application.sample_documents import build_sample_document, build_workspace_document
+from investment_analysis_engine.application.sample_documents import build_workspace_document
 from investment_analysis_engine.application.sec_identity import (
     build_sec_identity_document,
     clear_sec_identity,
@@ -121,10 +119,7 @@ from investment_analysis_engine.application.watchlists import (
     rename_watchlist,
 )
 from investment_analysis_engine.application.workspaces import (
-    SampleBuildRunningError,
     WorkspaceSwitchRefusedError,
-    remove_sample,
-    sample_status,
     use_own_workspace,
     use_sample,
     workspace_status,
@@ -564,14 +559,12 @@ def _refresh_target(body: RefreshRequest) -> RefreshTarget:
         ) from None
 
 
-def _start_refresh(jobs: RefreshJobsOfServer, builds: SampleBuilds, gate: threading.Lock) -> Operation:
+def _start_refresh(jobs: RefreshJobsOfServer, gate: threading.Lock) -> Operation:
     """Return the operation that prepares a refresh and starts its job; the 202 is a view of the job at ``after`` 0."""
 
     def operation(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
         body = _body(parameters, RefreshRequest)
         with gate:
-            if builds.is_running():
-                raise SampleBuildRunningError("The sample is being built; a refresh can start when the build ends.")
             prepared = prepare_refresh(
                 context,
                 _refresh_target(body),
@@ -622,90 +615,30 @@ def _stop_refresh_job(jobs: RefreshJobsOfServer) -> Operation:
     return operation
 
 
-def _sample_failure(build: SampleBuildView | None) -> FailureEnvelope | None:
-    """Return the failure envelope of a failed build, or None."""
-    if build is None or build.failure is None:
-        return None
-    return failure_envelope_of(build.failure)
+def _get_workspace(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+    return build_workspace_document(workspace_status(context))
 
 
-def _sample_document(context: ApplicationContext, builds: SampleBuilds) -> BaseModel:
-    """Build the sample document from the files and the server's latest build."""
-    build = builds.view()
-    building = build is not None and build.state is SampleBuildState.RUNNING
-    failed = build is not None and build.state is SampleBuildState.FAILED
-    return build_sample_document(
-        sample_status(context, building=building, failed=failed), build, _sample_failure(build)
-    )
-
-
-def _get_workspace(builds: SampleBuilds) -> Operation:
-    def operation(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
-        build = builds.view()
-        status = workspace_status(
-            context,
-            building=build is not None and build.state is SampleBuildState.RUNNING,
-            failed=build is not None and build.state is SampleBuildState.FAILED,
-        )
-        return build_workspace_document(status, build, _sample_failure(build))
-
-    return operation
-
-
-def _switch_workspace(jobs: RefreshJobsOfServer, builds: SampleBuilds, gate: threading.Lock) -> Operation:
+def _switch_workspace(jobs: RefreshJobsOfServer, gate: threading.Lock) -> Operation:
     def operation(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
         kind = WorkspaceKind(_body(parameters, WorkspaceRequest).kind)
         with gate:
             if jobs.is_running():
                 raise WorkspaceSwitchRefusedError("The workspace cannot change while a refresh is running.")
-            if builds.is_running():
-                raise WorkspaceSwitchRefusedError("The workspace cannot change while the sample is being built.")
             if kind is WorkspaceKind.SAMPLE:
                 use_sample(context)
             else:
                 use_own_workspace(context)
-        build = builds.view()
-        return build_workspace_document(
-            workspace_status(context, failed=build is not None and build.state is SampleBuildState.FAILED),
-            build,
-            _sample_failure(build),
-        )
+        return build_workspace_document(workspace_status(context))
 
     return operation
 
 
-def _get_sample(builds: SampleBuilds) -> Operation:
-    return lambda context, _parameters: _sample_document(context, builds)
-
-
-def _build_sample(jobs: RefreshJobsOfServer, builds: SampleBuilds, gate: threading.Lock) -> Operation:
-    def operation(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
-        with gate:
-            if jobs.is_running():
-                raise RefreshJobRunningError("A refresh is running; the sample can be built when it ends.")
-            builds.start(context)
-        return _sample_document(context, builds)
-
-    return operation
-
-
-def _remove_sample(builds: SampleBuilds) -> Operation:
-    def operation(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
-        if builds.is_running():
-            raise SampleBuildRunningError("The sample is being built; wait for the build to end.")
-        remove_sample(context)
-        builds.clear()
-        return _sample_document(context, builds)
-
-    return operation
-
-
-def operations(refresh_jobs: RefreshJobsOfServer, sample_builds: SampleBuilds) -> Mapping[str, Operation]:
+def operations(refresh_jobs: RefreshJobsOfServer) -> Mapping[str, Operation]:
     """Return the operation of each route in the table, keyed by the route's operation ID.
 
-    ``refresh_jobs`` is the server's one latest refresh job, which the four refresh routes share; ``sample_builds``
-    is its one latest sample build, which the sample routes share. One lock makes the check of the other background
-    work and the start of a refresh, a build or a workspace switch one step, so they never overlap.
+    ``refresh_jobs`` is the server's one latest refresh job, which the four refresh routes share. One lock makes the
+    check of a running refresh and the start of a refresh or a workspace switch one step, so they never overlap.
     """
     gate = threading.Lock()
     return {
@@ -739,15 +672,12 @@ def operations(refresh_jobs: RefreshJobsOfServer, sample_builds: SampleBuilds) -
         "remove_watchlist_tickers": _remove_tickers,
         "remove_watchlist_method": _remove_method,
         "analyze": _analyze,
-        "start_refresh": _start_refresh(refresh_jobs, sample_builds, gate),
+        "start_refresh": _start_refresh(refresh_jobs, gate),
         "get_latest_refresh_job": _get_latest_refresh_job(refresh_jobs),
         "get_refresh_job": _get_refresh_job(refresh_jobs),
         "stop_refresh_job": _stop_refresh_job(refresh_jobs),
-        "get_workspace": _get_workspace(sample_builds),
-        "switch_workspace": _switch_workspace(refresh_jobs, sample_builds, gate),
-        "get_sample": _get_sample(sample_builds),
-        "build_sample": _build_sample(refresh_jobs, sample_builds, gate),
-        "remove_sample": _remove_sample(sample_builds),
+        "get_workspace": _get_workspace,
+        "switch_workspace": _switch_workspace(refresh_jobs, gate),
     }
 
 

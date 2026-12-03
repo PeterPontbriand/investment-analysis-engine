@@ -273,7 +273,26 @@ def install_check(directory: Path) -> None:
         for key in ("installation_folder", "commit", "uncommitted_changes"):
             if about.get(key) is not None:
                 raise ReleaseError(f"ian about reports {key} {about.get(key)!r}, expected null")
+        sample_check(ian, folder, env)
         serve_check(ian, folder, env, version)
+
+
+def sample_check(ian: Path, folder: Path, env: Mapping[str, str]) -> None:
+    """Open the sample the installed engine ships, check it is the active workspace, and switch back."""
+    opened = json.loads(
+        run_command(
+            [ian, "workspace", "use", "sample", "--yes", "--json"], cwd=folder, env=env, what="opening the sample"
+        )
+    )
+    if opened.get("active") != "sample" or not opened.get("sample", {}).get("available"):
+        raise ReleaseError(f"opening the sample did not make it the active workspace: {opened}")
+    back = json.loads(
+        run_command(
+            [ian, "workspace", "use", "mine", "--yes", "--json"], cwd=folder, env=env, what="leaving the sample"
+        )
+    )
+    if back.get("active") != "user":
+        raise ReleaseError(f"leaving the sample did not restore the user's workspace: {back}")
 
 
 def serve_check(ian: Path, folder: Path, env: Mapping[str, str], version: str) -> None:

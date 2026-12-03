@@ -24,7 +24,6 @@ from investment_analysis_engine.api.routes import ROUTES, RouteSpec
 from investment_analysis_engine.api.workspace_header import WorkspaceHeader, add_workspace_header
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.refresh_jobs import RefreshJobs
-from investment_analysis_engine.application.sample_builds import SampleBuilds
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 
 ENDPOINT_NOT_FOUND_MESSAGE = "No such endpoint, or the endpoint does not accept this method."
@@ -86,8 +85,7 @@ def create_app(
         The ASGI application. It serves exactly the routes of the route table, and keeps one latest refresh job.
     """
     refresh_jobs: RefreshJobsOfServer = RefreshJobs(event_recorder())
-    sample_builds = SampleBuilds()
-    handlers = operations(refresh_jobs, sample_builds)
+    handlers = operations(refresh_jobs)
     app = Starlette(
         routes=[_route(route, endpoint_for(route, handlers[route.operation_id], context)) for route in ROUTES],
         middleware=[
@@ -99,7 +97,6 @@ def create_app(
     )
     app.router.redirect_slashes = False
     app.state.refresh_jobs = refresh_jobs
-    app.state.sample_builds = sample_builds
     return app
 
 
@@ -110,11 +107,4 @@ def refresh_jobs_of(app: Starlette) -> RefreshJobsOfServer:
     return jobs
 
 
-def sample_builds_of(app: Starlette) -> SampleBuilds:
-    """Return the sample build holder of a server built by :func:`create_app`."""
-    builds = app.state.sample_builds
-    assert isinstance(builds, SampleBuilds)  # create_app sets it
-    return builds
-
-
-__all__ = ["ENDPOINT_NOT_FOUND_MESSAGE", "create_app", "refresh_jobs_of", "sample_builds_of"]
+__all__ = ["ENDPOINT_NOT_FOUND_MESSAGE", "create_app", "refresh_jobs_of"]

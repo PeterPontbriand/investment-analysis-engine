@@ -79,6 +79,7 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 | API.21 | [The SEC identity through the API](#api21--the-sec-identity-through-the-api) | Complete | 2026-12-01 |
 | API.27 | [Company details of a ticker](#api27--company-details-of-a-ticker) | In progress | |
 | API.26 | [Engine release production](#api26--engine-release-production) | In progress | |
+| API.28 | [A sample prepared once and shipped in the engine](#api28--a-sample-prepared-once-and-shipped-in-the-engine) | In progress | |
 | API.25 | [Database care through the API](#api25--database-care-through-the-api) | Next | |
 
 ## 3. The slices
@@ -669,6 +670,26 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 - **Branch:** `feat/api-company-about`.
 - **Detail:** this slice's spec: [specs/api-27.md](specs/api-27.md).
 
+
+### API.28 — A sample prepared once and shipped in the engine
+
+- **Problem:** the sample workspace is built on the user's machine from live providers. On `0.2.0a3` that build fails in
+  real use (one company's SEC mapping has no annual report, and one failed analysis fails the whole build), and a user
+  who wants a sample should never depend on a provider being well.
+- **Decision:** the sample is prepared once by a maintainer from live data, checked, committed as a file in the
+  package and shipped unchanged. The engine has no build endpoint and no build command; opening the sample copies the
+  shipped file, offline, to the working copy. The committed file is refreshed by `python -m scripts.build_sample`, and
+  it cannot be forgotten: a changed definition or a change that stops the file opening fails CI, a release fails when
+  the file is older than 180 days, and a monthly scheduled check fails at 120
+  ([A.32](#a32-a-sample-prepared-once-and-shipped-in-the-engine-2026-12-03), PS1 to PS12).
+- **Scope:** removing `POST`, `GET` and `DELETE /v1/sample`, `ian sample build` and `ian sample remove`, the build job
+  and the failure codes `sample_build_running`, `sample_active` and `sample_build_failed`; `sample_not_built` becomes
+  `sample_unavailable`; the workspace document (version 2); the bundled `sample_data/` files; `scripts/build_sample.py`
+  and `scripts/check_sample.py`; the release and scheduled-age workflows; sample definition version 3; engine issue
+  #344; the pre-release `0.2.0a4`; documents and tests.
+- **Branch:** `feat/prebuilt-sample`.
+- **Detail:** [spec API.28](specs/api-28.md).
+
 ### Issue 305 — Investor glossary wording
 
 - **Problem:** investor glossary entries speak about this project's machinery ("the engine", "the provider"),
@@ -1221,6 +1242,8 @@ Implementation notes, which follow from K1 to K4 and add no decision:
 
 ### A.18 Sample workspace and the SEC identity through the API (2026-11-22)
 
+Note (2026-12-03): W2 (real data built on the user's machine), and the build and outdated-state parts of W7 and W10, are superseded by [A.32](#a32-a-sample-prepared-once-and-shipped-in-the-engine-2026-12-03). The rows below stay as decided.
+
 Approved by the project owner on 2026-11-22. The desktop application's matching decisions are recorded in its v0.1
 implementation plan, under GUI.5.
 
@@ -1513,6 +1536,8 @@ Approved by the project owner on 2026-11-30, as decisions ER1 to ER10, all as re
 
 ### A.30 Sample workspace: entries, storage and endpoints (2026-12-01)
 
+Note (2026-12-03): SW2 (the entries), SW5 (the build job), SW6 and SW7 (the sample endpoints and the build failure codes) and SW9 (the outdated state) are superseded by [A.32](#a32-a-sample-prepared-once-and-shipped-in-the-engine-2026-12-03). The rows below stay as decided.
+
 Approved by the project owner on 2026-12-01, as decisions SW1 to SW14, with SW4 and SW9 approved as proposed and SW11 as amended (the header is on every response). They sit under [A.18](#a18-sample-workspace-and-the-sec-identity-through-the-api-2026-11-22)'s W1 to W12, which are not reopened. The wording below is unchanged from the decision list.
 
 | # | Decision | Recommendation |
@@ -1564,3 +1589,30 @@ Notes recorded at implementation, none of which changes an approved decision:
 - SI6 named `ian about`, which has no SEC identity today and prints three fixed lines; the source is shown by `GET /v1/info` and by `ian sec-identity show`, and `ian about` is unchanged.
 - SI8 had named a new code `sec_identity_invalid` with status 422. The existing `invalid_parameter` (400) carries the same refusal, so no failure-code enumeration in any document changes.
 - `PUT` is a new method in the route table; a preflight now lists it among the allowed methods.
+
+### A.32 A sample prepared once and shipped in the engine (2026-12-03)
+
+Approved by the project owner on 2026-12-03, as decisions PS1 to PS12, after the project owner ruled on 2026-12-02 that users must never depend on live providers to get a sample database. The project owner's revisions are in the rows below: PS2 gained its refresh triggers, PS6 keeps the identity screens and the guided live steps, PS9 and PS10 drop the two canned Momentum entries, and PS10's audit of the remaining provider data is the project owner's call before the file is committed. The desktop decisions D464 to D472 of the same list are recorded in the desktop repository. The wording below is unchanged from the decision list.
+
+| # | Decision | Record |
+| :--- | :--- | :--- |
+| PS1 | **Does the engine API keep a sample build endpoint?** (The question that decides how much desktop code goes.) | **No.** Remove `POST /v1/sample`, `GET /v1/sample`, `DELETE /v1/sample`, `ian sample build` and `ian sample remove`, the in-process build job and its states (`absent`, `building`, `failed`, `outdated`), and the failure codes `sample_build_running`, `sample_active`, `sample_build_failed`. No "rebuild with today's data" for users, because that is the brittleness you ruled out. Building becomes a maintainer tool (PS7), not a user function, so the principle that every user function exists in the CLI and the API (S11) is not broken. `workspace_switch_refused` stays (a refresh can still run). Rejected: keeping the build for power users, which keeps the code, the states and the desktop screens for no one you want to serve. |
+| PS2 | **When and where the sample is generated, and the refresh trigger.** | **A committed file, refreshed by a maintainer, verified offline on every build and release.** Not generated inside the release workflow, where a provider outage could fail tag day and the shipped bytes would differ from anything reviewed; a file in the repo is identical in every wheel and also exists for source installs and CI. **Triggers, so it cannot be forgotten (you asked):** (1) hard: a changed definition version, or a migration or run-document change that stops the file opening, fails CI (PS11); (2) age: the release workflow's checks, including the manual run you do before tagging, fail when `built_on` is older than 180 days, so no release ships a stale sample and the failure is local and fixable before the tag; (3) reminder: a scheduled monthly workflow (not on pull requests, so it blocks nothing) fails when the file is older than 120 days, so GitHub emails you; (4) the release checklist names the refresh. |
+| PS3 | **Format and size.** | The same SQLite database the live build produced today (one watchlist, one completed refresh, its runs, one saved analysis), at `investment_analysis_engine/sample_data/sample.sqlite3`, stored with its definition version, the date it was prepared (`built_on`) and the engine version that made it. Target under 2 MB, CI fails above 5 MB. Rejected: a JSON export with a new importer (new stored format and new code for one file); synthetic data (S2(a)). **PETER:** a binary file in git and a new `package-data` entry in `pyproject.toml` (packaging and stored format). |
+| PS4 | **Installing into a user database (your direction: one sample per user database).** | Opening the sample copies the bundled file, offline, to the per-user-database working copy `<name>.sample-working.sqlite3` (SW3's naming, so a later registry (#339) sees one sample per user database), upgrades its schema with the existing migrations, then switches. The **pristine file beside the user's database is dropped**: the bundled file is the pristine, never opened in place, so `commit_build`, `remove_pristine` and their tests go. Leaving discards the working copy as today. Nothing about the sample is stored anywhere else, so IAN managing many user databases later needs no change. |
+| PS5 | **API documents after the change.** | `GET /v1/workspace` returns `{active, sample: {available, definition_version, built_on}}`; `available` is false only when the bundled file is missing or damaged. `POST /v1/workspace` is unchanged; a missing or damaged file answers `sample_not_built`, renamed `sample_unavailable` ("this engine installation lacks its sample; reinstall"). New schemas and `openapi.json`; API.md records the incompatible change as its first line allows. The glossary entry "Sample workspace" drops any wording about building it. |
+| PS6 | **SEC identity and the sample (revised after your objection).** | The identity stays tied to the sample experience. **Opening and reading** the sample needs no identity and no network. But the guided Try it steps where the user adds a Momentum entry and refreshes it use live providers and the identity (ticker checks and the filing data need it), so the identity screens, notices and Settings stay as built, and the sample never hides that need. Nothing in the engine's sample path reads the identity (the build is gone). Bundle **IAN #344** (the identity source shows "environment" for a `.env` value) into this unit. |
+| PS7 | **How to refresh it.** | `python -m scripts.build_sample`, a developer script beside the other `scripts/` tools (not an `ian` command). It builds in a temporary folder with real providers and the identity from the environment or `.env`, writes the bundle only if every entry succeeded, and replaces the file atomically. It reuses today's `_build` logic. Documented in a short "Refreshing the sample" section of the contributor docs and in the release checklist; triggers are PS2's. It needs network and an identity, so it runs on Hera (a Remote Control session you start), not in the cloud; the cloud thread prepares everything else and stops with the branch ready for that one step. You then open the PR from the compare link as always. |
+| PS8 | **Failing-entry reporting.** | The script runs every entry independently (not fail-fast), then prints one line per entry: ticker, strategy alias, as-of, reason code, message, and exits non-zero if any failed, writing nothing. So the maintainer sees all problems at once, which today's build never said. The separate engine issue drafted by the GUI.5b thread ("log which analysis failed") **was about this build path; I recommend not filing it**, because the path is removed and the script's report replaces it. If you want better logging of failures in users' own refreshes, that is a different issue. |
+| PS9 | **The sample's entries and XOM.** | (1) The engine cannot analyse XOM today because SEC's ticker file maps it to a holding company with no annual report. That is a real defect for users who analyse XOM themselves; **keep the XOM issue the GUI.5b thread drafted**, as its own bug, not part of this unit. (2) The sample definition (version 3) becomes four entries: MSFT FCF Growth (as-of 2025-06-30), KO Graham Number, JNJ Graham Growth, and CVX Piotroski in place of XOM; the saved direct analysis, which was AAPL Momentum, becomes MSFT Piotroski. The first script run decides: if CVX or MSFT fails, the spec author picks another large US filer and says which. I have not verified that any of these builds. The Momentum entries go (PS10). |
+| PS10 | **Redistribution of provider data (decided by you: drop the two canned Momentum entries).** | Done in PS9. **One fact you should know:** dropping Momentum does not remove all Yahoo-sourced data. From the code, Graham Number and Graham Growth read a Yahoo current price, FCF Growth reads Yahoo price history for market value, and Piotroski reads a Yahoo instrument profile. Whether each run stores those values is unverified. So: before the file is committed, the script prints an audit of every stored field and its provider, and you decide from it. Recommend accepting minimal stored values (derived results and the evidence snapshots runs always keep) with a short `sample_data/NOTICE` and help line saying the sample is a dated snapshot. If you want none, the choice is an engine change that blanks those fields in the shipped file, which makes the runs show missing evidence; I would not do that. **PETER decides after the audit.** |
+| PS11 | **Checks that keep the file honest (all offline, in CI).** | (i) the file is in the built wheel (`check_installed_package`) and `release_assets install-check` opens the sample on the Windows, macOS and Linux runners; (ii) its definition version equals `SAMPLE_DEFINITION_VERSION`; (iii) it migrates to the current schema and every stored run is read by the engine's own readers, so a migration or run-document change that breaks it fails CI and prompts a refresh; (iv) it holds exactly the definition's entries, one completed refresh, no failed runs, the saved analysis; (v) the size cap; (vi) the existing switch tests (fresh copy per open, leaving discards changes, user database byte-for-byte unchanged, refused during a refresh, header, notice) run against the bundled file instead of a fake-provider build. The script's own build logic keeps its fake-provider test under the network guard. |
+| PS12 | **Release and sequencing.** | One IAN unit (next free API number, the spec author confirms) on branch `feat/prebuilt-sample` carrying the removals, bundle, install, script, tests, docs, **IAN #344** and the version bump to pre-release **0.2.0a4** with `docs/releases/0.2.0a4.md` (it lists the removed endpoints and codes, no migration change, and the new package data). Order: cloud thread builds everything; you run the script on Hera and commit the file; review and CI; you open the PR; merge; run the Release workflow manually, then push the tag; checksums to `engine-release/`. IAN #339 (registry) is not bundled; PS4 keeps it unblocked. IAN #316 (remove all data) stays separate. |
+
+Notes recorded at implementation, none of which changes an approved decision:
+
+- The unit is API.28; its branch is `feat/prebuilt-sample` and its spec is `specs/api-28.md`.
+- The bundle is two files beside the database in `investment_analysis_engine/sample_data/`: `sample.sqlite3` and `sample.json`, which records the definition version, the date prepared (`built_on`), the engine version that prepared it and the file's SHA-256. A file that is missing, over the size limit or unequal to its checksum is "damaged", which PS5's `available: false` reports. The definition version is also in the file's `user_version`.
+- The workspace document is at `schema_version` 2 because its `sample` object changed incompatibly (PS5); `sample.schema.json` is removed.
+- The script empties the cache and telemetry tables (`resolved_input_cache`, `market_data_cache_entries`, `market_price_observations`, `trajectory_events`) before it writes the file, so the shipped file holds no cached price history. This narrows what PS10's audit has to cover; it changes no decision.
+- The script reads the maintainer's SEC identity as the old build did (stored identity, then `SEC_USER_AGENT`, then `.env`) and accepts `--sec-identity`.
