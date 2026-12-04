@@ -111,3 +111,13 @@ The project owner approved these on 2026-11-25. They are copied from the API pla
 | C17 | No source is chosen for companies that do not file with the SEC. CAN.0 surveys candidates (licence for local use, cost, point-in-time, coverage) and brings a separate decision; until then those tickers get the explanation API.23 added. |
 
 Amendment 2026-11-28: issue #293 moved from CAN.1 to API.24.
+
+### A2. Decisions made while CAN.0 ran (2026-12-04)
+
+The project owner decided these after the evidence in [CAN0_VERDICTS.md](CAN0_VERDICTS.md). The remaining decisions in
+that file (CD1, CD3, CD4, CD5, CD7, CD8) are not yet approved.
+
+| # | Decision |
+| :--- | :--- |
+| CD2 | Order: investigate why the strategies find no earnings, cash flow or net income for several large SEC filers before CAN.1's linking, because a link alone gives a Canadian ticker only what its US ticker gives today. |
+| X1 | Extracting figures from free-form documents, including SEDAR+ filings, is ruled out: it contradicts the project's rule that a missing value is never guessed. SEDAR+ accepts no structured filings, so a company that files only in Canada has no source here until a structured source is approved (C17, CAN.3). |
