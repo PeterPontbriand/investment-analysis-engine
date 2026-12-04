@@ -43,7 +43,7 @@ Json = Any
 
 def fetch_json(url: str, user_agent: str, body: Json = None) -> Json:
     """Return the JSON a URL serves, or POST `body` as JSON when given."""
-    data = None if body is None else json.dumps(body).encode()
+    data = None if body is None else json.dumps(body, ensure_ascii=False).encode()
     headers = {"User-Agent": user_agent, "Accept": "application/json"}
     if data is not None:
         headers["Content-Type"] = "application/json"
@@ -254,15 +254,15 @@ def rate_section(boc: Json) -> list[str]:
         "",
         "Series detail:",
         "",
-        f"{fence}json\n{json.dumps(boc['series'], indent=2)}\n{fence}",
+        f"{fence}json\n{json.dumps(boc['series'], indent=2, ensure_ascii=False)}\n{fence}",
         "",
         "Terms the service gives:",
         "",
-        f"{fence}json\n{json.dumps(boc['terms'], indent=2)}\n{fence}",
+        f"{fence}json\n{json.dumps(boc['terms'], indent=2, ensure_ascii=False)}\n{fence}",
         "",
         note,
         "",
-        f"{fence}json\n{json.dumps(boc['recent'], indent=2)}\n{fence}",
+        f"{fence}json\n{json.dumps(boc['recent'], indent=2, ensure_ascii=False)}\n{fence}",
         "",
     ]
 
