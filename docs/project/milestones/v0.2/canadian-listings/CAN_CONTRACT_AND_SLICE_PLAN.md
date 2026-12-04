@@ -119,5 +119,5 @@ that file (CD1, CD3, CD4, CD5, CD7, CD8) are not yet approved.
 
 | # | Decision |
 | :--- | :--- |
-| CD2 | Order: investigate why the strategies find no earnings, cash flow or net income for several large SEC filers before CAN.1's linking, because a link alone gives a Canadian ticker only what its US ticker gives today. |
+| CD2 | Order: investigate why the strategies find no earnings, cash flow or net income for several large SEC filers before CAN.1's linking, because a link alone gives a Canadian ticker only what its US ticker gives today. Tracked in issue [#357](https://github.com/PeterPontbriand/investment-analysis-engine/issues/357). |
 | X1 | Extracting figures from free-form documents, including SEDAR+ filings, is ruled out: it contradicts the project's rule that a missing value is never guessed. SEDAR+ accepts no structured filings, so a company that files only in Canada has no source here until a structured source is approved (C17, CAN.3). |
