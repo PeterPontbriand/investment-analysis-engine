@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Runs every strategy for the Canadian tickers with and without the SEC identifier-override file, and writes the
+    Runs every strategy for the Canadian tickers with and without the SEC identifier-override file, plus a control on the US tickers, and writes the
     results as Markdown.
 
 .DESCRIPTION
@@ -13,7 +13,8 @@
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Contact,
-    [string]$Output = "docs/project/milestones/v0.2/canadian-listings/CAN0_OVERRIDE_RESULTS.md"
+    [string]$Output = "docs/project/milestones/v0.2/canadian-listings/CAN0_OVERRIDE_RESULTS.md",
+    [string[]]$Variants = @("without", "with", "growth", "control")
 )
 
 $ErrorActionPreference = "Continue"
@@ -21,6 +22,11 @@ $root = (git rev-parse --show-toplevel).Trim()
 Set-Location $root
 $work = "$root/.tmp/can0-override"
 $strategies = @("momentum", "graham-number", "graham-growth", "fcf-growth", "piotroski")
+$extraArguments = @{ "graham-growth" = @("--expected-growth", "5", "--aaa-yield", "4.5") }
+$usTickers = [ordered]@{
+    "NTR" = 1725964; "TD" = 947263; "RY" = 1000275; "ENB" = 895728; "CNI" = 16868
+    "TU" = 868675; "SHOP" = 1594805; "CP" = 16875; "BN" = 1001085; "TECK" = 886986
+}
 $issuers = [ordered]@{
     "NTR.TO"    = 1725964
     "TD.TO"     = 947263
@@ -52,10 +58,11 @@ function Initialize-Folders([string]$name, [bool]$withOverrides) {
 }
 
 function Invoke-Strategy([string]$strategy, [string]$ticker) {
-    $text = & uv run ian $strategy $ticker 2>&1 | Out-String
+    $more = @(); if ($extraArguments.ContainsKey($strategy)) { $more = $extraArguments[$strategy] }
+    $text = & uv run ian $strategy $ticker @more 2>&1 | Out-String
     $code = $LASTEXITCODE
     $lines = ($text -split "`r?`n") | Select-Object -First 40
-    return @("#### ``ian $strategy $ticker`` (exit code $code)", "", '```text') + $lines + @('```', "")
+    return @("#### ``ian $strategy $ticker $($more -join ' ')`` (exit code $code)", "", '```text') + $lines + @('```', "")
 }
 
 $out = @(
@@ -66,15 +73,25 @@ $out = @(
     ""
 )
 
-foreach ($variant in @(@{ Name = "without-overrides"; With = $false; Title = "Without the override file" },
-                       @{ Name = "with-overrides"; With = $true; Title = "With the override file" })) {
-    Initialize-Folders $variant.Name $variant.With
+$plans = @(
+    @{ Key = "without"; Folder = "without-overrides"; With = $false; Title = "Canadian tickers without the override file"
+       Tickers = @("NTR.TO"); Strategies = $strategies },
+    @{ Key = "with"; Folder = "with-overrides"; With = $true; Title = "Canadian tickers with the override file"
+       Tickers = @($issuers.Keys); Strategies = @($strategies | Where-Object { $_ -ne "graham-growth" }) },
+    @{ Key = "growth"; Folder = "with-overrides"; With = $true; Title = "Graham Growth with the override file"
+       Tickers = @($issuers.Keys); Strategies = @("graham-growth") },
+    @{ Key = "control"; Folder = "control"; With = $false; Title = "Control: the US tickers, no override file"
+       Tickers = @($usTickers.Keys); Strategies = $strategies }
+)
+
+foreach ($plan in $plans) {
+    if ($Variants -notcontains $plan.Key) { continue }
+    Initialize-Folders $plan.Folder $plan.With
     & uv run ian db upgrade 2>&1 | Out-Null
-    $out += @("## $($variant.Title)", "")
-    $tickers = if ($variant.With) { $issuers.Keys } else { @("NTR.TO") }
-    foreach ($t in $tickers) {
+    $out += @("## $($plan.Title)", "")
+    foreach ($t in $plan.Tickers) {
         $out += @("### $t", "")
-        foreach ($s in $strategies) { $out += Invoke-Strategy $s $t }
+        foreach ($s in $plan.Strategies) { $out += Invoke-Strategy $s $t }
     }
 }
 
