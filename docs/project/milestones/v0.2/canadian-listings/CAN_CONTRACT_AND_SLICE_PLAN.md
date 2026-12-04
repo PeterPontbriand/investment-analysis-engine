@@ -22,7 +22,7 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 
 | Slice | Scope | Status | Completed |
 | :--- | :--- | :--- | :--- |
-| CAN.0 | [Evidence and plan](#can0--evidence-and-plan) | In progress | |
+| CAN.0 | [Evidence and plan](#can0--evidence-and-plan) | Complete | 2026-12-04 |
 | CAN.1 | [Link a Canadian ticker to its SEC filer](#can1--link-a-canadian-ticker-to-its-sec-filer) | Planned | |
 | CAN.2 | [Currency conversion for price comparisons](#can2--currency-conversion) | Planned | |
 | CAN.3 | [A source for companies that do not file with the SEC](#can3--companies-that-do-not-file-with-the-sec) | Deferred | |
@@ -30,7 +30,7 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 Engine order around this package: API.24, **CAN.0**, **CAN.1**, issue
 [#307](https://github.com/PeterPontbriand/investment-analysis-engine/issues/307), API.20 and API.21, API.25 and API.26,
 **CAN.2**, then Step 3.5's 3.5.5 ([API plan C18, C19, R9](../api/API_CONTRACT_AND_SLICE_PLAN.md#a20-sec-edgar-ticker-coverage-explained-and-warned-2026-11-25)).
-API.20 through API.26 are complete, so CAN.1 is the next engine unit once CAN.0 closes.
+API.20 through API.26 are complete. By decision [CD2](#a2-decisions-made-while-can0-ran-2026-12-04), the investigation in issue [#357](https://github.com/PeterPontbriand/investment-analysis-engine/issues/357) and issue [#294](https://github.com/PeterPontbriand/investment-analysis-engine/issues/294) come before CAN.1 completes, so no CAN row is marked Next until that work is planned.
 
 ## 3. The slices
 
@@ -38,21 +38,23 @@ API.20 through API.26 are complete, so CAN.1 is the next engine unit once CAN.0 
 
 - **Problem:** the approved direction (Tier 1: Canadian tickers whose company files with the SEC) has not been checked
   against real data, and the linking method, the exchange-rate source and the IFRS scope are open.
-- **Decision:** documentation only, in two parts. Part 1 (this plan and the
-  [capture protocol](CAN0_EVIDENCE_PROTOCOL.md)) is written. Part 2 runs the protocol against live sources, records the
-  captures, and brings the project owner one short decision list.
+- **Decision:** documentation only. The protocol was run against live sources, the captures and findings are recorded,
+  and the project owner approved the decision list on 2026-12-04 ([A2](#a2-decisions-made-while-can0-ran-2026-12-04)).
 - **Scope:** captures for about ten issuers (NTR, TD, RY, ENB, CNR/CNI, T/TU, SHOP, CP, BN, TECK.B); evaluation of the
   linking methods in [C15](#a1-decisions-c12-to-c17-approved-2026-11-25); the exchange-rate source and its licence;
   a survey of sources for companies that do not file with the SEC; how many targets file under IFRS, which places
   issue [#294](https://github.com/PeterPontbriand/investment-analysis-engine/issues/294).
 - **Branch:** `docs/can-0-plan`.
-- **Detail:** [CAN0_EVIDENCE_PROTOCOL.md](CAN0_EVIDENCE_PROTOCOL.md).
+- **Detail:** [CAN0_EVIDENCE_PROTOCOL.md](CAN0_EVIDENCE_PROTOCOL.md), with the results in
+  [CAN0_EVIDENCE.md](CAN0_EVIDENCE.md), [CAN0_OVERRIDE_RESULTS_1.md](CAN0_OVERRIDE_RESULTS_1.md),
+  [CAN0_OVERRIDE_RESULTS_2.md](CAN0_OVERRIDE_RESULTS_2.md), [CAN0_LICENCES.md](CAN0_LICENCES.md),
+  [CAN0_SURVEY.md](CAN0_SURVEY.md) and [CAN0_VERDICTS.md](CAN0_VERDICTS.md).
 
 ### CAN.1 — Link a Canadian ticker to its SEC filer
 
 - **Problem:** SEC's ticker list holds US symbols only, so every strategy that reads financial facts stops for `NTR.TO`.
-- **Decision:** deterministic linking only ([C15](#a1-decisions-c12-to-c17-approved-2026-11-25)); the method is chosen
-  from CAN.0's evidence.
+- **Decision:** deterministic linking only ([C15](#a1-decisions-c12-to-c17-approved-2026-11-25)). The method is the
+  share-class FIGI match with a reviewed table for exceptions, and the investor's declared link stays ([CD1](#a2-decisions-made-while-can0-ran-2026-12-04)).
 - **Scope:** the link, its evidence in the instrument profile, and the strategies running for linked tickers; price
   comparisons stay suppressed when currencies differ.
 - **Branch:** to be named when the slice starts.
@@ -62,7 +64,7 @@ API.20 through API.26 are complete, so CAN.1 is the next engine unit once CAN.0 
 
 - **Problem:** a quote in Canadian dollars cannot be compared with statements in US dollars, and the reverse holds for
   US listings of companies that report in Canadian dollars.
-- **Decision:** official, free, point-in-time rates with a recorded publication time ([C16](#a1-decisions-c12-to-c17-approved-2026-11-25)).
+- **Decision:** official, free, point-in-time rates with a recorded publication time ([C16](#a1-decisions-c12-to-c17-approved-2026-11-25)); the Bank of Canada's daily average, credited to the Bank, labelled indicative, and treated as known from the next day ([CD5](#a2-decisions-made-while-can0-ran-2026-12-04)).
 - **Scope:** conversion for price comparisons, with the rate and its time in provenance.
 - **Branch:** to be named when the slice starts.
 - **Detail:** ⚠ no slice plan yet
@@ -114,10 +116,17 @@ Amendment 2026-11-28: issue #293 moved from CAN.1 to API.24.
 
 ### A2. Decisions made while CAN.0 ran (2026-12-04)
 
-The project owner decided these after the evidence in [CAN0_VERDICTS.md](CAN0_VERDICTS.md). The remaining decisions in
-that file (CD1, CD3, CD4, CD5, CD7, CD8) are not yet approved.
+The project owner decided these after the evidence in [CAN0_VERDICTS.md](CAN0_VERDICTS.md). On 2026-12-04 the project
+owner approved CD1, CD3, CD4, CD5, CD7 and CD8 as written in that file.
 
 | # | Decision |
 | :--- | :--- |
 | CD2 | Order: investigate why the strategies find no earnings, cash flow or net income for several large SEC filers before CAN.1's linking, because a link alone gives a Canadian ticker only what its US ticker gives today. Tracked in issue [#357](https://github.com/PeterPontbriand/investment-analysis-engine/issues/357). |
 | X1 | Extracting figures from free-form documents, including SEDAR+ filings, is ruled out: it contradicts the project's rule that a missing value is never guessed. SEDAR+ accepts no structured filings, so a company that files only in Canada has no source here until a structured source is approved (C17, CAN.3). |
+| CD1 | Linking method for CAN.1: the share-class FIGI match through OpenFIGI, then the US symbol in SEC's list, with a reviewed table for exceptions and the investor's declared link kept. |
+| CD3 | Issue #294 (IFRS book value) is placed with CD2's work, ahead of CAN.1's completion. |
+| CD4 | The OpenFIGI host is approved at the start of CAN.1, through the guarded-egress rule, with the result stored as evidence. |
+| CD5 | The Bank of Canada host is approved at the start of CAN.2, crediting the Bank, labelling converted comparisons as using an indicative daily average, and treating a day's rate as known from the next day. |
+| CD6 | CAN.3 stays deferred with no source chosen ([X1](#a2-decisions-made-while-can0-ran-2026-12-04) and the zero-spend rule). |
+| CD7 | The explanation shown for a Canadian ticker mentions the override file, in CAN.1's documentation. |
+| CD8 | CAN.0 is complete: these decisions are recorded and the row above is marked Complete. |

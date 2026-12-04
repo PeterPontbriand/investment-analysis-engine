@@ -1,4 +1,4 @@
-# CAN.0 — Findings, verdicts and decisions for approval
+# CAN.0 — Findings, verdicts and decisions
 
 Written from the captured evidence ([CAN0_EVIDENCE.md](CAN0_EVIDENCE.md),
 [CAN0_OVERRIDE_RESULTS_1.md](CAN0_OVERRIDE_RESULTS_1.md), [CAN0_OVERRIDE_RESULTS_2.md](CAN0_OVERRIDE_RESULTS_2.md),
@@ -49,7 +49,10 @@ holds for them and is not shown for other companies.
 | Reviewed link table built from captured evidence | Keep as the exception list for any pair the FIGI match cannot settle. Does not scale as the only method. |
 | Link the investor declares (the SEC override file) | Works today with the same result as the others. Keep as the manual path, and mention it in the unavailable-result explanation for a Canadian ticker. |
 
-## 3. Decisions for the project owner
+## 3. Decisions
+
+The project owner approved CD1, CD3, CD4, CD5, CD7 and CD8 on 2026-12-04, chose CD2 as recommended, and ruled out
+document extraction for CD6 (recorded in the [plan](CAN_CONTRACT_AND_SLICE_PLAN.md#a2-decisions-made-while-can0-ran-2026-12-04)).
 
 | # | Decision | Recommendation | Why |
 | :--- | :--- | :--- | :--- |
