@@ -25,6 +25,7 @@ from investment_analysis_engine.api.refresh_documents import RefreshJobDocument
 from investment_analysis_engine.api.request_bodies import (
     AddEntriesRequest,
     AnalysisRequest,
+    EraseRequest,
     RefreshRequest,
     RemoveMethodRequest,
     RemoveTickersRequest,
@@ -105,6 +106,8 @@ class RouteSpec:
     parameters: tuple[ParameterSpec, ...]
     responses: tuple[tuple[int, tuple[type[BaseModel], ...]], ...]
     request: type[RequestBody] | None = None
+    request_optional: bool = False
+    """True when the body may be left out, which is the same as an empty object."""
     location: str | None = None
 
     def location_of(self, document: BaseModel) -> str | None:
@@ -584,10 +587,12 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "POST",
         "/v1/database/erase",
         "erase_database",
-        "Delete all the user's data, the sample workspace's files and every backup. It cannot be undone. Refused "
-        "while a refresh runs.",
+        "Delete all the user's data and the sample workspace's files. It cannot be undone. The backups are kept "
+        "unless the body asks for them to be deleted too. Refused while a refresh runs.",
         (),
         _responses((DatabaseStatusDocument,), lookup=False, database=True, conflict=True),
+        EraseRequest,
+        request_optional=True,
     ),
 )
 """Every endpoint, in the order the documentation lists them."""

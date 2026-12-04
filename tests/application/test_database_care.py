@@ -93,7 +93,7 @@ def test_the_upgrade_can_skip_its_backup_when_asked_to(tmp_path: Path) -> None:
     assert database_care.backups(context) == ()
 
 
-def test_deleting_and_erasing_leave_a_missing_database_and_no_backups(tmp_path: Path) -> None:
+def test_erasing_with_delete_backups_leaves_a_missing_database_and_no_backups(tmp_path: Path) -> None:
     context = ApplicationContext(settings=ProjectSettings(database_url=migrated_database_url(tmp_path)))
     record = database_care.make_backup(context)
     database_care.remove_backup(context, record.id)
@@ -101,9 +101,20 @@ def test_deleting_and_erasing_leave_a_missing_database_and_no_backups(tmp_path: 
         database_care.remove_backup(context, record.id)
     database_care.make_backup(context)
 
-    status = database_care.erase(context)
+    status = database_care.erase(context, delete_backups=True)
 
     assert (status.state, status.backups) == (DatabaseState.MISSING, 0)
+
+
+def test_erasing_keeps_the_backups_unless_told_otherwise_and_a_kept_backup_restores(tmp_path: Path) -> None:
+    context = ApplicationContext(settings=ProjectSettings(database_url=migrated_database_url(tmp_path)))
+    record = database_care.make_backup(context)
+
+    status = database_care.erase(context)
+    restored = database_care.restore(context, record.id)
+
+    assert (status.state, status.backups) == (DatabaseState.MISSING, 1)
+    assert (restored.state, restored.backups) == (DatabaseState.READY, 1)
 
 
 def test_the_documents_name_no_path(tmp_path: Path) -> None:

@@ -1129,6 +1129,20 @@
         "title": "EntryWarningDocument",
         "type": "object"
       },
+      "EraseRequest": {
+        "additionalProperties": false,
+        "description": "The optional body of the request that erases the user's data.",
+        "properties": {
+          "delete_backups": {
+            "default": false,
+            "description": "Also delete every backup of the data. Left out or false, the backups are kept, so the data can be restored from one afterwards. Backups hold everything the data held, including the stored SEC identity.",
+            "title": "Delete Backups",
+            "type": "boolean"
+          }
+        },
+        "title": "EraseRequest",
+        "type": "object"
+      },
       "ExplanationPart": {
         "additionalProperties": false,
         "description": "Why a run has no result: what the analysis needs, what was found, why no result is right, what to do.\n\nIt is built from stored structure only. A part is null where there is nothing to say.",
@@ -7863,7 +7877,7 @@
   "info": {
     "description": "The endpoints of `ian serve`. Every request carries the per-launch bearer token. A client must tolerate unknown fields, unknown values and a higher schema_version.",
     "title": "Investment Analysis Engine local API",
-    "version": "0.2.0a5 (v1)"
+    "version": "0.2.0a6 (v1)"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -9706,6 +9720,16 @@
       "post": {
         "operationId": "erase_database",
         "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseRequest"
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "200": {
             "content": {
@@ -9966,7 +9990,7 @@
             }
           }
         },
-        "summary": "Delete all the user's data, the sample workspace's files and every backup. It cannot be undone. Refused while a refresh runs."
+        "summary": "Delete all the user's data and the sample workspace's files. It cannot be undone. The backups are kept unless the body asks for them to be deleted too. Refused while a refresh runs."
       }
     },
     "/v1/database/restore": {

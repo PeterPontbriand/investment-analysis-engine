@@ -41,6 +41,7 @@ from investment_analysis_engine.api.request_bodies import (
     MAX_REQUEST_BODY_BYTES,
     AddEntriesRequest,
     AnalysisRequest,
+    EraseRequest,
     RefreshRequest,
     RemoveMethodRequest,
     RemoveTickersRequest,
@@ -297,7 +298,12 @@ def endpoint_for(route: RouteSpec, operation: Operation, context: ApplicationCon
 
     async def body_endpoint(request: Request) -> Response:
         try:
-            document = read_json_object(request.headers.get("content-type"), await read_body(request))
+            raw = await read_body(request)
+            document = (
+                {}
+                if route.request_optional and not raw.strip()
+                else read_json_object(request.headers.get("content-type"), raw)
+            )
         except Exception as exc:
             return error_response(exc)
         return await run_in_threadpool(_serve, route, operation, context, request, document)
@@ -690,8 +696,8 @@ def _restore_database(context: ApplicationContext, parameters: RequestParameters
     return build_database_status_document(restore(context, _body(parameters, RestoreRequest).backup_id))
 
 
-def _erase_database(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
-    return build_database_status_document(erase(context))
+def _erase_database(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    return build_database_status_document(erase(context, delete_backups=_body(parameters, EraseRequest).delete_backups))
 
 
 def operations(refresh_jobs: RefreshJobsOfServer) -> Mapping[str, Operation]:

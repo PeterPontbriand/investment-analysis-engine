@@ -1,5 +1,5 @@
 exit 0
 --- stdout
-All your data was deleted. The next use creates an empty database.
+All your data was deleted; 3 backup(s) were kept. The next use creates an empty database.
 --- stderr
 

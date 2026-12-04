@@ -229,7 +229,8 @@ the engine stopped or running:
 | `ian db backups` | lists the backups, newest first, with their kind, schema revision and size |
 | `ian db restore <id>` | replaces your database with that backup, after making a backup of the data it replaces. Asks first; `--yes` skips the question and is required without a terminal |
 | `ian db backup-delete <id>` | deletes one backup. Asks first, as above |
-| `ian db erase` | deletes all your data, the sample workspace's files and every backup. It cannot be undone. Asks first, as above. Your settings folder is not touched |
+| `ian db erase` | deletes all your data and the sample workspace's files, and keeps your backups so you can restore one afterwards. It cannot be undone. Asks first, as above. Your settings folder is not touched |
+| `ian db erase --delete-backups` | also deletes every backup, after a second question that names how many backups will be lost. Needs `--yes` without a terminal. A backup holds everything your data held, including the stored SEC identity, so delete the backups too when you want nothing kept |
 
 `ian db upgrade` makes a backup first when the database needs its upgrade; `--no-backup` skips it, for scripts. If the
 backup cannot be made, the upgrade is not attempted and nothing changes. The application's own backups, before an

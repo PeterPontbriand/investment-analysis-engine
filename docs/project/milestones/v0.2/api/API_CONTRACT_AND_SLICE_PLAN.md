@@ -81,6 +81,7 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 | API.26 | [Engine release production](#api26--engine-release-production) | In progress | |
 | API.28 | [A sample prepared once and shipped in the engine](#api28--a-sample-prepared-once-and-shipped-in-the-engine) | In progress | |
 | API.25 | [Database care through the API](#api25--database-care-through-the-api) | In progress | |
+| API.29 | [Keep the backups when erasing](#api29--keep-the-backups-when-erasing) | In progress | |
 
 ## 3. The slices
 
@@ -689,6 +690,20 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
   #344; the pre-release `0.2.0a4`; documents and tests.
 - **Branch:** `feat/prebuilt-sample`.
 - **Detail:** [spec API.28](specs/api-28.md).
+
+### API.29 — Keep the backups when erasing
+
+- **Problem:** "Remove all my data" deleted every backup with the data. A user who wants to clear out the current data
+  usually still wants the backups, and a backup the application made is only useful if it can be restored afterwards.
+- **Decision:** erasing keeps the backups unless the request asks for them to be deleted as well, and deleting them
+  needs its own explicit confirmation in the application and on the command line
+  ([A.34](#a34-erasing-keeps-the-backups-2026-12-04), DC21 to DC28). This supersedes DC13's rule on backups.
+- **Scope:** `POST /v1/database/erase` (optional body `delete_backups`), `ian db erase --delete-backups`, the
+  repository and application operations, the request body schema and `schemas/openapi.json`, the user documents, tests;
+  the pre-release `0.2.0a6`.
+- **Branch:** `feat/erase-keep-backups`.
+- **Detail:** [A.34](#a34-erasing-keeps-the-backups-2026-12-04) records the decisions; the change is small enough
+  that it has no spec of its own.
 
 ### Issue 305 — Investor glossary wording
 
@@ -1620,6 +1635,8 @@ Notes recorded at implementation, none of which changes an approved decision:
 
 ### A.33 Database care through the API (2026-12-03)
 
+Note (2026-12-04): DC13's rule that erase deletes every backup, and its rejection of a keep option, are superseded by [A.34](#a34-erasing-keeps-the-backups-2026-12-04). The rows below stay as decided.
+
 Approved by the project owner on 2026-12-03, as decisions DC1 to DC20, without amendment. They sit under [A.25](#a25-engine-releases-for-the-desktop-2026-11-28)'s R6 and R7 and [A.30](#a30-sample-workspace-entries-storage-and-endpoints-2026-12-01)'s SW10, which are not reopened. The wording below is the decision list's, with two notes: DC1 and DC14 record that API.28 had already fixed #344, and DC13 drops the `before_erase` kind (so DC5's kinds are `manual`, `before_upgrade` and `before_restore`).
 
 | # | Decision | Record |
@@ -1651,3 +1668,19 @@ Notes recorded at implementation, none of which changes an approved decision:
 - Once `ian serve` can start over a database that needs its upgrade, `database_upgrade_required` is reachable over HTTP, so it answers 503 (it was 500 by the default). An endpoint that never reads the database (`GET /v1/info`, the strategies, the help, the workspace document) answers as before.
 - `ian db status --json` and `ian db upgrade --json` keep the maintenance report as it was; the backup an upgrade makes is named in the text output and listed by `ian db backups`.
 - The `database_upgrade_required` message no longer asks the user to back up the file: the backup is made first.
+
+### A.34 Erasing keeps the backups (2026-12-04)
+
+Approved by the project owner on 2026-12-04, with the amendment that backups are kept by default and that deleting them
+needs explicit confirmation. They supersede DC13's rule on backups and leave the rest of A.33 as decided.
+
+| # | Decision | Record |
+| :--- | :--- | :--- |
+| DC21 | Engine behavior. | Erase clears the current data and keeps every backup in place by default; deleting the backups is a separate, explicit choice. The database, its sidecars, the sample workspace's files, the stored SEC identity and the workspace state are always deleted; the settings folder is not touched. |
+| DC22 | API shape. | `POST /v1/database/erase` takes an optional JSON body `{"delete_backups": bool}`. A missing body or `false` keeps the backups; `true` deletes them too. The response is the unchanged status document. |
+| DC23 | Command line. | `ian db erase` keeps the backups; `--delete-backups` also deletes them and asks a second confirmation that names how many backups are lost; without a terminal it needs `--yes`. |
+| DC24 | Privacy wording. | Kept backups hold everything the database held, including the stored SEC identity. The command and the documents say so and say a backup can be deleted by itself afterwards. |
+| DC25 | Restore after an erase. | Restoring a kept backup works from state `missing`, and a test pins it. |
+| DC26 | Desktop. | The removal confirmation says the backups are kept; an unticked box "Also delete all my backups" reveals a second acknowledgement before the application sends `delete_backups: true`. The engine cannot verify what a user was shown, so the explicit confirmation is the application's and the command line's. |
+| DC27 | Release and documents. | Pre-release `0.2.0a6`; no migration and no stored document changed. Documents: DATABASE.md, API.md and the release notes. |
+| DC28 | Order. | The engine first, then `0.2.0a6`, then the desktop. |
