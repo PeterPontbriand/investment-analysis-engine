@@ -50,7 +50,21 @@ Each issuer is captured with its Canadian ticker, its US ticker where one exists
 - **IFRS:** the count of the ten issuers (and of the wider Tier 1 set, if the SEC list allows a quick count) that
   report under IFRS, which places issue #294.
 
-## 5. Output
+## 5. Running the captures
+
+`scripts/can0_capture.py` makes the requests for questions 1 to 4 and 6 and the exchange-rate observations, and writes
+the tables. It uses only the standard library, needs no project environment, and runs on any machine that can reach the
+SEC, the price source, OpenFIGI and the Bank of Canada:
+
+```bash
+CAN0_CONTACT="a contact address" python scripts/can0_capture.py docs/project/milestones/v0.2/canadian-listings/CAN0_EVIDENCE.md
+```
+
+SEC requires automated clients to identify themselves, so the contact is read from the environment, sent only to SEC and
+never written to the output. A failed request is recorded in its cell and the script exits non-zero; rerun it later for
+those. Question 5, the licence terms, the survey of other sources and the verdicts are not captured by the script.
+
+## 6. Output
 
 The captures, one table per question, and a verdict for each linking method are added to this directory as
 `CAN0_EVIDENCE.md`. CAN.0's decision list is then written for the project owner and recorded in the plan's appendix.
