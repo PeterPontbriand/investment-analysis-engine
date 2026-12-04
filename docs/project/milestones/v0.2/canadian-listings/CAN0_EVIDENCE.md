@@ -1,6 +1,6 @@
 # CAN.0 — Captured evidence
 
-Captured 2026-12-04 18:19 UTC by `scripts/can0_capture.py`.
+Captured 2026-12-04 18:53 UTC by `scripts/can0_capture.py`.
 Protocol: [CAN0_EVIDENCE_PROTOCOL.md](CAN0_EVIDENCE_PROTOCOL.md).
 
 ## 1. Price source: the Canadian ticker
@@ -65,7 +65,25 @@ Protocol: [CAN0_EVIDENCE_PROTOCOL.md](CAN0_EVIDENCE_PROTOCOL.md).
 
 ## 7. Bank of Canada daily USD/CAD rate
 
-Series detail: not captured in this run (the script read the wrong key; it now records the whole response, so a rerun fills it in).
+Series detail:
+
+```json
+{
+  "terms": {
+    "url": "https://www.bankofcanada.ca/terms/"
+  },
+  "seriesDetails": {
+    "name": "FXUSDCAD",
+    "label": "USD/CAD",
+    "description": "Daily average exchange rate of the US dollar in Canadian dollars.",
+    "dateFormat": "daily",
+    "metadata": {
+      "frequency": "Business daily",
+      "unit": "Canadian dollars per US dollar"
+    }
+  }
+}
+```
 
 Terms the service gives:
 
