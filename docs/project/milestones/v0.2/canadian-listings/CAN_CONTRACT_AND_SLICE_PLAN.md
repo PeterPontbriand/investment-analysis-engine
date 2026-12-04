@@ -1,0 +1,113 @@
+# CAN — Canadian Listings: Contract and Slice Plan
+
+Makes the analysis strategies that read company financial facts usable for tickers listed in Canada, such as `NTR.TO`
+on the Toronto Stock Exchange.
+
+Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#sequence-and-status). Umbrella issue:
+[#301](https://github.com/PeterPontbriand/investment-analysis-engine/issues/301).
+
+## 1. At a glance
+
+- **What this work package does:** ties a Canadian listing to the company's SEC filings, so the strategies that read
+  financial facts run for it, and later converts currencies so price comparisons work across them.
+- **What it is not:** a new strategy, a new analysis method, or a source for companies that file only in Canada. That
+  source is a separate decision ([C17](#a1-decisions-c12-to-c17-approved-2026-11-25)) and is not made here.
+- **Rules every slice follows:** a link between a Canadian ticker and its SEC filer is deterministic and never matched
+  by company name; no comparison across currencies without conversion; the link and any exchange rate record their
+  evidence and are current only, as every identity is; a new outbound host gets its own decision.
+- **Where the history lives:** why this work package exists is in [Background](#5-background);
+  the approved decisions are in [Appendix A](#appendix-a-decision-records-and-history).
+
+## 2. Sequence and status
+
+| Slice | Scope | Status | Completed |
+| :--- | :--- | :--- | :--- |
+| CAN.0 | [Evidence and plan](#can0--evidence-and-plan) | In progress | |
+| CAN.1 | [Link a Canadian ticker to its SEC filer](#can1--link-a-canadian-ticker-to-its-sec-filer) | Planned | |
+| CAN.2 | [Currency conversion for price comparisons](#can2--currency-conversion) | Planned | |
+| CAN.3 | [A source for companies that do not file with the SEC](#can3--companies-that-do-not-file-with-the-sec) | Deferred | |
+
+Engine order around this package: API.24, **CAN.0**, **CAN.1**, issue
+[#307](https://github.com/PeterPontbriand/investment-analysis-engine/issues/307), API.20 and API.21, API.25 and API.26,
+**CAN.2**, then Step 3.5's 3.5.5 ([API plan C18, C19, R9](../api/API_CONTRACT_AND_SLICE_PLAN.md#a20-sec-edgar-ticker-coverage-explained-and-warned-2026-11-25)).
+API.20 through API.26 are complete, so CAN.1 is the next engine unit once CAN.0 closes.
+
+## 3. The slices
+
+### CAN.0 — Evidence and plan
+
+- **Problem:** the approved direction (Tier 1: Canadian tickers whose company files with the SEC) has not been checked
+  against real data, and the linking method, the exchange-rate source and the IFRS scope are open.
+- **Decision:** documentation only, in two parts. Part 1 (this plan and the
+  [capture protocol](CAN0_EVIDENCE_PROTOCOL.md)) is written. Part 2 runs the protocol against live sources, records the
+  captures, and brings the project owner one short decision list.
+- **Scope:** captures for about ten issuers (NTR, TD, RY, ENB, CNR/CNI, T/TU, SHOP, CP, BN, TECK.B); evaluation of the
+  linking methods in [C15](#a1-decisions-c12-to-c17-approved-2026-11-25); the exchange-rate source and its licence;
+  a survey of sources for companies that do not file with the SEC; how many targets file under IFRS, which places
+  issue [#294](https://github.com/PeterPontbriand/investment-analysis-engine/issues/294).
+- **Branch:** `docs/can-0-plan`.
+- **Detail:** [CAN0_EVIDENCE_PROTOCOL.md](CAN0_EVIDENCE_PROTOCOL.md).
+
+### CAN.1 — Link a Canadian ticker to its SEC filer
+
+- **Problem:** SEC's ticker list holds US symbols only, so every strategy that reads financial facts stops for `NTR.TO`.
+- **Decision:** deterministic linking only ([C15](#a1-decisions-c12-to-c17-approved-2026-11-25)); the method is chosen
+  from CAN.0's evidence.
+- **Scope:** the link, its evidence in the instrument profile, and the strategies running for linked tickers; price
+  comparisons stay suppressed when currencies differ.
+- **Branch:** to be named when the slice starts.
+- **Detail:** ⚠ no slice plan yet
+
+### CAN.2 — Currency conversion
+
+- **Problem:** a quote in Canadian dollars cannot be compared with statements in US dollars, and the reverse holds for
+  US listings of companies that report in Canadian dollars.
+- **Decision:** official, free, point-in-time rates with a recorded publication time ([C16](#a1-decisions-c12-to-c17-approved-2026-11-25)).
+- **Scope:** conversion for price comparisons, with the rate and its time in provenance.
+- **Branch:** to be named when the slice starts.
+- **Detail:** ⚠ no slice plan yet
+
+### CAN.3 — Companies that do not file with the SEC
+
+- **Problem:** a company that files only in Canada has no SEC facts.
+- **Decision:** none; no source is chosen ([C17](#a1-decisions-c12-to-c17-approved-2026-11-25)). Starts only if the
+  project owner approves a source after CAN.0's survey.
+- **Scope:** a source for those companies' financial facts.
+- **Branch:** not started.
+- **Detail:** ⚠ no slice plan yet
+
+## 4. Scope limits and acceptance
+
+- No change to any strategy's formula, classification or result shape in CAN.0.
+- CAN.0 changes documentation only: this plan, the capture protocol, its captured evidence, and the plan lines that
+  point to CAN.
+- CAN.0 is complete when the captures are recorded in the repository, each linking method has a recorded verdict, the
+  exchange-rate licence is confirmed or refused, the survey of other sources is written, the IFRS count is stated and
+  the project owner has approved CAN.0's decision list.
+
+## 5. Background
+
+On 2026-11-24 the project owner set the goal that the fact-reading strategies work for Canadian tickers, to be planned
+as soon as possible. A ticker listed only on a Canadian exchange stopped every one of them as unavailable, while
+Momentum worked from price data. Many large Toronto-listed companies file annual reports with the SEC (Form 40-F, 20-F
+or 10-K) under a US symbol, and their facts already exist in SEC EDGAR; nothing linked the Canadian ticker to them.
+API.23 explained and warned about the gap and added the Canadian listing venues; API.24 explained every result with no
+number.
+
+## Appendix A: Decision records and history
+
+### A1. Decisions C12 to C17 (approved 2026-11-25)
+
+The project owner approved these on 2026-11-25. They are copied from the API plan's record
+[A.20](../api/API_CONTRACT_AND_SLICE_PLAN.md#a20-sec-edgar-ticker-coverage-explained-and-warned-2026-11-25).
+
+| # | Decision |
+| :--- | :--- |
+| C12 | `CAN` is a v0.2 work package, row 15B of the implementation plan. Milestone v0.4's Step 5 stays language and number formatting; one line there points to CAN for Canadian market data. The Evidence Provider Roadmap's security-identity row names CAN. |
+| C13 | Tier 1: a Canadian-listed ticker whose company files annual reports with the SEC (10-K, 20-F or 40-F). Tier 2: companies that file only in Canada, researched in CAN.0, with no commitment until a data source is approved (C17). |
+| C14 | Slices CAN.0 (evidence and plan), CAN.1 (link to the SEC filer), CAN.2 (currency conversion), CAN.3 (only if approved later: a source for companies that do not file with the SEC). CAN.0 places issue #294 from its IFRS count. |
+| C15 | Linking is deterministic, never fuzzy name matching. CAN.0 evaluates matching the share-class FIGI of the Canadian and US listings through OpenFIGI, a reviewed link table built from captured evidence, and a link the investor declares, including the existing CIK override file. The link and its evidence show in the instrument profile; like today's identity, it is current only. |
+| C16 | Never compare across currencies without conversion. CAN.2 converts with an official, free, point-in-time rate whose publication time is known and recorded in provenance; Bank of Canada daily rates are the first candidate, its licence confirmed in CAN.0. A new outbound host goes through the guarded-egress rule with its own decision. |
+| C17 | No source is chosen for companies that do not file with the SEC. CAN.0 surveys candidates (licence for local use, cost, point-in-time, coverage) and brings a separate decision; until then those tickers get the explanation API.23 added. |
+
+Amendment 2026-11-28: issue #293 moved from CAN.1 to API.24.
