@@ -144,7 +144,7 @@ def _operation(route: RouteSpec, key_map: dict[Any, Any]) -> dict[str, Any]:
     }
     if route.request is not None:
         operation["requestBody"] = {
-            "required": True,
+            "required": not route.request_optional,
             "content": {"application/json": {"schema": key_map[(route.request, "validation")]}},
         }
     return operation

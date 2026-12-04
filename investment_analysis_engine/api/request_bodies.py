@@ -56,6 +56,18 @@ class RestoreRequest(RequestBody):
     backup_id: str = Field(description="The identifier of the backup to restore, as GET /v1/database/backups lists it.")
 
 
+class EraseRequest(RequestBody):
+    """The optional body of the request that erases the user's data."""
+
+    delete_backups: bool = Field(
+        default=False,
+        description=(
+            "Also delete every backup of the data. Left out or false, the backups are kept, so the data can be "
+            "restored from one afterwards. Backups hold everything the data held, including the stored SEC identity."
+        ),
+    )
+
+
 class SecIdentityRequest(RequestBody):
     """The body that stores the SEC identity."""
 

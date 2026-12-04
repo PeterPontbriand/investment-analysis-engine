@@ -73,16 +73,36 @@ def test_restore_replaces_the_data_and_an_unknown_or_malformed_request_is_refuse
     assert (malformed.status_code, malformed.json()["reason_code"]) == (400, "invalid_parameter")
 
 
-def test_erase_deletes_everything_and_the_next_use_starts_empty(isolated_cli_settings: ProjectSettings) -> None:
+def test_erase_with_delete_backups_deletes_everything_and_the_next_use_starts_empty(
+    isolated_cli_settings: ProjectSettings,
+) -> None:
     with client_for(isolated_cli_settings) as client:
         client.post(BACKUPS, headers=AUTH)
-        erased = client.post(f"{DATABASE}/erase", headers=AUTH)
+        erased = client.post(f"{DATABASE}/erase", json={"delete_backups": True}, headers=AUTH)
         listed = client.get("/v1/watchlists", headers=AUTH)
 
     assert (erased.status_code, erased.json()["state"], erased.json()["backups"]) == (200, "missing", 0)
     assert listed.status_code == 200
     assert listed.json()["items"] == []
     assert _path(isolated_cli_settings).exists()
+
+
+def test_erase_keeps_the_backups_without_a_body_or_when_told_to_and_a_kept_backup_restores(
+    isolated_cli_settings: ProjectSettings,
+) -> None:
+    with client_for(isolated_cli_settings) as client:
+        made = client.post(BACKUPS, headers=AUTH).json()
+        bare = client.post(f"{DATABASE}/erase", headers=AUTH)
+        restored = client.post(f"{DATABASE}/restore", json={"backup_id": made["id"]}, headers=AUTH)
+        explicit = client.post(f"{DATABASE}/erase", json={"delete_backups": False}, headers=AUTH)
+        wrong_type = client.post(f"{DATABASE}/erase", json={"delete_backups": "yes"}, headers=AUTH)
+        unknown = client.post(f"{DATABASE}/erase", json={"keep_backups": True}, headers=AUTH)
+
+    assert (bare.status_code, bare.json()["state"], bare.json()["backups"]) == (200, "missing", 1)
+    assert (restored.status_code, restored.json()["state"]) == (200, "ready")
+    assert (explicit.status_code, explicit.json()["backups"]) == (200, 1)
+    assert (wrong_type.status_code, wrong_type.json()["reason_code"]) == (400, "invalid_parameter")
+    assert (unknown.status_code, unknown.json()["reason_code"]) == (400, "invalid_parameter")
 
 
 def test_a_server_over_a_database_that_needs_its_upgrade_serves_only_info_and_the_database_care(

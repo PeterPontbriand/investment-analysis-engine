@@ -202,15 +202,20 @@ def restore(context: ApplicationContext, backup_id: str) -> DatabaseCareStatus:
     return status
 
 
-def erase(context: ApplicationContext) -> DatabaseCareStatus:
-    """Delete all the user's data, the sample workspace's files and every backup, and return the state afterwards.
+def erase(context: ApplicationContext, *, delete_backups: bool = False) -> DatabaseCareStatus:
+    """Delete all the user's data and the sample workspace's files, and return the state afterwards.
 
-    This cannot be undone. The settings folder is left as it is.
+    This cannot be undone. The backups are kept unless ``delete_backups`` is true, so the data can be restored from
+    one afterwards. The settings folder is left as it is.
+
+    Args:
+        context: The application context whose database is erased.
+        delete_backups: Whether to delete every backup too.
 
     Raises:
         DatabaseError: If a file cannot be deleted because another process uses it.
     """
-    erase_all(context.settings)
+    erase_all(context.settings, delete_backups=delete_backups)
     return database_status(context)
 
 

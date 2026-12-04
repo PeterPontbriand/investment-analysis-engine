@@ -264,20 +264,38 @@ def backup_delete(
 def erase_all_data(
     database_url: _DATABASE_URL = None,
     *,
+    delete_backups: Annotated[
+        bool,
+        typer.Option(
+            "--delete-backups",
+            help="Also delete every backup. Without it the backups are kept, so the data can be restored from one.",
+        ),
+    ] = False,
     yes: Annotated[bool, typer.Option("--yes", help="Delete without asking for confirmation.")] = False,
     json_output: _JSON = False,
 ) -> None:
-    """Delete all the user's data, the sample workspace's files and every backup. It cannot be undone."""
+    """Delete all the user's data and the sample workspace's files. It cannot be undone. Backups are kept."""
     context = _context(database_url, json_output=json_output)
     with workspace_failures("db erase", json_output=json_output):
         confirm_action(
             "Delete ALL your data: watchlists, saved runs, refreshed data and the stored SEC identity, with the "
-            "sample workspace's files and every backup? This cannot be undone. Your settings folder is not touched.",
+            "sample workspace's files? This cannot be undone. Your backups are "
+            + ("deleted as well, which you confirm next" if delete_backups else "kept")
+            + ". Your settings folder is not touched.",
             yes=yes,
         )
-        status = erase(context)
+        if delete_backups:
+            count = len(backups(context))
+            confirm_action(
+                f"Also permanently delete your {count} backup(s)? They are the only way to get your data back, "
+                "and this cannot be undone.",
+                yes=yes,
+            )
+        status = erase(context, delete_backups=delete_backups)
     typer.echo(
         document_json(build_database_status_document(status))
         if json_output
-        else "All your data was deleted. The next use creates an empty database."
+        else "All your data was deleted"
+        + (" with its backups" if delete_backups else f"; {status.backups} backup(s) were kept")
+        + ". The next use creates an empty database."
     )

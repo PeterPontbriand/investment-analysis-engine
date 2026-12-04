@@ -344,11 +344,16 @@ def _url_of(path: Path) -> str:
     return URL.create("sqlite", database=path.as_posix()).render_as_string()
 
 
-def erase_all(settings: ProjectSettings) -> None:
-    """Delete the user's database, the sample workspace's files and every backup.
+def erase_all(settings: ProjectSettings, *, delete_backups: bool = False) -> None:
+    """Delete the user's database and the sample workspace's files, and the backups too when asked.
 
-    The settings folder is not touched: it holds settings, not data. A step that fails leaves the rest undone, so
-    running the operation again finishes it.
+    The backups are kept unless ``delete_backups`` is true; kept, they stay as they are, with their identifiers and
+    the usual retention. The settings folder is not touched: it holds settings, not data. A step that fails leaves
+    the rest undone, so running the operation again finishes it.
+
+    Args:
+        settings: The settings whose database is erased.
+        delete_backups: Whether to delete every backup of the database too.
 
     Raises:
         DatabaseError: If a file cannot be deleted because another process uses it or access is denied.
@@ -367,10 +372,11 @@ def erase_all(settings: ProjectSettings) -> None:
                 for leftover in files.directory.glob(f"{files.stem}{COPY_MARKER}*"):
                     with contextlib.suppress(FileNotFoundError):
                         leftover.unlink()
-            if _folder(path).exists():
-                shutil.rmtree(_folder(path))
-            with contextlib.suppress(OSError):
-                (path.parent / BACKUPS_FOLDER).rmdir()
+            if delete_backups:
+                if _folder(path).exists():
+                    shutil.rmtree(_folder(path))
+                with contextlib.suppress(OSError):
+                    (path.parent / BACKUPS_FOLDER).rmdir()
     except (OSError, TimeoutError) as exc:
         raise DatabaseError(storage_reason(exc) or DatabaseReason.IO_ERROR, path) from exc
 

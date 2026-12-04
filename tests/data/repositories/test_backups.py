@@ -183,7 +183,7 @@ def test_a_backup_made_by_a_newer_version_or_damaged_is_refused_and_nothing_chan
     assert not list((tmp_path).glob("*restore*"))
 
 
-def test_erasing_deletes_the_database_the_sample_files_and_every_backup(tmp_path: Path) -> None:
+def test_erasing_with_delete_backups_deletes_the_database_the_sample_files_and_every_backup(tmp_path: Path) -> None:
     settings = _settings(tmp_path)
     create_backup(settings, BackupKind.MANUAL, VERSION)
     working = tmp_path / "migrated.sample-working.sqlite3"
@@ -192,14 +192,33 @@ def test_erasing_deletes_the_database_the_sample_files_and_every_backup(tmp_path
     settings_folder_file.parent.mkdir()
     settings_folder_file.write_text("A=1", encoding="utf-8")
 
-    erase_all(settings)
+    erase_all(settings, delete_backups=True)
 
     assert not _database_path(settings).exists()
     assert not working.exists()
     assert not (tmp_path / "backups").exists()
     assert list_backups(settings) == ()
     assert settings_folder_file.read_text(encoding="utf-8") == "A=1"
-    erase_all(settings)  # nothing left is not an error
+    erase_all(settings, delete_backups=True)  # nothing left is not an error
+
+
+def test_erasing_keeps_the_backups_by_default_and_a_kept_backup_restores_the_data(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    _write_marker(settings, 7)
+    kept = create_backup(settings, BackupKind.MANUAL, VERSION)
+    automatic = create_backup(settings, BackupKind.BEFORE_UPGRADE, VERSION)
+    working = tmp_path / "migrated.sample-working.sqlite3"
+    working.write_bytes(b"sample")
+
+    erase_all(settings)
+
+    assert not _database_path(settings).exists()
+    assert not working.exists()
+    assert {item.id for item in list_backups(settings)} == {kept.id, automatic.id}
+    restore_backup(settings, kept.id, VERSION)
+    assert _marker(settings) == 7
+    erase_all(settings, delete_backups=True)
+    assert list_backups(settings) == ()
 
 
 def test_a_backup_of_private_memory_is_refused() -> None:
