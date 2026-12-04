@@ -132,7 +132,7 @@ def bank_of_canada(agent: str) -> Json:
     detail = fetch_json(f"{base}/series/FXUSDCAD/json", agent)
     recent = fetch_json(f"{base}/observations/FXUSDCAD/json?recent=5", agent)
     return {
-        "series": detail.get("seriesDetail"),
+        "series": detail,
         "terms": recent.get("terms"),
         "recent": recent.get("observations"),
     }
