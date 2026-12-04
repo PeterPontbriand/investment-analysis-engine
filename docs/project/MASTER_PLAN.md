@@ -350,6 +350,7 @@ Momentum, Graham, Free Cash Flow & Earnings Growth, and the Step 3.5 quantitativ
 * **Step 5.1:** i18n core framework.
 * **Step 5.2:** Localized financial/currency formatters.
 * **Step 5.3:** Locale-aware reporting text and compliance disclaimers.
+* Canadian market data (Canadian tickers, SEC filer links, currency conversion) is the v0.2 work package [CAN](milestones/v0.2/canadian-listings/CAN_CONTRACT_AND_SLICE_PLAN.md), not this step.
 
 ### **Milestone v1.0: Multi-Step Autonomy & Executive Reporting**
 **Entry condition:** Milestones v0.3 and v0.4 are complete.

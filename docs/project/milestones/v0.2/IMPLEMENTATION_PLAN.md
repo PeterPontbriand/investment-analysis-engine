@@ -105,7 +105,7 @@ sequencing meaning.
 | 14A | [Gate reliability (GR)](gate-reliability/GR_GATE_RELIABILITY_PLAN.md#2-sequence-and-status) | Complete | 2026-10-21 |
 | 15A | [Local HTTP API for the GUI application (API)](api/API_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-11-10 |
 | 15 | [Quantitative screens (3.5)](step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
-| 15B | [Canadian listings (CAN)](https://github.com/PeterPontbriand/investment-analysis-engine/issues/301) | Planned | |
+| 15B | [Canadian listings (CAN)](canadian-listings/CAN_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
 | 16 | [Light Mode (3.6)](#412-step-36--light-mode-support) | Planned | |
 | Deferred | [ETF aggregation (P2-ETF)](#47a-p2--durable-instrument-profiles--etf-aggregate-fcf-growth) | Deferred | |
 | Deferred | [Standard delivery surfaces (MCP server, Parquet/Arrow export)](deferred/DEFERRED_STANDARD_DELIVERY_SURFACES.md) | Deferred | |
