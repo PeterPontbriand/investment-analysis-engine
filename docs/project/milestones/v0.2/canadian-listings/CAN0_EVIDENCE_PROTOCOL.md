@@ -62,7 +62,16 @@ CAN0_CONTACT="a contact address" python scripts/can0_capture.py docs/project/mil
 
 SEC requires automated clients to identify themselves, so the contact is read from the environment, sent only to SEC and
 never written to the output. A failed request is recorded in its cell and the script exits non-zero; rerun it later for
-those. Question 5, the licence terms, the survey of other sources and the verdicts are not captured by the script.
+those. Question 5 is run with `scripts/can0_override_check.ps1`, which runs every strategy for the ten Canadian tickers
+with and without the identifier-override file, in a throwaway settings, data and log folder under `.tmp/`, and writes
+`CAN0_OVERRIDE_RESULTS.md`:
+
+```powershell
+& scripts/can0_override_check.ps1 -Contact "a contact address"
+```
+
+The licence terms are in [CAN0_LICENCES.md](CAN0_LICENCES.md). The survey of other sources and the verdicts are written
+by reading, not captured.
 
 ## 6. Output
 
