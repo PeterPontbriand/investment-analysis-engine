@@ -24,6 +24,7 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | :--- | :--- | :--- | :--- |
 | CAN.0 | [Evidence and plan](#can0--evidence-and-plan) | Complete | 2026-12-04 |
 | CAN.4 | [Prove no preferred stock from the equity lines](#can4--prove-no-preferred-stock-from-the-equity-lines) | Complete | 2026-12-05 |
+| CAN.5 | [Book value per ordinary share for IFRS filers](#can5--book-value-per-ordinary-share-for-ifrs-filers) | In progress | |
 | CAN.1 | [Link a Canadian ticker to its SEC filer](#can1--link-a-canadian-ticker-to-its-sec-filer) | Planned | |
 | CAN.2 | [Currency conversion for price comparisons](#can2--currency-conversion) | Planned | |
 | CAN.3 | [A source for companies that do not file with the SEC](#can3--companies-that-do-not-file-with-the-sec) | Deferred | |
@@ -62,6 +63,17 @@ API.20 through API.26 are complete. By decision [CD2](#a2-decisions-made-while-c
   share classes belong to a later unit (BE2 to BE4 in [CAN_BV_EVIDENCE.md](CAN_BV_EVIDENCE.md)).
 - **Branch:** `feat/can-preferred-exact-sum`.
 - **Detail:** [specs/CAN.4.md](specs/CAN.4.md)
+
+### CAN.5 — Book value per ordinary share for IFRS filers
+
+- **Problem:** every IFRS filer, such as TD and RY, stops with `unsupported_mapping`, so book value per share and the Graham Number are unavailable
+  ([#294](https://github.com/PeterPontbriand/investment-analysis-engine/issues/294)).
+- **Decision:** read the filing's XBRL instance and deduct the stated preference capital and other equity instruments from owners' equity, only
+  when the filing's own class and component amounts reconcile exactly ([A4](#a4-decisions-ib1-to-ib11-approved-2026-12-05)).
+- **Scope:** the SEC reader's IFRS balance-sheet path, one new input of the book value derivation, the Graham Number's explanation for an
+  IFRS filer, and the documents that describe them. Nutrien-type filers, TELUS and Brookfield stay unavailable.
+- **Branch:** `feat/ifrs-book-value`
+- **Detail:** [specs/CAN.5.md](specs/CAN.5.md)
 
 ### CAN.1 — Link a Canadian ticker to its SEC filer
 
@@ -162,3 +174,22 @@ The project owner approved the decision list BE1.1 to BE1.11 on 2026-12-05, afte
 | BE1.9 | Tests cover the five captured filers' figures, an off-by-one sum, a missing line, and future-dated lines. |
 | BE1.10 | Documents changed: `FINANCE_MATH.md`, `GLOSSARY.md` and the help bundle. |
 | BE1.11 | The unit closes #307 once a smoke check shows Microsoft's Graham Number. |
+
+### A4. Decisions IB1 to IB11 (approved 2026-12-05)
+
+The project owner approved the decision list IB1 to IB10 on 2026-12-05 after the evidence in [CAN_BV_EVIDENCE.md](CAN_BV_EVIDENCE.md), and chose
+option B for IB11 the same day. The findings F13 to F18 of the full capture settled the rules the spec writes down.
+
+| # | Decision |
+| :--- | :--- |
+| IB1 | Scope: IFRS filers whose instance states the ordinary class and reconciles exactly; fixtures from TD and RY. |
+| IB2 | Book value per ordinary share is owners' equity, less the stated non-ordinary share capital (preference shares and other equity instruments), over the ordinary shares outstanding at the balance-sheet date. Non-controlling interests are never part of it. |
+| IB3 | A combined class member is accepted only because its amount equals the non-ordinary capital the reconciliation leaves; nothing is added twice, and any mismatch makes the value unavailable. |
+| IB4 | A filer that does not state an ordinary-class capital amount (Nutrien, Teck, Novo Nordisk) stays unavailable with a plain explanation. A filer whose ordinary class accounts for all its share capital has no preference capital, proven by the exact amounts. Authorised share classes for Nutrien are a later, separate evidence capture. |
+| IB5 | A share count only per class, or a total with no class, is never used for a two-class filer; the ordinary class count is the one used. |
+| IB6 | The ordinary class count at the balance-sheet date; the cover-page count is never used. |
+| IB7 | The instance of the anchor filing is read through the SEC archive host the engine already uses, as a new reader module with its own fixtures, the existing size cap and timeout, no new dependency. |
+| IB8 | Facts in another currency than the statements, or with extra dimensions, are not used; TELUS and Brookfield stay unavailable. |
+| IB9 | Provenance names the evidence pattern, the accession and every line used; no stored shape changes. |
+| IB10 | Documents changed: `FINANCE_MATH.md`, `GLOSSARY.md`, the help bundle, `ARCHITECTURE.md` §7 and this plan; the unit closes #294 after a smoke check. |
+| IB11 | The preference deduction reaches the calculation through a new input of the book value derivation (`preference_capital`), not through the preferred share count, so provenance never shows a bank's preference capital as zero. |
