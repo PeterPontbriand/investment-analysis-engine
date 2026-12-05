@@ -213,7 +213,7 @@ A run that has no result explains itself under its reason, in four labeled lines
 ```text
 Reason: Book value per share is unavailable: The preferred share count could not be resolved: SEC EDGAR gave no preferred shares outstanding for this company. Missing preferred-share data is not assumed to be zero.
 What the analysis needs: The Graham Number needs book value per share: stockholders' equity, less any preferred stock, divided by the common share count.
-What was found: SEC EDGAR gave no preferred share count for Microsoft Corporation that this analysis can use.
+What was found: SEC EDGAR gave no preferred share count for Example Corporation that this analysis can use.
 Why there is no result: A company with no preferred stock often does not report the count at all, but a missing count can also hide preferred stock that should be subtracted. Assuming zero could overstate book value, so the Graham Number is not calculated.
 What you can do: If you know the figure, enter book value per share as an override and run the analysis again.
 ```

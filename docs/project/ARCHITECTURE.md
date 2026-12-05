@@ -354,7 +354,9 @@ capability verifies original source accessions and current annual filing class
 evidence through a bounded Inline XBRL reader. It supports the reviewed domestic
 US-GAAP single-common-class mapping for current requests; unsupported evidence
 produces a structured absence. Derived shares and inferred preferred-share
-guards retain typed source lineage through the existing financial cache format.
+guards retain typed source lineage through the existing financial cache format. A zero preferred-share count is inferred
+only from a verified shape of the filing's own evidence, the last being balance-sheet equity lines that add up
+exactly to total stockholders' equity ([FINANCE_MATH](../user/FINANCE_MATH.md#book-value-per-common-share)).
 This seam adds no durable evidence cache and requires no database migration. Shared comparison
 evaluation supplies both the legacy percentage and structured status/reason;
 the Graham presentation schema exposes sanitized evidence and provenance.
