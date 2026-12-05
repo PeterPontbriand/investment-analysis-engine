@@ -8,9 +8,12 @@ from decimal import Decimal
 
 import pytest
 
+from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
+from investment_analysis_engine.data.sec_edgar.filing_document import FilingReaderPolicy
 from investment_analysis_engine.data.sec_edgar.ifrs_equity_instance import (
     IfrsEquityEvidence,
     IfrsEquityRefusal,
+    fetch_instance_text,
     filing_folder_url,
     instance_file_name,
     parse_ifrs_equity,
@@ -245,3 +248,25 @@ def test_the_instance_is_the_single_inline_extracted_file_of_the_index() -> None
     assert instance_file_name(two) is None
     assert instance_file_name("{}") is None
     assert instance_file_name("not json") is None
+
+
+def test_instance_read_uses_the_larger_instance_limits_and_the_index_the_document_limits() -> None:
+    seen: list[tuple[str, float, int]] = []
+
+    def fake_read(url: str, *, timeout_seconds: float, max_bytes: int, **_ignored: object) -> str:
+        seen.append((url, timeout_seconds, max_bytes))
+        return ""
+
+    policy = FilingReaderPolicy()
+    base = "https://www.sec.gov/Archives/edgar/data/1/000000000000000001/"
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("investment_analysis_engine.data.sec_edgar.ifrs_equity_instance.read_bounded", fake_read)
+        fetch_instance_text(
+            base + "index.json", headers={}, policy=policy, not_found=ProviderFailureKind.NO_DATA, provider_id="p"
+        )
+        fetch_instance_text(
+            base + "a_htm.xml", headers={}, policy=policy, not_found=ProviderFailureKind.NO_DATA, provider_id="p"
+        )
+    assert seen[0][1:] == (policy.timeout_seconds, policy.max_document_bytes)
+    assert seen[1][1:] == (policy.instance_timeout_seconds, policy.max_instance_bytes)
+    assert policy.max_instance_bytes > policy.max_document_bytes

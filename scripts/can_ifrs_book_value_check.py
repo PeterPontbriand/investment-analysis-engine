@@ -41,6 +41,15 @@ def main() -> int:
         provider_id=SEC_PROVIDER_ID,
         as_of=as_of,
     )
+    snapshot = adapter.create_analysis_snapshot(subject_id=ticker, as_of=as_of)
+    anchor = snapshot.latest_annual_accession
+    sys.stdout.write(
+        f"anchor: {anchor} form {snapshot.filing_forms.get(anchor or '')} "
+        f"report date {snapshot.report_dates.get(anchor or '')} taxonomies "
+        f"{sorted(snapshot.accession_taxonomies.get(anchor or '', ()))} chosen {snapshot.taxonomy}\n"
+        f"anchor notes: {snapshot.anchor_without_facts_message} | {snapshot.after_boundary_message} "
+        f"| {snapshot.anchor_search_message}\n"
+    )
     with adapter.analysis_scope(subject_id=ticker, provider_id=SEC_PROVIDER_ID, as_of=as_of):
         result = InputResolver(adapter, clock=utc_now).resolve_bvps(request, use_cache=False)
     sys.stdout.write(f"{ticker} book value per share: {result.status.value}\n")
