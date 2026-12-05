@@ -144,7 +144,9 @@ def main() -> int:
             sections.append(describe(name, cik, agent))
         except (OSError, ValueError, KeyError) as error:
             sections.append(f"## {name} (CIK {cik})\n\nError: {type(error).__name__}: {error}\n")
-    Path(sys.argv[1]).write_text("\n".join(sections), encoding="utf-8")
+    output = Path(sys.argv[1])
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text("\n".join(sections), encoding="utf-8")
     return 0
 
 
