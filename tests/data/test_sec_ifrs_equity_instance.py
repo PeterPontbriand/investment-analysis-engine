@@ -152,12 +152,13 @@ def test_two_classes_equal_to_the_deduction_are_ambiguous() -> None:
 
 def test_a_positive_treasury_amount_is_refused() -> None:
     instance = ry()
-    instance.money(
-        "Equity",
-        5,
-        (ifrs_instance._CLS, "ifrs-full:OtherEquitySecuritiesMember"),
-        (ifrs_instance._CMP, ifrs_instance._TREASURY),
-    )
+    for component, amount in ((ifrs_instance._ISSUED, 100), (ifrs_instance._TREASURY, 5)):
+        instance.money(
+            "Equity",
+            amount,
+            (ifrs_instance._CLS, "ifrs-full:OtherEquitySecuritiesMember"),
+            (ifrs_instance._CMP, component),
+        )
     assert parse_ifrs_equity(instance.render()) is IfrsEquityRefusal.CONFLICTING
 
 
@@ -270,3 +271,18 @@ def test_instance_read_uses_the_larger_instance_limits_and_the_index_the_documen
     assert seen[0][1:] == (policy.timeout_seconds, policy.max_document_bytes)
     assert seen[1][1:] == (policy.instance_timeout_seconds, policy.max_instance_bytes)
     assert policy.max_instance_bytes > policy.max_document_bytes
+
+
+def test_a_share_unit_written_without_a_prefix_is_read() -> None:
+    document = td().render().replace(b"<measure>xbrli:shares</measure>", b"<measure>shares</measure>")
+    result = parse_ifrs_equity(document)
+    assert isinstance(result, IfrsEquityEvidence)
+    assert result.ordinary_shares == 1_623_650_000
+
+
+def test_a_positive_treasury_amount_is_not_used_when_the_class_states_its_outstanding_capital() -> None:
+    document = ry().render().replace(b">-53000000<", b">53000000<")
+    assert b">53000000<" in document
+    result = parse_ifrs_equity(document)
+    assert isinstance(result, IfrsEquityEvidence)
+    assert result.non_ordinary_capital == 12_201 * ifrs_instance._M

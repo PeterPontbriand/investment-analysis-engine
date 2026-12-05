@@ -5,7 +5,7 @@
 - **Decisions approved:** 2026-12-05 ([A4](../CAN_CONTRACT_AND_SLICE_PLAN.md#a4-decisions-ib1-to-ib11-approved-2026-12-05)).
 - **Lane:** normal.
 
-- **Size:** about 16 KB, over the 15 KB target, because the reading rule and its worked cases are written out in full.
+- **Size:** about 18 KB, over the 15 KB target, because the reading rule and its worked cases are written out in full.
 
 ## Goal
 
@@ -44,7 +44,7 @@ Facts are `ifrs-full` elements of the instance at the instant `P`, the end date 
 1. `T` is `Equity` with no dimension.
 2. Component members are those of `Equity` with exactly {`ComponentsOfEquityAxis`}, other than `EquityAttributableToOwnersOfParentMember`. `NCI` is `NoncontrollingInterestsMember` (0 if absent); `R` is the sum of all component members. A component member named `IssuedCapitalMember` or `TreasurySharesMember` with no class dimension refuses.
 3. Owners' equity `E = T - NCI`. If `EquityAttributableToOwnersOfParent` (no dimension) or the owners component is stated, it must equal `E`.
-4. For each class member `M` of `ClassesOfShareCapitalAxis`, from `Equity` with exactly {class `M`, `ComponentsOfEquityAxis` = `IssuedCapitalMember`, `TreasurySharesMember` or `OutstandingCapitalMember`}: `net(M)` is the outstanding-capital amount when stated, else issued plus treasury (treasury 0 when not stated, and it must be 0 or negative). A member with neither amount has no `net`. Facts with any further dimension (series, trusts, maturities) are never used, so a series inside a class is never added again.
+4. For each class member `M` of `ClassesOfShareCapitalAxis`, from `Equity` with exactly {class `M`, `ComponentsOfEquityAxis` = `IssuedCapitalMember`, `TreasurySharesMember` or `OutstandingCapitalMember`}: `net(M)` is the outstanding-capital amount when stated, else issued plus treasury (treasury 0 when not stated, and it must be 0 or negative; a treasury amount is not consulted when the class states its outstanding capital, because a bank can state a positive one). A member with neither amount has no `net`. Facts with any further dimension (series, trusts, maturities) are never used, so a series inside a class is never added again.
 5. `OrdinarySharesMember` must have a `net`, called `O`; otherwise refuse (`ordinary class not stated`).
 6. `K = T - R` is all share capital. `D = K - O` is the non-ordinary share capital. `D < 0` refuses. `D = 0` gives a deduction of 0, proven because the ordinary class accounts for all share capital. `D > 0` is accepted only when exactly one other class member has `net` equal to `D`; no member or several refuses (`non-ordinary capital not corroborated`).
 7. Ordinary shares `N`: `NumberOfSharesOutstanding` with exactly {ordinary class, `ComponentsOfEquityAxis` = `IssuedCapitalMember`}, else `NumberOfSharesIssued` with exactly {ordinary class, `ComponentsOfEquityAxis` = outstanding-capital member}; unit shares, a whole number greater than 0. No undimensioned count and no cover-page count is used.
@@ -126,3 +126,4 @@ Closes #294
 
 - 2026-12-05: while implementing, the ordinary share count became its own input, `ORDINARY_SHARES_OUTSTANDING`, instead of a change to `COMMON_SHARES_OUTSTANDING`: market capitalisation of IFRS filers reads the common share count and must neither start a filing read nor change. Steps 5 to 7, the allowed files and the Out of scope list follow. The reason text of an unsupported IFRS book value changed because the old text said the application does not read IFRS book value at all. Done by the spec author within IB11 (a new input), reported to the project owner.
 - 2026-12-05: the glossary gains entries for ordinary shares and preference shares; `FINANCE_MATH.md` has the Applicability line, the unsupported-IFRS paragraph and the section.
+- 2026-12-05: the first run on the real TD and RY filings found two reading faults, fixed within the allowed files: a share unit written as `shares` without the `xbrli` prefix was not recognised, and a positive treasury amount refused a class that states its outstanding capital (RY states one for its preference shares). Instance reads also gained their own size and time limits (96 MiB, 90 seconds), because bank instances are 13 to 22 MB. The file list gains `scripts/can_ifrs_book_value_check.py` and `scripts/can_ifrs_instance_save.py`, read-only diagnostics that run on a PC with the SEC contact.

@@ -24,6 +24,7 @@ _DEI_NAMESPACE_MARKER = "xbrl.sec.gov/dei"
 _CLASSES_AXIS = "ClassesOfShareCapitalAxis"
 _COMPONENTS_AXIS = "ComponentsOfEquityAxis"
 _ORDINARY_CLASS = "OrdinarySharesMember"
+_SHARE_UNITS = frozenset({"shares", "xbrli:shares"})
 _ISSUED = "IssuedCapitalMember"
 _TREASURY = "TreasurySharesMember"
 _OUTSTANDING = "OutstandingCapitalMember"
@@ -185,7 +186,7 @@ def _share_count(facts: list[_Fact], concept: str, dimensions: tuple[tuple[str, 
     counts = {
         fact.value
         for fact in facts
-        if fact.concept == concept and fact.dimensions == dimensions and fact.unit == "xbrli:shares"
+        if fact.concept == concept and fact.dimensions == dimensions and fact.unit in _SHARE_UNITS
     }
     if len(counts) > 1:
         raise _Refused(IfrsEquityRefusal.CONFLICTING)
@@ -206,11 +207,11 @@ def _net_class_capitals(facts: list[_Fact], currency: str) -> dict[str, Decimal]
     result: dict[str, Decimal] = {}
     for member, parts in by_class.items():
         treasury = parts.get(_TREASURY, Decimal(0))
-        if treasury > 0:
-            raise _Refused(IfrsEquityRefusal.CONFLICTING)
         if _OUTSTANDING in parts:
             result[member] = parts[_OUTSTANDING]
         elif _ISSUED in parts:
+            if treasury > 0:
+                raise _Refused(IfrsEquityRefusal.CONFLICTING)
             result[member] = parts[_ISSUED] + treasury
     return result
 
