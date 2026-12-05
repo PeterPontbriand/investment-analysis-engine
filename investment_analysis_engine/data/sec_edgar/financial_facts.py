@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -369,6 +369,8 @@ class SecEdgarAnalysisSnapshot:
     """Set when the registrant's annual filings all came after the boundary: the message to show."""
     anchor_search_message: str | None = None
     """Set when the search for an original annual report reached the page cap without finding one: the message."""
+    anchor_without_facts_message: str | None = None
+    """Set when the newest annual report is not yet in Company Facts but an earlier one is: the message to show."""
     missing_cik: FinancialProviderError | None = None
     """Set when SEC's ticker list does not include the ticker: the failure that says so, for a run that needs a CIK."""
 
@@ -474,10 +476,17 @@ class SecEdgarFinancialFactsAdapter:
             boundary=effective_as_of,
         )
         latest_accession = _anchor_accession(
-            filings.forms, acceptance_by_accession, filings.report_dates, effective_as_of
+            filings.forms,
+            acceptance_by_accession,
+            filings.report_dates,
+            effective_as_of,
+            accession_taxonomies.keys(),
         )
         namespaces = accession_taxonomies.get(latest_accession, frozenset()) if latest_accession else frozenset()
         taxonomy = next(iter(namespaces)) if len(namespaces) == 1 else None
+        without_facts_message = _anchor_without_facts_message(
+            latest_accession, accession_taxonomies, eligible_accessions, filings
+        )
         return SecEdgarAnalysisSnapshot(
             subject_id=ticker,
             cik=cik,
@@ -498,6 +507,7 @@ class SecEdgarFinancialFactsAdapter:
             cik_source=self._cik_source(ticker),
             after_boundary_message=after_boundary_message,
             anchor_search_message=anchor_search_message,
+            anchor_without_facts_message=without_facts_message,
         )
 
     def _add_anchor_pages(
@@ -1148,6 +1158,8 @@ class SecEdgarFinancialFactsAdapter:
                     "us-gaap",
                     "ifrs-full",
                 }:
+                    if snapshot.anchor_without_facts_message is not None:
+                        raise FactsNotAvailableAsOf(snapshot.anchor_without_facts_message)
                     return ()
                 company_facts = snapshot.company_facts
                 acceptance_by_accession = snapshot.acceptance_by_accession
@@ -1166,6 +1178,7 @@ class SecEdgarFinancialFactsAdapter:
                     acceptance_by_accession,
                     recent_filings.report_dates,
                     request.as_of or effective_as_of,
+                    _accession_taxonomies(company_facts).keys(),
                 )
                 pages = _submission_pages(submissions, cik)
                 gap = self._annual_filing_gap(
@@ -1892,6 +1905,7 @@ def _anchor_accession(
     acceptance_by_accession: Mapping[str, datetime],
     report_dates: Mapping[str, date],
     as_of: datetime,
+    accessions_with_facts: Collection[str] | None = None,
 ) -> str | None:
     """Return the anchor annual filing's accession at ``as_of``, or ``None`` when no original annual report exists.
 
@@ -1900,6 +1914,11 @@ def _anchor_accession(
     that fiscal year, so it is an amendment of that year when one was accepted after the original. An amendment of an
     older fiscal year is never the anchor, however recently it was filed. An original with no report date is the anchor
     itself, because no amendment can be matched to it.
+
+    When ``accessions_with_facts`` is given (the accessions that Company Facts holds facts for), the anchor is the
+    newest filing of the fiscal year that has facts: an amendment that only completes the report (its Part III, for
+    example) carries none, and the original's facts are the year's financial statements. When no filing of the year
+    has facts, the newest filing is the anchor, as before.
     """
     eligible = _eligible_from(forms, acceptance_by_accession, as_of)
     original = next((accession for accession in eligible if not forms[accession].endswith("/A")), None)
@@ -1908,7 +1927,36 @@ def _anchor_accession(
     year_end = report_dates.get(original)
     if year_end is None:
         return original
-    return next(accession for accession in eligible if report_dates.get(accession) == year_end)
+    same_year = [accession for accession in eligible if report_dates.get(accession) == year_end]
+    if accessions_with_facts is None:
+        return same_year[0]
+    return next((accession for accession in same_year if accession in accessions_with_facts), same_year[0])
+
+
+def _anchor_without_facts_message(
+    anchor: str | None,
+    accession_taxonomies: Mapping[str, frozenset[str]],
+    eligible_accessions: Sequence[str],
+    filings: _FilingColumns,
+) -> str | None:
+    """Return the message for a newest annual report that Company Facts does not hold yet, or ``None``.
+
+    It applies when no filing of the anchor's fiscal year has facts while an earlier annual filing does: the newest
+    report has not reached SEC's structured data, which closes by itself in days, and an earlier year's facts are not
+    used in its place. A filer none of whose annual filings has facts gets no message: nothing says the facts are
+    coming, so the plain absence of the field is reported.
+    """
+    if anchor is None or anchor in accession_taxonomies:
+        return None
+    if not any(accession in accession_taxonomies for accession in eligible_accessions):
+        return None
+    form = filings.forms.get(anchor, "annual report")
+    filed = filings.filing_dates.get(anchor)
+    detail = f"{form}, filed {filed.isoformat()}" if filed is not None else form
+    return (
+        f"The company's newest annual report ({detail}) is not yet in SEC's structured financial data, "
+        "so none of its figures can be read yet. Figures of an earlier year are not used in its place."
+    )
 
 
 def _enforce_snapshot_regime(

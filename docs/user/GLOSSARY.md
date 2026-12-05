@@ -526,7 +526,7 @@ Annual EPS observations must therefore retain their fiscal-period dates.
 ### Anchor Filing
 The annual report an analysis is based on: the newest annual report, original or amended, that the company had filed by the as-of date for its newest completed fiscal year.
 
-Its fiscal year-end is the date every input is taken at. The analysis reads the annual reports filed by the as-of date, starting from the newest. The first original report (not an amendment) fixes the fiscal year, and the anchor filing is the newest filing for that year: an amendment of that year can be the anchor, and an amendment of an older year never is.
+Its fiscal year-end is the date every input is taken at. The analysis reads the annual reports filed by the as-of date, starting from the newest. The first original report (not an amendment) fixes the fiscal year, and the anchor filing is the newest filing for that year: an amendment of that year can be the anchor, and an amendment of an older year never is. An amendment that holds no financial data, such as one that only adds the directors' and officers' information, is passed over: the anchor is then the newest filing of that year that does.
 
 The anchor filing is stale when the next annual report was overdue at the as-of date and none had been filed. The due date is counted from the fiscal year-end, never from the filing date, and no warning is given before it passes. See [fiscal year](#fiscal-year), [as-of date](#as-of-date) and [stale anchor](#reason-stale-anchor).
 
