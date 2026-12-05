@@ -149,6 +149,8 @@ BVPS = common shareholders' equity / period-end common shares outstanding
 
 A BVPS reported by a data source is usable only when its definition is understood. The SEC EDGAR calculation derives fiscal-year-end BVPS from compatible accounting evidence when a safe direct value is unavailable.
 
+A filing that tags no preferred stock concept at all does not by itself show that the company has none, and a missing preferred share count is never assumed to be zero. The SEC EDGAR calculation accepts zero preferred shares from the filing's own balance sheet when the equity lines stated at the fiscal year-end add up exactly to total stockholders' equity: common stock (with additional paid-in capital, stated together or as two lines), retained earnings and accumulated other comprehensive income, less treasury stock. The sum is exact, with no tolerance. It is refused when a line is missing, when a line would be counted twice, when the filing states any preferred stock concept, or when the lines fall short of total stockholders' equity, as they do when preferred stock is part of it. Noncontrolling interest is not a line, because total stockholders' equity excludes it. This applies to filings tagged in US GAAP only.
+
 Tangible BVPS is a different measure and is not silently substituted.
 
 ### Fiscal year of the inputs

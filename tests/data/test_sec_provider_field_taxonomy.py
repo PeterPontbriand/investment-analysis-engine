@@ -76,6 +76,7 @@ def test_the_derived_share_count_field_has_the_taxonomy_its_parts_share() -> Non
         "derived:us-gaap:CommonStockSharesIssued-ifrs-full:TreasuryShares",
         financial_facts.SEC_COVER_PAGE_SHARES_FIELD,
         financial_facts._SEC_INFERRED_PREFERRED_ABSENCE_FIELD,
+        financial_facts._SEC_EQUITY_LINES_ABSENCE_FIELD,
         "derived:us-gaap:CommonStockSharesIssued",
         "derived:us-gaap:A-us-gaap",
         "derived:us-gaap:A-other:B",

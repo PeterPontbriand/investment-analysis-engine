@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
 from enum import StrEnum
 from types import MappingProxyType
 from typing import NamedTuple, Protocol, cast, runtime_checkable
@@ -125,6 +126,24 @@ _PLAIN_PROVIDER_FIELD = re.compile(rf"(?P<part>{_TAXONOMY_PART})")
 _DERIVED_PROVIDER_FIELD = re.compile(rf"derived:(?P<parts>{_TAXONOMY_PART}(?:-{_TAXONOMY_PART})+)")
 _PART_BOUNDARY = re.compile(rf"-(?={_TAXONOMY_PART})")
 _SEC_INFERRED_PREFERRED_ABSENCE_FIELD = "inferred:sec-company-facts:no-issued-preferred-equity"
+_SEC_EQUITY_LINES_ABSENCE_FIELD = "inferred:sec-company-facts:equity-lines-sum-no-preferred"
+# Balance-sheet equity lines of a US GAAP filer as Company Facts names them, from the captures of Microsoft, Apple,
+# Costco, JPMorgan and Duke Energy (CAN_EQUITY_LINES.md). A line joins a set only after a capture shows its name.
+_EQUITY_LINES_ADDED = frozenset(
+    {
+        "CommonStockValue",
+        "CommonStocksIncludingAdditionalPaidInCapital",
+        "AdditionalPaidInCapitalCommonStock",
+        "AdditionalPaidInCapital",
+        "RetainedEarningsAccumulatedDeficit",
+        "AccumulatedOtherComprehensiveIncomeLossNetOfTax",
+    }
+)
+_EQUITY_LINES_SUBTRACTED = frozenset({"TreasuryStockCommonValue", "TreasuryStockValue"})
+_EQUITY_LINES_COMMON_STOCK = frozenset({"CommonStockValue", "CommonStocksIncludingAdditionalPaidInCapital"})
+_EQUITY_LINES_PAID_IN_CAPITAL = frozenset({"AdditionalPaidInCapitalCommonStock", "AdditionalPaidInCapital"})
+_EQUITY_LINES_RETAINED_EARNINGS = "RetainedEarningsAccumulatedDeficit"
+_EQUITY_LINES_COMMON_INCLUDING_PAID_IN = "CommonStocksIncludingAdditionalPaidInCapital"
 _PREFERRED_NEUTRAL_CONCEPTS = frozenset({"PreferredStockSharesAuthorized", "PreferredStockParOrStatedValuePerShare"})
 _COMPANY_TICKERS_URL = "https://www.sec.gov/files/company_tickers_exchange.json"
 _COMPANY_FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
@@ -2926,20 +2945,58 @@ def _preferred_shares_facts(  # noqa: PLR0911
     if blocked:
         return ()
 
+    evidence_pattern: str | None = None
     if not neutral_concepts:
-        if common_fact.provider_field != SEC_DERIVED_COMMON_SHARES_FIELD:
-            return ()
-        evidence_pattern = "no preferred/preference concepts plus same-period issued-minus-treasury common shares"
-    else:
-        if "PreferredStockSharesAuthorized" not in neutral_concepts:
-            return ()
+        if common_fact.provider_field == SEC_DERIVED_COMMON_SHARES_FIELD:
+            evidence_pattern = "no preferred/preference concepts plus same-period issued-minus-treasury common shares"
+    elif "PreferredStockSharesAuthorized" in neutral_concepts:
         evidence_pattern = "preferred concepts limited to shares-authorized/par-value-per-share disclosures"
 
-    common_available = cast(datetime, common_fact.available_at)
-    inferred_available_at = max(anchor.available_at, common_available)
+    equity_lines: tuple[tuple[str, Decimal], ...] | None = None
+    if evidence_pattern is None:
+        equity_lines = _equity_lines_summing_to_equity(
+            payload,
+            anchor=anchor,
+            boundary=boundary,
+        )
+        if equity_lines is None:
+            return ()
+        evidence_pattern = "equity lines add up exactly to stockholders' equity, no preferred concept"
+
+    return _zero_preferred_fact(
+        request,
+        sources=(anchor, common_fact),
+        neutral_available=neutral_available,
+        evidence_pattern=evidence_pattern,
+        equity_lines=equity_lines,
+    )
+
+
+def _zero_preferred_fact(
+    request: FinancialFactRequest,
+    *,
+    sources: tuple[ProviderFact, ProviderFact],
+    neutral_available: datetime | None,
+    evidence_pattern: str,
+    equity_lines: tuple[tuple[str, Decimal], ...] | None,
+) -> tuple[ProviderFact, ...]:
+    """Return the zero preferred-share fact, given the equity and common-share facts it rests on."""
+    anchor, common_fact = sources
+    inferred_available_at = max(cast(datetime, anchor.available_at), cast(datetime, common_fact.available_at))
     if neutral_available is not None:
         inferred_available_at = max(inferred_available_at, neutral_available)
 
+    notes = [
+        "evidence=inferred zero preferred-share guard; not an explicit PreferredStockSharesOutstanding fact",
+        f"evidence_pattern={evidence_pattern}",
+    ]
+    if equity_lines is not None:
+        notes.append("equity_lines=" + "; ".join(f"{name}={value}" for name, value in equity_lines))
+    notes += [
+        f"reporting_period_anchor={SEC_STOCKHOLDERS_EQUITY_FIELD}",
+        f"inferred_available_at={inferred_available_at.isoformat()}",
+        "generic missing preferred-share data remains unavailable outside the verified evidence patterns",
+    ]
     return (
         ProviderFact(
             subject_kind=FinancialSubjectKind.SECURITY,
@@ -2948,22 +3005,113 @@ def _preferred_shares_facts(  # noqa: PLR0911
             value=0.0,
             units=FinancialUnit.SHARES,
             provider_id=SEC_PROVIDER_ID,
-            provider_field=_SEC_INFERRED_PREFERRED_ABSENCE_FIELD,
+            provider_field=_SEC_INFERRED_PREFERRED_ABSENCE_FIELD
+            if equity_lines is None
+            else _SEC_EQUITY_LINES_ABSENCE_FIELD,
             retrieved_at=anchor.retrieved_at,
             basis="fiscal_year_end",
             observation_period_end=anchor.observation_period_end,
             available_at=inferred_available_at,
-            source_facts=(anchor, common_fact),
-            source_transformation="zero preferred-share guard verified against SEC Company Facts",
-            notes=(
-                "evidence=inferred zero preferred-share guard; not an explicit PreferredStockSharesOutstanding fact",
-                f"evidence_pattern={evidence_pattern}",
-                f"reporting_period_anchor={SEC_STOCKHOLDERS_EQUITY_FIELD}",
-                f"inferred_available_at={inferred_available_at.isoformat()}",
-                "generic missing preferred-share data remains unavailable outside the verified evidence patterns",
+            source_facts=sources,
+            source_transformation=(
+                "zero preferred-share guard verified against SEC Company Facts"
+                if equity_lines is None
+                else "zero preferred-share guard from equity lines summing exactly to stockholders' equity"
             ),
+            notes=tuple(notes),
         ),
     )
+
+
+class _UnusableLine:
+    """Marks an equity line that is stated but cannot be used: a non-finite value or two disagreeing observations."""
+
+
+_UNUSABLE_LINE = _UnusableLine()
+
+
+def _equity_lines_summing_to_equity(
+    payload: Mapping[object, object],
+    *,
+    anchor: ProviderFact,
+    boundary: datetime,
+) -> tuple[tuple[str, Decimal], ...] | None:
+    """Return the equity lines that add up exactly to the anchor's stockholders' equity, or None.
+
+    Each line is the dimensionless USD instant observation of the anchor's own accession at the anchor's period end.
+    The sum is exact, with no tolerance. Lines that would be counted twice, a missing common-stock or
+    retained-earnings line, or a sum that differs from the stockholders' equity give None.
+    """
+    accession = next((note.removeprefix("accession=") for note in anchor.notes if note.startswith("accession=")), None)
+    facts = payload.get("facts")
+    if accession is None or anchor.observation_period_end is None or anchor.currency != "USD":
+        return None
+    namespace = facts.get(_US_GAAP) if isinstance(facts, Mapping) else None
+    if not isinstance(namespace, Mapping):
+        return None
+
+    lines: dict[str, Decimal] = {}
+    for name in sorted(_EQUITY_LINES_ADDED | _EQUITY_LINES_SUBTRACTED):
+        value = _equity_line_value(
+            namespace.get(name),
+            accession=accession,
+            period_end=anchor.observation_period_end,
+            boundary=boundary,
+        )
+        if value is _UNUSABLE_LINE:
+            return None
+        if isinstance(value, Decimal):
+            lines[name] = value
+
+    if not _equity_lines_are_unambiguous(set(lines)):
+        return None
+    added = sum((amount for name, amount in lines.items() if name in _EQUITY_LINES_ADDED), Decimal(0))
+    subtracted = sum((amount for name, amount in lines.items() if name in _EQUITY_LINES_SUBTRACTED), Decimal(0))
+    if added - subtracted != Decimal(str(anchor.value)):
+        return None
+    return tuple(sorted(lines.items()))
+
+
+def _equity_lines_are_unambiguous(names: set[str]) -> bool:
+    """Return True when the stated lines name a common stock and retained earnings and count nothing twice."""
+    if not names & _EQUITY_LINES_COMMON_STOCK or _EQUITY_LINES_RETAINED_EARNINGS not in names:
+        return False
+    if _EQUITY_LINES_COMMON_INCLUDING_PAID_IN in names and names & (
+        {"CommonStockValue"} | _EQUITY_LINES_PAID_IN_CAPITAL
+    ):
+        return False
+    return len(names & _EQUITY_LINES_PAID_IN_CAPITAL) <= 1 and len(names & _EQUITY_LINES_SUBTRACTED) <= 1
+
+
+def _equity_line_value(
+    concept: object,
+    *,
+    accession: str,
+    period_end: datetime,
+    boundary: datetime,
+) -> Decimal | None | _UnusableLine:
+    """Return one equity line's value, None when the filing does not state it, or the unusable marker."""
+    units = concept.get("units") if isinstance(concept, Mapping) else None
+    observations = units.get("USD") if isinstance(units, Mapping) else None
+    if not isinstance(observations, Sequence) or isinstance(observations, (str, bytes)):
+        return None
+    values: set[Decimal] = set()
+    for observation in observations:
+        if not isinstance(observation, Mapping) or observation.get("form") not in _BALANCE_SHEET_FORMS:
+            continue
+        end = observation.get("end")
+        value = observation.get("val")
+        if observation.get("accn") != accession or "start" in observation or not isinstance(end, str):
+            continue
+        observed_end = _parse_date_end(end)
+        if observed_end is None or observed_end != period_end or observed_end > boundary:
+            continue
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value):
+            return _UNUSABLE_LINE
+        values.add(Decimal(str(value)))
+    if not values:
+        return None
+    return next(iter(values)) if len(values) == 1 else _UNUSABLE_LINE
 
 
 def _classify_preferred_concepts(

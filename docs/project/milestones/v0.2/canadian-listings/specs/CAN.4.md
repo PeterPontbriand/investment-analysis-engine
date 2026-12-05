@@ -190,4 +190,6 @@ Closes #307
 
 ## Change log
 
-None yet.
+- 2026-12-05: step 3 also refuses a sum with both treasury lines present, because they would be subtracted twice. The
+  lines come from the anchor's own accession, so their availability equals the anchor's, and step 5's test of a later
+  restatement shows it is ignored. The help bundle is regenerated with `python -m scripts.generate_help`. Corrected while implementing.

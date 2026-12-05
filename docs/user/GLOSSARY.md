@@ -582,6 +582,8 @@ Book value attributable to common shareholders divided by period-end common shar
 
 When it comes from SEC EDGAR data, it is derived from eligible fiscal-year-end balance-sheet components rather than read from a single reported figure.
 
+When a company's balance sheet shows that its equity is made up only of common stock, retained earnings and similar lines that add up exactly to total equity, the company has no preferred stock, and book value per share is calculated.
+
 <a id="common-shareholders-equity"></a>
 ### Common Shareholders' Equity
 The part of reported equity that belongs to common shareholders, after the claims of preferred shareholders and other senior equity interests are excluded where applicable.
