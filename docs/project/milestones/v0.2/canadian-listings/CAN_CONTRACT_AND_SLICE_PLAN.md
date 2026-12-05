@@ -23,7 +23,7 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | Slice | Scope | Status | Completed |
 | :--- | :--- | :--- | :--- |
 | CAN.0 | [Evidence and plan](#can0--evidence-and-plan) | Complete | 2026-12-04 |
-| CAN.4 | [Prove no preferred stock from the equity lines](#can4--prove-no-preferred-stock-from-the-equity-lines) | In progress | |
+| CAN.4 | [Prove no preferred stock from the equity lines](#can4--prove-no-preferred-stock-from-the-equity-lines) | Complete | 2026-12-05 |
 | CAN.1 | [Link a Canadian ticker to its SEC filer](#can1--link-a-canadian-ticker-to-its-sec-filer) | Planned | |
 | CAN.2 | [Currency conversion for price comparisons](#can2--currency-conversion) | Planned | |
 | CAN.3 | [A source for companies that do not file with the SEC](#can3--companies-that-do-not-file-with-the-sec) | Deferred | |

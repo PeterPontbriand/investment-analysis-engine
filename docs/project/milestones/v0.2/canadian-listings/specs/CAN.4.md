@@ -122,9 +122,8 @@ lines have none. The zero's source facts stay the equity fact and the common-sha
    calculated. Mention no internal concept. Regenerate the help bundle with `uv run python scripts/generate_help.py`.
    Check: the documentation checks (§7), `python scripts/generate_help.py --check`, then the slice check.
 
-7. **Plan.** In the plan, keep the CAN.4 row `In progress` until the pull request merges; at the merge the closing
-   change sets it `Complete` with the date and the next row follows the sequence-table rules. Do not do this before
-   the merge. Check: `python scripts/check_sequence_tables.py`.
+7. **Plan.** In the plan, set the CAN.4 row to `Complete` with the date of the project owner's Microsoft smoke check,
+   in the order the sequence-table rules give. The pull request is the closing change. Check: `python scripts/check_sequence_tables.py`.
 
 8. **Finish.** Run the slice check once. Commit with the title from PR text, push the branch and report. After the
    spec author's clean review, open the pull request with the PR text.
@@ -197,3 +196,4 @@ Closes #307
   lines come from the anchor's own accession, so their availability equals the anchor's, and step 5's test of a later
   restatement shows it is ignored. The help bundle is regenerated with `python -m scripts.generate_help`. Corrected while implementing.
 - 2026-12-05: allowed files gain `USAGE.md`, `SMOKE_TESTING.md` and `ARCHITECTURE.md`, which the review of the documents found stale (the examples used Microsoft as a filer with no result). The project owner confirmed Microsoft's result on 2026-12-05 with `ian graham-number MSFT` and with `--as-of 2025-12-31`.
+- 2026-12-05: step 7 now sets the row `Complete` in this pull request, because the plan's rule puts the status change in the same change as the work, and the smoke check had passed.
