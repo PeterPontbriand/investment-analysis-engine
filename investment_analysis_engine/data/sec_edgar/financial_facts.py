@@ -73,6 +73,15 @@ from investment_analysis_engine.data.sec_edgar.filing_header import (
     SicUnavailableReason,
     parse_filing_header,
 )
+from investment_analysis_engine.data.sec_edgar.ifrs_equity_instance import (
+    IfrsEquityEvidence,
+    IfrsEquityRefusal,
+    InstanceFetcher,
+    fetch_instance_text,
+    filing_folder_url,
+    instance_file_name,
+    parse_ifrs_equity,
+)
 from investment_analysis_engine.data.sec_edgar.instant_series import (
     IFRS_SHARES_OUTSTANDING_CONCEPT,
     SEC_DERIVED_COMMON_SHARES_FIELD,
@@ -116,10 +125,18 @@ SEC_IFRS_CAPITAL_EXPENDITURES_FIELD = "ifrs-full:PurchaseOfPropertyPlantAndEquip
 SEC_STOCKHOLDERS_EQUITY_FIELD = "us-gaap:StockholdersEquity"
 SEC_COVER_PAGE_SHARES_FIELD = "dei:EntityCommonStockSharesOutstanding"
 _IFRS_FULL = "ifrs-full"
-# Book value per share reads these; no reviewed mapping says which IFRS lines hold them (engine issue 294).
-_IFRS_UNMAPPED_BALANCE_SHEET_FIELDS = frozenset(
-    {FinancialField.STOCKHOLDERS_EQUITY, FinancialField.PREFERRED_SHARES_OUTSTANDING}
+# An IFRS filer states no preferred share count this application can use; its book value per share reads the
+# filing instance instead (``ifrs_equity_instance``), so only the count stays unmapped.
+_IFRS_UNMAPPED_BALANCE_SHEET_FIELDS = frozenset({FinancialField.PREFERRED_SHARES_OUTSTANDING})
+# The fields served from the instance of an IFRS filer's anchor filing.
+_IFRS_INSTANCE_FIELDS = frozenset(
+    {FinancialField.STOCKHOLDERS_EQUITY, FinancialField.PREFERENCE_CAPITAL, FinancialField.ORDINARY_SHARES_OUTSTANDING}
 )
+SEC_IFRS_OWNERS_EQUITY_FIELD = "ifrs-full:EquityAttributableToOwnersOfParent"
+SEC_IFRS_NON_ORDINARY_CAPITAL_FIELD = "derived:sec-filing-instance:ifrs-non-ordinary-share-capital"
+SEC_IFRS_ORDINARY_SHARES_FIELD = "ifrs-full:NumberOfSharesOutstanding"
+_IFRS_ONLY_FIELDS = frozenset({FinancialField.PREFERENCE_CAPITAL, FinancialField.ORDINARY_SHARES_OUTSTANDING})
+_IFRS_EVIDENCE_PATTERN = "evidence_pattern=ifrs share-class capital reconciles exactly to total equity"
 _US_GAAP = "us-gaap"
 _TAXONOMY_PART = r"(?:us-gaap|ifrs-full):[A-Za-z][A-Za-z0-9]*"
 _PLAIN_PROVIDER_FIELD = re.compile(rf"(?P<part>{_TAXONOMY_PART})")
@@ -426,6 +443,7 @@ class SecEdgarFinancialFactsAdapter:
         header_policy: FilingHeaderPolicy | None = None,
         cover_fetcher: CoverFetcher = fetch_cover,
         cover_policy: CoverReaderPolicy | None = None,
+        instance_fetcher: InstanceFetcher = fetch_instance_text,
         ticker_overrides: Mapping[str, str] | None = None,
     ) -> None:
         """Initialize the adapter with injectable transport, clock, and SEC identity.
@@ -445,6 +463,8 @@ class SecEdgarFinancialFactsAdapter:
         self._cover_fetcher = cover_fetcher
         self._cover_policy = cover_policy or CoverReaderPolicy()
         self._cover_texts: dict[tuple[str, str], tuple[str, str, datetime]] = {}
+        self._instance_fetcher = instance_fetcher
+        self._ifrs_evidence: dict[str, IfrsEquityEvidence | IfrsEquityRefusal] = {}
         self._submission_page_documents: dict[tuple[str, str], object] = {}
         self._clock = clock or utc_now
         self._headers = {"User-Agent": resolved_user_agent, "Accept": "application/json"}
@@ -1223,6 +1243,19 @@ class SecEdgarFinancialFactsAdapter:
                 and request.field_name in _IFRS_UNMAPPED_BALANCE_SHEET_FIELDS
             ):
                 raise UnsupportedMappingError(request.field_name, taxonomy)
+            if request.field_name in _IFRS_ONLY_FIELDS and taxonomy != _IFRS_FULL:
+                return ()
+            if taxonomy == _IFRS_FULL and request.basis == "fiscal_year_end":
+                instance_facts = self._ifrs_instance_facts(
+                    request,
+                    cik=cik,
+                    accession=anchor_accession,
+                    acceptance_by_accession=acceptance_by_accession,
+                    retrieved_at=provider_now,
+                    boundary=request.as_of or effective_as_of,
+                )
+                if instance_facts is not None:
+                    return instance_facts
             if request.field_name in _SEC_COMPLETED_ANNUAL_FIELDS:
                 acceptance_by_accession = self._with_older_acceptance_times(
                     cik=cik,
@@ -1347,10 +1380,113 @@ class SecEdgarFinancialFactsAdapter:
         if request.field_name is FinancialField.COMMON_SHARES_OUTSTANDING and request.basis == COVER_PAGE_BASIS:
             return request.observation_count == 1
         return (
-            request.field_name in _BALANCE_SHEET_FIELDS
+            (request.field_name in _BALANCE_SHEET_FIELDS or request.field_name in _IFRS_ONLY_FIELDS)
             and request.basis == "fiscal_year_end"
             and request.observation_count == 1
         )
+
+    def _ifrs_instance_facts(  # noqa: PLR0913
+        self,
+        request: FinancialFactRequest,
+        *,
+        cik: str,
+        accession: str | None,
+        acceptance_by_accession: Mapping[str, datetime],
+        retrieved_at: datetime,
+        boundary: datetime,
+    ) -> tuple[ProviderFact, ...] | None:
+        """Serve owners' equity, preference capital and the ordinary share count from the anchor filing's instance.
+
+        Returns ``None`` when the field is not one of the three.
+
+        Raises:
+            UnsupportedMappingError: The instance does not reconcile.
+            FactsNotAvailableAsOf: The anchor filing was not public at the boundary.
+            FinancialProviderError: The filing's index or instance could not be read.
+        """
+        field_name = request.field_name
+        if field_name not in _IFRS_INSTANCE_FIELDS:
+            return None
+        if accession is None:
+            return None
+        evidence = self._ifrs_equity_evidence(cik=cik, accession=accession)
+        if isinstance(evidence, IfrsEquityRefusal):
+            raise UnsupportedMappingError(field_name, _IFRS_FULL)
+        available_at = acceptance_by_accession.get(accession)
+        period_end = _parse_date_end(evidence.period_end)
+        if available_at is None or period_end is None:
+            raise UnsupportedMappingError(field_name, _IFRS_FULL)
+        if available_at > boundary:
+            raise FactsNotAvailableAsOf("The annual report's data was not public at the analysis date.")
+        value, units, provider_field, currency = {
+            FinancialField.STOCKHOLDERS_EQUITY: (
+                evidence.owners_equity,
+                FinancialUnit.CURRENCY,
+                SEC_IFRS_OWNERS_EQUITY_FIELD,
+                evidence.currency,
+            ),
+            FinancialField.PREFERENCE_CAPITAL: (
+                evidence.non_ordinary_capital,
+                FinancialUnit.CURRENCY,
+                SEC_IFRS_NON_ORDINARY_CAPITAL_FIELD,
+                evidence.currency,
+            ),
+            FinancialField.ORDINARY_SHARES_OUTSTANDING: (
+                evidence.ordinary_shares,
+                FinancialUnit.SHARES,
+                SEC_IFRS_ORDINARY_SHARES_FIELD,
+                None,
+            ),
+        }[field_name]
+        return (
+            ProviderFact(
+                subject_kind=FinancialSubjectKind.SECURITY,
+                subject_id=request.subject_id,
+                field_name=field_name,
+                value=float(value),
+                units=units,
+                provider_id=SEC_PROVIDER_ID,
+                provider_field=provider_field,
+                retrieved_at=retrieved_at,
+                basis="fiscal_year_end",
+                currency=currency,
+                observation_period_end=period_end,
+                available_at=available_at,
+                notes=(
+                    _IFRS_EVIDENCE_PATTERN,
+                    f"accession={accession}",
+                    "instance_lines=" + "; ".join(f"{name}={amount}" for name, amount in evidence.lines),
+                ),
+            ),
+        )
+
+    def _ifrs_equity_evidence(self, *, cik: str, accession: str) -> IfrsEquityEvidence | IfrsEquityRefusal:
+        """Read the anchor filing's instance once and keep the result for the adapter's life."""
+        cached = self._ifrs_evidence.get(accession)
+        if cached is not None:
+            return cached
+        folder = filing_folder_url(cik, accession)
+        index_text = self._instance_fetcher(
+            f"{folder}/index.json",
+            headers=self._headers,
+            policy=self._filing_policy,
+            not_found=ProviderFailureKind.NO_DATA,
+            provider_id=SEC_PROVIDER_ID,
+        )
+        name = instance_file_name(index_text)
+        if name is None:
+            result: IfrsEquityEvidence | IfrsEquityRefusal = IfrsEquityRefusal.UNREADABLE
+        else:
+            instance_text = self._instance_fetcher(
+                f"{folder}/{name}",
+                headers=self._headers,
+                policy=self._filing_policy,
+                not_found=ProviderFailureKind.NO_DATA,
+                provider_id=SEC_PROVIDER_ID,
+            )
+            result = parse_ifrs_equity(instance_text.encode("utf-8"))
+        self._ifrs_evidence[accession] = result
+        return result
 
     def lists_ticker(self, ticker: str) -> bool:
         """Return whether SEC EDGAR can name a company for the ticker.

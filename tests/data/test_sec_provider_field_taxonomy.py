@@ -57,6 +57,8 @@ def test_every_concept_the_adapter_reads_for_those_fields_has_its_taxonomy(provi
         (financial_facts.SEC_STOCKHOLDERS_EQUITY_FIELD, "us-gaap"),
         (financial_facts.SEC_EPS_FIELD, "us-gaap"),
         (financial_facts.SEC_IFRS_EPS_FIELD, "ifrs-full"),
+        (financial_facts.SEC_IFRS_OWNERS_EQUITY_FIELD, "ifrs-full"),
+        (financial_facts.SEC_IFRS_ORDINARY_SHARES_FIELD, "ifrs-full"),
     ],
 )
 def test_the_adapters_provider_field_constants_have_their_taxonomy(provider_field: str, taxonomy: str) -> None:
@@ -77,6 +79,7 @@ def test_the_derived_share_count_field_has_the_taxonomy_its_parts_share() -> Non
         financial_facts.SEC_COVER_PAGE_SHARES_FIELD,
         financial_facts._SEC_INFERRED_PREFERRED_ABSENCE_FIELD,
         financial_facts._SEC_EQUITY_LINES_ABSENCE_FIELD,
+        financial_facts.SEC_IFRS_NON_ORDINARY_CAPITAL_FIELD,
         "derived:us-gaap:CommonStockSharesIssued",
         "derived:us-gaap:A-us-gaap",
         "derived:us-gaap:A-other:B",
