@@ -50,7 +50,7 @@ Facts are `ifrs-full` elements of the instance at the instant `P`, the end date 
 7. Ordinary shares `N`: `NumberOfSharesOutstanding` with exactly {ordinary class, `ComponentsOfEquityAxis` = `IssuedCapitalMember`}, else `NumberOfSharesIssued` with exactly {ordinary class, `ComponentsOfEquityAxis` = outstanding-capital member}; unit shares, a whole number greater than 0. No undimensioned count and no cover-page count is used.
 8. The reading returns `E`, `D`, `N`, the currency, `P`, the accession and the named lines used (`T`, `NCI`, `R`, `O`, the member that matched `D`), or a refusal with one of the closed reasons above.
 
-Worked cases the tests pin (million CAD, shares as stated): TD at 2026-10-31: `T` 125,173, `NCI` 0, `R` 88,466, `O` 23,881, `D` 12,826 (the combined member 12,875 - 49), `E` 125,173, `N` 1,623,650,000, book value 69.19. RY: `T` 146,070, `NCI` 58, `R` 113,263, `O` 20,606, `D` 12,201, `E` 146,012, `N` 1,376,206,000, book value 97.23. Nutrien refuses at step 5.
+Worked cases the tests pin (million CAD, shares as stated): TD at 2026-10-31: `T` 125,173, `NCI` 0, `R` 88,466, `O` 23,881, `D` 12,826 (the combined member 12,875 - 49), `E` 125,173, `N` 1,623,650,000, book value 69.19. RY: `T` 146,070, `NCI` 58, `R` 113,263, `O` 20,606, `D` 12,201, `E` 146,012, `N` 1,376,206,000, book value 97.23. Nutrien refuses at step 2 (its capital is stated without a class).
 
 ## Steps
 
