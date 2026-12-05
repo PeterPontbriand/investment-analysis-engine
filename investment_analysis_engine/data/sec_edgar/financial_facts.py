@@ -1965,15 +1965,28 @@ def _enforce_snapshot_regime(
     request: FinancialFactRequest,
     snapshot: SecEdgarAnalysisSnapshot | None,
 ) -> tuple[ProviderFact, ...]:
-    """Reject facts or requested spans not proven homogeneous in the locked taxonomy."""
+    """Reject facts or requested spans not proven homogeneous in the locked taxonomy.
+
+    The check covers the facts an analysis uses: those of the newest ``observation_count`` period ends. One of them
+    resting on a filing that is not proven to tag only the locked taxonomy rejects everything. A fact older than
+    that, from such a filing, is left out and the rest stay, so an old change of accounting standard does not
+    discard the recent years.
+    """
     if snapshot is None:
         return facts
     if snapshot.taxonomy not in {"us-gaap", "ifrs-full"}:
         return ()
     expected_taxonomy = frozenset({snapshot.taxonomy})
-    accessions = {accession for fact in facts if (accession := _note_value(fact.notes, "accession")) is not None}
-    if any(snapshot.accession_taxonomies.get(accession, frozenset()) != expected_taxonomy for accession in accessions):
+
+    def homogeneous(fact: ProviderFact) -> bool:
+        accession = _note_value(fact.notes, "accession")
+        return accession is None or snapshot.accession_taxonomies.get(accession, frozenset()) == expected_taxonomy
+
+    period_ends = sorted({fact.observation_period_end for fact in facts if fact.observation_period_end}, reverse=True)
+    in_use = set(period_ends[: request.observation_count])
+    if any(not homogeneous(fact) for fact in facts if fact.observation_period_end in in_use):
         return ()
+    facts = tuple(fact for fact in facts if fact.observation_period_end in in_use or homogeneous(fact))
     if len(facts) < request.observation_count:
         relevant = snapshot.eligible_annual_accessions[: request.observation_count]
         if any(
