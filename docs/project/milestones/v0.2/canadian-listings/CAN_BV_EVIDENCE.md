@@ -25,3 +25,16 @@ Source: [CAN_BV_CAPTURE.md](CAN_BV_CAPTURE.md), captured 2026-12-04 by `scripts/
 | BE4 | Reading source: the filing's XBRL instance (as in this capture), not Company Facts, because Company Facts has no class dimensions | Yes, as a new capability of the SEC reader with its own fixtures | Needs a spec and a design decision list before code |
 | BE5 | Scope of the next unit: BE1 first (smallest, fixes Microsoft, Apple and similar US filers), then BE2 to BE4 as a second unit | Yes | BE1 reads Company Facts components if the dimensions are present there; to be confirmed in the spec |
 | BE6 | Brookfield's capital-management dimension and the TELUS preference amounts (274 million CAD and 200 million USD) need a closer look before BE2 covers them | Yes, leave both out of the first IFRS unit | Ambiguous presentation, shown in the capture |
+
+## Follow-up: equity lines in Company Facts (BE1.1, captured 2026-12-05)
+
+Source: [CAN_EQUITY_LINES.md](CAN_EQUITY_LINES.md), captured by `scripts/can_equity_components_check.py` from SEC Company Facts at each issuer's newest annual year-end. Five US GAAP issuers; a finding holds for these five.
+
+| # | Finding | Issuers |
+| :--- | :--- | :--- |
+| F9 | Company Facts holds the balance-sheet equity lines without a dimension, so the exact-sum test of F7 needs no filing instance. The lines that appear: `CommonStocksIncludingAdditionalPaidInCapital` (Microsoft, Apple) or `CommonStockValue` with `AdditionalPaidInCapitalCommonStock` (Costco, JPMorgan, Duke Energy), `RetainedEarningsAccumulatedDeficit`, `AccumulatedOtherComprehensiveIncomeLossNetOfTax`, and `TreasuryStockCommonValue` (JPMorgan, positive, subtracted) | MSFT, AAPL, COST, JPM, DUK |
+| F10 | The lines add up to `StockholdersEquity` exactly, difference 0: Microsoft 442,387 million USD, Apple 112,093 million, Costco 35,803 million | MSFT, AAPL, COST |
+| F11 | The sum does not reach the total where preferred stock exists: JPMorgan is short by 20,045 million, which is exactly its `PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount`; Duke Energy is short by 973 million although Company Facts holds no preferred concept for that year-end, so the sum catches a preferred line that a search of concept names misses | JPM, DUK |
+| F12 | Noncontrolling interest is outside `StockholdersEquity` (Duke Energy: 51,842 million parent equity, 53,019 million with the noncontrolling interest of 1,177 million), so it is not a line of the sum | DUK |
+
+BE1.1 is answered: Company Facts holds the lines, so BE1 reads Company Facts and needs no new reader (BE1.3 does not apply).
