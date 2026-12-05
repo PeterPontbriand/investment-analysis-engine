@@ -10,7 +10,7 @@ It is not a catalogue of every financial indicator this application may someday 
 
 This application uses different sources for different kinds of information:
 
-- **SEC EDGAR** — completed annual company financial facts used by Graham and FCF/Earnings Growth. Reviewed [US GAAP](GLOSSARY.md#us-gaap) duration concepts accept `10-K`/`20-F`/`40-F` annual forms; reviewed [IFRS](GLOSSARY.md#ifrs) support is limited to exact diluted EPS, diluted weighted-average shares, operating cash flow, and physical-PP&E CapEx concepts.
+- **SEC EDGAR** — completed annual company financial facts used by Graham and FCF/Earnings Growth. Reviewed [US GAAP](GLOSSARY.md#us-gaap) duration concepts accept `10-K`/`20-F`/`40-F` annual forms; reviewed [IFRS](GLOSSARY.md#ifrs) support is limited to exact diluted EPS, diluted weighted-average shares, operating cash flow, physical-PP&E CapEx concepts, and book value per share for the filers that [state their share capital by class](#book-value-per-common-share).
 - **Yahoo Finance data via [`yfinance`](https://ranaroussi.github.io/yfinance/)** — historical market prices for Momentum and current quote comparison for Graham where applicable. `yfinance` is an independent open-source library and is not affiliated with, endorsed by, or vetted by Yahoo.
 - **AAA corporate-bond yield** — currently supplied explicitly by the user for Graham Growth Value; no automatic live series is integrated.
 
@@ -151,6 +151,15 @@ A BVPS reported by a data source is usable only when its definition is understoo
 
 A filing that tags no preferred stock concept at all does not by itself show that the company has none, and a missing preferred share count is never assumed to be zero. The SEC EDGAR calculation accepts zero preferred shares from the filing's own balance sheet when the equity lines stated at the fiscal year-end add up exactly to total stockholders' equity: common stock (with additional paid-in capital, stated together or as two lines), retained earnings and accumulated other comprehensive income, less treasury stock. The sum is exact, with no tolerance. It is refused when a line is missing, when a line would be counted twice, when the filing states any preferred stock concept, or when the lines fall short of total stockholders' equity, as they do when preferred stock is part of it. Noncontrolling interest is not a line, because total stockholders' equity excludes it. This applies to filings tagged in US GAAP only.
 
+An IFRS filer's book value per share is the ordinary shareholders' equity per ordinary share, read from the XBRL instance of its anchor annual filing, because Company Facts does not keep the share class of an amount. All of these must hold, with exact equality and no tolerance, or the book value is `unavailable` with `unsupported_mapping`:
+
+- Total equity, and the equity components stated by name (retained earnings, reserves, contributed surplus, non-controlling interests), are stated in one currency at the balance-sheet date.
+- Share capital is stated by class, issued capital less treasury shares for each class, or the outstanding capital where the filing states it, and the ordinary class is one of them.
+- All share capital is total equity less the components. The ordinary class's capital is subtracted from it, and what is left, the preference shares and other equity instruments, is zero or equals the capital of exactly one stated class (so a combined class, or a class that already contains its series such as limited recourse capital notes, is never counted twice).
+- The ordinary share count is the one stated for the ordinary class at the balance-sheet date; an undimensioned count and the cover-page count are never used.
+
+Book value per share is then (total equity less non-controlling interests, less the preference share capital and other equity instruments) divided by the ordinary shares outstanding. A class that is not stated is never taken as zero: a filing that does not state its capital by class, such as Nutrien's, gives no value. Toronto-Dominion Bank at 2026-10-31 gives (125,173 - 12,826) million CAD over 1,623.65 million shares, 69.19 CAD; Royal Bank of Canada gives (146,012 - 12,201) million CAD over 1,376.206 million shares, 97.23 CAD.
+
 Tangible BVPS is a different measure and is not silently substituted.
 
 ### Fiscal year of the inputs
@@ -199,9 +208,10 @@ This is a forecast-dependent growth-stock estimate. It is not the Graham Number.
 
 An unsupported basis is rejected rather than silently transformed into a different calculation.
 
-SEC IFRS support does not include BVPS or preferred-zero inference: for a company whose anchor filing is tagged in IFRS,
-book value per share is `unavailable` with `unsupported_mapping`, and the stockholders' equity and preferred share count
-are not read. Filing
+SEC IFRS support does not include a preferred share count or a preferred-zero inference. Book value per share of a company
+whose anchor filing is tagged in IFRS is read from the filing's XBRL instance and only when its amounts reconcile exactly
+([Book value per common share](#book-value-per-common-share)); otherwise it is `unavailable` with `unsupported_mapping`
+and the preferred share count is not read. Filing
 per-share values are compared with quotes only when ordinary-share 1:1 unit
 evidence and matching currencies are affirmative. ADR/ADS and currency
 conversion are not performed.
