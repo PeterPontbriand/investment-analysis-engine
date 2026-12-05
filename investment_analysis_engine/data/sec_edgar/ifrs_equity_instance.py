@@ -4,8 +4,7 @@ Company Facts drops the dimensions that say which share class an amount belongs 
 carries is read instead. The reading is exact: the amounts of every class and component must reconcile to total equity
 with no tolerance, and anything that does not reconcile is refused with a named reason, never guessed.
 
-The rules are written in ``docs/project/milestones/v0.2/canadian-listings/specs/CAN.5.md`` and in the "Book value per
-common share" section of ``docs/user/FINANCE_MATH.md``.
+The rules are written in the "Book value per common share" section of ``docs/user/FINANCE_MATH.md``.
 """
 
 import json

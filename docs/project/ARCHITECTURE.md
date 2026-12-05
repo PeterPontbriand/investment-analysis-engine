@@ -364,8 +364,8 @@ the Graham presentation schema exposes sanitized evidence and provenance.
 IFRS BVPS is not read from Company Facts, which does not preserve the
 dimensional ordinary/preference share-class evidence needed to infer common
 equity and denominator safely; missing preferred-share evidence is never zero.
-It is read from the filing's XBRL instance for the filers that reconcile exactly
-(CAN.5), with the preference deduction as its own derivation input. The original
+It is read from the filing's XBRL instance for the filers that reconcile exactly,
+with the preference deduction as its own derivation input. The original
 approved scope and deferrals are in the
 [FPI / IFRS D0 Mapping Record](milestones/v0.2/step-2.5a/SEC_EDGAR_FPI_IFRS_D0_MAPPING_RECORD.md).
 
