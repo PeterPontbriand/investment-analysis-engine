@@ -243,7 +243,7 @@ def test_hlf_direct_adapter_infers_zero_preferred_from_authorized_par_only() -> 
 
 
 def test_generic_missing_preferred_tag_with_direct_common_shares_remains_unavailable() -> None:
-    """A merely absent preferred tag is not promoted to zero outside verified shapes."""
+    """A merely absent preferred tag with no exact equity-lines sum is not promoted to zero."""
     payload = _base_payload()
     _add_common_direct(payload, 100_000_000.0)
 

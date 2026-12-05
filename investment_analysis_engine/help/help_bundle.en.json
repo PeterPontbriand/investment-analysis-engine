@@ -241,7 +241,7 @@
           "heading": "Book value per common share",
           "id": "book-value-per-common-share",
           "level": 3,
-          "markdown": "```text\nBVPS = common shareholders' equity / period-end common shares outstanding\n```\n\nA BVPS reported by a data source is usable only when its definition is understood. The SEC EDGAR calculation derives fiscal-year-end BVPS from compatible accounting evidence when a safe direct value is unavailable.\n\nTangible BVPS is a different measure and is not silently substituted."
+          "markdown": "```text\nBVPS = common shareholders' equity / period-end common shares outstanding\n```\n\nA BVPS reported by a data source is usable only when its definition is understood. The SEC EDGAR calculation derives fiscal-year-end BVPS from compatible accounting evidence when a safe direct value is unavailable.\n\nA filing that tags no preferred stock concept at all does not by itself show that the company has none, and a missing preferred share count is never assumed to be zero. The SEC EDGAR calculation accepts zero preferred shares from the filing's own balance sheet when the equity lines stated at the fiscal year-end add up exactly to total stockholders' equity: common stock (with additional paid-in capital, stated together or as two lines), retained earnings and accumulated other comprehensive income, less treasury stock. The sum is exact, with no tolerance. It is refused when a line is missing, when a line would be counted twice, when the filing states any preferred stock concept, or when the lines fall short of total stockholders' equity, as they do when preferred stock is part of it. Noncontrolling interest is not a line, because total stockholders' equity excludes it. This applies to filings tagged in US GAAP only.\n\nTangible BVPS is a different measure and is not silently substituted."
         },
         {
           "heading": "Fiscal year of the inputs",
@@ -1239,7 +1239,7 @@
       "name": "Book Value"
     },
     "bvps": {
-      "body": "When it comes from SEC EDGAR data, it is derived from eligible fiscal-year-end balance-sheet components rather than read from a single reported figure.",
+      "body": "When it comes from SEC EDGAR data, it is derived from eligible fiscal-year-end balance-sheet components rather than read from a single reported figure.\n\nWhen a company's balance sheet shows that its equity is made up only of common stock, retained earnings and similar lines that add up exactly to total equity, the company has no preferred stock, and book value per share is calculated.",
       "definition": "Book value attributable to common shareholders divided by period-end common shares outstanding. It is an accounting measure of net assets per share, not a market price.",
       "group": "company-financial-measures",
       "name": "BVPS (Book Value Per Share)"

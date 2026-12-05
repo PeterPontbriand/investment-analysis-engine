@@ -23,6 +23,7 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | Slice | Scope | Status | Completed |
 | :--- | :--- | :--- | :--- |
 | CAN.0 | [Evidence and plan](#can0--evidence-and-plan) | Complete | 2026-12-04 |
+| CAN.4 | [Prove no preferred stock from the equity lines](#can4--prove-no-preferred-stock-from-the-equity-lines) | Complete | 2026-12-05 |
 | CAN.1 | [Link a Canadian ticker to its SEC filer](#can1--link-a-canadian-ticker-to-its-sec-filer) | Planned | |
 | CAN.2 | [Currency conversion for price comparisons](#can2--currency-conversion) | Planned | |
 | CAN.3 | [A source for companies that do not file with the SEC](#can3--companies-that-do-not-file-with-the-sec) | Deferred | |
@@ -49,6 +50,18 @@ API.20 through API.26 are complete. By decision [CD2](#a2-decisions-made-while-c
   [CAN0_EVIDENCE.md](CAN0_EVIDENCE.md), [CAN0_OVERRIDE_RESULTS_1.md](CAN0_OVERRIDE_RESULTS_1.md),
   [CAN0_OVERRIDE_RESULTS_2.md](CAN0_OVERRIDE_RESULTS_2.md), [CAN0_LICENCES.md](CAN0_LICENCES.md),
   [CAN0_SURVEY.md](CAN0_SURVEY.md) and [CAN0_VERDICTS.md](CAN0_VERDICTS.md).
+
+### CAN.4 — Prove no preferred stock from the equity lines
+
+- **Problem:** Microsoft, Apple and similar US filers tag no preferred concept, so book value per share and the Graham
+  Number are unavailable although the filing shows no preferred equity
+  ([#307](https://github.com/PeterPontbriand/investment-analysis-engine/issues/307)).
+- **Decision:** a third verified shape for zero preferred shares: the equity lines Company Facts holds at the
+  year-end add up exactly to total stockholders' equity ([A3](#a3-decisions-be1-approved-2026-12-05)).
+- **Scope:** the SEC reader's preferred-share resolution, its tests and the documents that describe it. IFRS filers and
+  share classes belong to a later unit (BE2 to BE4 in [CAN_BV_EVIDENCE.md](CAN_BV_EVIDENCE.md)).
+- **Branch:** `feat/can-preferred-exact-sum`.
+- **Detail:** [specs/CAN.4.md](specs/CAN.4.md)
 
 ### CAN.1 — Link a Canadian ticker to its SEC filer
 
@@ -130,3 +143,22 @@ owner approved CD1, CD3, CD4, CD5, CD7 and CD8 as written in that file.
 | CD6 | CAN.3 stays deferred with no source chosen ([X1](#a2-decisions-made-while-can0-ran-2026-12-04) and the zero-spend rule). |
 | CD7 | The explanation shown for a Canadian ticker mentions the override file, in CAN.1's documentation. |
 | CD8 | CAN.0 is complete: these decisions are recorded and the row above is marked Complete. |
+
+### A3. Decisions BE1 (approved 2026-12-05)
+
+The project owner approved the decision list BE1.1 to BE1.11 on 2026-12-05, after the evidence in
+[CAN_BV_EVIDENCE.md](CAN_BV_EVIDENCE.md). BE1.1 is answered by [CAN_EQUITY_LINES.md](CAN_EQUITY_LINES.md): Company Facts holds the lines.
+
+| # | Decision |
+| :--- | :--- |
+| BE1.1 | Confirm the data source with a read-only check of Company Facts before writing the spec. |
+| BE1.2 | Preferred shares resolve to zero when the equity lines stated at the same year-end add up exactly to `StockholdersEquity` and no preferred concept has an eligible observation. |
+| BE1.3 | If Company Facts lacked the lines, BE1 would fold into the instance-reader unit. It does not apply: the lines are there. |
+| BE1.4 | The lines that count are a fixed, named set of balance-sheet equity lines, documented in `FINANCE_MATH.md`; any other equity line or a gap makes the sum fail and the answer stays unavailable. |
+| BE1.5 | Noncontrolling interest is not a line of the sum; any preferred concept blocks as today. |
+| BE1.6 | The common share count may be direct or derived but is at the same year-end as the equity; the cover-page count is not used. |
+| BE1.7 | US GAAP filers only; IFRS filers stay `unsupported_mapping` until the IFRS unit. |
+| BE1.8 | Provenance names the evidence pattern and the lines used, and the zero is available at the latest of its parts. No stored shape changes, so no version bump. |
+| BE1.9 | Tests cover the five captured filers' figures, an off-by-one sum, a missing line, and future-dated lines. |
+| BE1.10 | Documents changed: `FINANCE_MATH.md`, `GLOSSARY.md` and the help bundle. |
+| BE1.11 | The unit closes #307 once a smoke check shows Microsoft's Graham Number. |
