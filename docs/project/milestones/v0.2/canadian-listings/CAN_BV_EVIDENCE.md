@@ -15,7 +15,7 @@ Source: [CAN_BV_CAPTURE.md](CAN_BV_CAPTURE.md), captured 2026-12-04 by `scripts/
 | F7 | A US GAAP filer with no preferred concept can still prove it has no preferred equity: the equity components stated on the balance sheet date (common stock and paid-in capital, retained earnings, accumulated other comprehensive income) add up exactly to total stockholders' equity, and none is a preferred member. Microsoft: 117,406 + 328,265 - 3,284 = 442,387 million USD. Apple: 104,815 + 13,700 - 6,422 = 112,093. Costco also states preferred stock value and shares as zero (a pattern the engine already accepts) | MSFT, AAPL, COST |
 | F8 | Filers with preferred stock state it by class with value and shares (JPMorgan, Duke Energy), so the rule tells the two kinds apart | JPM, DUK |
 
-## Decisions for the project owner
+## Decisions (BE1 to BE6 approved by the project owner on 2026-12-04)
 
 | # | Decision | Recommendation | Why |
 | :--- | :--- | :--- | :--- |
