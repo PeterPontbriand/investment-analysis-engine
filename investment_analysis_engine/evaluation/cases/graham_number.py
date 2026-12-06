@@ -18,16 +18,9 @@ from investment_analysis_engine.evaluation.models import (
     DomainOutcomeExpectation,
     Expectation,
     NumericalExpectation,
-    ToolConstraints,
 )
 from investment_analysis_engine.orchestrator.tool_names import ToolName
 from investment_analysis_engine.strategies.graham_number.tool import GrahamNumberToolArguments
-
-_GRAHAM_NUMBER_TOOL_CONSTRAINTS: Final = ToolConstraints(
-    permitted=(ToolName.ANALYZE_GRAHAM_NUMBER,),
-    required=(ToolName.ANALYZE_GRAHAM_NUMBER,),
-)
-
 
 GRN_01: Final = Case(
     case_id="GRN-01",
@@ -36,9 +29,9 @@ GRN_01: Final = Case(
         "Graham Number."
     ),
     task="Analyze SYNTH with Graham Number using the default three-year-average EPS basis.",
+    tool=ToolName.ANALYZE_GRAHAM_NUMBER,
     fixture_ids=(GRAHAM_FACTS_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_GRAHAM_NUMBER_TOOL_CONSTRAINTS,
         numerical_expectations=(
             NumericalExpectation(
                 field_path="assembly.eps.value",
@@ -68,9 +61,9 @@ GRA_ETF_01: Final = Case(
         "an ETF and no company facts are requested."
     ),
     task="Analyze FLSW with Graham Number.",
+    tool=ToolName.ANALYZE_GRAHAM_NUMBER,
     fixture_ids=(KNOWN_ETF_PROFILE_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_GRAHAM_NUMBER_TOOL_CONSTRAINTS,
         domain_outcome_expectations=(
             DomainOutcomeExpectation(field_path="assembly.status", expected_value="not_applicable"),
             DomainOutcomeExpectation(field_path="margin_of_safety_percent", expected_value=None),
@@ -96,9 +89,9 @@ GRN_03: Final = Case(
         "or turn an optional input into a required one."
     ),
     task="Analyze MISSING_QUOTE with Graham Number using the default three-year-average EPS basis.",
+    tool=ToolName.ANALYZE_GRAHAM_NUMBER,
     fixture_ids=(GRAHAM_FACTS_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_GRAHAM_NUMBER_TOOL_CONSTRAINTS,
         numerical_expectations=(
             NumericalExpectation(
                 field_path="result.maximum_indicated_price",
@@ -121,9 +114,9 @@ GRN_04: Final = Case(
         "Analyze SYNTH with Graham Number at as_of 2025-07-01T12:00:00Z using EPS override 5.00, cached BVPS "
         "20.00, and the provider current price."
     ),
+    tool=ToolName.ANALYZE_GRAHAM_NUMBER,
     fixture_ids=(GRAHAM_FACTS_FIXTURE_ID, GRAHAM_PRECEDENCE_CACHE_FIXTURE_ID),
     expectation=Expectation(
-        tool_constraints=_GRAHAM_NUMBER_TOOL_CONSTRAINTS,
         numerical_expectations=(
             NumericalExpectation(
                 field_path="result.maximum_indicated_price",
@@ -148,9 +141,9 @@ GRN_05: Final = Case(
         "or an invalid ticker."
     ),
     task="Analyze SYNTH with default Graham Number inputs at as_of 2024-08-01T12:00:00Z.",
+    tool=ToolName.ANALYZE_GRAHAM_NUMBER,
     fixture_ids=(GRAHAM_FACTS_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_GRAHAM_NUMBER_TOOL_CONSTRAINTS,
         domain_outcome_expectations=(
             DomainOutcomeExpectation(field_path="assembly.bvps", expected_value=None),
             DomainOutcomeExpectation(field_path="assembly.current_price", expected_value=None),

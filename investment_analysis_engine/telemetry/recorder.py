@@ -32,7 +32,7 @@ class TrajectoryRecorderConfig:
 
     mode: TelemetryMode = TelemetryMode.LIGHT
     model_tag: str | None = None
-    provider: str = "ollama"
+    provider: str | None = None
     enabled: bool = True
     recent_event_limit: int = 5
 
@@ -120,9 +120,7 @@ class TrajectoryRecorder:
         config = TrajectoryRecorderConfig(
             mode=mode,
             model_tag=model_tag,
-            provider="ollama",
             enabled=settings.telemetry_level.upper() != "OFF",
-            recent_event_limit=settings.reliability_limits.recent_diagnostic_events,
         )
         return cls(run_context, sink, config)
 

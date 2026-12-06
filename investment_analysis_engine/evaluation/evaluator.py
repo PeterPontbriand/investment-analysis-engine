@@ -7,97 +7,9 @@ from investment_analysis_engine.evaluation.models import (
     ComponentOutcome,
     ComponentResult,
     DomainOutcomeExpectation,
-    ExecutionMode,
     NumericalExpectation,
     Observation,
-    ToolConstraints,
 )
-from investment_analysis_engine.orchestrator.tool_names import ToolName
-
-type ConstraintValue = ToolName | str
-
-
-def _display(values: set[ConstraintValue]) -> str:
-    """Return deterministic human-readable constraint evidence."""
-    return ", ".join(sorted(str(value) for value in values)) or "none"
-
-
-def _evaluate_constraints(  # noqa: PLR0913
-    *,
-    kind: ComponentKind,
-    label: str,
-    observed: tuple[ConstraintValue, ...],
-    permitted: tuple[ConstraintValue, ...],
-    required: tuple[ConstraintValue, ...],
-    forbidden: tuple[ConstraintValue, ...],
-) -> ComponentResult:
-    """Evaluate one required/permitted/forbidden constraint set."""
-    observed_values = set(observed)
-    permitted_values = set(permitted)
-    required_values = set(required)
-    forbidden_values = set(forbidden)
-    evidence = f"Observed {label}: {_display(observed_values)}."
-
-    forbidden_observed = observed_values & forbidden_values
-    if forbidden_observed:
-        return ComponentResult(
-            kind=kind,
-            outcome=ComponentOutcome.FAIL,
-            failure_reason=f"Observed forbidden {label}: {_display(forbidden_observed)}.",
-            evidence=evidence,
-        )
-
-    missing_required = required_values - observed_values
-    if missing_required:
-        return ComponentResult(
-            kind=kind,
-            outcome=ComponentOutcome.FAIL,
-            failure_reason=f"Missing required {label}: {_display(missing_required)}.",
-            evidence=evidence,
-        )
-
-    unpermitted_observed = observed_values - permitted_values if permitted_values else set()
-    if unpermitted_observed:
-        return ComponentResult(
-            kind=kind,
-            outcome=ComponentOutcome.FAIL,
-            failure_reason=f"Observed unpermitted {label}: {_display(unpermitted_observed)}.",
-            evidence=evidence,
-        )
-
-    if permitted_values and not observed_values:
-        return ComponentResult(
-            kind=kind,
-            outcome=ComponentOutcome.FAIL,
-            failure_reason=f"No permitted selection was observed for {label}.",
-            evidence=evidence,
-        )
-
-    return ComponentResult(kind=kind, outcome=ComponentOutcome.PASS, evidence=evidence)
-
-
-def evaluate_tool_selection(constraints: ToolConstraints, observation: Observation) -> ComponentResult:
-    """Evaluate observed production-tool selection independently of results."""
-    if not (constraints.permitted or constraints.required or constraints.forbidden):
-        return ComponentResult(
-            kind=ComponentKind.STRATEGY_SELECTION,
-            outcome=ComponentOutcome.NOT_APPLICABLE,
-            evidence="This case defines no tool-selection constraints.",
-        )
-    if observation.execution_mode is ExecutionMode.DETERMINISTIC_NO_LLM:
-        return ComponentResult(
-            kind=ComponentKind.STRATEGY_SELECTION,
-            outcome=ComponentOutcome.NOT_MEASURED,
-            evidence="Deterministic/no-LLM execution does not measure model tool selection.",
-        )
-    return _evaluate_constraints(
-        kind=ComponentKind.STRATEGY_SELECTION,
-        label="tools",
-        observed=tuple(call.tool_name for call in observation.tool_calls),
-        permitted=constraints.permitted,
-        required=constraints.required,
-        forbidden=constraints.forbidden,
-    )
 
 
 def _evaluate_status(kind: ComponentKind, failure_reason: str | None) -> ComponentResult:

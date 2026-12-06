@@ -1,4 +1,8 @@
-"""Registration of the production analysis tools on an existing dispatcher."""
+"""Registration of the production analysis tools on an existing dispatcher.
+
+The caller supplies a mapping from tool to bound handler, so deterministic fixture composition and live production
+composition use the same registration. The mapping must match ``ToolName`` in both directions.
+"""
 
 from __future__ import annotations
 

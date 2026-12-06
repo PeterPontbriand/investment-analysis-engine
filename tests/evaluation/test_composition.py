@@ -72,6 +72,7 @@ def _case(case_id: str, *fixture_ids: str) -> Case:
         case_id=case_id,
         description=f"Synthetic composition case {case_id}.",
         task="Execute the explicitly supplied production analysis tool.",
+        tool=ToolName.ANALYZE_MOMENTUM,
         fixture_ids=fixture_ids,
         expectation=Expectation(),
     )

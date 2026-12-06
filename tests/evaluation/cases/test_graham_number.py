@@ -62,8 +62,7 @@ def test_reviewed_graham_number_catalog_is_explicit(
 ) -> None:
     """Catalog IDs, fixture/tool/method constraints, prompts, and arguments are stable."""
     assert case.fixture_ids == (fixture_id,)
-    assert case.expectation.tool_constraints.permitted == (ToolName.ANALYZE_GRAHAM_NUMBER,)
-    assert case.expectation.tool_constraints.required == (ToolName.ANALYZE_GRAHAM_NUMBER,)
+    assert case.tool is ToolName.ANALYZE_GRAHAM_NUMBER
     arguments = GRAHAM_NUMBER_ARGUMENTS[case.case_id]
     assert arguments.ticker == ticker
     assert not hasattr(arguments, "eps_basis")
@@ -113,7 +112,6 @@ async def test_reviewed_graham_number_cases_run_deterministically_and_pass() -> 
     for result in report.case_results:
         assert _component(result, ComponentKind.FIXTURE_STATUS).outcome is ComponentOutcome.PASS
         assert _component(result, ComponentKind.EXECUTION_STATUS).outcome is ComponentOutcome.PASS
-        assert _component(result, ComponentKind.STRATEGY_SELECTION).outcome is ComponentOutcome.NOT_MEASURED
     etf_result = next(result for result in report.case_results if result.case_id == "GRA-ETF-01")
     assert _component(etf_result, ComponentKind.NUMERICAL_CORRECTNESS).outcome is ComponentOutcome.NOT_APPLICABLE
 

@@ -26,7 +26,6 @@ from investment_analysis_engine.evaluation.models import (
     DomainOutcomeExpectation,
     Expectation,
     NumericalExpectation,
-    ToolConstraints,
 )
 from investment_analysis_engine.evaluation.reporting import CaseOutcome, EvaluationReport
 from investment_analysis_engine.evaluation.runner import DeterministicCaseRequest, run_deterministic_suite
@@ -71,12 +70,9 @@ def _momentum_case(*fixture_ids: str) -> Case:
         case_id="synthetic-momentum-success",
         description="Exercise deterministic Momentum through production dispatch.",
         task="Analyze the supplied rising price fixture with Momentum.",
+        tool=ToolName.ANALYZE_MOMENTUM,
         fixture_ids=fixture_ids,
         expectation=Expectation(
-            tool_constraints=ToolConstraints(
-                permitted=(ToolName.ANALYZE_MOMENTUM,),
-                required=(ToolName.ANALYZE_MOMENTUM,),
-            ),
             numerical_expectations=(
                 NumericalExpectation(
                     field_path="metrics.current_price",
@@ -151,7 +147,6 @@ async def test_deterministic_runner_connects_dispatch_evaluation_reporting_and_t
     assert report.overall_pass_rate == 1.0
     assert report.case_results[0].outcome is CaseOutcome.PASS
     assert report.case_results[0].trajectory_id == str(RUN_ID)
-    assert _component(report, ComponentKind.STRATEGY_SELECTION).outcome is ComponentOutcome.NOT_MEASURED
     assert _component(report, ComponentKind.NUMERICAL_CORRECTNESS).outcome is ComponentOutcome.PASS
     assert _component(report, ComponentKind.FIXTURE_STATUS).outcome is ComponentOutcome.PASS
     assert _component(report, ComponentKind.EXECUTION_STATUS).outcome is ComponentOutcome.PASS
@@ -188,22 +183,6 @@ async def test_deterministic_runner_connects_dispatch_evaluation_reporting_and_t
     assert len(numerical_summary) == 4
     assert sink.flushed is True
     assert sink.closed is True
-
-
-@pytest.mark.asyncio
-async def test_direct_dispatch_telemetry_does_not_become_selection_credit() -> None:
-    """A visible scripted tool call remains unmeasured model-selection evidence."""
-    sink = RecordingSink()
-
-    report = await _run(_recorder(sink), _request(MOMENTUM_SUCCESS_FIXTURE_ID))
-
-    selection_metric = next(
-        metric for metric in report.component_metrics if metric.kind is ComponentKind.STRATEGY_SELECTION
-    )
-    assert any(event.event_type is TrajectoryEventType.TOOL_CALL for event in sink.events)
-    assert selection_metric.not_measured == 1
-    assert selection_metric.measured_applicable == 0
-    assert selection_metric.pass_rate is None
 
 
 @pytest.mark.asyncio

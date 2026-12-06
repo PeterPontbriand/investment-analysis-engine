@@ -98,8 +98,7 @@ def test_reviewed_g3_catalog_constraints_and_expectations_are_explicit(
     tool: ToolName,
 ) -> None:
     """Stable IDs, strategy/method constraints, and reviewed numeric truth are present."""
-    assert case.expectation.tool_constraints.permitted == (tool,)
-    assert case.expectation.tool_constraints.required == (tool,)
+    assert case.tool is tool
     assert case.task
     if case.case_id == "GRG-ETF-01":
         assert case.fixture_ids == ("known_etf_profile",)
@@ -123,8 +122,8 @@ def test_reviewed_g3_catalog_constraints_and_expectations_are_explicit(
 
 
 @pytest.mark.asyncio
-async def test_growth_case_runner_keeps_strategy_selection_independent() -> None:
-    """GRG-01 passes numerically while deterministic selection remains unmeasured."""
+async def test_growth_case_runner_passes_numerically() -> None:
+    """GRG-01 passes numerically."""
     request = DeterministicCaseRequest(case=GRG_01, arguments=GRAHAM_GROWTH_ARGUMENTS["GRG-01"])
     report = await run_deterministic_suite(
         (request,),
@@ -140,7 +139,6 @@ async def test_growth_case_runner_keeps_strategy_selection_independent() -> None
     assert result.case_id == "GRG-01"
     assert result.outcome is CaseOutcome.PASS
     assert _component(result, ComponentKind.NUMERICAL_CORRECTNESS).outcome is ComponentOutcome.PASS
-    assert _component(result, ComponentKind.STRATEGY_SELECTION).outcome is ComponentOutcome.NOT_MEASURED
 
 
 @pytest.mark.asyncio

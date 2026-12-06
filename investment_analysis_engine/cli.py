@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import sys
 from datetime import datetime
-from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
@@ -33,14 +32,8 @@ from investment_analysis_engine.evaluation.catalog import (
     DETERMINISTIC_SUITE_VERSION,
     build_deterministic_requests,
 )
-from investment_analysis_engine.evaluation.ollama_runner import (
-    OllamaEvaluationConfig,
-    OllamaEvaluationResult,
-    run_real_local_ollama_suite,
-)
 from investment_analysis_engine.evaluation.reporting import EvaluationReport
 from investment_analysis_engine.evaluation.runner import DeterministicCaseRequest, run_deterministic_suite
-from investment_analysis_engine.llm.client import LLMClient
 from investment_analysis_engine.telemetry.recorder import TrajectoryRecorder
 from investment_analysis_engine.telemetry.run_context import (
     RunContext,
@@ -64,16 +57,6 @@ register_serve_command(app)
 add_strategy_commands(app)
 
 
-class EvaluationCliMode(StrEnum):
-    """User-facing Golden-Suite execution choices."""
-
-    DETERMINISTIC = "deterministic"
-    OLLAMA = "ollama"
-
-
-type EvaluationCommandResult = EvaluationReport | OllamaEvaluationResult
-
-
 SAMPLE_WORKSPACE_GROUPS = frozenset({"workspace", "db"})
 """The command groups that report the workspace themselves, or that work on a database file and not on a workspace,
 so they print no notice about it."""
@@ -93,38 +76,9 @@ def main_entry_point(ctx: typer.Context) -> None:
 @app.command(name="evaluate")
 def evaluate(  # noqa: PLR0913
     *,
-    mode: Annotated[
-        EvaluationCliMode,
-        typer.Option("--mode", help="Execution mode: deterministic (default) or ollama"),
-    ] = EvaluationCliMode.DETERMINISTIC,
     case_id: str | None = typer.Option(None, "--case", help="Run one stable Golden case ID instead of the full suite"),
     report_path: Annotated[Path, typer.Option("--report", help="Explicit JSON report destination")],
     overwrite: bool = typer.Option(False, "--overwrite", help="Replace an existing report file"),
-    ollama_endpoint: str | None = typer.Option(
-        None,
-        "--ollama-endpoint",
-        help="Ollama endpoint; defaults to the configured application endpoint",
-    ),
-    model_id: str | None = typer.Option(
-        None,
-        "--model",
-        help="Local model identifier; defaults to the configured application model",
-    ),
-    temperature: float | None = typer.Option(None, "--temperature", help="Empirical sampling temperature"),
-    repetitions: int | None = typer.Option(
-        None,
-        "--repetitions",
-        min=1,
-        max=100,
-        help="Independent empirical repetitions (1-100)",
-    ),
-    max_steps: int | None = typer.Option(
-        None,
-        "--max-steps",
-        min=1,
-        max=50,
-        help="Maximum orchestration steps per case (1-50)",
-    ),
 ) -> None:
     """Run the versioned Golden Suite and write one machine-readable report."""
     with parameter_failures(json_output=False):
@@ -133,14 +87,6 @@ def evaluate(  # noqa: PLR0913
         except ValueError as exc:
             raise InvalidParameterError(str(exc), parameters=("--report",)) from exc
         requests = _select_evaluation_requests(case_id)
-        _validate_evaluation_mode_options(
-            mode,
-            ollama_endpoint=ollama_endpoint,
-            model_id=model_id,
-            temperature=temperature,
-            repetitions=repetitions,
-            max_steps=max_steps,
-        )
         target = report_path.expanduser().resolve()
         if target.exists() and not overwrite:
             raise InvalidParameterError(
@@ -148,18 +94,7 @@ def evaluate(  # noqa: PLR0913
             )
 
     try:
-        result = asyncio.run(
-            _run_evaluation_command(
-                requests,
-                mode=mode,
-                executed_at=utc_now(),
-                ollama_endpoint=ollama_endpoint,
-                model_id=model_id,
-                temperature=temperature,
-                repetitions=repetitions,
-                max_steps=max_steps,
-            )
-        )
+        result = asyncio.run(_run_evaluation_command(requests, executed_at=utc_now()))
         _write_evaluation_report(result, target=target, overwrite=overwrite)
     except (OSError, ValueError) as err:
         typer.echo(f"Evaluation failed: {err}", err=True)
@@ -168,7 +103,7 @@ def evaluate(  # noqa: PLR0913
         typer.echo(f"Evaluation failed unexpectedly: {err}", err=True)
         raise typer.Exit(code=1) from err
 
-    passed, failed, skipped = _evaluation_case_counts(result)
+    passed, failed, skipped = result.passed_cases, result.failed_cases, result.skipped_cases
     typer.echo(f"Evaluation report written to {target} ({passed} passed, {failed} failed, {skipped} skipped).")
     if failed or skipped:
         for diagnostic in _evaluation_failure_diagnostics(result):
@@ -191,71 +126,25 @@ def _select_evaluation_requests(case_id: str | None) -> tuple[DeterministicCaseR
     )
 
 
-def _validate_evaluation_mode_options(  # noqa: PLR0913
-    mode: EvaluationCliMode,
-    *,
-    ollama_endpoint: str | None,
-    model_id: str | None,
-    temperature: float | None,
-    repetitions: int | None,
-    max_steps: int | None,
-) -> None:
-    """Reject empirical-only controls when deterministic execution is selected."""
-    empirical_options = (ollama_endpoint, model_id, temperature, repetitions, max_steps)
-    if mode is EvaluationCliMode.DETERMINISTIC and any(value is not None for value in empirical_options):
-        raise InvalidParameterError("Ollama options require --mode ollama.", parameters=("--mode",))
-
-
-async def _run_evaluation_command(  # noqa: PLR0913
+async def _run_evaluation_command(
     requests: tuple[DeterministicCaseRequest, ...],
     *,
-    mode: EvaluationCliMode,
     executed_at: datetime,
-    ollama_endpoint: str | None,
-    model_id: str | None,
-    temperature: float | None,
-    repetitions: int | None,
-    max_steps: int | None,
-) -> EvaluationCommandResult:
-    """Route one CLI request through the reviewed deterministic or empirical runner."""
-    if mode is EvaluationCliMode.DETERMINISTIC:
-        recorder = TrajectoryRecorder.from_settings(get_cli_run_context())
-        return await run_deterministic_suite(
-            requests,
-            suite_id=DETERMINISTIC_SUITE_ID,
-            suite_version=DETERMINISTIC_SUITE_VERSION,
-            fixture_set_version=DETERMINISTIC_FIXTURE_SET_VERSION,
-            executed_at=executed_at,
-            recorder=recorder,
-        )
-
-    endpoint = ollama_endpoint or settings.ollama_base_url
-    selected_model = model_id or settings.model_selection
-    config = OllamaEvaluationConfig(
-        endpoint=endpoint,
-        model_id=selected_model,
-        temperature=0.0 if temperature is None else temperature,
-        repetitions=1 if repetitions is None else repetitions,
-        max_steps=10 if max_steps is None else max_steps,
-        schema_config=settings.schema_config,
+) -> EvaluationReport:
+    """Run the requested cases through the reviewed deterministic runner."""
+    recorder = TrajectoryRecorder.from_settings(get_cli_run_context())
+    return await run_deterministic_suite(
+        requests,
+        suite_id=DETERMINISTIC_SUITE_ID,
+        suite_version=DETERMINISTIC_SUITE_VERSION,
+        fixture_set_version=DETERMINISTIC_FIXTURE_SET_VERSION,
+        executed_at=executed_at,
+        recorder=recorder,
     )
-    client = LLMClient(config.endpoint, default_model=config.model_id)
-    try:
-        return await run_real_local_ollama_suite(
-            requests,
-            suite_id=DETERMINISTIC_SUITE_ID,
-            suite_version=DETERMINISTIC_SUITE_VERSION,
-            fixture_set_version=DETERMINISTIC_FIXTURE_SET_VERSION,
-            llm_client=client,
-            config=config,
-            executed_at=executed_at,
-        )
-    finally:
-        await client.close()
 
 
 def _write_evaluation_report(
-    result: EvaluationCommandResult,
+    result: EvaluationReport,
     *,
     target: Path,
     overwrite: bool,
@@ -268,33 +157,14 @@ def _write_evaluation_report(
         report_file.write("\n")
 
 
-def _evaluation_case_counts(result: EvaluationCommandResult) -> tuple[int, int, int]:
-    """Return aggregate passed, failed, and skipped case-execution counts."""
-    if isinstance(result, EvaluationReport):
-        return result.passed_cases, result.failed_cases, result.skipped_cases
-    reports = tuple(item.report for item in result.repetition_reports)
-    return (
-        sum(report.passed_cases for report in reports),
-        sum(report.failed_cases for report in reports),
-        sum(report.skipped_cases for report in reports),
-    )
-
-
-def _evaluation_failure_diagnostics(result: EvaluationCommandResult) -> tuple[str, ...]:
-    """Render concise case diagnostics, including typed reliability reasons and run IDs."""
-    reports = (
-        (result,) if isinstance(result, EvaluationReport) else tuple(item.report for item in result.repetition_reports)
-    )
+def _evaluation_failure_diagnostics(report: EvaluationReport) -> tuple[str, ...]:
+    """Render concise case diagnostics for the failed and skipped cases."""
     diagnostics: list[str] = []
-    for repetition, report in enumerate(reports, start=1):
-        for case in getattr(report, "case_results", ()):
-            prefix = f"{case.case_id}"
-            if len(reports) > 1:
-                prefix += f" repetition {repetition}"
-            if case.failure_reasons:
-                diagnostics.extend(f"{prefix}: {reason}" for reason in case.failure_reasons)
-            elif case.skip_reason is not None:
-                diagnostics.append(f"{prefix}: skipped: {case.skip_reason}")
+    for case in report.case_results:
+        if case.failure_reasons:
+            diagnostics.extend(f"{case.case_id}: {reason}" for reason in case.failure_reasons)
+        elif case.skip_reason is not None:
+            diagnostics.append(f"{case.case_id}: skipped: {case.skip_reason}")
     return tuple(diagnostics)
 
 

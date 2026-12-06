@@ -1,1 +1,1 @@
-"""Structured trajectory telemetry for the agent runtime."""
+"""Structured trajectory telemetry: observational records of a run."""

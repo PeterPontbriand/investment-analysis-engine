@@ -16,16 +16,9 @@ from investment_analysis_engine.evaluation.models import (
     DomainOutcomeExpectation,
     Expectation,
     NumericalExpectation,
-    ToolConstraints,
 )
 from investment_analysis_engine.orchestrator.tool_names import ToolName
 from investment_analysis_engine.strategies.graham_growth.tool import GrahamGrowthValueToolArguments
-
-_GROWTH_TOOL_CONSTRAINTS: Final = ToolConstraints(
-    permitted=(ToolName.ANALYZE_GRAHAM_GROWTH_VALUE,),
-    required=(ToolName.ANALYZE_GRAHAM_GROWTH_VALUE,),
-)
-
 
 GRG_01: Final = Case(
     case_id="GRG-01",
@@ -37,9 +30,9 @@ GRG_01: Final = Case(
         "Analyze SYNTH with Graham growth-value using the three-year-average EPS basis, expected growth 6.5, "
         "and current AAA yield 4.15."
     ),
+    tool=ToolName.ANALYZE_GRAHAM_GROWTH_VALUE,
     fixture_ids=(GRAHAM_FACTS_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_GROWTH_TOOL_CONSTRAINTS,
         numerical_expectations=(
             NumericalExpectation(
                 field_path="assembly.eps.value",
@@ -86,9 +79,9 @@ GRG_ETF_01: Final = Case(
         "method without resolving company facts."
     ),
     task="Analyze FLSW with the Graham growth-value method using explicit growth and yield assumptions.",
+    tool=ToolName.ANALYZE_GRAHAM_GROWTH_VALUE,
     fixture_ids=(KNOWN_ETF_PROFILE_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_GROWTH_TOOL_CONSTRAINTS,
         domain_outcome_expectations=(
             DomainOutcomeExpectation(field_path="assembly.status", expected_value="not_applicable"),
             DomainOutcomeExpectation(field_path="margin_of_safety_percent", expected_value=None),
@@ -111,9 +104,9 @@ FPI_01: Final = Case(
     case_id="FPI-01",
     description="Proves an exact US-GAAP diluted-EPS fact filed on Form 20-F reaches Graham growth valuation.",
     task="Evaluate ASML using the frozen US-GAAP Form 20-F diluted-EPS evidence.",
+    tool=ToolName.ANALYZE_GRAHAM_GROWTH_VALUE,
     fixture_ids=(SEC_FPI_ASML_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_GROWTH_TOOL_CONSTRAINTS,
         domain_outcome_expectations=(DomainOutcomeExpectation(field_path="result.status", expected_value="ok"),),
     ),
     tags=("fpi", "sec_edgar", "us_gaap", "20_f"),
@@ -124,9 +117,9 @@ FPI_02: Final = Case(
     case_id="FPI-02",
     description="Proves an exact IFRS diluted-EPS duration fact reaches Graham growth valuation.",
     task="Evaluate NTR using the frozen exact IFRS annual diluted-EPS evidence.",
+    tool=ToolName.ANALYZE_GRAHAM_GROWTH_VALUE,
     fixture_ids=(SEC_FPI_NTR_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_GROWTH_TOOL_CONSTRAINTS,
         domain_outcome_expectations=(DomainOutcomeExpectation(field_path="result.status", expected_value="ok"),),
     ),
     tags=("fpi", "ifrs", "sec_edgar", "exact_concept"),
@@ -137,9 +130,9 @@ FPI_04: Final = Case(
     case_id="FPI-04",
     description="Proves NVO ADR evidence cannot enable an unapproved filing-per-share/quote comparison.",
     task="Evaluate NVO without applying ADR or currency conversion to the quote comparison.",
+    tool=ToolName.ANALYZE_GRAHAM_GROWTH_VALUE,
     fixture_ids=(SEC_FPI_NVO_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_GROWTH_TOOL_CONSTRAINTS,
         domain_outcome_expectations=(
             DomainOutcomeExpectation(field_path="result.status", expected_value="ok"),
             DomainOutcomeExpectation(field_path="margin_of_safety_percent", expected_value=None),

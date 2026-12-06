@@ -19,15 +19,11 @@ from investment_analysis_engine.evaluation.cases.fcf_growth import (
     FPI_03,
 )
 from investment_analysis_engine.evaluation.composition import dispatch_fixture_case
-from investment_analysis_engine.evaluation.evaluator import evaluate_tool_selection
 from investment_analysis_engine.evaluation.models import (
     Case,
     ComponentKind,
     ComponentOutcome,
     ComponentResult,
-    ExecutionMode,
-    Observation,
-    ToolCallObservation,
 )
 from investment_analysis_engine.evaluation.reporting import CaseEvaluationResult, CaseOutcome
 from investment_analysis_engine.evaluation.runner import DeterministicCaseRequest, run_deterministic_suite
@@ -70,25 +66,11 @@ def test_reviewed_fcf_catalog_contains_the_corrected_minimum_cases() -> None:
         ("sec_fpi_sap_exact_capex_absent",),
     )
     assert FCF_GROWTH_CASES[-1] is FPI_03
-    assert all(
-        case.expectation.tool_constraints.permitted == (ToolName.ANALYZE_FCF_EARNINGS_GROWTH,)
-        and case.expectation.tool_constraints.required == (ToolName.ANALYZE_FCF_EARNINGS_GROWTH,)
-        for case in FCF_GROWTH_CASES
-    )
+    assert all(case.tool is ToolName.ANALYZE_FCF_EARNINGS_GROWTH for case in FCF_GROWTH_CASES)
 
 
-def test_fcf_case_discriminates_momentum_tool_selection() -> None:
-    """A plausible Momentum selection fails the FCF strategy constraint independently."""
-    observation = Observation(
-        execution_mode=ExecutionMode.REAL_LOCAL_OLLAMA,
-        observed_at=EXECUTED_AT,
-        tool_calls=(ToolCallObservation(tool_name=ToolName.ANALYZE_MOMENTUM),),
-    )
-    result = evaluate_tool_selection(FCF_01.expectation.tool_constraints, observation)
-    assert result.kind is ComponentKind.STRATEGY_SELECTION
-    assert result.outcome is ComponentOutcome.FAIL
-    assert result.failure_reason is not None
-    assert "Missing required tools" in result.failure_reason
+def test_fcf_case_descriptions_name_the_distinguishing_behavior() -> None:
+    """Each FCF case description names what the case proves."""
     assert "Momentum" in FCF_01.description
     assert "sign change" in FCF_02.description
     assert "period alignment" in FCF_03.description

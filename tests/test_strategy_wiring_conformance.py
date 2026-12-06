@@ -465,7 +465,7 @@ def test_t16_counts_only_reads_on_descriptor_typed_expressions() -> None:
         "        d.behavior.result_type\n"
         "    BY_TOOL[x].tool_arguments\n"
         "    require(BY_TOOL, x).behavior.native_status_of\n"
-        "    unrelated.tool_description\n"
+        "    unrelated.label\n"
     )
     assert conformance.descriptor_reads(snippet) == {
         "tool",

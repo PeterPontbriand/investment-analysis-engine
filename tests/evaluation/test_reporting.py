@@ -11,15 +11,12 @@ from investment_analysis_engine.evaluation.models import (
     ComponentKind,
     ComponentOutcome,
     ComponentResult,
-    ExecutionMode,
 )
 from investment_analysis_engine.evaluation.reporting import (
     CaseEvaluationResult,
     CaseOutcome,
     ComponentMetric,
     EvaluationReport,
-    ModelConfiguration,
-    ModelSetting,
     build_case_result,
     build_evaluation_report,
 )
@@ -56,7 +53,6 @@ def _deterministic_components(
 ) -> tuple[ComponentResult, ...]:
     numerical_reason = "observed value exceeded tolerance" if numerical_outcome is ComponentOutcome.FAIL else None
     return (
-        _component(ComponentKind.STRATEGY_SELECTION, ComponentOutcome.NOT_MEASURED),
         _component(ComponentKind.NUMERICAL_CORRECTNESS, numerical_outcome, reason=numerical_reason),
         _component(ComponentKind.FIXTURE_STATUS, ComponentOutcome.PASS),
         _component(ComponentKind.EXECUTION_STATUS, ComponentOutcome.PASS),
@@ -82,7 +78,6 @@ def _report(
         suite_id="step-2.5-golden",
         suite_version="1",
         fixture_set_version="step-2.5-b2-v1",
-        execution_mode=ExecutionMode.DETERMINISTIC_NO_LLM,
         executed_at=EXECUTED_AT,
         required_component_kinds=DETERMINISTIC_REQUIRED,
         case_results=case_results,
@@ -106,12 +101,12 @@ def test_case_aggregation_fails_only_when_required_component_fails() -> None:
 
 def test_nonrequired_component_failure_remains_distinct_from_overall_case() -> None:
     result = build_case_result(
-        case_id="selection-not-required",
+        case_id="fixture-not-required",
         components=(
             _component(
-                ComponentKind.STRATEGY_SELECTION,
+                ComponentKind.FIXTURE_STATUS,
                 ComponentOutcome.FAIL,
-                reason="wrong strategy",
+                reason="fixture fact missing",
             ),
             _component(ComponentKind.NUMERICAL_CORRECTNESS, ComponentOutcome.PASS),
         ),
@@ -121,7 +116,7 @@ def test_nonrequired_component_failure_remains_distinct_from_overall_case() -> N
     assert result.outcome is CaseOutcome.PASS
     assert result.failure_reasons == ()
     assert (
-        next(component for component in result.components if component.kind is ComponentKind.STRATEGY_SELECTION).outcome
+        next(component for component in result.components if component.kind is ComponentKind.FIXTURE_STATUS).outcome
         is ComponentOutcome.FAIL
     )
 
@@ -153,21 +148,21 @@ def test_mixed_report_uses_executed_case_denominator_and_preserves_skips() -> No
 
 
 def test_component_denominators_exclude_not_measured_and_not_applicable() -> None:
-    report = _report((_case("pass"), _case("fail", ComponentOutcome.FAIL)))
-    strategy = _metric(report, ComponentKind.STRATEGY_SELECTION)
+    report = _report(
+        (_case("pass"), _case("fail", ComponentOutcome.FAIL), _case("na", ComponentOutcome.NOT_APPLICABLE))
+    )
     numerical = _metric(report, ComponentKind.NUMERICAL_CORRECTNESS)
     fixture = _metric(report, ComponentKind.FIXTURE_STATUS)
 
-    assert (strategy.not_measured, strategy.measured_applicable, strategy.pass_rate) == (2, 0, None)
-    assert (numerical.passed, numerical.failed, numerical.measured_applicable, numerical.pass_rate) == (1, 1, 2, 0.5)
-    assert (fixture.passed, fixture.failed, fixture.pass_rate) == (2, 0, 1.0)
+    assert (numerical.passed, numerical.failed, numerical.not_applicable) == (1, 1, 1)
+    assert (numerical.measured_applicable, numerical.pass_rate) == (2, 0.5)
+    assert (fixture.passed, fixture.failed, fixture.pass_rate) == (3, 0, 1.0)
 
 
 def test_fixture_and_execution_failures_remain_separate_categories() -> None:
     case = build_case_result(
         case_id="upstream-failures",
         components=(
-            _component(ComponentKind.STRATEGY_SELECTION, ComponentOutcome.NOT_MEASURED),
             _component(ComponentKind.NUMERICAL_CORRECTNESS, ComponentOutcome.NOT_APPLICABLE),
             _component(
                 ComponentKind.FIXTURE_STATUS,
@@ -220,7 +215,6 @@ def test_report_canonicalizes_case_component_metric_and_required_order() -> None
         suite_id="suite",
         suite_version="1",
         fixture_set_version="fixtures-1",
-        execution_mode=ExecutionMode.DETERMINISTIC_NO_LLM,
         executed_at=EXECUTED_AT,
         required_component_kinds=tuple(reversed(DETERMINISTIC_REQUIRED)),
         case_results=(_case("z-case"), _case("a-case")),
@@ -243,54 +237,6 @@ def test_semantically_reordered_inputs_serialize_identically() -> None:
     assert first.model_dump_json() == second.model_dump_json()
 
 
-def test_real_model_configuration_is_typed_canonical_and_round_trips() -> None:
-    required = (ComponentKind.STRATEGY_SELECTION,)
-    case = build_case_result(
-        case_id="empirical",
-        components=(_component(ComponentKind.STRATEGY_SELECTION, ComponentOutcome.PASS),),
-        required_component_kinds=required,
-        trajectory_id="trajectory-empirical",
-    )
-    configuration = ModelConfiguration(
-        provider_id="ollama",
-        model_id="local-model",
-        settings=(
-            ModelSetting(name="temperature", value=0.0),
-            ModelSetting(name="seed", value=42),
-            ModelSetting(name="stream", value=False),
-        ),
-    )
-    report = build_evaluation_report(
-        suite_id="suite",
-        suite_version="1",
-        fixture_set_version="fixtures-1",
-        execution_mode=ExecutionMode.REAL_LOCAL_OLLAMA,
-        executed_at=EXECUTED_AT,
-        required_component_kinds=required,
-        case_results=(case,),
-        model_configuration=configuration,
-        run_id="empirical-run",
-    )
-    serialized = report.model_dump_json()
-
-    assert report.model_configuration is not None
-    assert tuple(setting.name for setting in report.model_configuration.settings) == (
-        "seed",
-        "stream",
-        "temperature",
-    )
-    assert EvaluationReport.model_validate_json(serialized) == report
-    assert EvaluationReport.model_validate_json(serialized).model_dump_json() == serialized
-    assert "NaN" not in serialized
-    assert "Infinity" not in serialized
-
-
-@pytest.mark.parametrize("value", [inf, -inf, nan])
-def test_model_settings_reject_nonfinite_numbers(value: float) -> None:
-    with pytest.raises(ValidationError):
-        ModelSetting(name="temperature", value=value)
-
-
 @pytest.mark.parametrize("value", [inf, -inf, nan])
 def test_report_rejects_nonfinite_aggregate_rate(value: float) -> None:
     payload = _report((_case("pass"),)).model_dump(mode="python")
@@ -300,87 +246,12 @@ def test_report_rejects_nonfinite_aggregate_rate(value: float) -> None:
         EvaluationReport.model_validate(payload)
 
 
-def test_deterministic_report_rejects_model_configuration() -> None:
-    with pytest.raises(ValidationError, match="must not contain model_configuration"):
-        build_evaluation_report(
-            suite_id="suite",
-            suite_version="1",
-            fixture_set_version="fixtures-1",
-            execution_mode=ExecutionMode.DETERMINISTIC_NO_LLM,
-            executed_at=EXECUTED_AT,
-            required_component_kinds=DETERMINISTIC_REQUIRED,
-            case_results=(_case("pass"),),
-            model_configuration=ModelConfiguration(provider_id="ollama", model_id="model"),
-        )
-
-
-def test_real_model_report_requires_configuration() -> None:
-    case = build_case_result(
-        case_id="empirical",
-        components=(_component(ComponentKind.STRATEGY_SELECTION, ComponentOutcome.PASS),),
-        required_component_kinds=(ComponentKind.STRATEGY_SELECTION,),
-    )
-
-    with pytest.raises(ValidationError, match="require model_configuration"):
-        build_evaluation_report(
-            suite_id="suite",
-            suite_version="1",
-            fixture_set_version="fixtures-1",
-            execution_mode=ExecutionMode.REAL_LOCAL_OLLAMA,
-            executed_at=EXECUTED_AT,
-            required_component_kinds=(ComponentKind.STRATEGY_SELECTION,),
-            case_results=(case,),
-        )
-
-
-def test_deterministic_report_rejects_fabricated_selection_pass() -> None:
-    case = build_case_result(
-        case_id="fabricated-selection",
-        components=(
-            _component(ComponentKind.STRATEGY_SELECTION, ComponentOutcome.PASS),
-            _component(ComponentKind.FIXTURE_STATUS, ComponentOutcome.PASS),
-        ),
-        required_component_kinds=(ComponentKind.FIXTURE_STATUS,),
-    )
-
-    with pytest.raises(ValidationError, match="must not be scored as pass or fail"):
-        build_evaluation_report(
-            suite_id="suite",
-            suite_version="1",
-            fixture_set_version="fixtures-1",
-            execution_mode=ExecutionMode.DETERMINISTIC_NO_LLM,
-            executed_at=EXECUTED_AT,
-            required_component_kinds=(ComponentKind.FIXTURE_STATUS,),
-            case_results=(case,),
-        )
-
-
-def test_deterministic_report_rejects_selection_as_required_criterion() -> None:
-    case = build_case_result(
-        case_id="unmeasured-selection",
-        components=(_component(ComponentKind.STRATEGY_SELECTION, ComponentOutcome.NOT_MEASURED),),
-        required_component_kinds=(ComponentKind.STRATEGY_SELECTION,),
-    )
-
-    with pytest.raises(ValidationError, match="must not require unmeasured selection"):
-        build_evaluation_report(
-            suite_id="suite",
-            suite_version="1",
-            fixture_set_version="fixtures-1",
-            execution_mode=ExecutionMode.DETERMINISTIC_NO_LLM,
-            executed_at=EXECUTED_AT,
-            required_component_kinds=(ComponentKind.STRATEGY_SELECTION,),
-            case_results=(case,),
-        )
-
-
 def test_report_rejects_naive_execution_timestamp() -> None:
     with pytest.raises(ValidationError, match="executed_at must be timezone-aware"):
         build_evaluation_report(
             suite_id="suite",
             suite_version="1",
             fixture_set_version="fixtures-1",
-            execution_mode=ExecutionMode.DETERMINISTIC_NO_LLM,
             executed_at=datetime(2026, 8, 31, 16, 0),
             required_component_kinds=DETERMINISTIC_REQUIRED,
             case_results=(_case("pass"),),
@@ -423,16 +294,4 @@ def test_skipped_case_requires_reason_and_forbids_components() -> None:
             components=(_component(ComponentKind.FIXTURE_STATUS, ComponentOutcome.PASS),),
             required_component_kinds=DETERMINISTIC_REQUIRED,
             skip_reason="not executed",
-        )
-
-
-def test_model_configuration_rejects_duplicate_setting_names() -> None:
-    with pytest.raises(ValidationError, match="setting names must be unique"):
-        ModelConfiguration(
-            provider_id="ollama",
-            model_id="model",
-            settings=(
-                ModelSetting(name="seed", value=1),
-                ModelSetting(name=" seed ", value=2),
-            ),
         )

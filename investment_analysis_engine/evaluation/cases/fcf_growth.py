@@ -17,17 +17,10 @@ from investment_analysis_engine.evaluation.models import (
     DomainOutcomeExpectation,
     Expectation,
     NumericalExpectation,
-    ToolConstraints,
 )
 from investment_analysis_engine.orchestrator.tool_names import ToolName
 from investment_analysis_engine.strategies.fcf_growth.tool import FCFEarningsGrowthToolArguments
 from investment_analysis_engine.strategies.fcf_growth.vocabulary import HistoricalHorizon
-
-_FCF_TOOL_CONSTRAINTS: Final = ToolConstraints(
-    permitted=(ToolName.ANALYZE_FCF_EARNINGS_GROWTH,),
-    required=(ToolName.ANALYZE_FCF_EARNINGS_GROWTH,),
-)
-
 
 FCF_01: Final = Case(
     case_id="FCF-01",
@@ -36,9 +29,9 @@ FCF_01: Final = Case(
         "distinct FCF/Earnings Growth strategy signal versus Momentum price-trend metrics."
     ),
     task="Analyze ACME's reviewed five-year historical FCF and diluted-EPS growth.",
+    tool=ToolName.ANALYZE_FCF_EARNINGS_GROWTH,
     fixture_ids=(FCF_GROWTH_SUCCESS_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_FCF_TOOL_CONSTRAINTS,
         numerical_expectations=(
             NumericalExpectation(field_path="selected_horizon_years", expected_value=5.0, absolute_tolerance=0.0),
             NumericalExpectation(field_path="selected_observation_count", expected_value=6.0, absolute_tolerance=0.0),
@@ -66,9 +59,9 @@ FCF_02: Final = Case(
         "positive."
     ),
     task="Analyze ACME's reviewed historical FCF and diluted-EPS growth with the interior FCF sign change.",
+    tool=ToolName.ANALYZE_FCF_EARNINGS_GROWTH,
     fixture_ids=(FCF_GROWTH_NONMEANINGFUL_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_FCF_TOOL_CONSTRAINTS,
         numerical_expectations=(
             NumericalExpectation(field_path="selected_horizon_years", expected_value=5.0, absolute_tolerance=0.0),
             NumericalExpectation(field_path="selected_observation_count", expected_value=6.0, absolute_tolerance=0.0),
@@ -104,9 +97,9 @@ FCF_03: Final = Case(
         "Analyze ACME with a strict four-year FCF/Earnings Growth horizon at as_of "
         f"{FCF_GROWTH_HISTORICAL_AS_OF.isoformat()}."
     ),
+    tool=ToolName.ANALYZE_FCF_EARNINGS_GROWTH,
     fixture_ids=(FCF_GROWTH_PERIOD_AS_OF_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_FCF_TOOL_CONSTRAINTS,
         domain_outcome_expectations=(
             DomainOutcomeExpectation(field_path="classification", expected_value="indeterminate"),
             DomainOutcomeExpectation(
@@ -139,9 +132,9 @@ FCF_ETF_01: Final = Case(
         "growth without requesting issuer facts or substituting an aggregate strategy."
     ),
     task="Analyze FLSW with reported company Free Cash Flow & Earnings Growth.",
+    tool=ToolName.ANALYZE_FCF_EARNINGS_GROWTH,
     fixture_ids=(KNOWN_ETF_PROFILE_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_FCF_TOOL_CONSTRAINTS,
         domain_outcome_expectations=(
             DomainOutcomeExpectation(field_path="classification", expected_value="indeterminate"),
             DomainOutcomeExpectation(
@@ -174,9 +167,9 @@ FPI_03: Final = Case(
     case_id="FPI-03",
     description="Proves SAP's broader combined investing concept does not substitute for exact physical-PP&E CapEx.",
     task="Evaluate SAP FCF growth without substituting its broader near-miss CapEx concept.",
+    tool=ToolName.ANALYZE_FCF_EARNINGS_GROWTH,
     fixture_ids=(SEC_FPI_SAP_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_FCF_TOOL_CONSTRAINTS,
         domain_outcome_expectations=(
             DomainOutcomeExpectation(field_path="execution_status", expected_value="input_unavailable"),
             DomainOutcomeExpectation(field_path="classification", expected_value="indeterminate"),

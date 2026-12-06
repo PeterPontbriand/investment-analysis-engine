@@ -17,7 +17,6 @@ from investment_analysis_engine.evaluation.models import (
     DomainOutcomeExpectation,
     Expectation,
     NumericalExpectation,
-    ToolConstraints,
 )
 from investment_analysis_engine.orchestrator.tool_names import ToolName
 from investment_analysis_engine.strategies.piotroski.tool import PiotroskiToolArguments
@@ -28,11 +27,6 @@ PIOTROSKI_APPLE_AS_OF: Final = datetime(2025, 1, 15, tzinfo=UTC)
 PIOTROSKI_MONSTER_AS_OF: Final = datetime(2026, 3, 31, tzinfo=UTC)
 """A boundary after Monster's fiscal 2025 annual report was filed (2026-02-27)."""
 
-_PIOTROSKI_TOOL_CONSTRAINTS: Final = ToolConstraints(
-    permitted=(ToolName.ANALYZE_PIOTROSKI,),
-    required=(ToolName.ANALYZE_PIOTROSKI,),
-)
-
 PIO_01: Final = Case(
     case_id="PIO-01",
     description=(
@@ -40,9 +34,9 @@ PIO_01: Final = Case(
         "nine tests pass, with the ROA and current-ratio tests failing."
     ),
     task="Analyze Apple's Piotroski F-Score for fiscal 2024.",
+    tool=ToolName.ANALYZE_PIOTROSKI,
     fixture_ids=(STATEMENTS_APPLE_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_PIOTROSKI_TOOL_CONSTRAINTS,
         numerical_expectations=(
             NumericalExpectation(field_path="f_score.score.value", expected_value=7.0, absolute_tolerance=0.0),
             NumericalExpectation(field_path="f_score.available_count", expected_value=9.0, absolute_tolerance=0.0),
@@ -65,9 +59,9 @@ PIO_02: Final = Case(
         "tests that need it are unavailable and the score rests on six tests."
     ),
     task="Analyze Monster's Piotroski F-Score for fiscal 2025.",
+    tool=ToolName.ANALYZE_PIOTROSKI,
     fixture_ids=(STATEMENTS_MONSTER_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_PIOTROSKI_TOOL_CONSTRAINTS,
         numerical_expectations=(
             NumericalExpectation(field_path="f_score.score.value", expected_value=5.0, absolute_tolerance=0.0),
             NumericalExpectation(field_path="f_score.available_count", expected_value=6.0, absolute_tolerance=0.0),
