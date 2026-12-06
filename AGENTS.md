@@ -54,7 +54,7 @@ generated lists, test data that pins identifiers or snapshots, and dated records
 - NEVER install dependencies or edit `pyproject.toml` / `uv.lock` without explicit user permission.
 - NEVER introduce `print()` statements, bare `except:`, or silently propagate NaN/Inf values in production code.
 - NEVER bury financial assumptions as unexplained magic constants in calculation bodies. Intentional defaults belong in typed configuration/models and must be documented.
-- NEVER make real external API or LLM calls during deterministic unit tests. Real provider calls are permitted only in tests marked `live_network`, which are excluded from the default run and the managed gate, make at most three requests per check, assert response shape and never values, and never log or persist secrets.
+- NEVER make real external API calls during deterministic unit tests. Real provider calls are permitted only in tests marked `live_network`, which are excluded from the default run and the managed gate, make at most three requests per check, assert response shape and never values, and never log or persist secrets.
 - NEVER leave partial files, placeholder comments, or truncated snippets.
   - Exception, scoped exactly: a file written by `scripts/new_strategy.py` may call `unfilled_stub(...)` in its
     unfilled bodies, because the generator's output is a typed starting point whose remaining work those calls
@@ -149,11 +149,11 @@ When editing a legacy file that currently uses a different logging pattern, do n
 
 - Add or update focused tests with implementation changes.
 - Run the relevant pytest suite before declaring work complete.
-- Mock external APIs and local LLM endpoints in deterministic tests.
+- Mock external APIs in deterministic tests.
 - Tests close every socket, file, event loop and `HTTPError` they create; the suite fails on `ResourceWarning`. A leak warning can fail a test other than the one that created the object, because the warning is reported when the object is freed. The leak's source, for that case and for a failure reported at session end with no test named, is found by rerunning with `PYTHONTRACEMALLOC=25`.
 - Project target: ≥85% line coverage overall; new financial-analysis code should directly exercise meaningful branches and edge cases.
 - After each sub-slice (each implementation step that is reported as done) that touches Python source, tests, or a file the tooling actually parses/executes, run the slice check: the managed wrapper with `-Slice` / `--slice` (§10).
-- The slice check after each step is the local check before a push; for an agent the Stop hook (`scripts/agent_stop_hook.py`, configured in `.claude/settings.json`) runs it whenever a turn ends with unchecked changes. The pull request's CI is the full check (Ubuntu, Python 3.12 and 3.14, with coverage and the `slow` tests), and every Python version and operating system runs after merge. The wrapper with no mode option is for reproducing a CI failure, or when the project owner or a spec asks for it. Green CI and the slice check are what a pull request is reviewed against. A test that fails and then passes with no code change gets an issue the same day naming the run (the flake rule; pytest has no quarantine tag in this repository).
+- The slice check after each step is the local check before a push; for an agent the Stop hook (`scripts/agent_stop_hook.py`, configured in `.claude/settings.json`) runs it whenever a turn ends with unchecked changes. The pull request's CI is the full check (Ubuntu, Python 3.12 and 3.14, with coverage and the `slow` tests), and every Python version and operating system runs after merge. The wrapper with no mode option is for reproducing a CI failure, or when the project owner or a spec asks for it. Green CI and the slice check are what a pull request is reviewed against. A test that fails and then passes on one re-run with no code change needs no issue; the pull request text mentions the re-run. A test that fails repeatedly or persistently gets an issue the same day naming the runs (the flake rule; pytest has no quarantine tag in this repository).
 - While working, run only the tests for the code you change: the matching files under `tests/` and any test file that names the changed module. Do not run the whole suite to find failures.
 - After a failure, rerun only what failed: name the failing tests, or use `--last-failed`. Never pass `-p no:cacheprovider` outside the gate scripts, because it disables `--last-failed`.
 - Run the slice check once at the end of each sub-slice. After a failed slice check, fix and rerun only the failing tests, then run the slice check once more.
@@ -163,7 +163,7 @@ When editing a legacy file that currently uses a different logging pattern, do n
 
 ## 8. Financial-analysis guardrails
 
-- Deterministic financial math belongs in Python, never in the LLM.
+- Financial math is deterministic Python.
 - `docs/user/FINANCE_MATH.md` is the project authority for currently implemented/project-selected formula semantics.
 - Preserve current Momentum semantics unless the task explicitly changes them.
 - Historical-series data and current-market quotes are distinct capabilities. Do not implement a current quote by pretending a one-day historical download is a quote API when the active plan requires a first-class quote boundary.
@@ -428,7 +428,7 @@ It applies to every unit handed off through a spec ([spec workflow](docs/project
 | The work needs a file outside the spec's allowed files | Stops and escalates to the spec author (§4, implementation preservation), who may add the file to the spec |
 | The work would change an architectural invariant, a financial formula or convention, provenance, or a persisted shape or the local HTTP API beyond what the spec names | Stops and escalates to the spec author, who takes it to the project owner |
 | The work needs a new dependency, a `pyproject.toml` or `uv.lock` change, a migration against user data, or a step this section or §3 reserves for the project owner | Stops and escalates to the spec author, who takes it to the project owner |
-| The work needs a GitHub action other than pushing the unit's branch, opening its pull request after a clean review, starting or cancelling a CI run on that branch, or filing an issue the flake rule calls for | Stops and escalates to the spec author, who takes it to the project owner |
+| The work needs a GitHub action other than pushing the unit's branch, opening its pull request after a clean review, starting or cancelling a CI run on that branch, or filing an issue for a repeated or persistent flake (the flake rule, §7) | Stops and escalates to the spec author, who takes it to the project owner |
 | A run shows evidence for issue #116 | Stops and keeps the evidence (§10) |
 
 An escalation names the table row, the step, and what was found. The spec author settles what the approved decisions already cover and records it in the spec, including spec corrections and added allowed files; a change to a decision, a stored format, a dependency, the API contract or a step that cannot be undone goes to the project owner.

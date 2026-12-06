@@ -130,7 +130,6 @@ DESCRIPTOR_FIELDS: dict[str, object] = {
     "label": str,
     "tool": ToolName,
     "tool_arguments": type[AnalysisToolArguments],
-    "tool_description": str,
     "behavior": BehaviorView,
     "config_schema_version": int,
     "method_version": int,
@@ -395,31 +394,33 @@ def tool_surface_gaps(descriptors: tuple[StrategyDescriptor, ...]) -> list[str]:
 
 
 def case_routing_gaps(descriptors: tuple[StrategyDescriptor, ...]) -> list[str]:
-    """T5: route each catalog request's arguments to a tool and compare with the case's reviewed constraints."""
+    """T5: route each catalog request's arguments to a tool and compare with the tool the case declares."""
     by_arguments = build_indexes(descriptors).by_arguments
     gaps: list[str] = []
     for request in build_deterministic_requests():
-        constraints = request.case.expectation.tool_constraints
         try:
             tool = tool_for_arguments(request.arguments, by_arguments)
         except UndeclaredStrategyError as error:
             gaps.append(f"case {request.case.case_id}: {error}")
             continue
-        if tool not in constraints.required or tool in constraints.forbidden:
-            gaps.append(f"case {request.case.case_id}: arguments route to {tool.value}, which its constraints reject")
+        if tool is not request.case.tool:
+            gaps.append(
+                f"case {request.case.case_id}: arguments route to {tool.value}, "
+                f"but the case declares {request.case.tool.value}"
+            )
     return gaps
 
 
 def _required_tools() -> set[ToolName]:
-    """Return the tools that some golden case requires."""
-    return {tool for case in DETERMINISTIC_CASES for tool in case.expectation.tool_constraints.required}
+    """Return the tools that some golden case exercises."""
+    return {case.tool for case in DETERMINISTIC_CASES}
 
 
 def _tool_required_gaps_for(item: StrategyDescriptor, required: set[ToolName]) -> list[str]:
-    """T6 for one descriptor: a golden case requires its tool."""
+    """T6 for one descriptor: a golden case exercises its tool."""
     if item.tool in required:
         return []
-    return [f"descriptor {label(item)} tool {item.tool.value} is required by no golden case"]
+    return [f"descriptor {label(item)} tool {item.tool.value} is exercised by no golden case"]
 
 
 def _dispatch_gaps_for(request: DeterministicCaseRequest, expected: type) -> list[str]:
@@ -434,7 +435,7 @@ def _dispatch_gaps_for(request: DeterministicCaseRequest, expected: type) -> lis
 
 
 def evaluation_coverage_gaps(descriptors: tuple[StrategyDescriptor, ...]) -> list[str]:
-    """T6: every descriptor tool is required by a golden case, and the fixture composition serves every case."""
+    """T6: every descriptor tool is exercised by a golden case, and the fixture composition serves every case."""
     required = _required_tools()
     gaps: list[str] = []
     for item in descriptors:

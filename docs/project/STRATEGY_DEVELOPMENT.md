@@ -366,7 +366,7 @@ The generator writes the form with no configuration. When the strategy gets a pa
 
 ## Testing and quality expectations
 
-Test the method's own meaning and boundaries: valid calculations, policy branches, time-boundary behavior, missing or incompatible evidence, and provenance. Deterministic tests should use fixtures or provider fakes rather than real external API or LLM calls. Test adapter outcome mapping and workspace persistence at their respective boundaries when those areas are touched.
+Test the method's own meaning and boundaries: valid calculations, policy branches, time-boundary behavior, missing or incompatible evidence, and provenance. Deterministic tests should use fixtures or provider fakes rather than real external API calls. Test adapter outcome mapping and workspace persistence at their respective boundaries when those areas are touched.
 
 Follow the repository's established static checks and pytest practices described in the [project instructions](../../AGENTS.md).
 
@@ -417,11 +417,11 @@ Every analyzer inherits from `BaseAnalyzer` with its own result type; Momentum, 
 
 For the full clock model — which instant each kind of check compares against, the decision-clock/event-clock distinction, `utc_now()`, and why frozen-clock skew is tolerated only for live runs — see ARCHITECTURE.md's [*Time and the analysis boundary*](ARCHITECTURE.md#5-time-and-the-analysis-boundary) rather than this guide; duplicating those rules here would let the two drift.
 
-The workspace selections expose `to_analysis_context(executed_at, instrument_profile)` alongside method-specific config conversion. Direct execution adapters and orchestrator handlers construct this context at their execution boundary. See [`AnalysisSelection`](../../investment_analysis_engine/workspace/strategy_types.py) and each strategy's `selection.py` under `investment_analysis_engine/strategies/` for its method-specific request model, and [`AnalysisRequest`](../../investment_analysis_engine/workspace/requests.py) for the workspace request boundary. The [Architecture](ARCHITECTURE.md) documents broader boundaries and rationale.
+The workspace selections expose `to_analysis_context(executed_at, instrument_profile)` alongside method-specific config conversion. Direct execution adapters and tool handlers construct this context at their execution boundary. See [`AnalysisSelection`](../../investment_analysis_engine/workspace/strategy_types.py) and each strategy's `selection.py` under `investment_analysis_engine/strategies/` for its method-specific request model, and [`AnalysisRequest`](../../investment_analysis_engine/workspace/requests.py) for the workspace request boundary. The [Architecture](ARCHITECTURE.md) documents broader boundaries and rationale.
 
 ### How a strategy runs
 
-An invocation begins in the CLI, the API or the orchestrator, which validates the method-specific selection. The direct-analysis operation (`analyze` in `investment_analysis_engine/application/analysis.py`) finds the strategy's run function in the application tier, which composes the provider, cache, resolver, and adapter dependencies from the application context. The adapter in the strategy's `workspace.py` prepares the run's config and `AnalysisContext`, invokes the analyzer, and packages the native result with its profile and normalized execution outcome. The strategy's `application.py` builds the document and the text of that result; the operation returns them in an `AnalysisOutcome`, and a direct command writes them. In the workspace flow, a capture callable returns a normalized capture to common `workspace.execute()`, which records envelope timing, encodes native evidence, constructs an `AnalysisRun`, and inserts it through the run repository.
+An invocation begins in the CLI or the API, which validates the method-specific selection. The direct-analysis operation (`analyze` in `investment_analysis_engine/application/analysis.py`) finds the strategy's run function in the application tier, which composes the provider, cache, resolver, and adapter dependencies from the application context. The adapter in the strategy's `workspace.py` prepares the run's config and `AnalysisContext`, invokes the analyzer, and packages the native result with its profile and normalized execution outcome. The strategy's `application.py` builds the document and the text of that result; the operation returns them in an `AnalysisOutcome`, and a direct command writes them. In the workspace flow, a capture callable returns a normalized capture to common `workspace.execute()`, which records envelope timing, encodes native evidence, constructs an `AnalysisRun`, and inserts it through the run repository.
 
 The adapter connects a method to execution capture; it does not duplicate its financial rules. Common workspace execution owns the shared run envelope and persistence boundary; it does not calculate strategy metrics or reclassify the financial result.
 
@@ -515,7 +515,7 @@ Before writing a private resolver, check whether a shared function already suppl
 
 Calculations are deterministic Python operations. The FCF strategy derives free cash flow and free cash flow per diluted share from admissible annual evidence, computes its growth metrics, and classifies the result using its explicit policy. `FCFEarningsGrowthResult` retains the metrics, classification, selected horizon, observations, warnings, instrument profile, and resolution diagnostics. Its financial `PASS`, `FAIL`, or `INDETERMINATE` classification is distinct from `CalculationStatus` and from the workspace's run outcome.
 
-Do not make the LLM responsible for financial calculations. Avoid copying formulas into a contributor guide when the financial authority already documents them.
+Avoid copying formulas into a contributor guide when the financial authority already documents them.
 
 ### How results become user-visible
 

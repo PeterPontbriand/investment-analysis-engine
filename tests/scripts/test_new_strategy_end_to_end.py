@@ -89,7 +89,6 @@ CONFORMANCE_TESTS: Final = (
     "tests/scripts/test_generate_strategy_docs.py",
     "tests/scripts/test_strategy_sites.py",
     "tests/scripts/test_strategy_status.py",
-    "tests/schema",
     "tests/workspace/test_workspace_fail_closed.py",
 )
 

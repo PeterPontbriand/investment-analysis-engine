@@ -1,3 +1,10 @@
+"""The tool dispatcher: runs the handler registered for a tool name and classifies a failed call.
+
+A handler may be synchronous or asynchronous. A synchronous handler runs off the event-loop thread. A call never raises:
+it returns a ``ToolCallResult`` that carries the handler's result, or the stable failure code and, for a provider
+failure, the shared provider-failure element.
+"""
+
 import asyncio
 import inspect
 import logging

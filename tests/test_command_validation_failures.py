@@ -566,15 +566,6 @@ def _rows() -> list[Check]:  # noqa: PLR0912, PLR0915
             prefix=True,
         )
     )
-    add(
-        _check(
-            "EVL-3",
-            ("evaluate", "--report", "rel.json", "--model", "m"),
-            "Ollama options require --mode ollama.",
-            ("--mode",),
-            json_flag=False,
-        )
-    )
     return rows
 
 
@@ -762,7 +753,7 @@ _ORDER = [
     (("runs", "show", "abc", "--details", "--json"), ("--details", "--json")),
     (("refresh", "Nope", "--workers", "9"), ("--workers",)),
     (("evaluate", "--report", "/e/x.json", "--case", "NOPE"), ("--report",)),
-    (("evaluate", "--report", "r.json", "--case", "NOPE", "--model", "m"), ("--case",)),
+    (("evaluate", "--report", "r.json", "--case", "NOPE"), ("--case",)),
 ]
 
 
@@ -884,7 +875,6 @@ def test_exit_code_1_is_not_the_parser_for_any_command_check() -> None:
         "DB-1",
         "DB-2",
         "EVL-2",
-        "EVL-3",
     }  # EVL-1 and EVL-4 have their own tests; DB-3 has its own test
 
 

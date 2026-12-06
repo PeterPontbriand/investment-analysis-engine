@@ -7877,7 +7877,7 @@
   "info": {
     "description": "The endpoints of `ian serve`. Every request carries the per-launch bearer token. A client must tolerate unknown fields, unknown values and a higher schema_version.",
     "title": "Investment Analysis Engine local API",
-    "version": "0.2.0a6 (v1)"
+    "version": "0.2.0a7 (v1)"
   },
   "openapi": "3.1.0",
   "paths": {

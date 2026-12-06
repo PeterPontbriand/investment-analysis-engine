@@ -380,7 +380,6 @@ def _wiring_edit(spec: Spec, source: str, where: str) -> tuple[str, tuple[str, .
         f'    term="{spec.names.alias}-strategy",\n'
         f"    tool=ToolName.{spec.tool_member},\n"
         f"    tool_arguments={cls}ToolArguments,\n"
-        f'    tool_description="Run the {spec.label} analysis.",\n'
         f"    behavior={upper}_BEHAVIOR,\n"
         f"    config_schema_version={upper}_CONFIG_SCHEMA_VERSION,\n"
         "    method_version=1,\n"

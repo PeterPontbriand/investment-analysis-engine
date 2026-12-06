@@ -17,7 +17,6 @@ from investment_analysis_engine.evaluation.evaluator import (
     evaluate_domain_outcomes,
     evaluate_fixture_status,
     evaluate_numerical_correctness,
-    evaluate_tool_selection,
 )
 from investment_analysis_engine.evaluation.fixture_context import FixtureCompositionError
 from investment_analysis_engine.evaluation.models import (
@@ -25,7 +24,6 @@ from investment_analysis_engine.evaluation.models import (
     ComponentKind,
     ComponentResult,
     DomainOutcomeObservation,
-    ExecutionMode,
     NumericalObservation,
     Observation,
 )
@@ -106,7 +104,6 @@ async def run_deterministic_suite(  # noqa: PLR0913
             span_id=run_span_id,
             provider="fixture",
             payload={
-                "execution_mode": ExecutionMode.DETERMINISTIC_NO_LLM.value,
                 "case_count": len(requests),
                 "suite_id": suite_id,
                 "suite_version": suite_version,
@@ -131,7 +128,6 @@ async def run_deterministic_suite(  # noqa: PLR0913
             suite_id=suite_id,
             suite_version=suite_version,
             fixture_set_version=fixture_set_version,
-            execution_mode=ExecutionMode.DETERMINISTIC_NO_LLM,
             executed_at=executed_at,
             required_component_kinds=DETERMINISTIC_REQUIRED_COMPONENT_KINDS,
             case_results=tuple(case_results),
@@ -236,7 +232,6 @@ async def _run_case(
             ),
         )
     observation = Observation(
-        execution_mode=ExecutionMode.DETERMINISTIC_NO_LLM,
         observed_at=executed_at,
         numerical_observations=evidence.numerical_observations,
         domain_outcome_observations=evidence.domain_outcome_observations,
@@ -248,7 +243,6 @@ async def _run_case(
         execution_failure=evidence.execution_failure,
     )
     components: tuple[ComponentResult, ...] = (
-        evaluate_tool_selection(request.case.expectation.tool_constraints, observation),
         evaluate_numerical_correctness(
             request.case.expectation.numerical_expectations,
             observation,

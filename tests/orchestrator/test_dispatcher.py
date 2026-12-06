@@ -1,23 +1,18 @@
-"""A failed tool call carries its stable failure code, and its provider failure where there is one."""
+"""The tool dispatcher runs registered handlers and classifies each failed call with a stable failure code."""
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
-from unittest.mock import MagicMock
 
 import pandas as pd
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from investment_analysis_engine.config.reliability_limits import ReliabilityLimits
-from investment_analysis_engine.config.schema_config import SchemaConfig
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.provider_failure_element import ProviderFailure, ProviderFailureInput
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
-from investment_analysis_engine.core.trajectory_events import TelemetryMode, TrajectoryEvent, TrajectoryEventType
 from investment_analysis_engine.data.base_client import DataFetchError
 from investment_analysis_engine.data.financial.facts import FinancialProviderError
 from investment_analysis_engine.data.market_data import HistoricalMarketData, MarketDataContext
@@ -26,32 +21,9 @@ from investment_analysis_engine.data.quality import (
     QualityContext,
     evaluate_historical_quality,
 )
-from investment_analysis_engine.llm.client import LLMClient
-from investment_analysis_engine.orchestrator.context import MessageContext
 from investment_analysis_engine.orchestrator.dispatcher import AsyncToolDispatcher
-from investment_analysis_engine.orchestrator.loop import AgentOrchestrator, OrchestratorConfig, OrchestratorOptions
-from investment_analysis_engine.orchestrator.reliability import CircuitBreaker
 from investment_analysis_engine.orchestrator.types import ToolCallRequest, ToolCallResult
 from investment_analysis_engine.reporting.failure_envelope import failure_envelope
-from investment_analysis_engine.telemetry.recorder import TrajectoryRecorder, TrajectoryRecorderConfig
-from investment_analysis_engine.telemetry.run_context import RunContext
-from investment_analysis_engine.tools.parser import ToolParser
-
-
-class _Sink:
-    """In-memory trajectory sink."""
-
-    def __init__(self) -> None:
-        self.events: list[TrajectoryEvent] = []
-
-    def record(self, event: TrajectoryEvent) -> None:
-        self.events.append(event)
-
-    def flush(self) -> None:
-        pass
-
-    def close(self) -> None:
-        pass
 
 
 class _Arguments(BaseModel):
@@ -115,41 +87,9 @@ def _dispatcher_raising(make: Callable[[], BaseException]) -> AsyncToolDispatche
     return dispatcher
 
 
-def _orchestrator(dispatcher: AsyncToolDispatcher, sink: _Sink) -> AgentOrchestrator:
-    limits = ReliabilityLimits()
-    recorder = TrajectoryRecorder(RunContext.new(), sink, TrajectoryRecorderConfig(mode=TelemetryMode.LIGHT))
-    orchestrator = AgentOrchestrator(
-        MagicMock(spec=LLMClient),
-        dispatcher,
-        MagicMock(spec=ToolParser),
-        OrchestratorOptions(
-            config=OrchestratorConfig(
-                reliability_limits=limits, schema_config=SchemaConfig(use_native_constraint=False)
-            ),
-            recorder=recorder,
-        ),
-    )
-    orchestrator._circuit = CircuitBreaker(limits, None)  # noqa: SLF001
-    return orchestrator
-
-
-async def _execute(dispatcher: AsyncToolDispatcher, tool_name: str) -> tuple[ToolCallResult, list[TrajectoryEvent]]:
-    sink = _Sink()
-    orchestrator = _orchestrator(dispatcher, sink)
-    context = MessageContext()
-    request = ToolCallRequest(tool_name=tool_name, arguments={})
-    span = orchestrator.recorder.start_span()
-    result = await orchestrator._execute_one_tool(1, request, span, context)  # noqa: SLF001
-    return result, sink.events
-
-
-def _dumped(element: ProviderFailure | None) -> dict[str, Any] | None:
-    return None if element is None else element.model_dump(mode="json")
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("label", "make", "code", "element"), _CASES, ids=[case[0] for case in _CASES])
-async def test_dispatcher_and_loop_classify_each_failed_call(
+async def test_dispatcher_classifies_each_failed_call(
     label: str,
     make: Callable[[], BaseException],
     code: FailureReasonCode,
@@ -159,28 +99,11 @@ async def test_dispatcher_and_loop_classify_each_failed_call(
     dispatcher = AsyncToolDispatcher() if unregistered else _dispatcher_raising(make)
     name = "missing" if unregistered else "tool"
 
-    direct = await dispatcher.dispatch(ToolCallRequest(tool_name=name, arguments={}))
-    assert direct.success is False
-    assert direct.reason_code is code
-    assert direct.provider_failure == element
+    result = await dispatcher.dispatch(ToolCallRequest(tool_name=name, arguments={}))
 
-    looped, events = await _execute(dispatcher, name)
-    assert looped.reason_code is code
-    assert looped.provider_failure == element
-
-    error = next(event for event in events if event.event_type is TrajectoryEventType.ERROR)
-    assert error.error is not None
-    assert error.error["type"] == "ToolExecutionError"
-    assert error.error["reason_code"] == code.value
-    assert error.error.get("provider_failure") == _dumped(element)
-
-    summary = next(event for event in events if event.event_type is TrajectoryEventType.TOOL_RESULT)
-    assert isinstance(summary.tool_result_summary, dict)
-    assert summary.tool_result_summary["success"] is False
-    assert summary.tool_result_summary["reason_code"] == code.value
-    assert summary.tool_result_summary.get("provider_failure") == _dumped(element)
-    json.dumps(error.error, ensure_ascii=False)
-    json.dumps(summary.tool_result_summary, ensure_ascii=False)
+    assert result.success is False
+    assert result.reason_code is code
+    assert result.provider_failure == element
 
 
 @pytest.mark.asyncio
@@ -188,14 +111,60 @@ async def test_a_successful_call_carries_neither_field() -> None:
     dispatcher = AsyncToolDispatcher()
     dispatcher.register_tool("tool", lambda: 7)
 
-    result, events = await _execute(dispatcher, "tool")
+    result = await dispatcher.dispatch(ToolCallRequest(tool_name="tool", arguments={}))
 
     assert result.success is True
+    assert result.result == 7
     assert result.reason_code is None
     assert result.provider_failure is None
-    summary = next(event for event in events if event.event_type is TrajectoryEventType.TOOL_RESULT)
-    assert summary.tool_result_summary == {"success": True, "result": 7}
-    assert not any(event.event_type is TrajectoryEventType.ERROR for event in events)
+
+
+@pytest.mark.asyncio
+async def test_dispatcher_sync_and_async_handlers() -> None:
+    dispatcher = AsyncToolDispatcher()
+
+    def sync_add(a: int, b: int) -> int:
+        return a + b
+
+    async def async_multiply(a: int, b: int) -> int:
+        return a * b
+
+    dispatcher.register_tool("add", sync_add)
+    dispatcher.register_tool("multiply", async_multiply)
+
+    res_add = await dispatcher.dispatch(ToolCallRequest(tool_name="add", arguments={"a": 2, "b": 3}))
+    assert res_add.success is True
+    assert res_add.result == 5
+
+    res_mult = await dispatcher.dispatch(ToolCallRequest(tool_name="multiply", arguments={"a": 3, "b": 4}))
+    assert res_mult.success is True
+    assert res_mult.result == 12
+
+
+@pytest.mark.asyncio
+async def test_dispatcher_unregistered_and_exception_handling() -> None:
+    dispatcher = AsyncToolDispatcher()
+
+    def failing_tool() -> None:
+        raise ValueError("Calculation failed")
+
+    dispatcher.register_tool("fail", failing_tool)
+
+    res_unreg = await dispatcher.dispatch(ToolCallRequest(tool_name="unknown", arguments={}))
+    assert res_unreg.success is False
+    assert "Unregistered tool" in (res_unreg.error_message or "")
+
+    res_fail = await dispatcher.dispatch(ToolCallRequest(tool_name="fail", arguments={}))
+    assert res_fail.success is False
+    assert "Calculation failed" in (res_fail.error_message or "")
+
+
+@pytest.mark.asyncio
+async def test_dispatcher_duplicate_registration_raises() -> None:
+    dispatcher = AsyncToolDispatcher()
+    dispatcher.register_tool("test", lambda: None)
+    with pytest.raises(ValueError, match="already registered"):
+        dispatcher.register_tool("test", lambda: None)
 
 
 def _result(**fields: Any) -> ToolCallResult:

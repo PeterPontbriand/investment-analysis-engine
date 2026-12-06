@@ -73,11 +73,7 @@ def test_reviewed_momentum_catalog_contains_the_corrected_minimum_cases() -> Non
     assert MOMENTUM_SUCCESS_CASE.fixture_ids == ("momentum_success",)
     assert MOMENTUM_BOUNDARY_CASE.fixture_ids == ("momentum_boundary",)
     assert MOMENTUM_ETF_CASE.fixture_ids == ("known_etf_profile", "momentum_success")
-    assert all(
-        case.expectation.tool_constraints.permitted == (ToolName.ANALYZE_MOMENTUM,)
-        and case.expectation.tool_constraints.required == (ToolName.ANALYZE_MOMENTUM,)
-        for case in MOMENTUM_CASES
-    )
+    assert all(case.tool is ToolName.ANALYZE_MOMENTUM for case in MOMENTUM_CASES)
     assert "rising-price" in MOMENTUM_SUCCESS_CASE.description
     assert "long window is unavailable" in MOMENTUM_BOUNDARY_CASE.description
     assert _numeric_expectations(MOMENTUM_SUCCESS_CASE) == {
@@ -120,7 +116,6 @@ async def test_reviewed_momentum_cases_run_deterministically_and_pass() -> None:
         assert _component(result, ComponentKind.NUMERICAL_CORRECTNESS).outcome is ComponentOutcome.PASS
         assert _component(result, ComponentKind.FIXTURE_STATUS).outcome is ComponentOutcome.PASS
         assert _component(result, ComponentKind.EXECUTION_STATUS).outcome is ComponentOutcome.PASS
-        assert _component(result, ComponentKind.STRATEGY_SELECTION).outcome is ComponentOutcome.NOT_MEASURED
 
 
 @pytest.mark.asyncio

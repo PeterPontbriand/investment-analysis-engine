@@ -1,18 +1,6 @@
 # Ollama Deployment Artifacts
 
-This directory is the canonical repository location for Ollama Modelfiles. Do not add duplicate Modelfiles at the repository root.
-
-## Application model
-
-`Modelfile.agents` configures the optional Investment Analysis Engine application model. It is an application runtime artifact and is independent of the model used by Cline to implement the repository.
-
-Create or refresh its local alias from the repository root with:
-
-```powershell
-ollama create investment-analysis-engine -f docs/project/deploy/ollama/Modelfile.agents
-```
-
-Changing this artifact affects application-model behavior and requires review against the applicable Ollama/schema evaluation requirements.
+This directory holds one historical Ollama Modelfile. The engine has no application model: it does not interact with language models, and the Modelfile that once configured one was removed on 2026-12-06 (it is kept at the tag [`model-loop-snapshot`](https://github.com/PeterPontbriand/investment-analysis-engine/tree/model-loop-snapshot)).
 
 ## Historical Step 2.5 Cline implementation model
 
@@ -26,6 +14,4 @@ ollama create financial-data-agents-step-2-5 -f docs/project/deploy/ollama/Model
 
 Section 19 and the audit record in the [Step 2.5 Golden Suite Slice Plan](../../milestones/v0.2/step-2.5/STEP_2_5_GOLDEN_SUITE_SLICE_PLAN.md) explain the historical configuration and failure. Do not use that retired workflow to begin new implementation work.
 
-Choose and verify the implementation model for the current task; application-model configuration is a separate concern.
-
-This development alias is not the model-under-evaluation configuration for the optional real-local-Ollama Golden Suite mode. Record those empirical settings separately.
+Choose and verify the implementation model for the current task.

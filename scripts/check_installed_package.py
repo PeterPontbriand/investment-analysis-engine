@@ -8,8 +8,7 @@ environment there and runs the installed ``ian`` with the temporary folder as th
 * ``ian --help`` succeeds, and ``ian about --json`` reports the version in ``pyproject.toml`` with a null installation
   folder, commit and ``uncommitted_changes``;
 * ``ian db upgrade`` and ``ian db status`` succeed with the database in the data folder;
-* ``ian evaluate --mode deterministic`` writes the same report as the repository checkout;
-* the system prompt built by the installed package contains the runtime rules;
+* ``ian evaluate`` writes the same report as the repository checkout;
 * the installed package's help bundle of each declared locale, loaded through ``load_help_bundle(locale)``, equals the
   repository's bundle file of that locale as a whole;
 * ``ian momentum`` without a ticker gives the message ``ian graham-number`` gives, for its own name;
@@ -318,12 +317,10 @@ def run_installed_checks(  # noqa: PLR0913
     )
 
     installed_report, checkout_report = work / "installed-report.json", work / "checkout-report.json"
-    evaluated = run(
-        [ian, "evaluate", "--mode", "deterministic", "--report", installed_report], cwd=work, env=environment
-    )
+    evaluated = run([ian, "evaluate", "--report", installed_report], cwd=work, env=environment)
     uv = shutil.which("uv") or "uv"
     reference = run(
-        [uv, "run", "--no-sync", "ian", "evaluate", "--mode", "deterministic", "--report", checkout_report],
+        [uv, "run", "--no-sync", "ian", "evaluate", "--report", checkout_report],
         cwd=repository,
         env=environment,
     )
@@ -337,19 +334,6 @@ def run_installed_checks(  # noqa: PLR0913
         same,
         tail(evaluated) if evaluated.returncode else tail(reference) if reference.returncode else "reports differ",
     )
-
-    prompt = run(
-        [
-            python,
-            "-c",
-            "from investment_analysis_engine.orchestrator.prompts import SystemPromptBuilder; "
-            "p = SystemPromptBuilder().build(); "
-            "print('# RUNTIME AGENT RULES' in p and 'Runtime Guardrails' in p)",
-        ],
-        cwd=work,
-        env=environment,
-    )
-    results.record("the system prompt contains the runtime rules", prompt.stdout.strip() == "True", tail(prompt))
 
     for locale in LOCALES:
         loaded = run(

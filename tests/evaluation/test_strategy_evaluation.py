@@ -39,6 +39,7 @@ from investment_analysis_engine.evaluation.fixtures.sec_edgar_fpi import (
     SEC_FPI_SAP_FIXTURE_ID,
 )
 from investment_analysis_engine.evaluation.models import Case, Expectation
+from investment_analysis_engine.orchestrator.tool_names import ToolName
 from investment_analysis_engine.orchestrator.tool_runtime import ToolRuntime
 from investment_analysis_engine.strategies._graham.evaluation import graham_inputs
 from investment_analysis_engine.strategies.fcf_growth import evaluation as fcf_growth_evaluation
@@ -64,6 +65,7 @@ def _case(*fixture_ids: str) -> Case:
         case_id="strategy-evaluation",
         description="Synthetic strategy fixture case.",
         task="Compose the strategy's fixtures.",
+        tool=ToolName.ANALYZE_MOMENTUM,
         fixture_ids=fixture_ids,
         expectation=Expectation(),
     )

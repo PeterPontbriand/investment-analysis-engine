@@ -1,4 +1,4 @@
-"""CLI coverage for deterministic and opt-in empirical Golden-Suite execution."""
+"""CLI coverage for the deterministic Golden Suite."""
 
 from __future__ import annotations
 
@@ -6,8 +6,7 @@ import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from typer.testing import CliRunner
@@ -15,7 +14,7 @@ from typer.testing import CliRunner
 from investment_analysis_engine.cli import app
 from investment_analysis_engine.core.trajectory_events import TrajectoryEvent
 from investment_analysis_engine.evaluation.catalog import DETERMINISTIC_CASES
-from investment_analysis_engine.evaluation.models import ComponentKind, ComponentOutcome, ComponentResult, ExecutionMode
+from investment_analysis_engine.evaluation.models import ComponentKind, ComponentOutcome, ComponentResult
 from investment_analysis_engine.evaluation.reporting import EvaluationReport, build_case_result, build_evaluation_report
 from investment_analysis_engine.evaluation.runner import DETERMINISTIC_REQUIRED_COMPONENT_KINDS
 from investment_analysis_engine.telemetry.recorder import TrajectoryRecorder
@@ -44,15 +43,6 @@ def _recorder() -> TrajectoryRecorder:
     return TrajectoryRecorder(RunContext.new(), NullSink())
 
 
-def _empirical_result(*, passed: int, failed: int = 0, skipped: int = 0) -> MagicMock:
-    """Build the minimal report-shaped empirical result needed at the CLI boundary."""
-    result = MagicMock()
-    result.model_dump_json.return_value = '{"execution_mode":"real_local_ollama"}'
-    report = SimpleNamespace(passed_cases=passed, failed_cases=failed, skipped_cases=skipped)
-    result.repetition_reports = (SimpleNamespace(report=report),)
-    return result
-
-
 def _failed_deterministic_report() -> EvaluationReport:
     """Build one valid deterministic report containing a required execution failure."""
     diagnostic = "max_steps_exceeded: reliability limit reached (run_id=12345678-1234-5678-1234-567812345678)."
@@ -74,7 +64,6 @@ def _failed_deterministic_report() -> EvaluationReport:
         suite_id="cli-failure-test",
         suite_version="test-v1",
         fixture_set_version="fixtures-v1",
-        execution_mode=ExecutionMode.DETERMINISTIC_NO_LLM,
         executed_at=datetime(2026, 8, 31, 22, 0, tzinfo=UTC),
         required_component_kinds=DETERMINISTIC_REQUIRED_COMPONENT_KINDS,
         case_results=(case,),
@@ -105,7 +94,8 @@ def test_evaluate_cli_runs_full_deterministic_suite_and_writes_report(tmp_path: 
 
     assert result.exit_code == 0
     payload = json.loads(target.read_text(encoding="utf-8"))
-    assert payload["execution_mode"] == "deterministic_no_llm"
+    assert "execution_mode" not in payload
+    assert "model_configuration" not in payload
     assert payload["total_cases"] == len(DETERMINISTIC_CASES)
     assert payload["passed_cases"] == len(DETERMINISTIC_CASES)
     assert payload["failed_cases"] == 0
@@ -186,57 +176,6 @@ def test_evaluate_cli_protects_existing_report_unless_overwrite_is_explicit(tmp_
     assert json.loads(target.read_text(encoding="utf-8"))["total_cases"] == 1
 
 
-def test_evaluate_cli_routes_explicit_ollama_mode_and_fails_on_required_case_failure(tmp_path: Path) -> None:
-    """Empirical execution is opt-in, closes its client, writes evidence, and returns status 1 on failure."""
-    target = tmp_path / "empirical.json"
-    client = MagicMock()
-    client.close = AsyncMock()
-    empirical = _empirical_result(passed=0, failed=1)
-    run_empirical = AsyncMock(return_value=empirical)
-
-    with (
-        patch("investment_analysis_engine.cli.LLMClient", return_value=client) as client_type,
-        patch("investment_analysis_engine.cli.run_real_local_ollama_suite", run_empirical),
-    ):
-        result = runner.invoke(
-            app,
-            [
-                "evaluate",
-                "--mode",
-                "ollama",
-                "--case",
-                "GRN-01",
-                "--report",
-                str(target),
-                "--ollama-endpoint",
-                "http://local-ollama.test",
-                "--model",
-                "golden-model:test",
-                "--temperature",
-                "0.2",
-                "--repetitions",
-                "2",
-                "--max-steps",
-                "4",
-            ],
-        )
-
-    assert result.exit_code == 1
-    assert json.loads(target.read_text(encoding="utf-8"))["execution_mode"] == "real_local_ollama"
-    client_type.assert_called_once_with("http://local-ollama.test", default_model="golden-model:test")
-    client.close.assert_awaited_once()
-    call = run_empirical.await_args
-    assert call is not None
-    assert tuple(request.case.case_id for request in call.args[0]) == ("GRN-01",)
-    config = call.kwargs["config"]
-    assert config.endpoint == "http://local-ollama.test"
-    assert config.model_id == "golden-model:test"
-    assert config.temperature == 0.2
-    assert config.repetitions == 2
-    assert config.max_steps == 4
-    assert "0 passed, 1 failed, 0 skipped" in result.output
-
-
 def test_evaluate_cli_writes_deterministic_failure_report_before_returning_status_one(tmp_path: Path) -> None:
     """A deterministic benchmark failure remains inspectable and fails the process."""
     target = tmp_path / "failed-deterministic.json"
@@ -255,16 +194,11 @@ def test_evaluate_cli_writes_deterministic_failure_report_before_returning_statu
     assert f"GRN-01: {expected}" in result.output
 
 
-def test_evaluate_cli_rejects_ollama_options_in_default_mode(tmp_path: Path) -> None:
-    """Supplying model controls cannot silently change deterministic semantics."""
+def test_evaluate_cli_has_no_model_options(tmp_path: Path) -> None:
+    """The command takes no model controls; an option that names one is a usage error and writes nothing."""
     target = tmp_path / "unused.json"
 
-    result = runner.invoke(
-        app,
-        ["evaluate", "--report", str(target), "--model", "unexpected-model"],
-        terminal_width=80,
-    )
+    result = runner.invoke(app, ["evaluate", "--report", str(target), "--model", "some-model"])
 
-    assert result.exit_code == 1
-    assert "Ollama options require --mode ollama" in normalize_cli_output(result.output)
+    assert result.exit_code == 2
     assert not target.exists()

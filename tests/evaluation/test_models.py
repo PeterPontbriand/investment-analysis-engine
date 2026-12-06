@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from datetime import UTC, datetime
 from math import inf, nan
 
@@ -6,20 +5,16 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 from investment_analysis_engine.evaluation.models import (
-    BehaviorConstraints,
     Case,
     ComponentKind,
     ComponentOutcome,
     ComponentResult,
     DomainOutcomeExpectation,
     DomainOutcomeObservation,
-    ExecutionMode,
     Expectation,
     NumericalExpectation,
     NumericalObservation,
     Observation,
-    ToolCallObservation,
-    ToolConstraints,
 )
 from investment_analysis_engine.orchestrator.tool_names import ToolName
 
@@ -27,11 +22,9 @@ from investment_analysis_engine.orchestrator.tool_names import ToolName
 @pytest.mark.parametrize(
     ("enum_type", "expected_values"),
     [
-        (ExecutionMode, ["deterministic_no_llm", "real_local_ollama"]),
         (
             ComponentKind,
             [
-                "strategy_selection",
                 "numerical_correctness",
                 "fixture_status",
                 "execution_status",
@@ -55,41 +48,9 @@ def test_the_existing_tool_names_are_present_and_unchanged() -> None:
     assert [str(member) for member in ToolName][:4] == existing
 
 
-def test_tool_constraints_are_canonical_and_accept_required_permitted_values() -> None:
-    constraints = ToolConstraints(
-        permitted=(ToolName.ANALYZE_MOMENTUM, ToolName.ANALYZE_FCF_EARNINGS_GROWTH),
-        required=(ToolName.ANALYZE_MOMENTUM,),
-        forbidden=(ToolName.ANALYZE_GRAHAM_NUMBER, ToolName.ANALYZE_GRAHAM_GROWTH_VALUE),
-    )
-
-    assert constraints.permitted == (
-        ToolName.ANALYZE_FCF_EARNINGS_GROWTH,
-        ToolName.ANALYZE_MOMENTUM,
-    )
-    assert constraints.required == (ToolName.ANALYZE_MOMENTUM,)
-    assert constraints.forbidden == (
-        ToolName.ANALYZE_GRAHAM_GROWTH_VALUE,
-        ToolName.ANALYZE_GRAHAM_NUMBER,
-    )
-
-
-def test_behavior_constraints_normalize_and_canonicalize_identifiers() -> None:
-    constraints = BehaviorConstraints(
-        permitted=(" use_fixture_data ", "retain_provenance"),
-        required=("retain_provenance",),
-        forbidden=("live_network_access",),
-    )
-
-    assert constraints.permitted == ("retain_provenance", "use_fixture_data")
-    assert constraints.required == ("retain_provenance",)
-    assert constraints.forbidden == ("live_network_access",)
-
-
 @pytest.mark.parametrize(
     ("model", "field_name", "value"),
     [
-        (ToolConstraints(permitted=(ToolName.ANALYZE_MOMENTUM,)), "permitted", ()),
-        (BehaviorConstraints(permitted=("retain_provenance",)), "permitted", ()),
         (
             NumericalExpectation(field_path="result.value", expected_value=1.0, absolute_tolerance=0.0),
             "field_path",
@@ -105,14 +66,6 @@ def test_leaf_models_are_frozen(model: BaseModel, field_name: str, value: object
 @pytest.mark.parametrize(
     "model",
     [
-        ToolConstraints(
-            permitted=(ToolName.ANALYZE_MOMENTUM, ToolName.ANALYZE_GRAHAM_NUMBER),
-            required=(ToolName.ANALYZE_MOMENTUM,),
-        ),
-        BehaviorConstraints(
-            permitted=("retain_provenance", "use_fixture_data"),
-            required=("retain_provenance",),
-        ),
         NumericalExpectation(
             field_path="result.maximum_indicated_price",
             expected_value=42.5,
@@ -126,58 +79,6 @@ def test_leaf_models_have_deterministic_json_round_trips(model: BaseModel) -> No
 
     assert type(model).model_validate_json(serialized) == model
     assert type(model).model_validate_json(serialized).model_dump_json() == serialized
-
-
-@pytest.mark.parametrize(
-    "factory",
-    [
-        lambda: ToolConstraints(
-            permitted=(ToolName.ANALYZE_MOMENTUM, ToolName.ANALYZE_MOMENTUM),
-        ),
-        lambda: BehaviorConstraints(required=("retain_provenance", " retain_provenance ")),
-    ],
-)
-def test_constraint_models_reject_duplicates(factory: Callable[[], BaseModel]) -> None:
-    with pytest.raises(ValidationError, match="duplicates"):
-        factory()
-
-
-@pytest.mark.parametrize(
-    "factory",
-    [
-        lambda: ToolConstraints(required=(ToolName.ANALYZE_MOMENTUM,)),
-        lambda: BehaviorConstraints(required=("retain_provenance",)),
-    ],
-)
-def test_constraint_models_reject_required_values_that_are_not_permitted(
-    factory: Callable[[], BaseModel],
-) -> None:
-    with pytest.raises(ValidationError, match="required values must also be permitted"):
-        factory()
-
-
-@pytest.mark.parametrize(
-    "factory",
-    [
-        lambda: ToolConstraints(
-            permitted=(ToolName.ANALYZE_MOMENTUM,),
-            forbidden=(ToolName.ANALYZE_MOMENTUM,),
-        ),
-        lambda: BehaviorConstraints(
-            permitted=("retain_provenance",),
-            forbidden=("retain_provenance",),
-        ),
-    ],
-)
-def test_constraint_models_reject_forbidden_overlaps(factory: Callable[[], BaseModel]) -> None:
-    with pytest.raises(ValidationError, match="forbidden values must be disjoint"):
-        factory()
-
-
-@pytest.mark.parametrize("value", ["", " ", "\t"])
-def test_behavior_constraints_reject_blank_identifiers(value: str) -> None:
-    with pytest.raises(ValidationError, match="must not be blank"):
-        BehaviorConstraints(permitted=(value,))
 
 
 def test_numerical_expectation_accepts_zero_as_exact_match_tolerance() -> None:
@@ -238,10 +139,8 @@ def test_numerical_expectation_rejects_non_finite_expected_values(expected_value
         )
 
 
-def test_expectation_composes_constraints_and_canonical_numerical_paths() -> None:
+def test_expectation_canonicalizes_numerical_paths() -> None:
     expectation = Expectation(
-        tool_constraints=ToolConstraints(permitted=(ToolName.ANALYZE_MOMENTUM,)),
-        behavior_constraints=BehaviorConstraints(permitted=("use_fixture_data",)),
         numerical_expectations=(
             NumericalExpectation(field_path="result.z_score", expected_value=2.0, absolute_tolerance=0.01),
             NumericalExpectation(field_path="result.alpha", expected_value=1.0, relative_tolerance=0.001),
@@ -285,11 +184,12 @@ def test_expectation_canonicalizes_and_rejects_duplicate_domain_outcome_paths() 
         )
 
 
-def test_case_is_mode_neutral_and_canonicalizes_fixture_ids_and_tags() -> None:
+def test_case_canonicalizes_fixture_ids_and_tags() -> None:
     case = Case(
         case_id=" momentum_success ",
         description=" A deterministic Momentum success case. ",
         task=" Analyze fixture-backed momentum. ",
+        tool=ToolName.ANALYZE_MOMENTUM,
         fixture_ids=("prices_daily", " instrument_profile "),
         expectation=Expectation(),
         tags=("success", "momentum"),
@@ -300,7 +200,7 @@ def test_case_is_mode_neutral_and_canonicalizes_fixture_ids_and_tags() -> None:
     assert case.task == "Analyze fixture-backed momentum."
     assert case.fixture_ids == ("instrument_profile", "prices_daily")
     assert case.tags == ("momentum", "success")
-    assert "execution_mode" not in Case.model_fields
+    assert case.tool is ToolName.ANALYZE_MOMENTUM
 
 
 @pytest.mark.parametrize("field_name", ["case_id", "description", "task"])
@@ -309,6 +209,7 @@ def test_case_rejects_blank_required_text(field_name: str) -> None:
         "case_id": "case_id",
         "description": "description",
         "task": "task",
+        "tool": ToolName.ANALYZE_MOMENTUM,
         "fixture_ids": ["fixture"],
         "expectation": {},
     }
@@ -332,6 +233,7 @@ def test_case_rejects_invalid_fixture_ids(fixture_ids: list[str], message: str) 
             case_id="case_id",
             description="description",
             task="task",
+            tool=ToolName.ANALYZE_MOMENTUM,
             fixture_ids=tuple(fixture_ids),
             expectation=Expectation(),
         )
@@ -350,33 +252,15 @@ def test_case_rejects_invalid_tags(tags: list[str], message: str) -> None:
             case_id="case_id",
             description="description",
             task="task",
+            tool=ToolName.ANALYZE_MOMENTUM,
             fixture_ids=("fixture",),
             expectation=Expectation(),
             tags=tuple(tags),
         )
 
 
-def test_observation_preserves_ordered_and_repeated_selection_evidence() -> None:
-    observation = Observation(
-        execution_mode=ExecutionMode.REAL_LOCAL_OLLAMA,
-        observed_at=datetime(2026, 8, 31, 12, 0, tzinfo=UTC),
-        tool_calls=(
-            ToolCallObservation(tool_name=ToolName.ANALYZE_MOMENTUM),
-            ToolCallObservation(tool_name=ToolName.ANALYZE_GRAHAM_NUMBER),
-            ToolCallObservation(tool_name=ToolName.ANALYZE_MOMENTUM),
-        ),
-    )
-
-    assert tuple(call.tool_name for call in observation.tool_calls) == (
-        ToolName.ANALYZE_MOMENTUM,
-        ToolName.ANALYZE_GRAHAM_NUMBER,
-        ToolName.ANALYZE_MOMENTUM,
-    )
-
-
 def test_observation_canonicalizes_unique_numerical_paths() -> None:
     observation = Observation(
-        execution_mode=ExecutionMode.DETERMINISTIC_NO_LLM,
         observed_at=datetime(2026, 8, 31, 12, 0, tzinfo=UTC),
         numerical_observations=(
             NumericalObservation(field_path="result.z_score", value=2.0),
@@ -393,7 +277,6 @@ def test_observation_canonicalizes_unique_numerical_paths() -> None:
 def test_observation_rejects_duplicate_numerical_paths() -> None:
     with pytest.raises(ValidationError, match="numerical observation field paths must be unique"):
         Observation(
-            execution_mode=ExecutionMode.DETERMINISTIC_NO_LLM,
             observed_at=datetime(2026, 8, 31, 12, 0, tzinfo=UTC),
             numerical_observations=(
                 NumericalObservation(field_path="result.value", value=1.0),
@@ -404,7 +287,6 @@ def test_observation_rejects_duplicate_numerical_paths() -> None:
 
 def test_observation_preserves_explicit_null_and_rejects_duplicate_domain_paths() -> None:
     observation = Observation(
-        execution_mode=ExecutionMode.DETERMINISTIC_NO_LLM,
         observed_at=datetime(2026, 8, 31, 12, 0, tzinfo=UTC),
         domain_outcome_observations=(DomainOutcomeObservation(field_path="result.value", value=None),),
     )
@@ -412,7 +294,6 @@ def test_observation_preserves_explicit_null_and_rejects_duplicate_domain_paths(
 
     with pytest.raises(ValidationError, match="domain-outcome observation field paths must be unique"):
         Observation(
-            execution_mode=ExecutionMode.DETERMINISTIC_NO_LLM,
             observed_at=datetime(2026, 8, 31, 12, 0, tzinfo=UTC),
             domain_outcome_observations=(
                 DomainOutcomeObservation(field_path="result.status", value="ok"),
@@ -436,28 +317,8 @@ def test_numerical_observation_rejects_blank_paths(field_path: str) -> None:
 def test_observation_rejects_naive_timestamp() -> None:
     with pytest.raises(ValidationError, match="observed_at must be timezone-aware"):
         Observation(
-            execution_mode=ExecutionMode.DETERMINISTIC_NO_LLM,
             observed_at=datetime(2026, 8, 31, 12, 0),
         )
-
-
-@pytest.mark.parametrize(
-    "selection_evidence",
-    [
-        {"tool_calls": [{"tool_name": ToolName.ANALYZE_MOMENTUM}]},
-    ],
-)
-def test_deterministic_observation_rejects_selection_evidence(
-    selection_evidence: dict[str, object],
-) -> None:
-    values: dict[str, object] = {
-        "execution_mode": ExecutionMode.DETERMINISTIC_NO_LLM,
-        "observed_at": datetime(2026, 8, 31, 12, 0, tzinfo=UTC),
-        **selection_evidence,
-    }
-
-    with pytest.raises(ValidationError, match="must not contain selection evidence"):
-        Observation.model_validate(values)
 
 
 @pytest.mark.parametrize(
@@ -470,9 +331,9 @@ def test_deterministic_observation_rejects_selection_evidence(
             failure_reason=" execution failed ",
         ),
         ComponentResult(
-            kind=ComponentKind.STRATEGY_SELECTION,
-            outcome=ComponentOutcome.NOT_MEASURED,
-            evidence=" deterministic execution has no LLM selection evidence ",
+            kind=ComponentKind.NUMERICAL_CORRECTNESS,
+            outcome=ComponentOutcome.NOT_APPLICABLE,
+            evidence=" the case defines no numerical expectations ",
         ),
     ],
 )
@@ -518,7 +379,7 @@ def test_component_result_unmeasured_outcomes_require_nonblank_evidence(
 ) -> None:
     with pytest.raises(ValidationError):
         ComponentResult(
-            kind=ComponentKind.STRATEGY_SELECTION,
+            kind=ComponentKind.NUMERICAL_CORRECTNESS,
             outcome=outcome,
             evidence=evidence,
         )
@@ -533,21 +394,18 @@ def test_component_result_unmeasured_outcomes_require_nonblank_evidence(
                 case_id="case_id",
                 description="description",
                 task="task",
+                tool=ToolName.ANALYZE_MOMENTUM,
                 fixture_ids=("fixture",),
                 expectation=Expectation(),
             ),
             "case_id",
             "other_case",
         ),
-        (ToolCallObservation(tool_name=ToolName.ANALYZE_MOMENTUM), "tool_name", ToolName.ANALYZE_GRAHAM_NUMBER),
         (NumericalObservation(field_path="result.value", value=1.0), "value", 2.0),
         (
-            Observation(
-                execution_mode=ExecutionMode.DETERMINISTIC_NO_LLM,
-                observed_at=datetime(2026, 8, 31, 12, 0, tzinfo=UTC),
-            ),
-            "execution_mode",
-            ExecutionMode.REAL_LOCAL_OLLAMA,
+            Observation(observed_at=datetime(2026, 8, 31, 12, 0, tzinfo=UTC)),
+            "observed_at",
+            datetime(2026, 9, 1, 12, 0, tzinfo=UTC),
         ),
         (
             ComponentResult(kind=ComponentKind.NUMERICAL_CORRECTNESS, outcome=ComponentOutcome.PASS),
@@ -566,12 +424,9 @@ def test_composed_contract_has_deterministic_json_round_trip() -> None:
         case_id="graham_number_success",
         description="A deterministic Graham Number case.",
         task="Calculate the Graham Number.",
+        tool=ToolName.ANALYZE_GRAHAM_NUMBER,
         fixture_ids=("graham_facts", "instrument_profile"),
         expectation=Expectation(
-            tool_constraints=ToolConstraints(
-                permitted=(ToolName.ANALYZE_GRAHAM_NUMBER,),
-                required=(ToolName.ANALYZE_GRAHAM_NUMBER,),
-            ),
             numerical_expectations=(
                 NumericalExpectation(
                     field_path="result.maximum_indicated_price",

@@ -11,17 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, Strict
 from investment_analysis_engine.orchestrator.tool_names import ToolName
 
 
-class ExecutionMode(StrEnum):
-    """Supported Golden-Suite execution modes."""
-
-    DETERMINISTIC_NO_LLM = "deterministic_no_llm"
-    REAL_LOCAL_OLLAMA = "real_local_ollama"
-
-
 class ComponentKind(StrEnum):
     """Independently reported Golden-Suite evaluation components."""
 
-    STRATEGY_SELECTION = "strategy_selection"
     NUMERICAL_CORRECTNESS = "numerical_correctness"
     FIXTURE_STATUS = "fixture_status"
     EXECUTION_STATUS = "execution_status"
@@ -34,78 +26,6 @@ class ComponentOutcome(StrEnum):
     FAIL = "fail"
     NOT_APPLICABLE = "not_applicable"
     NOT_MEASURED = "not_measured"
-
-
-def _canonicalize[ConstraintValue: (ToolName, str)](
-    values: tuple[ConstraintValue, ...],
-) -> tuple[ConstraintValue, ...]:
-    """Reject duplicate constraint values and return deterministic order."""
-    if len(values) != len(set(values)):
-        raise ValueError("constraint values must not contain duplicates")
-    return tuple(sorted(values, key=str))
-
-
-def _validate_relationships[ConstraintValue: (ToolName, str)](
-    *,
-    permitted: tuple[ConstraintValue, ...],
-    required: tuple[ConstraintValue, ...],
-    forbidden: tuple[ConstraintValue, ...],
-) -> None:
-    """Validate required, permitted, and forbidden set relationships."""
-    permitted_values = set(permitted)
-    required_values = set(required)
-    forbidden_values = set(forbidden)
-    if not required_values <= permitted_values:
-        raise ValueError("required values must also be permitted")
-    if forbidden_values & (permitted_values | required_values):
-        raise ValueError("forbidden values must be disjoint from permitted and required values")
-
-
-class ToolConstraints(BaseModel):
-    """Immutable expected constraints on selected production tools."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    permitted: tuple[ToolName, ...] = ()
-    required: tuple[ToolName, ...] = ()
-    forbidden: tuple[ToolName, ...] = ()
-
-    @field_validator("permitted", "required", "forbidden")
-    @classmethod
-    def canonicalize_values(cls, values: tuple[ToolName, ...]) -> tuple[ToolName, ...]:
-        """Reject duplicates and canonicalize semantically unordered tools."""
-        return _canonicalize(values)
-
-    @model_validator(mode="after")
-    def validate_relationships(self) -> ToolConstraints:
-        """Enforce relationships between tool constraint collections."""
-        _validate_relationships(permitted=self.permitted, required=self.required, forbidden=self.forbidden)
-        return self
-
-
-class BehaviorConstraints(BaseModel):
-    """Immutable expected constraints on named execution behaviors."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    permitted: tuple[str, ...] = ()
-    required: tuple[str, ...] = ()
-    forbidden: tuple[str, ...] = ()
-
-    @field_validator("permitted", "required", "forbidden")
-    @classmethod
-    def validate_and_canonicalize_values(cls, values: tuple[str, ...]) -> tuple[str, ...]:
-        """Normalize, validate, and canonicalize behavior identifiers."""
-        normalized = tuple(value.strip() for value in values)
-        if any(not value for value in normalized):
-            raise ValueError("behavior identifiers must not be blank")
-        return _canonicalize(normalized)
-
-    @model_validator(mode="after")
-    def validate_relationships(self) -> BehaviorConstraints:
-        """Enforce relationships between behavior constraint collections."""
-        _validate_relationships(permitted=self.permitted, required=self.required, forbidden=self.forbidden)
-        return self
 
 
 FiniteFloat = Annotated[float, Field(allow_inf_nan=False)]
@@ -161,12 +81,10 @@ class DomainOutcomeExpectation(BaseModel):
 
 
 class Expectation(BaseModel):
-    """Immutable expected selection, behavior, and numerical evidence for one case."""
+    """Immutable expected numerical and domain-outcome evidence for one case."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    tool_constraints: ToolConstraints = Field(default_factory=ToolConstraints)
-    behavior_constraints: BehaviorConstraints = Field(default_factory=BehaviorConstraints)
     numerical_expectations: tuple[NumericalExpectation, ...] = ()
     domain_outcome_expectations: tuple[DomainOutcomeExpectation, ...] = ()
 
@@ -196,13 +114,14 @@ class Expectation(BaseModel):
 
 
 class Case(BaseModel):
-    """Immutable, mode-neutral definition of one Golden-Suite benchmark case."""
+    """Immutable definition of one Golden-Suite case: the analysis tool it exercises and the values it expects."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     case_id: str
     description: str
     task: str
+    tool: ToolName
     fixture_ids: tuple[str, ...]
     expectation: Expectation
     tags: tuple[str, ...] = ()
@@ -239,14 +158,6 @@ class Case(BaseModel):
         if len(normalized) != len(set(normalized)):
             raise ValueError(f"{label} must not contain duplicates")
         return tuple(sorted(normalized))
-
-
-class ToolCallObservation(BaseModel):
-    """Raw observation of one selected production tool."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    tool_name: ToolName
 
 
 class NumericalObservation(BaseModel):
@@ -290,9 +201,7 @@ class Observation(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    execution_mode: ExecutionMode
     observed_at: datetime
-    tool_calls: tuple[ToolCallObservation, ...] = ()
     numerical_observations: tuple[NumericalObservation, ...] = ()
     domain_outcome_observations: tuple[DomainOutcomeObservation, ...] = ()
 
@@ -327,13 +236,6 @@ class Observation(BaseModel):
         if len(field_paths) != len(set(field_paths)):
             raise ValueError("domain-outcome observation field paths must be unique")
         return tuple(sorted(values, key=lambda value: value.field_path))
-
-    @model_validator(mode="after")
-    def reject_unmeasured_selection_evidence(self) -> Observation:
-        """Prevent direct deterministic dispatch from masquerading as measured selection."""
-        if self.execution_mode is ExecutionMode.DETERMINISTIC_NO_LLM and self.tool_calls:
-            raise ValueError("deterministic_no_llm observations must not contain selection evidence")
-        return self
 
 
 class ComponentResult(BaseModel):
