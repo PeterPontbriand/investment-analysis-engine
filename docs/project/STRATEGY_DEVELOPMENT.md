@@ -267,6 +267,7 @@ A strategy is ready for review when the tooling and a reader both agree.
 - [ ] The `explanations` catalogue says, in investor words, what each input is, what the analysis needs, why giving no result is right and what the investor can do, for every case the strategy declares.
 - [ ] [`SMOKE_TESTING.md`](../user/SMOKE_TESTING.md) has the strategy's direct command and its expectations.
 - [ ] No shared capability was rebuilt inside the strategy: every provider request, metric and input assembly goes through `analysis/shared/` or a provider contract, or is evidence specific to this method.
+- [ ] The prebuilt sample was reviewed (`investment_analysis_engine/application/sample_definition.py`). If the strategy needs no market data, consider whether it should replace a sample entry that stores market data (the sample ships as little market data as possible) or be added alongside. When the sample's entries change, raise `SAMPLE_DEFINITION_VERSION`, run `uv run python -m scripts.build_sample`, read the audit it prints and commit the new sample files ([Contributing](../../CONTRIBUTING.md#refreshing-the-sample)).
 - [ ] The completion report and the pull request description list the shared modules the strategy uses (`analysis/shared/` functions, provider contracts, shared helpers), and any shared gap found with how it was resolved.
 
 ## Common pitfalls
