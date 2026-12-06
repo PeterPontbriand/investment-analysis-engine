@@ -32,39 +32,6 @@ ian piotroski --help
 
 Technical operators can also run the versioned Golden Suite with `ian evaluate --help`. See [Golden Suite evaluation](#golden-suite-evaluation).
 
-## Orchestration reliability limits
-
-Agent orchestration is bounded and returns a terminal diagnostic instead of
-letting a reliability limit escape as an unhandled error. The diagnostic names
-the stable reason and the run ID; command-line consumers return a nonzero exit
-status so automation can detect the failure.
-
-The defaults are:
-
-| Setting | Default |
-|---|---:|
-| `max_steps` | 10 |
-| `max_transient_retries` | 3 |
-| `max_consecutive_schema_violations` | 4 |
-| `overall_timeout_seconds` | 300 |
-| `step_timeout_seconds` | 180 |
-| `llm_call_timeout_seconds` | 120 |
-| `tool_call_timeout_seconds` | 60 |
-| `recent_diagnostic_events` | 5 |
-
-These values are fields below the `reliability_limits` application setting.
-They can be changed without editing code through the existing nested settings
-environment convention, for example
-`IAN_RELIABILITY_LIMITS__OVERALL_TIMEOUT_SECONDS=240`. An explicitly constructed
-`OrchestratorConfig` can instead supply one complete `ReliabilityLimits` value
-for a particular run.
-
-Timeouts cooperatively cancel asynchronous calls. Synchronous tool handlers are
-moved off the event-loop thread, but Python cannot safely terminate arbitrary
-thread work. If such a handler times out, orchestration stops awaiting it and
-reports that cancellation was not confirmed; the handler remains responsible
-for lower-level I/O timeouts and idempotent side effects.
-
 ## Available analysis strategies
 
 Browse the [Analysis Strategy Guides](strategies/README.md) for available strategies, methods, data sources, and limitations. Use `ian --help` for the commands installed in your version. The examples below illustrate common invocation patterns; they are not an exhaustive strategy inventory.
@@ -471,26 +438,14 @@ instrument profile document, `schemas/instrument-profile.schema.json`, whose `sc
 failure document. Details stored by an earlier version of the engine are looked up again the next time the ticker is
 analyzed or looked up.
 
-## Optional local AI
-
-The commands above are deterministic analysis commands and do not require a local LLM.
-
-Local-AI orchestration/synthesis is an additional capability. The optional Golden Suite mode below can evaluate local-model selection behavior; it does not move financial arithmetic into the model. See [Hardware & Local AI](HARDWARE.md).
-
 ## Golden Suite evaluation
 
-The Golden Suite is a technical benchmark rather than an investor analysis strategy. Its default mode uses only tracked deterministic fixtures and does not contact Ollama or live financial-data providers:
+The Golden Suite is a technical benchmark rather than an investor analysis strategy. It uses only tracked deterministic fixtures and does not contact live financial-data providers:
 
 ```bash
 ian evaluate --report artifacts/evaluations/deterministic.json
 ```
 
 Use `--case GRN-01` to run one stable case. The report path is required; add `--overwrite` only when you intentionally want to replace an existing report.
-
-Optional model-selection evaluation is explicitly opt-in and remains separate from deterministic financial verification:
-
-```bash
-ian evaluate --mode ollama --model MODEL_TAG --ollama-endpoint http://127.0.0.1:11434 --report artifacts/evaluations/ollama.json
-```
 
 The command returns a non-zero status when a requested benchmark case fails or is skipped. For report fields, failure interpretation, empirical repetitions, and fixture maintenance, see [Evaluations & Golden Suite](../EVALUATIONS.md).

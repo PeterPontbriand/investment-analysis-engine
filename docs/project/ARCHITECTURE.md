@@ -15,7 +15,7 @@ For work-package sequencing and status, see the [milestone table](milestones/v0.
 
 ## 2. Architectural invariants
 
-- **LLM orchestration, deterministic execution:** The LLM plans/selects tools and synthesizes results; Python performs calculations, validation, data processing, and persistence.
+- **Deterministic execution:** Python performs calculations, validation, data processing, and persistence. No model takes part (see *No model interaction* below).
 - **Typed boundaries:** Tool/analyzer/data inputs and outputs are explicitly typed at application boundaries.
 - **Heterogeneous strategies:** Different financial strategies may have different config/data/result shapes. The architecture must not impose one strategy's data or result shape on other strategies.
 - **No speculative strategy framework:** Reuse the existing `BaseAnalyzer` and current tool-dispatch flow unless implementation proves a new abstraction is necessary.
@@ -23,16 +23,15 @@ For work-package sequencing and status, see the [milestone table](milestones/v0.
 - **Provider isolation:** Historical-price access stays behind its own narrow boundary (`BaseDataClient`/`MarketDataProvider`); financial facts use a dedicated provider/resolution boundary rather than enlarging a price-history-shaped interface.
 - **Historical prices, quotes, fundamentals, and macro series are distinct capabilities:** A composed valuation façade may coordinate narrow providers, but no upstream service is assumed to supply every capability.
 - **Evaluation is not persistence:** Golden fixtures, evaluation results, trajectory telemetry, and production market-data storage are separate concerns.
-- **Local-LLM boundary:** The LLM cannot directly execute shell/code or access the external network. Registered data tools may perform controlled provider access.
+- **No model interaction:** The engine has no interaction with language models. A model reaches it only through the versioned local HTTP API, or through an MCP adapter built on that API ([Product boundaries](MASTER_PLAN.md#25-product-boundaries); ruling of 2026-12-06).
 - **Telemetry is observational:** Telemetry failures must not change business execution semantics.
-- **Light Mode first:** Core useful analysis must remain viable under the documented [Light Mode](../user/GLOSSARY.md#light-mode) workflow.
 - **Method-explicit financial semantics:** Distinct analysis methods retain explicit names, inputs, typed results, and limitations.
 - **Time-bounded provenance:** Resolved inputs preserve source, reporting/observation and availability dates, transformations, cache/override state, and requested analysis `as_of`.
 - **Presentation without homogenization:** Analysis strategies use a coherent investor-facing visual grammar while retaining their own typed result models.
 - **Operational logs are not product UI:** User results are rendered by a presentation boundary; logs and trajectory telemetry remain diagnostics/execution evidence.
 - **Analysis Run is a product-domain record:** persisted requested analysis/config/result/provenance history is kept separate from telemetry `RunContext`; reports/views render that record.
-- **Bounded agentic behavior:** User-initiated refresh may execute independent analysis jobs concurrently. Daemons, unattended scheduling, proactive monitoring, and notifications remain later autonomy work.
-- **Deterministic, versioned investor-report projection:** A stored Analysis Run is projected into an investor report without provider access, LLM synthesis, financial recalculation, or current-state enrichment. The projection contract has its own explicit version, independent of strategy method and result-schema versions.
+- **Bounded concurrent work:** User-initiated refresh may execute independent analysis jobs concurrently. Daemons, unattended scheduling, proactive monitoring, and notifications remain later work.
+- **Deterministic, versioned investor-report projection:** A stored Analysis Run is projected into an investor report without provider access, financial recalculation, or current-state enrichment. The projection contract has its own explicit version, independent of strategy method and result-schema versions.
 - **One clock per run:** Time-dependent decisions use injected clocks derived from `executed_at`; see [*Time and the analysis boundary*](#5-time-and-the-analysis-boundary).
 
 ---
@@ -595,7 +594,7 @@ Private model reasoning is never reconstructed.
 
 - **Application layer and local HTTP API** (work package API): one application layer that the CLI and a versioned local HTTP API, `ian serve`, both call. It owns production composition and returns the existing typed documents; it holds no financial logic and no strategy-specific code. The API is bound to `127.0.0.1` behind a per-launch token, and a separate GUI application is its first consumer. See the [API contract](milestones/v0.2/api/API_CONTRACT_AND_SLICE_PLAN.md).
 
-- **ETF aggregate FCF** (P2-ETF, deferred beyond Step 3.6): remains planned. The strategy will own its holdings-effective-date, weighting, cash/derivative, currency, missing/stale constituent, coverage, rebalancing, and `as_of` semantics plus native typed configuration/result/tool identity. It may reuse company-level calculations for constituents but must not add ETF branches to or redefine the existing company-level FCF Growth strategy. Company-level FCF requested for a known ETF remains explicitly `not_applicable`; orchestration cannot silently substitute the aggregate strategy.
+- **ETF aggregate FCF** (P2-ETF, deferred beyond Step 3.5): remains planned. The strategy will own its holdings-effective-date, weighting, cash/derivative, currency, missing/stale constituent, coverage, rebalancing, and `as_of` semantics plus native typed configuration/result/tool identity. It may reuse company-level calculations for constituents but must not add ETF branches to or redefine the existing company-level FCF Growth strategy. Company-level FCF requested for a known ETF remains explicitly `not_applicable`; orchestration cannot silently substitute the aggregate strategy.
 
 ---
 

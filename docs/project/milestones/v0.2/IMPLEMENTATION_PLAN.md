@@ -106,7 +106,7 @@ sequencing meaning.
 | 15A | [Local HTTP API for the GUI application (API)](api/API_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-11-10 |
 | 15 | [Quantitative screens (3.5)](step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
 | 15B | [Canadian listings (CAN)](canadian-listings/CAN_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
-| 16 | [Light Mode (3.6)](#412-step-36--light-mode-support) | Planned | |
+| 16 | [Model code removal (SUITE.3)](#decision-record-light-mode-and-model-work-left-the-engine-2026-12-06) | Next | |
 | Deferred | [ETF aggregation (P2-ETF)](#47a-p2--durable-instrument-profiles--etf-aggregate-fcf-growth) | Deferred | |
 | Deferred | [Standard delivery surfaces (MCP server, Parquet/Arrow export)](deferred/DEFERRED_STANDARD_DELIVERY_SURFACES.md) | Deferred | |
 
@@ -118,25 +118,26 @@ This plan turns the high-level Master Plan steps for Milestone v0.2 into an acti
 
 **In scope**
 
-Reliable orchestration, deterministic analysis/evaluation, provider evidence,
+Reliable execution, deterministic analysis/evaluation, provider evidence,
 SQLite repositories and caches, data quality, watchlists, Analysis Runs,
-quantitative screens and Light Mode verification.
+quantitative screens and the investor workflow through the command line and the local HTTP API.
 
 **Out of scope (explicit)**
-- Milestone v0.3 plain-English questions and evidence-backed answers
+- Milestone v0.3 deterministic filing evidence and filters
+- Anything that involves a language model: the engine has none ([record](#decision-record-light-mode-and-model-work-left-the-engine-2026-12-06))
 - Milestone v0.4 analytics expansion or localization
-- Unattended scheduling, proactive monitoring/notifications, autonomous multi-step research, and executive reporting (Milestone v1.0)
+- Unattended scheduling and proactive monitoring/notifications
 - A graphical interface inside this repository, and full-screen TUI work. Rich terminal presentation, CLI workspace commands, persistent run browsing and the local HTTP API that a separate GUI application uses ([API](api/API_CONTRACT_AND_SLICE_PLAN.md)) are in scope.
 
 **Success definition for the milestone**<br/>
-A clean, Light-Mode-capable analysis workflow exists that:
-1. Logs full trajectories (prompts, tool calls, latency, tokens).
-2. Enforces native Ollama JSON schema constraints + Pydantic validation.
-3. Passes a golden-test suite at the ≥ 90 % target.
-4. Has hard circuit-breaker and timeout limits.
-5. Persists data, execution logs, and later investor-facing Analysis Run history in SQLite (WAL) with typed repositories and basic data-quality checks.
-6. Presents Momentum, Graham, Free Cash Flow & Earnings Growth, **and the Step 3.5 quantitative screening suite** through a coherent terminal experience, and through the local HTTP API, with concise defaults, detailed provenance, explicit overrides/warnings or assumptions, resolution diagnostics, and machine-readable output.
-7. Can be used end-to-end by a new user who installs the GUI application with its documented installer and follows only Light Mode instructions, to analyze or add a ticker, refresh supported analyses (including the Step 3.5 screens), revisit completed runs, and inspect the evidence behind a result.
+A clean, model-free analysis workflow exists that:
+1. Passes the deterministic Golden Suite at the ≥ 90 % target for numerical correctness.
+2. Has hard circuit-breaker and timeout limits.
+3. Persists data, execution logs, and later investor-facing Analysis Run history in SQLite (WAL) with typed repositories and basic data-quality checks.
+4. Presents Momentum, Graham, Free Cash Flow & Earnings Growth, **and the Step 3.5 quantitative screening suite** through a coherent terminal experience, and through the local HTTP API, with concise defaults, detailed provenance, explicit overrides/warnings or assumptions, resolution diagnostics, and machine-readable output.
+5. Has a green `main`, and a fresh clone that follows the installation guide completes the investor workflow through the command line.
+
+The end-to-end new-user workflow through the desktop application is the desktop application's criterion, in its own repository. The earlier success items about trajectory logging, native model-schema enforcement and Light Mode usage left the engine on 2026-12-06 ([record](#decision-record-light-mode-and-model-work-left-the-engine-2026-12-06)).
 
 ---
 
@@ -146,10 +147,8 @@ The following core principles govern all technical decisions across Milestone v0
 
 | Constraint | Description & Architectural Principle | Primary Impacted Packages |
 | :--- | :--- | :--- |
-| **Python Determinism** | Deterministic math stays in Python; LLM is used only for planning, tool selection, and narrative synthesis. | Step 2.2, Step 2.3, Step 2.4, Step 2.5 |
+| **Python Determinism** | Deterministic math stays in Python; the engine has no interaction with a language model. | Step 2.2, Step 2.3, Step 2.4, Step 2.5 |
 | **Typed Tool Interfaces** | All tool arguments and return structures must be strictly defined via Pydantic models. | Step 2.1, Step 2.2, Step 2.3, Step 2.4, Step 3.2 |
-| **Native Schema Formatting** | Native Ollama `format=Schema` (or provider equivalent) is preferred over post-hoc string/regex parsing. | Step 2.2 |
-| **Light-Mode Default** | Light Mode is the recommended adoption and execution mode; Full Dual-Tier remains optional. | Step 3.5 |
 | **Strict Quality Gates** | Strict typing (`mypy --strict`), Ruff, and pytest coverage are non-negotiable CI gates. | All Work Packages |
 | **Guarded Egress** | Outbound network access is strictly guarded (cache-first, rate-limited, domain-whitelisted). | Step 2.3, Step 2.4, Step 3.1, Step 3.3 |
 | **Classified Diagnostics** | Failures are categorized (transient vs. non-recoverable) and surface structured diagnostics. | Step 2.1, Step 2.6 |
@@ -158,9 +157,9 @@ The following core principles govern all technical decisions across Milestone v0
 | **Method-Explicit Financial Semantics** | Every financial result identifies the exact method, input convention, output meaning, assumptions, and applicability; related formulas are never silently conflated. | Step 2.3, Step 2.4 |
 | **Traceable, Time-Bounded Inputs** | Resolved values retain provenance, reporting/observation and availability dates, retrieval time, transformations, override/cache state, and the requested analysis `as_of`. | Step 2.3, Step 2.4, Step 3.1, Step 3.3 |
 | **Progressive Investor Disclosure** | Default terminal output is concise and financial; provenance, derivations, resolution diagnostics, and JSON are explicit deeper views. Operational logs are not the presentation surface. | Step 2.3, Step 2.4, Step 3.4, Step 3.5 |
-| **Analysis Run as Canonical Product Record** | Persist the requested analysis/configuration, typed result, provenance, warnings, and timestamps; render reports/views from that record rather than generating a competing canonical artifact. | Step 3.4, Step 7 |
-| **Deterministic Versioned Report Projection** | Project investor reports from persisted Analysis Runs without provider/LLM calls, financial recalculation, or mutable current-state enrichment. Version the projection contract independently from calculation methods and result schemas. | Step 3.4, Step 7 |
-| **Bounded Agentic Workflow** | v0.2 may concurrently execute user-requested work and synthesize completed typed results; unattended scheduling/proactive monitoring remains v1.0 work. | Step 3.4, Step 3.5, Step 6 |
+| **Analysis Run as Canonical Product Record** | Persist the requested analysis/configuration, typed result, provenance, warnings, and timestamps; render reports/views from that record rather than generating a competing canonical artifact. | Step 3.4 |
+| **Deterministic Versioned Report Projection** | Project investor reports from persisted Analysis Runs without provider calls, financial recalculation, or mutable current-state enrichment. Version the projection contract independently from calculation methods and result schemas. | Step 3.4 |
+| **Bounded Concurrent Workflow** | v0.2 may concurrently execute user-requested work; unattended scheduling/proactive monitoring remains later work. | Step 3.4, Step 3.5 |
 
 ---
 
@@ -239,7 +238,7 @@ No ETF holdings ingestion or aggregation belongs to this deliverable.
 in item 6, and item 7. Preserve the separate evidence/product-policy gate before
 implementation. Do not create
 speculative ETF schemas or infrastructure while implementing P2-Profiles or 3.4.
-Deferred: separate prioritization and provider/product-policy approval after Step 3.6;
+Deferred: separate prioritization and provider/product-policy approval after Step 3.5;
 not a Milestone v0.2 validation prerequisite.
 
 **Goal:** Replace repeated live descriptive/classification lookups with durable, time-aware instrument profiles and add a distinct look-through FCF-growth strategy for ETFs without changing the meaning of the existing company-level strategy.
@@ -372,34 +371,27 @@ status and code it returns to the term that explains it. No GUI is built in this
 
 The [API contract](api/API_CONTRACT_AND_SLICE_PLAN.md) owns slice order, scope and acceptance criteria.
 
-### 4.12 Step 3.6 – Light Mode Support
+### 4.12 Step 3.6 – removed
 
-**Goal**
-The complete investor workflow—data fetch/cache → deterministic analytics → durable Analysis Run → concise/detailed inspection → bounded local-model synthesis—runs cleanly under Light Mode with a 14B-class (or smaller) model.
+Step 3.6 ("Light Mode Support") was never built. It was removed from the engine on 2026-12-06; see the [decision record](#decision-record-light-mode-and-model-work-left-the-engine-2026-12-06). Its plan text is kept word for word in the Investment Analysis Assistant's [inherited document](https://github.com/PeterPontbriand/investment-analysis-assistant/blob/main/docs/inherited/LIGHT_MODE_AND_V0_2_CRITERIA.md) and at the tag [`model-loop-snapshot`](https://github.com/PeterPontbriand/investment-analysis-engine/tree/model-loop-snapshot).
 
-**Implementation outline**
-1. Make Light Mode the configuration default (model tag, single-tier behaviour).
-2. Ensure README, `docs/user/HARDWARE.md` and the GUI application's user guide give a new user a complete workflow to first analysis/watchlist refresh and stored-run inspection.
-3. Add a minimal smoke test covering direct analysis or watchlist refresh, result persistence, concise rendering, and provenance inspection under Light Mode resource assumptions.
-4. Confirm dual-tier functionality remains available as opt-in features.
-5. Complete the Step 2.2 empirical schema/model compatibility check for the supported Light Mode configuration.
-6. Add or validate a simple `ian analyze TICKER` entry point, and the same operation in the local HTTP API, that can request the default deterministic analyses and optionally ask the local LLM to synthesize only their completed typed results.
-7. Ensure synthesis failure, timeout, or schema failure never discards valid deterministic Analysis Runs.
-8. Expose synthesis through the local HTTP API, so that the GUI application can request it for a run or a refresh and show it.
+### 4.13 Model code removal (SUITE.3)
 
-Prefix matching for Analysis Run and refresh IDs, and a CLI glossary command, were dropped on 2026-10-30
-([API plan A.3](api/API_CONTRACT_AND_SLICE_PLAN.md#a3-step-36-items-dropped-2026-10-30)).
+- **Problem:** the engine still holds the model loop, and the plans above no longer ask for it.
+- **Decision:** remove all of the loop's code after the plans were revised: the orchestration loop, its prompts and runtime guardrails file, the model client and the model-output schema code, the parsing of tool calls from model output, the Ollama mode of `ian evaluate` and the Golden Suite's strategy-selection scoring, and the `ollama` dependency. Keep the tool-dispatch layer that every strategy uses, and the deterministic Golden Suite. Start with a file-by-file dependency check of what else uses each module.
+- **Scope:** code, tests, package data, the installed-package check, ARCHITECTURE's package table and loop sections, the Evaluations guide, release notes and an engine pre-release. Renaming the `orchestrator` package is a separate later unit, because it touches every strategy.
+- **Branch:** not opened.
+- **Detail:** ⚠ no slice plan yet
 
-**Synthesis boundary**
-The model may summarize, compare, flag tensions, and suggest what the investor may wish to inspect next. It may not invent financial facts, perform the deterministic arithmetic, silently select a growth assumption, or turn a screening result into an investment recommendation.
+### Decision record: Light Mode and model work left the engine (2026-12-06)
 
-**Acceptance criteria (exit criterion for Step 3.6)**
-- A new user who installs the GUI application with its documented installer and follows only Light Mode instructions can analyze/add a real ticker, refresh supported analyses, and revisit stored results. This step's record names the GUI release that met this criterion.
-- The user can see a concise result and inspect detailed provenance without developer assistance.
-- Bounded local-model synthesis works on the supported Light Mode configuration and is clearly downstream of deterministic results.
-- Synthesis failure leaves deterministic results usable.
-- Configuration defaults favor Light Mode and dual-tier remains optional.
-- Documentation is consistent across README, `docs/user/HARDWARE.md`, the GUI application's user guide, Master Plan, and Discovery Workbook.
+The project owner ruled on 2026-12-06 that the engine has no interaction with language models; a model reaches it only through the versioned local HTTP API or an MCP adapter over it ([Master Plan section 2.5](../../MASTER_PLAN.md#models-stay-outside-the-engine); suite [direction record](https://github.com/PeterPontbriand/investment-analysis-suite/blob/main/docs/DIRECTION.md)). For this plan:
+
+- **Step 3.6 (Light Mode Support)** left the engine. Its goal, outline, synthesis boundary and acceptance criteria moved to the Investment Analysis Assistant. A Desktop v1.0 release satisfies the intent of accepting a complete new-user workflow.
+- **Success items 1, 2 and 7 and exit criteria 2 and 3** were rewritten to what the engine verifies itself: the deterministic Golden Suite for numerical correctness, a green `main`, and a clean-clone command-line check without synthesis. The new-user workflow through the desktop application is the Desktop's own criterion.
+- **Steps 2.1 and 2.2** (trajectory telemetry and native schema enforcement) are complete and stay as history; their loop-side code is removed by [SUITE.3](#413-model-code-removal-suite3).
+- **Milestone v0.3, v1.0 Steps 6 and 7** were revised in the [Master Plan](../../MASTER_PLAN.md#8-ordered-implementation-steps--release-milestones) and the [v0.3 plan](../v0.3/IMPLEMENTATION_PLAN.md).
+- The earlier text is unchanged at the tag [`model-loop-snapshot`](https://github.com/PeterPontbriand/investment-analysis-engine/tree/model-loop-snapshot) (commit `f2c38ae`).
 
 ## 6. Quality Gates
 
@@ -411,7 +403,7 @@ The following quality checks must pass on every pull request within this milesto
 * `pytest` (unit and integration) with monitored coverage trends
 * Zero untyped public interfaces
 * Zero secret or API key leaks in trajectory outputs
-* Verified Light Mode workflow functionality once Step 3.5 lands
+* Verified command-line investor workflow once Step 3.5 lands
 
 ---
 
@@ -419,9 +411,9 @@ The following quality checks must pass on every pull request within this milesto
 
 All of the following must be true before declaring the milestone complete and starting Milestone v0.3:
 
-1. Steps 2.1–2.6 and 3.1–3.6, including the Step 3.4 research workspace and the Step 3.5 quantitative screening suite, and work package API are fully implemented and merged.
-2. Step 2.5 Golden-test suite exists, runs headlessly, exercises Momentum, Graham Number, Graham Growth Value, and Free Cash Flow & Earnings Growth as independent strategies, and reports strategy-selection, numerical-correctness, and overall pass rates against the ≥ 90 % target.
-3. A new user who installs the GUI application with its documented installer completes the investor workflow: direct/watchlist analysis (including selected Step 3.5 screens), refresh, persisted Analysis Run, concise view, detailed provenance, and bounded synthesis. A fresh repository clone following the Light Mode setup instructions completes the same workflow through the CLI.
+1. Steps 2.1–2.6 and 3.1–3.5, including the Step 3.4 research workspace and the Step 3.5 quantitative screening suite, work package API and the model code removal (SUITE.3) are fully implemented and merged.
+2. Step 2.5 Golden-test suite exists, runs headlessly, exercises Momentum, Graham Number, Graham Growth Value, and Free Cash Flow & Earnings Growth as independent strategies, and reports numerical-correctness and overall pass rates against the ≥ 90 % target.
+3. A fresh repository clone that follows the installation guide completes the investor workflow through the command line: direct/watchlist analysis (including selected Step 3.5 screens), refresh, persisted Analysis Run, concise view and detailed provenance. The same workflow through the local HTTP API is covered by the API work package's acceptance criteria.
 4. CI pipeline is green on `main`.
 5. Master Plan and Discovery Workbook cross-references remain consistent.
 6. Temporary scaffolding and blocking TODOs are cleaned up or documented.

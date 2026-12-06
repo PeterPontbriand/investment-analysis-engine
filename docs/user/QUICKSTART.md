@@ -68,4 +68,4 @@ Commands that access SEC EDGAR require `SEC_USER_AGENT`. For a broader human-exe
 
 - [Usage Guide](USAGE.md)
 - [Analysis Strategy Guides](strategies/README.md)
-- [Hardware & Local AI](HARDWARE.md) — only if you want local-model features
+- [Hardware](HARDWARE.md) — the engine needs no GPU and no AI model

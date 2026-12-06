@@ -4,7 +4,7 @@ The documentation is divided by **what you are trying to do**, not by how techni
 
 ## Using Investment Analysis Engine
 
-Installation, configuration, everyday usage, analysis strategies, financial formulas, terminology, and optional local-AI hardware guidance:
+Installation, configuration, everyday usage, analysis strategies, financial formulas, terminology, and hardware:
 
 **→ [Investor & User Documentation](user/README.md)**
 

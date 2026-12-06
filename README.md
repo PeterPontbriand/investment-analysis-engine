@@ -1,12 +1,12 @@
 # Investment Analysis Engine
 
-> **Deterministic investment analysis with provenance-aware financial data — built for agents, usable from the CLI.**
+> **Deterministic investment analysis with provenance-aware financial data — usable from the command line and a versioned local HTTP API.**
 
 **New to financial analysis?** You’re not alone. Start with the [plain-language beginner guide](docs/user/BEGINNER_GUIDE.md) to learn what this project measures, how its analyses fit together, and what its results can—and can’t—tell you.
 
-Investment Analysis Engine performs quantitative investment research for investors and for the scripts and AI agents they use, **without treating an AI model as a calculator or an oracle**. Financial calculations are performed by deterministic Python [analysis strategies](docs/user/GLOSSARY.md#analysis-strategy); financial values retain [provenance](docs/user/GLOSSARY.md#provenance), measurement basis, and time boundaries so that a result can be inspected rather than merely accepted.
+Investment Analysis Engine performs quantitative investment research for investors and for the scripts and AI agents they use, **with no AI model anywhere in its calculations**. Financial calculations are performed by deterministic Python [analysis strategies](docs/user/GLOSSARY.md#analysis-strategy); financial values retain [provenance](docs/user/GLOSSARY.md#provenance), measurement basis, and time boundaries so that a result can be inspected rather than merely accepted.
 
-The [Analysis Strategy Guides](docs/user/strategies/README.md) describe available analytical capabilities, their inputs, data sources, and limitations. Every result is typed and structured so it can be consumed by a script, an agent, or a person reading the terminal directly. AI may help select, organize, or explain [typed evidence](docs/user/GLOSSARY.md#typed-evidence), but it never performs financial arithmetic or invents missing values; see [How AI fits](#how-ai-fits--and-where-it-does-not).
+The [Analysis Strategy Guides](docs/user/strategies/README.md) describe available analytical capabilities, their inputs, data sources, and limitations. Every result is typed and structured so it can be consumed by a script, an agent, or a person reading the terminal directly. An AI assistant can read this [typed evidence](docs/user/GLOSSARY.md#typed-evidence) through the engine's local HTTP API, but the engine contains no AI model and never invents missing values; see [How AI assistants use the engine](#how-ai-assistants-use-the-engine).
 
 **Status:** Active development — pre-v1.0.
 
@@ -82,7 +82,7 @@ Choose the guide that matches what you need:
 - **Already comfortable with Python development?** Use the [Quick Start](docs/user/QUICKSTART.md).
 - **Already installed?** Go directly to the [Usage Guide](docs/user/USAGE.md).
 
-The guides cover Windows, macOS, and Linux. Direct deterministic analysis does **not** require Ollama or a GPU. Local-AI features are optional.
+The guides cover Windows, macOS, and Linux. The engine needs no GPU and no AI model.
 
 ---
 
@@ -117,20 +117,17 @@ Two calculations can legitimately disagree because they use different formulas, 
 
 ---
 
-## How AI fits — and where it does not
+## How AI assistants use the engine
 
-The core rule is simple: **AI may help reason about structured evidence, but it does not become the source of financial truth.**
+The core rule is simple: **the engine contains no AI model, and no AI model becomes the source of financial truth.**
 
-- Financial calculations, validation, resolution rules, and computed values are always performed by deterministic Python analysis strategies, never by AI models.
+- Financial calculations, validation, resolution rules, and computed values are always performed by deterministic Python analysis strategies.
 - Data providers supply external information through narrow validated boundaries.
-- Local AI may assist with planning, capability selection, bounded recovery, and later synthesis of already-computed evidence.
+- An AI assistant, script, or application reaches the engine only through its versioned local HTTP API (see the [API Guide](docs/user/API.md)). It receives the same typed results as any other client, and the engine never calls it.
 - Missing financial facts do not silently become zero.
-- Analysis strategies never receive invented financial values from the model.
-- Structured model output is schema-validated rather than trusted as free-form application state.
+- Analysis strategies never receive invented financial values.
 
-Today, the project uses a local [LLM](docs/user/GLOSSARY.md#llm) (run through [Ollama](https://ollama.com/)) only on a test bench: the `evaluate` command checks how well a local model picks the right analysis for a request, using the project's [Golden Suite](docs/EVALUATIONS.md). It is not yet an assistant you can talk to. See [Golden Suite evaluation](docs/user/USAGE.md#golden-suite-evaluation).
-
-A GPU is not required for direct deterministic analysis. See [Hardware & Local AI](docs/user/HARDWARE.md) if you want to use optional local-model features.
+A GPU is not required.
 
 ---
 

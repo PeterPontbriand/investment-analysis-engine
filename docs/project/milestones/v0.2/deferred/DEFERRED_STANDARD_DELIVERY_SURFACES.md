@@ -15,6 +15,7 @@ lost, not to claim priority over anything already sequenced.
 now covers the MCP server and Parquet/Arrow export. When it is taken up, decide also whether either sits on the
 API's application layer or on the HTTP API itself.
 **MCP route decided 2026-11-13:** the MCP server reaches the engine only through the local HTTP API, as a thin adapter with one tool per API operation, and is planned for after v1.0. Its rules are in [Master Plan §2.5](../../../MASTER_PLAN.md#future-mcp-adapter). For the MCP server, this settles whether it sits on the application layer or the HTTP API. Where its code lives is decided when it is taken up.
+**Model route ruled 2026-12-06:** the engine has no interaction with language models, so the MCP server is the route a model takes into the engine, as a client of the API ([Master Plan §2.5](../../../MASTER_PLAN.md#models-stay-outside-the-engine)). Where its code lives, and its timing relative to the Investment Analysis Assistant's plans, stay undecided; the question is recorded in the [suite repository](https://github.com/PeterPontbriand/investment-analysis-suite/blob/main/docs/DIRECTION.md).
 
 ## Trigger
 

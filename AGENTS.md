@@ -467,5 +467,5 @@ Each subject below is written down in exactly one place; anything else that ment
 - Document precedence → `AGENTS.md` §2
 - Financial mathematics → `docs/user/FINANCE_MATH.md`
 - Domain terms → `docs/user/GLOSSARY.md` (investor terms, plus an excluded command-line section) and `docs/project/CONTRIBUTOR_GLOSSARY.md` (contributor terms); entry rules in `docs/project/README.md`'s "Glossary entries" section
-- Hardware/model modes → `docs/user/HARDWARE.md`
+- Hardware → `docs/user/HARDWARE.md`
 - Convenience slash commands → `.claude/commands/` (lower authority than the documents above)
