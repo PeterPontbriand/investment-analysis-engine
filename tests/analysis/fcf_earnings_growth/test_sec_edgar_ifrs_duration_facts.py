@@ -26,6 +26,7 @@ from investment_analysis_engine.data.sec_edgar.financial_facts import (
     SecEdgarFinancialFactsAdapter,
 )
 from investment_analysis_engine.evaluation.fixtures.sec_edgar_fpi import SEC_FPI_FIXTURE_ROOT
+from tests._ifrs_instance import nutrien, serve
 from tests._sec_ticker_file import exchange_file
 
 NOW = datetime(2026, 9, 1, 14, 0, tzinfo=UTC)
@@ -69,6 +70,7 @@ def _adapter(issuer: str, *, company_facts: object | None = None) -> SecEdgarFin
         ),
         clock=lambda: NOW,
         user_agent="B1-B fixture tests@example.invalid",
+        instance_fetcher=serve(nutrien()),
     )
 
 

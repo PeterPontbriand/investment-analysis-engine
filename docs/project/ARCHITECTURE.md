@@ -264,7 +264,7 @@ A dedicated provider-neutral financial-fact boundary supplies or composes the qu
 
 Implemented production adapters are deliberately narrow:
 
-- **SEC EDGAR (`sec_edgar`)** — completed annual duration facts from `10-K`, `10-K/A`, `20-F`, `20-F/A`, `40-F`, and `40-F/A`. Existing exact US-GAAP mappings cover diluted EPS, diluted weighted-average shares, operating cash flow, and CapEx. Exact IFRS mappings cover diluted EPS, diluted weighted-average shares, operating cash flow, and physical-PP&E CapEx. Fiscal-year-end balance-sheet components and conservative BVPS derivation remain US-GAAP-only; IFRS BVPS and preferred-zero inference are unsupported.
+- **SEC EDGAR (`sec_edgar`)** — completed annual duration facts from `10-K`, `10-K/A`, `20-F`, `20-F/A`, `40-F`, and `40-F/A`. Existing exact US-GAAP mappings cover diluted EPS, diluted weighted-average shares, operating cash flow, and CapEx. Exact IFRS mappings cover diluted EPS, diluted weighted-average shares, operating cash flow, and physical-PP&E CapEx. Fiscal-year-end balance-sheet components and conservative BVPS derivation are US-GAAP; an IFRS filer's BVPS is read from its filing's XBRL instance (`ifrs_equity_instance.py`) only when its share-class amounts reconcile exactly to total equity, and a preferred-zero inference stays unsupported for IFRS.
 - **Yahoo Finance (`yfinance`)** — narrow current-price financial-facts adapter used for quote comparison on the Graham analyses using SEC EDGAR financial facts. It does not claim historical quote support through the financial-facts contract.
 
 The Graham Number's default SEC route pairs SEC financial facts with Yahoo current quote comparison. SEC-backed Growth defaults to three-year-average EPS plus Yahoo quote. An unsupported EPS basis is rejected before provider work.
@@ -361,10 +361,12 @@ This seam adds no durable evidence cache and requires no database migration. Sha
 evaluation supplies both the legacy percentage and structured status/reason;
 the Graham presentation schema exposes sanitized evidence and provenance.
 
-IFRS BVPS is not in this seam. Company Facts does not preserve the
+IFRS BVPS is not read from Company Facts, which does not preserve the
 dimensional ordinary/preference share-class evidence needed to infer common
 equity and denominator safely; missing preferred-share evidence is never zero.
-The exact approved scope and deferrals are in the
+It is read from the filing's XBRL instance for the filers that reconcile exactly,
+with the preference deduction as its own derivation input. The original
+approved scope and deferrals are in the
 [FPI / IFRS D0 Mapping Record](milestones/v0.2/step-2.5a/SEC_EDGAR_FPI_IFRS_D0_MAPPING_RECORD.md).
 
 ---

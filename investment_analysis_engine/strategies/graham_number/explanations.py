@@ -24,7 +24,15 @@ EPS: Final = "eps"
 BVPS: Final = "bvps"
 
 _ANCHOR_FAILURE_INPUT: Final = "anchor_year_end"
-_BVPS_PARTS: Final = frozenset({"stockholders_equity", "common_shares_outstanding", "preferred_shares_outstanding"})
+_BVPS_PARTS: Final = frozenset(
+    {
+        "stockholders_equity",
+        "common_shares_outstanding",
+        "preferred_shares_outstanding",
+        "preference_capital",
+        "ordinary_shares_outstanding",
+    }
+)
 _PREFERRED_SHARES: Final = "preferred_shares_outstanding"
 _NO_INPUT_CODES: Final = frozenset({ReasonCode.INSTRUMENT_KIND_NOT_APPLICABLE, ReasonCode.OVERRIDE_ONLY})
 _FILING_INPUT_CODES: Final = (
@@ -87,12 +95,13 @@ EXPLANATIONS: Final = StrategyExplanations(
             ),
             (BVPS, None, ReasonCode.UNSUPPORTED_MAPPING): CaseTexts(
                 found=(
-                    "{company} reports under IFRS, and this application does not yet read book value per share from "
-                    "IFRS filings."
+                    "{company} reports under IFRS, and this application can read its book value per share only when "
+                    "the annual report states the company's ordinary share capital and share count and its equity "
+                    "adds up exactly. {company}'s does not."
                 ),
                 why_no_number=(
-                    "The figures are in the filing, but no reviewed mapping says which IFRS lines make up book value "
-                    "per share, and a wrong line would give a wrong value."
+                    "A wrong line would give a wrong value, so the application calculates nothing rather than guess "
+                    "whether preference shares are part of equity."
                 ),
                 you_can=None,
             ),

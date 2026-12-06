@@ -336,7 +336,7 @@ A company that files with the SEC as a US company prepares its statements under 
 ### IFRS
 International Financial Reporting Standards: the accounting rules that most companies outside the United States, including in Canada and Europe, follow in their financial statements.
 
-A company based outside the United States may file its statements with the SEC under IFRS instead of [US GAAP](#us-gaap). The two standards name and group some figures differently. This application reads a figure from an IFRS filing only when it has already established which IFRS line corresponds to that figure; other figures are [not supported for this filing basis](#reason-unsupported-mapping).
+A company based outside the United States may file its statements with the SEC under IFRS instead of [US GAAP](#us-gaap). The two standards name and group some figures differently. This application reads a figure from an IFRS filing only when it has already established which IFRS line corresponds to that figure; other figures are [not supported for this filing basis](#reason-unsupported-mapping). Book value per share is read only when the filing states its [ordinary shares](#ordinary-shares) and any [preference shares](#preference-shares) separately and the amounts add up exactly to total equity.
 
 <a id="accounting-scope"></a>
 ### Accounting Scope
@@ -584,6 +584,8 @@ When it comes from SEC EDGAR data, it is derived from eligible fiscal-year-end b
 
 When a company's balance sheet shows that its equity is made up only of common stock, retained earnings and similar lines that add up exactly to total equity, the company has no preferred stock, and book value per share is calculated.
 
+For a company that reports under [IFRS](#ifrs), book value per share is its ordinary shareholders' equity: total equity less non-controlling interests, less the preference shares and other equity instruments the filing states, divided by the ordinary shares outstanding. It is calculated only when the filing's share capital by class and its other equity lines add up exactly to total equity.
+
 <a id="common-shareholders-equity"></a>
 ### Common Shareholders' Equity
 The part of reported equity that belongs to common shareholders, after the claims of preferred shareholders and other senior equity interests are excluded where applicable.
@@ -593,6 +595,18 @@ The part of reported equity that belongs to common shareholders, after the claim
 The number of issued common shares held by investors, usually measured at a reporting date.
 
 This period-end figure is commonly used when deriving BVPS and differs from weighted-average shares used in EPS.
+
+<a id="ordinary-shares"></a>
+### Ordinary Shares
+A company's common shares, the name used outside the United States. Their holders are paid after the holders of preference shares.
+
+Book value per share is calculated per ordinary share. See [BVPS](#bvps) and [preference shares](#preference-shares).
+
+<a id="preference-shares"></a>
+### Preference Shares
+Shares whose holders are paid dividends, and repaid if the company closes, before ordinary shareholders. US companies call them preferred stock.
+
+Some companies also count other instruments that rank alongside them, such as limited recourse capital notes, as separate equity. These are deducted before book value per ordinary share is calculated. See [BVPS](#bvps) and [ordinary shares](#ordinary-shares).
 
 <a id="book-value"></a>
 ### Book Value

@@ -21,6 +21,8 @@ class FilingReaderPolicy:
     timeout_seconds: float = 20.0
     max_document_bytes: int = 8 * 1024 * 1024
     max_documents: int = 4
+    instance_timeout_seconds: float = 90.0
+    max_instance_bytes: int = 96 * 1024 * 1024
 
     def __post_init__(self) -> None:
         """Reject unbounded or invalid transport settings."""
@@ -28,6 +30,10 @@ class FilingReaderPolicy:
             raise ValueError("Filing timeout must be finite and positive.")
         if self.max_document_bytes <= 0 or self.max_documents <= 0:
             raise ValueError("Filing size and document limits must be positive.")
+        if not math.isfinite(self.instance_timeout_seconds) or self.instance_timeout_seconds <= 0:
+            raise ValueError("Filing instance timeout must be finite and positive.")
+        if self.max_instance_bytes <= 0:
+            raise ValueError("Filing instance size limit must be positive.")
 
 
 @dataclass(frozen=True)

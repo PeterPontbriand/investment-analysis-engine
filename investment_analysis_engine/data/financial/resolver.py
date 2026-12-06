@@ -1293,6 +1293,88 @@ class InputResolver:
             ),
         )
 
+    def _bvps_after_preference_capital(  # noqa: PLR0913
+        self,
+        request: FinancialFactRequest,
+        equity_result: InputResolutionResult,
+        capital_result: InputResolutionResult,
+        shares_result: InputResolutionResult,
+        trace: ResolutionTrace,
+        *,
+        use_cache: bool,
+    ) -> InputResolutionResult:
+        """Derive BVPS as ``(equity - preference capital) / ordinary shares`` from reconciled IFRS evidence."""
+        now = self._clock()
+        equity = equity_result.resolved_input
+        capital = capital_result.resolved_input
+        shares = shares_result.resolved_input
+        assert equity is not None
+        assert capital is not None
+        assert shares is not None
+        components = (equity, capital, shares)
+        failure = _bvps_capital_alignment_failure(equity, capital, shares)
+        if failure is not None:
+            code, message = failure
+            return InputResolutionResult(
+                status=CalculationStatus.INPUT_UNAVAILABLE,
+                reason=message,
+                reason_code=code,
+                resolution_trace=_derivation_outcome_trace(
+                    trace, FinancialField.BVPS.value, ResolutionOutcome.UNAVAILABLE, message, now=now
+                ),
+            )
+        value = (equity.value - capital.value) / shares.value
+        if not math.isfinite(value):
+            reason = "BVPS derivation produced a non-finite value."
+            return InputResolutionResult(
+                status=CalculationStatus.PROVIDER_ERROR,
+                reason=reason,
+                provider_failure=_rejected_answer(request),
+                resolution_trace=_derivation_outcome_trace(
+                    trace, FinancialField.BVPS.value, ResolutionOutcome.ERROR, reason, now=now
+                ),
+            )
+        available_ats = [component.available_at for component in components if component.available_at is not None]
+        retrieved_ats = [component.retrieved_at for component in components if component.retrieved_at is not None]
+        derived = ResolvedInput(
+            field_name=FinancialField.BVPS.value,
+            value=value,
+            source_kind=SourceKind.DERIVED,
+            resolved_at=now,
+            basis=request.basis,
+            units=FinancialUnit.CURRENCY_PER_SHARE.value,
+            currency=equity.currency,
+            provider_id=request.provider_id,
+            observation_period_end=equity.observation_period_end,
+            available_at=max(available_ats) if len(available_ats) == len(components) else None,
+            as_of=request.as_of,
+            retrieved_at=max(retrieved_ats) if retrieved_ats else None,
+            lineage=ComponentLineage(
+                transformation="(owners_equity - preference_capital) / ordinary_shares_outstanding",
+                components=components,
+            ),
+            notes=(
+                "measurement_basis=ordinary equity per period-end ordinary share",
+                "preference share capital and other equity instruments deducted from owners' equity; "
+                "the filing's class and component amounts reconcile exactly",
+                "no independent split normalization applied; source filing share/EPS "
+                "restatement semantics are retained",
+            ),
+        )
+        if use_cache and self._cache is not None:
+            self._cache.put(self._build_derived_cache_key(request), derived)
+        return InputResolutionResult(
+            status=CalculationStatus.OK,
+            resolved_input=derived,
+            resolution_trace=_derivation_outcome_trace(
+                trace,
+                FinancialField.BVPS.value,
+                ResolutionOutcome.SUCCESS,
+                "Derived book value per share from ordinary equity and ordinary shares.",
+                now=now,
+            ),
+        )
+
     def _derive_bvps_from_components(  # noqa: PLR0911
         self,
         request: FinancialFactRequest,
@@ -1317,6 +1399,25 @@ class InputResolver:
             return _bvps_component_failure("stockholders_equity", equity_result, trace, now=now)
         equity = equity_result.resolved_input
         assert equity is not None
+
+        capital_result = self.resolve(
+            _bvps_component_request(request, FinancialField.PREFERENCE_CAPITAL),
+            use_cache=use_cache,
+        )
+        trace = trace.extend(capital_result.resolution_trace)
+        if capital_result.status is CalculationStatus.OK:
+            ordinary_result = self.resolve(
+                _bvps_component_request(request, FinancialField.ORDINARY_SHARES_OUTSTANDING),
+                use_cache=use_cache,
+            )
+            trace = trace.extend(ordinary_result.resolution_trace)
+            if ordinary_result.status is not CalculationStatus.OK:
+                return _bvps_component_failure("ordinary_shares_outstanding", ordinary_result, trace, now=now)
+            return self._bvps_after_preference_capital(
+                request, equity_result, capital_result, ordinary_result, trace, use_cache=use_cache
+            )
+        if capital_result.reason_code not in _NO_PREFERENCE_CAPITAL_CODES:
+            return _bvps_component_failure("preference_capital", capital_result, trace, now=now)
 
         shares_result = self.resolve(
             _bvps_component_request(request, FinancialField.COMMON_SHARES_OUTSTANDING),
@@ -2038,6 +2139,7 @@ def _field_unit(field_name: FinancialField) -> FinancialUnit:
         field_name
         in (
             FinancialField.STOCKHOLDERS_EQUITY,
+            FinancialField.PREFERENCE_CAPITAL,
             FinancialField.OPERATING_CASH_FLOW,
             FinancialField.CAPITAL_EXPENDITURES,
         )
@@ -2045,7 +2147,11 @@ def _field_unit(field_name: FinancialField) -> FinancialUnit:
         or field_name in ANNUAL_PERIOD_FIELDS
     ):
         return FinancialUnit.CURRENCY
-    if field_name in (FinancialField.COMMON_SHARES_OUTSTANDING, FinancialField.PREFERRED_SHARES_OUTSTANDING):
+    if field_name in (
+        FinancialField.COMMON_SHARES_OUTSTANDING,
+        FinancialField.PREFERRED_SHARES_OUTSTANDING,
+        FinancialField.ORDINARY_SHARES_OUTSTANDING,
+    ):
         return FinancialUnit.SHARES
     return FinancialUnit.CURRENCY_PER_SHARE
 
@@ -2112,6 +2218,8 @@ _BVPS_COMPONENT_LABELS: Final[Mapping[str, str]] = MappingProxyType(
         "stockholders_equity": "Stockholders' equity",
         "common_shares_outstanding": "The common share count",
         "preferred_shares_outstanding": "The preferred share count",
+        "preference_capital": "Preference capital and other equity instruments",
+        "ordinary_shares_outstanding": "The ordinary share count",
     }
 )
 
@@ -2126,7 +2234,7 @@ def _bvps_component_failure(
     """Wrap a component-resolution failure with BVPS derivation context."""
     reason = f"{_BVPS_COMPONENT_LABELS[name]} could not be resolved: {result.reason}"
     if result.reason_code is ReasonCode.UNSUPPORTED_MAPPING:
-        reason = "This application does not yet read book value from IFRS filings."
+        reason = "This application cannot read book value from this company's IFRS filing."
     if name == "preferred_shares_outstanding" and result.status is CalculationStatus.INPUT_UNAVAILABLE:
         reason += " Missing preferred-share data is not assumed to be zero."
     outcome = {
@@ -2171,6 +2279,36 @@ def _bvps_component_alignment_failure(
     elif shares.value <= 0:
         failure = (ReasonCode.AMBIGUOUS_FACT, "The reported common share count is not greater than zero.")
     return failure
+
+
+# A provider that has no preference capital for a company (every US GAAP filer) answers with one of these;
+# the derivation then continues with the preferred share count as before.
+_NO_PREFERENCE_CAPITAL_CODES: Final = frozenset({ReasonCode.MISSING_FACT, ReasonCode.PROVIDER_NO_DATA})
+
+
+def _bvps_capital_alignment_failure(  # noqa: PLR0911
+    equity: ResolvedInput,
+    capital: ResolvedInput,
+    shares: ResolvedInput,
+) -> tuple[ReasonCode, str] | None:
+    """Return the code and message when equity, preference capital and ordinary shares do not fit together."""
+    if len({component.observation_period_end for component in (equity, capital, shares)}) != 1 or None in {
+        equity.observation_period_end,
+        capital.observation_period_end,
+        shares.observation_period_end,
+    }:
+        return (ReasonCode.INCOMPATIBLE_PERIOD, "Equity and the share count are not for one reporting-period end.")
+    if equity.currency is None or equity.currency != capital.currency:
+        return (ReasonCode.INCOMPATIBLE_CURRENCY, "Equity and preference capital are not in one currency.")
+    if equity.units != FinancialUnit.CURRENCY.value or capital.units != FinancialUnit.CURRENCY.value:
+        return (ReasonCode.INCOMPATIBLE_UNITS, "Equity or preference capital is not a currency amount.")
+    if shares.units != FinancialUnit.SHARES.value:
+        return (ReasonCode.INCOMPATIBLE_UNITS, "The ordinary share count is not expressed in shares.")
+    if capital.value < 0:
+        return (ReasonCode.AMBIGUOUS_FACT, "The reported preference capital is negative.")
+    if shares.value <= 0:
+        return (ReasonCode.AMBIGUOUS_FACT, "The reported ordinary share count is not greater than zero.")
+    return None
 
 
 def _boundary_error(request: FinancialFactRequest, fact: ProviderFact) -> str | None:

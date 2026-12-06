@@ -67,6 +67,7 @@ def investor_input_lines(label: str, value: ResolvedInput | None) -> list[str]:
                 "eps": "Diluted EPS",
                 "CommonStockSharesIssued": "Common shares issued",
                 "TreasuryStockCommonShares": "Treasury shares",
+                "preference capital": "Preference capital and other equity instruments",
             }.get(name, name.capitalize())
             row = f"  {name} ({format_date(item.observation_period_end)}): {investor_value(item)}"
             if row not in seen:
