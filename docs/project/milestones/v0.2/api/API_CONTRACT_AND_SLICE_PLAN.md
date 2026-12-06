@@ -760,8 +760,8 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
   ([S5](API_2_SLICE_PLAN.md#s5-the-client-reference-is-docsuserapimd-2026-11-03)); the GUI writes its own help on
   using the application.
 - HTML in any help response, and contributor terms in the served help.
-- Local-model synthesis endpoints; they belong to
-  [Step 3.6](../IMPLEMENTATION_PLAN.md#412-step-36--light-mode-support).
+- Local-model synthesis endpoints; the engine has no interaction with a model (ruling of
+  2026-12-06, [record](../IMPLEMENTATION_PLAN.md#decision-record-light-mode-and-model-work-left-the-engine-2026-12-06)).
 - Database maintenance, provider health, evaluation and settings editing through the API, except the sample workspace (API.20), the SEC identity (API.21) and the database care of API.25 ([A.25](#a25-engine-releases-for-the-desktop-2026-11-28), R6).
 - A change to any stored shape, formula or classification, or to existing CLI output, except the two list documents
   of [S3](API_2_SLICE_PLAN.md#s3-the-list-documents-are-versioned-objects-2026-11-03), the two summary columns that
@@ -932,7 +932,7 @@ installer to the GUI application, which can install a pinned copy of the engine 
 The project owner also wants a user new to investing never to leave the GUI to look up a term. That makes the
 engine the owner of every explanation: it decides what the GUI shows, and a new strategy brings new labels.
 
-The GUI application has its own repository and plan. Step 3.6's new-user exit criterion is met
+The GUI application has its own repository and plan. The new-user workflow criterion that Step 3.6 once held is met
 through it ([A.1](#a1-a-separate-gui-application-over-a-local-api-2026-10-30)).
 
 ## Appendix A: Decision records and history

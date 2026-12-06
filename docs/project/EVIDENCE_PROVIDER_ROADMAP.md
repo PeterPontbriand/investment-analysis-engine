@@ -63,7 +63,7 @@ differentiators.
   `unavailable`, and `not_applicable` outcomes rather than silently defaulting to zero or a false
   boolean — most screeners do not make this distinction, and it is the foundation this idea would
   build on, though a genuinely composable screen-combination layer does not exist yet. Three-valued
-  logic could be the missing-data policy for the investor-stated filters of v0.3 ASK.1; composite
+  logic could be the missing-data policy for the investor-stated filters of v0.3 FLT.1; composite
   screens themselves now belong to the future predictive evaluator
   ([Product boundaries](MASTER_PLAN.md#25-product-boundaries)).
 - **Historical identity and survivorship.** Extend the current identity work into history: CIK as
@@ -149,7 +149,7 @@ inputs.
 | Price and market structure | Momentum variants | 12-minus-1-month momentum, 52-week-high proximity, time-series momentum, trend with hysteresis | Step 4.2 is the general "additional technical indicators" step (its own named examples are RSI/EMA/MACD); these specific variants are not separately named and would need their own specification under 4.2's "only when explicitly selected and specified" gate | Yes |
 | Price and market structure | Abnormal events | Price gaps and volume spikes vs. the stock's own history | New | Yes |
 | Price and market structure | Momentum series API | A pure, vectorized function returning the full computed series (SMA short/long, RSI, crossover) beneath the existing snapshot API; Momentum only | New — formerly IR.3, moved out of [IR](milestones/v0.2/integration-readiness/IR_CONTRACT_AND_SLICE_PLAN.md#moved-out-momentum-series-api-formerly-ir3) on 2026-09-30. Trigger to revisit: a consumer that needs Momentum at many dates in one series; per-date `--as-of` evaluation re-reads the cached history, re-runs the quality checks and rebuilds per-observation provenance on every call, so its cost grows roughly with the square of the history length. That consumer's needs must answer four questions first: how warm-up rows are represented without NaN; whether quality checks apply per row or once; whether rows carry provenance; and the output shape | Yes |
-| Filing behavior and ownership | Filing red flags | Late-filing notices, 8-K Item 4.01 auditor changes, Item 5.02 departures, going-concern language, amendment frequency | Drafted for Milestone v0.3: the [v0.3 plan](milestones/v0.3/IMPLEMENTATION_PLAN.md#fr1--filing-events) covers the record-based checks as FR.1 and going-concern language as FR.2; not approved until that plan is | Yes |
+| Filing behavior and ownership | Filing red flags | Late-filing notices, 8-K Item 4.01 auditor changes, Item 5.02 departures, going-concern language, amendment frequency | Drafted for Milestone v0.3: the [v0.3 plan](milestones/v0.3/IMPLEMENTATION_PLAN.md#fr1--filing-events) covers the record-based checks as FR.1 and going-concern language as the keyword rules of FR.3; not approved until that plan is | Yes |
 | Filing behavior and ownership | Insider activity (Form 4) | Net insider buying, cluster buys, purchases vs. option exercises | New | Yes |
 | Filing behavior and ownership | Large holders (13D/13G, 13F) | Activist stakes; institutional changes with the 45-day 13F lag encoded | New | Partial |
 | Filing behavior and ownership | Buybacks executed vs. authorized | Whether announced programs happen | New | Partial |
@@ -162,8 +162,8 @@ inputs.
 | Verification for agents | Fact-supply strategies for external claim verification | Additional simple, narrowly-scoped fact strategies — not a claim-verification engine itself — that an external system could combine to confirm, contradict, or flag a claim as unverifiable | New — claim verification itself does not fit this project's heterogeneous-strategy model (Core Design Principle #8) and may never be built directly in this project; only supporting fact-supply strategies for an external consumer are in scope (project owner decision), and even those are not planned further right now | Yes |
 
 This is deliberately narrower than a claim-verification engine: this project's role would remain
-supplying additional deterministic facts (extending Core Design Principle #1's rule that the LLM
-never performs the arithmetic), not judging whether an external claim is true. Confirming,
+supplying additional deterministic facts (extending Core Design Principle #1's rule that the engine
+has no interaction with a model), not judging whether an external claim is true. Confirming,
 contradicting, or flagging a claim as unverifiable is the external consumer's job, done by
 combining this project's typed facts with whatever else it needs.
 
@@ -202,7 +202,7 @@ sequenced as [R3](milestones/v0.2/r3/R3_DEAD_CODE_AUDIT_PLAN.md),
 2. **Step 3.5 quantitative screens.** As already planned: Piotroski, Altman, the accrual ratio,
    EV/EBITDA and FCF yield, Interest Coverage, ROIC, Shareholder Yield.
 3. **Three-valued composable screens.** Proposed as the missing-data policy for investor-stated
-   filters (v0.3 ASK.1); multiplies the value of every strategy.
+   filters (v0.3 FLT.1); multiplies the value of every strategy.
 4. **Graham Defensive and Enterprising criteria, and NCAV.** New, and almost entirely reuse the
    Graham fact resolution.
 5. **Reverse DCF.** High explanatory value per line of code; needs its own DCF specification under

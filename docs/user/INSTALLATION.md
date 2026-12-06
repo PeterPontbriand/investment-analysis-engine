@@ -267,12 +267,6 @@ XOM = 34088
 
 Each entry is a ticker and a CIK of up to ten digits, and wins over SEC's file. The shipped table is empty. The file is checked at startup like the strategy files, with the same message for an invalid key or value. [Provider debugging](../project/PROVIDER_DEBUGGING.md#which-registrant-a-ticker-names) lists the messages that point to an override.
 
-### Optional: local AI
-
-Direct deterministic analysis does not require Ollama or a GPU.
-
-If you want to use optional local-AI orchestration/synthesis features, see [Hardware & Local AI](HARDWARE.md). You can add local AI after confirming that ordinary analysis commands work.
-
 ---
 
 ## 3. Verify the setup
@@ -363,10 +357,6 @@ details.
 ### A ticker returns no usable result
 
 That does not necessarily mean installation failed. A security may lack data required by a particular method. See the relevant [Analysis Strategy Guide](strategies/README.md) and use `--details` / `--diagnostics` where appropriate.
-
-### Direct analysis works but local-AI features do not
-
-That is possible by design. Deterministic analysis and optional local-AI features are separate capabilities. See [Hardware & Local AI](HARDWARE.md).
 
 ---
 
