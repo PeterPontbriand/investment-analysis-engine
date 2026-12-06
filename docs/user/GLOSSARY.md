@@ -504,7 +504,19 @@ A method that combines figures with a price needs the filing currency and the [q
 ### Quote Currency
 The currency a listing's price is quoted in, as the data source reports it, such as USD.
 
-It can differ from the reporting currency of the company's statements. A data source may report a smaller unit of a currency, such as pence. See [reporting currency](#reporting-currency) and [instrument profile](#instrument-profile).
+It can differ from the reporting currency of the company's statements. A data source may report a smaller unit of a currency, such as pence. A quote in Canadian or US dollars is converted when it differs from the statements' currency. See [reporting currency](#reporting-currency), [currency conversion](#currency-conversion) and [instrument profile](#instrument-profile).
+
+<a id="currency-conversion"></a>
+### Currency Conversion
+Restating a price in another currency so that it can be compared with figures reported in that currency. Only Canadian and US dollars are converted.
+
+A quote in the other currency is converted with the [Bank of Canada daily average rate](#bank-of-canada-daily-rate) of the day before the quote, because a day's rate is not known until the day after it. If no rate can be read, or the newest one is more than 7 days old, the price comparison is unavailable instead. The converted quote keeps the original price, the rate and its date. See [quote currency](#quote-currency) and [reporting currency](#reporting-currency).
+
+<a id="bank-of-canada-daily-rate"></a>
+### Bank of Canada Daily Average Rate
+The Bank of Canada's daily average exchange rate, in Canadian dollars per US dollar. It is indicative and published for statistical and analytical use, not for trading.
+
+The Bank publishes each business day's rate after 16:30 Eastern Time, so it is used from the next calendar day. A weekend or holiday has no rate of its own, and the last published one applies. The Bank of Canada is the source, and it does not endorse this application. See [currency conversion](#currency-conversion).
 
 ---
 

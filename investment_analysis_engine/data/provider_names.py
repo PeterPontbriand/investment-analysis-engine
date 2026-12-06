@@ -11,6 +11,7 @@ from typing import Final
 # or parameterise these values without altering the machine identifiers
 # themselves.
 PROVIDER_DISPLAY_NAMES: Final[dict[str, str]] = {
+    "bank_of_canada": "Bank of Canada",
     "openfigi": "OpenFIGI",
     "sec_edgar": "SEC EDGAR",
     "yfinance": "Yahoo Finance",

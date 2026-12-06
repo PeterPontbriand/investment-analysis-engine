@@ -15,6 +15,7 @@ from investment_analysis_engine.analysis.shared.financial_resolution import (
     validate_profile_ticker,
 )
 from investment_analysis_engine.analysis.shared.metric_inputs import anchor_year_end_scope
+from investment_analysis_engine.analysis.shared.quote_conversion import convert_quote
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.data.financial.facts import financial_facts_analysis_scope
@@ -165,10 +166,14 @@ def run_graham_number_analysis(  # noqa: PLR0913
             eps_currency=assembly.eps.currency,
             bvps_currency=assembly.bvps.currency,
         )
+        valuation_currency = common_currency(assembly.eps, assembly.bvps)
+        conversion = convert_quote(assembly.current_price, valuation_currency, resolver.exchange_rates)
+        assembly = replace(assembly, current_price=conversion.price)
         comparison = evaluate_price_comparison(
             result.maximum_indicated_price,
-            assembly.current_price,
-            valuation_currency=common_currency(assembly.eps, assembly.bvps),
+            conversion.price,
+            valuation_currency=valuation_currency,
+            conversion_failure=conversion.failure,
             security_unit_evidence=(
                 instrument_profile.security_unit_evidence if instrument_profile is not None else None
             ),

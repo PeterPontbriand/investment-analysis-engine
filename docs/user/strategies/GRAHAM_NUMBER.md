@@ -176,8 +176,9 @@ This application currently uses eligible SEC filing facts for:
 IFRS BVPS, preferred-zero inference for IFRS, custom-extension fallbacks, and
 broader-concept substitution are not supported. A filing per-share value is
 compared with a current quote only when affirmative evidence establishes a
-matching-currency ordinary-share 1:1 relationship. ADR/ADS and currency
-conversion are not performed; the valuation can remain available while its
+matching-currency ordinary-share 1:1 relationship. A quote in Canadian or US dollars is first
+converted into the currency of the filing ([how](../FINANCE_MATH.md#quotes-in-another-currency)). ADR/ADS
+conversion is not performed; the valuation can remain available while its
 market-price comparison is unavailable.
 
 For market-price comparison, this application obtains current quote data from Yahoo Finance through the third-party [`yfinance`](https://ranaroussi.github.io/yfinance/) library when available. `yfinance` is not affiliated with or endorsed by Yahoo.
@@ -249,7 +250,7 @@ A filing's fiscal-year end and its public filing date are different things. A hi
 
 ### Quote timing and currency
 
-Otherwise identical calculations can show different price relationships if they compare against different market prices or incompatible currencies.
+Otherwise identical calculations can show different price relationships if they compare against different market prices or incompatible currencies. A quote in Canadian or US dollars is converted with the [Bank of Canada daily average rate](../GLOSSARY.md#bank-of-canada-daily-rate) of the day before the quote, so the same quote compared on two different days can use two different rates.
 
 ### Different Graham strategy
 

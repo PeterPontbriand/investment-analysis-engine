@@ -49,6 +49,7 @@ EXPECTED_COLUMNS = {
     "workspace_state": "singleton active",
     "sec_identity": "singleton identity set_at",
     "listing_links": ("link_id ticker outcome cik share_class_figi us_ticker resolved_at superseded_at schema_version"),
+    "exchange_rates": "rate_id series rate_date value fetched_at schema_version",
 }
 
 

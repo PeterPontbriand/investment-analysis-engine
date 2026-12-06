@@ -16,6 +16,7 @@ from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.clock import effective_as_of
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind, ProviderFailureRecord
+from investment_analysis_engine.data.exchange_rate import ExchangeRates
 from investment_analysis_engine.data.financial.cache import ResolvedInputCacheKey, ResolvedInputCacheProtocol
 from investment_analysis_engine.data.financial.facts import (
     ANNUAL_PERIOD_FIELDS,
@@ -367,7 +368,7 @@ class InputResolver:
         cache_schema_version: Positive integer schema version for cache keys.
     """
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         provider: FinancialFactsProvider,
         cache: ResolvedInputCacheProtocol | None = None,
@@ -375,12 +376,15 @@ class InputResolver:
         *,
         clock: Callable[[], datetime],
         quote_freshness_policy: QuoteFreshnessPolicy = DEFAULT_QUOTE_FRESHNESS_POLICY,
+        exchange_rates: ExchangeRates | None = None,
     ) -> None:
         """Create an ``InputResolver``.
 
         Args:
             provider: The configured ``FinancialFactsProvider``.
             quote_freshness_policy: Independent maximum age for quote-response reuse.
+            exchange_rates: Where a price comparison finds the rate to convert a quote in another currency; ``None``
+                leaves such a comparison unavailable.
             cache: Optional resolved-input cache.
             clock: Required clock callable returning a timezone-aware datetime.
             cache_schema_version: Positive integer schema version for cache keys.
@@ -396,6 +400,12 @@ class InputResolver:
         self._clock = clock
         self._schema_version = cache_schema_version
         self._quote_freshness_policy = quote_freshness_policy
+        self._exchange_rates = exchange_rates
+
+    @property
+    def exchange_rates(self) -> ExchangeRates | None:
+        """Return where a price comparison finds exchange rates, or ``None`` when conversion is not offered."""
+        return self._exchange_rates
 
     def resolve_instant_series(self, request: InstantSeriesRequest) -> InstantSeriesResolution:
         """Resolve one balance-sheet field at the requested fiscal year-ends.
