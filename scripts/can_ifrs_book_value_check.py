@@ -50,6 +50,11 @@ def main() -> int:
         f"anchor notes: {snapshot.anchor_without_facts_message} | {snapshot.after_boundary_message} "
         f"| {snapshot.anchor_search_message}\n"
     )
+    eligible = snapshot.eligible_annual_accessions
+    sys.stdout.write(
+        f"eligible annual filings {len(eligible)}, with facts "
+        f"{sum(1 for item in eligible if item in snapshot.accession_taxonomies)}; newest {list(eligible[:3])}\n"
+    )
     with adapter.analysis_scope(subject_id=ticker, provider_id=SEC_PROVIDER_ID, as_of=as_of):
         result = InputResolver(adapter, clock=utc_now).resolve_bvps(request, use_cache=False)
     sys.stdout.write(f"{ticker} book value per share: {result.status.value}\n")
