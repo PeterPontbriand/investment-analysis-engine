@@ -43,6 +43,16 @@ from investment_analysis_engine.data.financial.provenance import (
     PeriodKind,
 )
 from investment_analysis_engine.data.http_json import JsonFetcher, fetch_json
+from investment_analysis_engine.data.listing_link import (
+    InMemoryListingLinkStore,
+    ListingLinkOutcome,
+    ListingLinkRecord,
+    ListingLinkStore,
+    ListingLookup,
+    ListingSource,
+    is_fresh,
+    venue_request,
+)
 from investment_analysis_engine.data.provider_failure import failure_record
 from investment_analysis_engine.data.sec_edgar.annual_series import annual_concepts, select_annual_period_facts
 from investment_analysis_engine.data.sec_edgar.cover_listing import (
@@ -112,7 +122,11 @@ from investment_analysis_engine.data.security_unit import (
 SEC_PROVIDER_ID = "sec_edgar"
 CIK_SOURCE_TICKER_FILE = "ticker_file"
 CIK_SOURCE_OVERRIDE = "override"
+CIK_SOURCE_FIGI_LINK = "figi_link"
 CIK_SOURCE_NOTE = "cik_source"
+LISTING_LINK_FIGI_NOTE = "listing_link_share_class_figi"
+LISTING_LINK_US_TICKER_NOTE = "listing_link_us_ticker"
+LISTING_LINK_RESOLVED_NOTE = "listing_link_resolved_at"
 SEC_EPS_FIELD = "us-gaap:EarningsPerShareDiluted"
 SEC_WEIGHTED_AVERAGE_DILUTED_SHARES_FIELD = "us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding"
 SEC_OPERATING_CASH_FLOW_FIELD = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
@@ -445,6 +459,8 @@ class SecEdgarFinancialFactsAdapter:
         cover_policy: CoverReaderPolicy | None = None,
         instance_fetcher: InstanceFetcher = fetch_instance_text,
         ticker_overrides: Mapping[str, str] | None = None,
+        listing_source: ListingSource | None = None,
+        listing_links: ListingLinkStore | None = None,
     ) -> None:
         """Initialize the adapter with injectable transport, clock, and SEC identity.
 
@@ -452,6 +468,10 @@ class SecEdgarFinancialFactsAdapter:
         settings); the adapter never reads the environment. A non-empty identity is required before any SEC
         request can be made. ``ticker_overrides`` maps an upper-case ticker to the ten-digit CIK of the registrant it
         stands for; it wins over SEC's ticker file, and the composition root loads it from the SEC settings.
+        ``listing_source`` reads the US listing of a Canadian-listed ticker's share class; with it, a ticker on a
+        Canadian venue that neither an override nor SEC's ticker file names is read as the SEC filer of that US
+        listing, when SEC's ticker file lists the US ticker under one CIK. ``listing_links`` keeps each answer, and is
+        held in memory when not given.
         """
         resolved_user_agent = _resolve_sec_user_agent(user_agent)
         self._fetch_json = json_fetcher
@@ -469,6 +489,11 @@ class SecEdgarFinancialFactsAdapter:
         self._clock = clock or utc_now
         self._headers = {"User-Agent": resolved_user_agent, "Accept": "application/json"}
         self._ticker_overrides = dict(ticker_overrides or {})
+        self._listing_source = listing_source
+        self._listing_links: ListingLinkStore = (
+            listing_links if listing_links is not None else InMemoryListingLinkStore()
+        )
+        self._linked: dict[str, ListingLinkRecord] = {}
         self._ticker_to_cik: dict[str, str] | None = None
         self._ambiguous_tickers: dict[str, tuple[str, ...]] = {}
         self._cik_to_tickers: dict[str, frozenset[str]] | None = None
@@ -1145,11 +1170,21 @@ class SecEdgarFinancialFactsAdapter:
     def _with_override_note(
         self, request: FinancialFactRequest, facts: tuple[ProviderFact, ...]
     ) -> tuple[ProviderFact, ...]:
-        """Return ``facts``, each stating that its ticker's CIK came from an override when it did."""
-        if normalize_ticker(request.subject_id) not in self._ticker_overrides:
+        """Return ``facts``, each stating that its ticker's CIK came from an override or a link when it did."""
+        ticker = normalize_ticker(request.subject_id)
+        if ticker in self._ticker_overrides:
+            notes: tuple[str, ...] = (f"{CIK_SOURCE_NOTE}={CIK_SOURCE_OVERRIDE}",)
+        elif ticker in self._linked:
+            link = self._linked[ticker]
+            notes = (
+                f"{CIK_SOURCE_NOTE}={CIK_SOURCE_FIGI_LINK}",
+                f"{LISTING_LINK_FIGI_NOTE}={link.share_class_figi}",
+                f"{LISTING_LINK_US_TICKER_NOTE}={link.us_ticker}",
+                f"{LISTING_LINK_RESOLVED_NOTE}={link.resolved_at.isoformat()}",
+            )
+        else:
             return facts
-        note = f"{CIK_SOURCE_NOTE}={CIK_SOURCE_OVERRIDE}"
-        return tuple(replace(fact, notes=(*fact.notes, note)) for fact in facts)
+        return tuple(replace(fact, notes=(*fact.notes, *notes)) for fact in facts)
 
     def _fetch_facts(  # noqa: PLR0911, PLR0912, PLR0915
         self,
@@ -1184,7 +1219,7 @@ class SecEdgarFinancialFactsAdapter:
             # An overridden CIK the ticker file does not list has its tickers read from the submissions data instead.
             sensitive = request.field_name in _SEC_SECURITY_UNIT_SENSITIVE_COMPLETED_ANNUAL_FIELDS
             ticker_text = normalize_ticker(request.subject_id)
-            tickers_from_submissions = sensitive and ticker_text in self._ticker_overrides and not self._lists_cik(cik)
+            tickers_from_submissions = sensitive and self._names_registrant(ticker_text) and not self._lists_cik(cik)
             if sensitive and not tickers_from_submissions and not self._has_single_ticker_identity(cik):
                 return ()
             snapshot = _ACTIVE_SNAPSHOT.get()
@@ -1495,18 +1530,22 @@ class SecEdgarFinancialFactsAdapter:
             ticker: The normalized ticker.
 
         Returns:
-            ``True`` when the ticker has a CIK override or SEC's ticker file lists it, under one CIK or several;
-            ``False`` only when the file was loaded and does not list it and there is no override.
+            ``True`` when the ticker has a CIK override or SEC's ticker file lists it, under one CIK or several, or it
+            is a Canadian-listed ticker linked to a US listing SEC's file holds; ``False`` only when the file was
+            loaded and does not list it, there is no override and no link was made.
 
         Raises:
-            FinancialProviderError: What loading SEC's ticker file raises.
+            FinancialProviderError: What loading SEC's ticker file raises, or what asking for a link raises.
         """
         if ticker in self._ticker_overrides:
             return True
         self._load_ticker_metadata()
         ticker_to_cik = self._ticker_to_cik
         assert ticker_to_cik is not None
-        return ticker in ticker_to_cik or ticker in self._ambiguous_tickers
+        if ticker in ticker_to_cik or ticker in self._ambiguous_tickers:
+            return True
+        link = self._link_for(ticker)
+        return link is not None and link.outcome is ListingLinkOutcome.LINKED
 
     def _resolve_cik(self, ticker: str) -> str:
         """Return the CIK a ticker names: its override, else SEC's ticker file, which must list it under one CIK."""
@@ -1529,14 +1568,69 @@ class SecEdgarFinancialFactsAdapter:
         try:
             return ticker_to_cik[ticker]
         except KeyError as exc:
-            msg = f"SEC EDGAR has no CIK mapping for ticker {ticker!r}."
-            raise _MissingCikError(
-                msg, kind=ProviderFailureKind.NO_DATA, provider_id=SEC_PROVIDER_ID, ticker_unlisted=True
-            ) from exc
+            link = self._link_for(ticker)
+            if link is None:
+                msg = f"SEC EDGAR has no CIK mapping for ticker {ticker!r}."
+                raise _MissingCikError(
+                    msg, kind=ProviderFailureKind.NO_DATA, provider_id=SEC_PROVIDER_ID, ticker_unlisted=True
+                ) from exc
+            if link.cik is None:
+                raise _MissingCikError(
+                    _unlinked_message(ticker, link),
+                    kind=ProviderFailureKind.NO_DATA,
+                    provider_id=SEC_PROVIDER_ID,
+                    message_is_shown=True,
+                    ticker_unlisted=True,
+                ) from exc
+            return link.cik
+
+    def _names_registrant(self, ticker: str) -> bool:
+        """Return whether the ticker names its registrant directly: by an override, or by a link made in this run."""
+        return ticker in self._ticker_overrides or ticker in self._linked
+
+    def _link_for(self, ticker: str) -> ListingLinkRecord | None:
+        """Return the link record of a Canadian-listed ticker, asking the source only when no fresh record is held.
+
+        Returns ``None`` when there is no source or the ticker is not a Canadian listing. A linked record is also
+        remembered for this adapter, so the facts read through it say so. SEC's ticker file must already be loaded.
+
+        Raises:
+            FinancialProviderError: What the source raises; nothing is stored then.
+        """
+        if self._listing_source is None or venue_request(ticker) is None:
+            return None
+        now = self._clock()
+        record = self._listing_links.current(ticker)
+        if record is None or not is_fresh(record, now):
+            record = self._judge(ticker, self._listing_source.find(ticker), now)
+            self._listing_links.put(record)
+        if record.cik is not None:
+            self._linked[ticker] = record
+        return record
+
+    def _judge(self, ticker: str, found: ListingLookup, now: datetime) -> ListingLinkRecord:
+        """Settle a source's answer against SEC's ticker file: the US ticker must be listed under exactly one CIK."""
+        if found.outcome is not ListingLinkOutcome.LINKED or found.us_ticker is None:
+            return ListingLinkRecord(
+                ticker, found.outcome, now, share_class_figi=found.share_class_figi, us_ticker=found.us_ticker
+            )
+        us_ticker = normalize_ticker(found.us_ticker)
+        ticker_to_cik = self._ticker_to_cik
+        assert ticker_to_cik is not None
+        outcome, cik = ListingLinkOutcome.LINKED, ticker_to_cik.get(us_ticker)
+        if us_ticker in self._ambiguous_tickers:
+            outcome, cik = ListingLinkOutcome.SEC_FILER_AMBIGUOUS, None
+        elif cik is None:
+            outcome = ListingLinkOutcome.NOT_IN_SEC_LIST
+        return ListingLinkRecord(
+            ticker, outcome, now, cik=cik, share_class_figi=found.share_class_figi, us_ticker=us_ticker
+        )
 
     def _cik_source(self, ticker: str) -> str:
-        """Return where the CIK of a ticker comes from: an override, else SEC's ticker file."""
-        return CIK_SOURCE_OVERRIDE if ticker in self._ticker_overrides else CIK_SOURCE_TICKER_FILE
+        """Return where the CIK of a ticker comes from: an override, a link, else SEC's ticker file."""
+        if ticker in self._ticker_overrides:
+            return CIK_SOURCE_OVERRIDE
+        return CIK_SOURCE_FIGI_LINK if ticker in self._linked else CIK_SOURCE_TICKER_FILE
 
     def _lists_cik(self, cik: str) -> bool:
         """Return whether SEC's ticker file lists any ticker under the CIK."""
@@ -1548,12 +1642,14 @@ class SecEdgarFinancialFactsAdapter:
         try:
             return self._fetch_company_document(url)
         except FinancialProviderError as exc:
-            if exc.kind is not ProviderFailureKind.NO_DATA or ticker not in self._ticker_overrides:
+            if exc.kind is not ProviderFailureKind.NO_DATA or not self._names_registrant(ticker):
                 raise
-            msg = (
-                f"The override {ticker} = {int(cik)} in {_OVERRIDE_FILE} names a CIK ({cik}) for which SEC has no "
-                "company data."
+            how = (
+                f"The override {ticker} = {int(cik)} in {_OVERRIDE_FILE}"
+                if (ticker in self._ticker_overrides)
+                else f"The link of {ticker} to its US listing"
             )
+            msg = f"{how} names a CIK ({cik}) for which SEC has no company data."
             raise FinancialProviderError(
                 msg, kind=ProviderFailureKind.NO_DATA, provider_id=SEC_PROVIDER_ID, message_is_shown=True
             ) from exc
@@ -1589,7 +1685,10 @@ class SecEdgarFinancialFactsAdapter:
                 submissions listing with no filings included; the message names the CIK, where it came from and the
                 override that names another registrant.
         """
-        source = "an override" if ticker in self._ticker_overrides else "SEC's ticker file"
+        if ticker in self._ticker_overrides:
+            source = "an override"
+        else:
+            source = "a link to its US listing" if ticker in self._linked else "SEC's ticker file"
         override = f"If {ticker} stands for another registrant, set an override in {_OVERRIDE_FILE}: " + (
             _OVERRIDE_EXAMPLE.format(ticker=ticker, cik="<cik>")
         )
@@ -1739,6 +1838,30 @@ def _row_cik(row: _TickerRow) -> str | None:
         return None
     cik_text = str(row.cik).strip()
     return cik_text.zfill(10) if cik_text.isdigit() else None
+
+
+def _unlinked_message(ticker: str, record: ListingLinkRecord) -> str:
+    """Return the reason shown for a Canadian-listed ticker that no link could be made for."""
+    details = {
+        ListingLinkOutcome.TICKER_NOT_FOUND: f"OpenFIGI knows no common stock under {ticker}.",
+        ListingLinkOutcome.SHARE_CLASS_AMBIGUOUS: f"OpenFIGI gives {ticker} more than one share class.",
+        ListingLinkOutcome.NO_US_LISTING: (
+            f"OpenFIGI shows no US listing of the share class of {ticker} ({record.share_class_figi})."
+        ),
+        ListingLinkOutcome.US_LISTING_AMBIGUOUS: (
+            f"OpenFIGI shows more than one US listing of the share class of {ticker} ({record.share_class_figi})."
+        ),
+        ListingLinkOutcome.NOT_IN_SEC_LIST: (f"its US listing {record.us_ticker} is not in SEC EDGAR's ticker list."),
+        ListingLinkOutcome.SEC_FILER_AMBIGUOUS: (
+            f"SEC EDGAR's ticker list names its US listing {record.us_ticker} under more than one CIK."
+        ),
+    }
+    example = _OVERRIDE_EXAMPLE.format(ticker=ticker, cik="<cik>")
+    return (
+        f"SEC EDGAR's ticker list does not include {ticker}, and {ticker} could not be linked to a US listing: "
+        f"{details[record.outcome]} SEC EDGAR lists companies under their US ticker symbols only. To read {ticker} "
+        f"as a registrant you name, set an override in {_OVERRIDE_FILE}: {example}."
+    )
 
 
 def _ticker_cik_map(rows: Sequence[_TickerRow]) -> dict[str, str]:

@@ -1,5 +1,5 @@
 exit 0
 --- stdout
-<backup> <time> UTC manual revision 0009_sec_identity <size> <backup> <time> UTC manual revision 0009_sec_identity <size>
+<backup> <time> UTC manual revision 0010_listing_links <size> <backup> <time> UTC manual revision 0010_listing_links <size>
 --- stderr
 

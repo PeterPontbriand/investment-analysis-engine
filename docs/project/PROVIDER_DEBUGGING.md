@@ -288,7 +288,7 @@ To write an override, create `providers/sec_edgar.toml` in the settings folder (
 XOM = 34088
 ```
 
-The ticker may be written in any case; the CIK is a number or a string of digits (one to ten). An override wins over SEC's file. The facts it resolves carry the note `cik_source=override`, so a saved run shows that the mapping was reviewed rather than read from the file. The shipped file holds the table empty. Raw responses for a check go under `.tmp/`, never in the repository.
+The ticker may be written in any case; the CIK is a number or a string of digits (one to ten). An override wins over SEC's file. The facts it resolves carry the note `cik_source=override`, so a saved run shows that the mapping was reviewed rather than read from the file. The shipped file holds the table empty. A ticker listed in Canada (`NTR.TO`, `TECK-B.TO`, `ADK.V`, `GRGD.NE`, `RFR.CN`) that neither SEC's file nor an override names is linked to its US listing through the share-class FIGI that OpenFIGI gives it, and then read through SEC's file under the US ticker. The facts carry `cik_source=figi_link` and the notes `listing_link_share_class_figi`, `listing_link_us_ticker` and `listing_link_resolved_at`. A link is stored in the `listing_links` table (30 days when linked, one day when not); a ticker with no link fails with a message naming the reason (`ticker_not_found`, `share_class_ambiguous`, `no_us_listing`, `us_listing_ambiguous`, `not_in_sec_list`, `sec_filer_ambiguous`) and the override file. An OpenFIGI transport failure is a provider failure with provider id `openfigi` and stores nothing. Raw responses for a check go under `.tmp/`, never in the repository.
 
 ## 4. The application log
 

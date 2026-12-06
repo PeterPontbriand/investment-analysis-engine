@@ -60,7 +60,7 @@ SAMPLE_PER_SMALL_VENUE = 3
 
 def request(method: str, path: str, body: Json = None) -> Json:
     """Return the JSON OpenFIGI answers; wait once and retry after a rate-limit refusal."""
-    data = None if body is None else json.dumps(body).encode()
+    data = None if body is None else json.dumps(body, ensure_ascii=False).encode()
     headers = {"User-Agent": USER_AGENT, "Accept": "application/json", "Content-Type": "application/json"}
     for attempt in range(2):
         call = urllib.request.Request(f"{BASE}{path}", data=data, headers=headers, method=method)  # noqa: S310

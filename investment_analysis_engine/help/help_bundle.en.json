@@ -843,6 +843,10 @@
         "sec",
         "edgar",
         "sec-ticker-list",
+        "cik",
+        "share-class",
+        "figi",
+        "listing-link",
         "cache",
         "cache-states",
         "historical-market-data",
@@ -1276,6 +1280,12 @@
       "group": "company-financial-measures",
       "name": "Capital Expenditures (CapEx)"
     },
+    "cik": {
+      "body": "A company keeps one CIK for as long as it files, even if its name or ticker symbol changes, so the CIK is a steadier way to name a company than its symbol. The number is written with leading zeros, ten digits in all. See [SEC EDGAR ticker list](help:terms/sec-ticker-list) and [EDGAR](help:terms/edgar).",
+      "definition": "The number the SEC assigns to each company, fund or person that files with it. It identifies the filer in every SEC record, whatever symbol the company trades under.",
+      "group": "market-data-and-timing",
+      "name": "CIK (Central Index Key)"
+    },
     "classification-basis": {
       "body": "The total is the default and the per-share measure is the alternative. Both measures remain visible whichever is chosen.\n\nThe values are explained in [Total FCF Basis](help:terms/classification-basis-total-fcf), [FCF-per-Share Basis](help:terms/classification-basis-fcf-per-share).",
       "definition": "The free-cash-flow measure whose growth rate controls the growth screen: the total measure or the per-share measure.",
@@ -1630,6 +1640,12 @@
       "group": "free-cash-flow--earnings-growth-strategy-terms",
       "name": "FCF Yield"
     },
+    "figi": {
+      "body": "That makes the share-class FIGI a safe way to tell that two ticker symbols on different exchanges are the same shares, which a company name cannot do reliably. See [share class](help:terms/share-class) and [linked listing](help:terms/listing-link).",
+      "definition": "An open, free identifier for a financial instrument. A share class has one FIGI that is the same on every exchange where it trades.",
+      "group": "market-data-and-timing",
+      "name": "FIGI (Financial Instrument Global Identifier)"
+    },
     "financial-facts": {
       "body": "",
       "definition": "Reported accounting values such as earnings, shareholders' equity and shares outstanding, taken from financial statements. Their reporting periods usually differ from market-quote times.",
@@ -1888,6 +1904,12 @@
       "group": "company-financial-measures",
       "name": "Invested Capital"
     },
+    "listing-link": {
+      "body": "The link goes through the share class's FIGI, never through the company name. A ticker links only when its share class has exactly one US listing and the SEC lists that US ticker. Otherwise the analysis says why, and a registrant can be named in the settings folder instead. A found link is remembered for 30 days and a failed search for one day. See [share class](help:terms/share-class), [FIGI](help:terms/figi), [CIK](help:terms/cik) and [SEC EDGAR ticker list](help:terms/sec-ticker-list).",
+      "definition": "The connection from a ticker listed outside the United States to the US ticker of the same share class. It lets an analysis find that company's SEC filings.",
+      "group": "market-data-and-timing",
+      "name": "Linked Listing"
+    },
     "listing-venue": {
       "body": "You see the data source's own wording and, when this application recognizes that wording, the name of the market it stands for. A venue it does not recognize is shown in the data source's words alone, and this entry explains it. The venue is as the data source reports it, and two data sources can report different venues for the same ticker. A cryptocurrency is not listed on an exchange, and a data source's venue text for one may name where its price comes from rather than an exchange. See [instrument profile](help:terms/instrument-profile) and [security identity](help:terms/security-identity).\n\nThe markets this application recognizes are explained in [Nasdaq Stock Market](help:terms/listing-venue-nasdaq), [New York Stock Exchange](help:terms/listing-venue-nyse), [NYSE Group Exchange](help:terms/listing-venue-nyse-group), [NYSE Arca](help:terms/listing-venue-nyse-arca), [NYSE American](help:terms/listing-venue-nyse-american), [Cboe U.S. Equities Exchange](help:terms/listing-venue-cboe), [Cboe BZX Exchange](help:terms/listing-venue-cboe-bzx), [Texas Stock Exchange](help:terms/listing-venue-txse), [Over-the-Counter Market](help:terms/listing-venue-otc), [Toronto Stock Exchange](help:terms/listing-venue-tsx), [TSX Venture Exchange](help:terms/listing-venue-tsxv), [Cboe Canada](help:terms/listing-venue-cboe-canada) and [Canadian Securities Exchange](help:terms/listing-venue-cse).",
       "definition": "The market where an instrument's shares or units are listed for trading, written as the data source reports it.",
@@ -1907,13 +1929,13 @@
       "name": "Cboe BZX Exchange"
     },
     "listing-venue-cboe-canada": {
-      "body": "It lists companies and many exchange-traded funds. See [listing venue](help:terms/listing-venue) and [SEC EDGAR ticker list](help:terms/sec-ticker-list).",
+      "body": "It lists companies and many exchange-traded funds. See [listing venue](help:terms/listing-venue) and [SEC EDGAR ticker list](help:terms/sec-ticker-list) and [linked listing](help:terms/listing-link).",
       "definition": "Cboe Canada, a Canadian exchange formerly called the NEO Exchange, with the market identifier code NEOE.",
       "group": "market-data-and-timing",
       "name": "Cboe Canada"
     },
     "listing-venue-cse": {
-      "body": "Its companies are usually small, and few of them file with the SEC. See [listing venue](help:terms/listing-venue) and [SEC EDGAR ticker list](help:terms/sec-ticker-list).",
+      "body": "Its companies are usually small, and few of them file with the SEC. See [listing venue](help:terms/listing-venue) and [SEC EDGAR ticker list](help:terms/sec-ticker-list) and [linked listing](help:terms/listing-link).",
       "definition": "The Canadian Securities Exchange, a Canadian exchange for smaller and emerging companies, with the market identifier code XCNQ.",
       "group": "market-data-and-timing",
       "name": "Canadian Securities Exchange"
@@ -1955,13 +1977,13 @@
       "name": "Over-the-Counter Market"
     },
     "listing-venue-tsx": {
-      "body": "Many of Canada's largest companies are listed there, and some are also listed in the United States under a US ticker symbol. See [listing venue](help:terms/listing-venue) and [SEC EDGAR ticker list](help:terms/sec-ticker-list).",
+      "body": "Many of Canada's largest companies are listed there, and some are also listed in the United States under a US ticker symbol. See [listing venue](help:terms/listing-venue) and [SEC EDGAR ticker list](help:terms/sec-ticker-list) and [linked listing](help:terms/listing-link).",
       "definition": "The Toronto Stock Exchange, Canada's main exchange for senior companies, with the market identifier code XTSE.",
       "group": "market-data-and-timing",
       "name": "Toronto Stock Exchange"
     },
     "listing-venue-tsxv": {
-      "body": "Its companies are usually smaller and trade less often than those on the Toronto Stock Exchange, and few of them file with the SEC. See [listing venue](help:terms/listing-venue) and [SEC EDGAR ticker list](help:terms/sec-ticker-list).",
+      "body": "Its companies are usually smaller and trade less often than those on the Toronto Stock Exchange, and few of them file with the SEC. See [listing venue](help:terms/listing-venue) and [SEC EDGAR ticker list](help:terms/sec-ticker-list) and [linked listing](help:terms/listing-link).",
       "definition": "The TSX Venture Exchange, a Canadian exchange for early-stage and smaller companies, with the market identifier code XTSX.",
       "group": "market-data-and-timing",
       "name": "TSX Venture Exchange"
@@ -2447,7 +2469,7 @@
       "name": "SEC Identity Source"
     },
     "sec-ticker-list": {
-      "body": "A company listed on an exchange outside the United States appears only under its US symbol, if it has one. Nutrien is NTR on the New York Stock Exchange, and NTR.TO on the Toronto Stock Exchange is not in the list. A company that does not file with the SEC is not in it at all. An analysis that reads a company's financial statements from SEC filings finds the company through this list, so it is unavailable for a ticker the list does not include. See [EDGAR](help:terms/edgar) and [listing venue](help:terms/listing-venue).",
+      "body": "A company listed on an exchange outside the United States appears only under its US symbol, if it has one. Nutrien is NTR on the New York Stock Exchange, and NTR.TO on the Toronto Stock Exchange is not in the list under that symbol. This application can still link such a ticker to the company's US listing, as [linked listing](help:terms/listing-link) explains. A company that does not file with the SEC is not in the list at all, and an analysis that reads a company's financial statements from SEC filings is unavailable for it. See [EDGAR](help:terms/edgar) and [listing venue](help:terms/listing-venue).",
       "definition": "The SEC's list of the companies that file with it, each under its US ticker symbol.",
       "group": "market-data-and-timing",
       "name": "SEC EDGAR Ticker List"
@@ -2463,6 +2485,12 @@
       "definition": "One analysis method together with its own configuration, such as Graham Number with SEC EDGAR data or Graham Growth Value with a 6% expected-growth assumption.",
       "group": "local-research-workspace",
       "name": "Selection"
+    },
+    "share-class": {
+      "body": "Every listing of the same class, on any exchange, is the same ownership in the company. Teck Resources' Class B shares trade in Toronto as TECK-B.TO and in New York as TECK, and its Class A shares are a different share class with a different ticker symbol. See [FIGI](help:terms/figi) and [linked listing](help:terms/listing-link).",
+      "definition": "One of the kinds of shares a company issues, such as Class A and Class B shares. Classes of one company can carry different voting rights and trade under different ticker symbols.",
+      "group": "market-data-and-timing",
+      "name": "Share Class"
     },
     "share-count-basis": {
       "body": "The year-end count is preferred. The cover-page count is used only when no balance-sheet path gives a count at the year-end, and the result says so. See [shares outstanding](help:terms/shares-outstanding) and [market capitalization](help:terms/market-capitalization).",
