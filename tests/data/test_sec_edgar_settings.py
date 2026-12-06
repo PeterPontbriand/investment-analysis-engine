@@ -153,4 +153,6 @@ def test_composition_passes_an_empty_override_table_when_the_user_has_none(
 
     providers.build_sec_production_provider(_context(tmp_path))
 
-    assert given == {"user_agent": "Fixture Tester fixture@example.com", "ticker_overrides": {}}
+    assert given["user_agent"] == "Fixture Tester fixture@example.com"
+    assert given["ticker_overrides"] == {}
+    assert given["listing_links"] is None

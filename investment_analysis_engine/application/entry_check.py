@@ -98,7 +98,9 @@ def check_tickers(
 
     A ticker that was identified gets the ``ticker_not_in_sec_list`` warning when an SEC identity is set up, at least
     one of its entries reads SEC EDGAR, and SEC's ticker list, which is asked at most once for the whole check, lists
-    no such ticker and no CIK override names it. A failure while asking gives no warning and does not stop the check.
+    no such ticker, no CIK override names it and it is not a Canadian-listed ticker linked to a US listing (asking for
+    the link may call OpenFIGI once, and a link is remembered by the adapter).
+    A failure while asking gives no warning and does not stop the check.
     """
     sec_labels = _sec_labels_by_ticker(entries)
     distinct = list(dict.fromkeys(normalize_ticker(ticker) for ticker, _ in entries))

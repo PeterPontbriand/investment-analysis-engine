@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from investment_analysis_engine.config import ProjectSettings
+from investment_analysis_engine.data.listing_link import ListingLinkStore
 
 
 @dataclass(frozen=True)
@@ -13,9 +14,12 @@ class ApplicationContext:
 
     Attributes:
         settings: The settings the operation reads, including its database and settings folder.
+        listing_links: Where the links of Canadian tickers are kept, set by an operation that already has the database
+            open; ``None`` leaves each SEC adapter to keep its own in memory.
     """
 
     settings: ProjectSettings
+    listing_links: ListingLinkStore | None = None
 
 
 __all__ = ["ApplicationContext"]

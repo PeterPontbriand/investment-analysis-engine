@@ -40,7 +40,7 @@ The command initializes fresh storage, upgrades a structurally valid recognized
 ancestor, or succeeds without changes when already ready. It does not prompt for
 confirmation. Unknown/newer revisions, unversioned nonempty storage and schema
 drift require inspection with matching application code, not a blind upgrade.
-The bundle holds nine revisions, `0001_persistence` to `0009_sec_identity`,
+The bundle holds ten revisions, `0001_persistence` to `0010_listing_links`,
 and a database at any earlier one upgrades in place. The fifth rebuilds the
 run table without the `cancelled` outcome that no run ever had; it stops and changes
 nothing if a stored run somehow holds that outcome. The sixth adds the watchlist's ID
@@ -49,7 +49,7 @@ be listed; a run that names no watchlist keeps them empty. The last adds a table
 company details, one row per ticker, which a lookup replaces whole; it holds no data
 an earlier revision needs, so a downgrade drops it. The eighth adds the record of the active workspace, and the
 ninth the SEC identity stored through `ian sec-identity set` or the API, each at most one row in your own database and
-never in the sample workspace's files; a downgrade drops them. Upgrade behavior is tested with
+never in the sample workspace's files; a downgrade drops them. The tenth adds the record of each ticker's link to a US listing, with the earlier answers kept and marked superseded; a downgrade drops it. Upgrade behavior is tested with
 synthetic migration history.
 
 Both maintenance commands accept `--database-url` and `--json`. An override is

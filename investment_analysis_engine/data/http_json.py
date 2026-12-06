@@ -74,3 +74,51 @@ def fetch_json(url: str, *, headers: Mapping[str, str], not_found: ProviderFailu
         raise FinancialProviderError(
             msg, kind=ProviderFailureKind.UNEXPECTED_RESPONSE, provider_id=provider_id
         ) from exc
+
+
+class JsonPoster(Protocol):
+    """Callable transport for a service that is asked with a JSON body."""
+
+    def __call__(self, url: str, body: object, *, headers: Mapping[str, str], provider_id: str) -> object:
+        """Return the decoded JSON payload the service answers to *body*, or raise ``FinancialProviderError``."""
+        ...
+
+
+def post_json(url: str, body: object, *, headers: Mapping[str, str], provider_id: str) -> object:
+    """POST *body* as JSON and decode the JSON answer using the standard library.
+
+    A 404 is an unexpected response, because the endpoint is fixed.
+
+    Raises:
+        FinancialProviderError: Carrying the kind of the failure and *provider_id*.
+    """
+    request = Request(
+        url,
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers={**headers, "Content-Type": "application/json"},
+        method="POST",
+    )
+
+    def read() -> bytes:
+        try:
+            with urlopen(request, timeout=20.0) as response:  # noqa: S310
+                answer: bytes = response.read()
+        except HTTPError as error:
+            error.close()  # an HTTPError holds the response stream; classification reads only its code
+            raise
+        return answer
+
+    payload = call_library(
+        read,
+        rules=http_failure_rules(ProviderFailureKind.UNEXPECTED_RESPONSE),
+        provider_id=provider_id,
+        message=f"HTTP request failed for {url!r}",
+    )
+    try:
+        decoded: object = json.loads(payload)
+        return decoded
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        msg = f"Response from {url!r} was not valid JSON."
+        raise FinancialProviderError(
+            msg, kind=ProviderFailureKind.UNEXPECTED_RESPONSE, provider_id=provider_id
+        ) from exc

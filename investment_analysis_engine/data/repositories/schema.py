@@ -598,6 +598,60 @@ sa.Index(
     resolved_input_cache.c.key_period_end,
     resolved_input_cache.c.key_period_start,
 )
+listing_links = sa.Table(
+    "listing_links",
+    metadata,
+    sa.Column("link_id", sa.INTEGER(), nullable=False),
+    sa.Column("ticker", sa.TEXT(), nullable=False),
+    sa.Column("outcome", sa.TEXT(), nullable=False),
+    sa.Column("cik", sa.TEXT(), nullable=True),
+    sa.Column("share_class_figi", sa.TEXT(), nullable=True),
+    sa.Column("us_ticker", sa.TEXT(), nullable=True),
+    sa.Column("resolved_at", sa.TEXT(), nullable=False),
+    sa.Column("superseded_at", sa.TEXT(), nullable=True),
+    sa.Column("schema_version", sa.INTEGER(), nullable=False),
+    sa.PrimaryKeyConstraint("link_id", name="pk_listing_links"),
+    sa.CheckConstraint(
+        "length(trim(ticker)) > 0 AND ticker = upper(ticker)",
+        name="ck_listing_links_ticker_upper_nonempty",
+    ),
+    sa.CheckConstraint(
+        (
+            "outcome IN ('linked', 'ticker_not_found', 'share_class_ambiguous', 'no_us_listing', "
+            "'us_listing_ambiguous', 'not_in_sec_list', 'sec_filer_ambiguous')"
+        ),
+        name="ck_listing_links_outcome_known",
+    ),
+    sa.CheckConstraint(
+        "(outcome = 'linked') = (cik IS NOT NULL)",
+        name="ck_listing_links_cik_when_linked",
+    ),
+    sa.CheckConstraint(
+        "outcome != 'linked' OR (share_class_figi IS NOT NULL AND us_ticker IS NOT NULL)",
+        name="ck_listing_links_linked_holds_figi_and_us_ticker",
+    ),
+    sa.CheckConstraint(
+        (
+            "length(resolved_at) = 27 AND resolved_at GLOB "
+            "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-"
+            "9][0-9][0-9][0-9][0-9][0-9]Z' AND datetime(resolved_at) IS NOT NULL"
+        ),
+        name="ck_listing_links_resolved_at_utc",
+    ),
+    sa.CheckConstraint(
+        (
+            "superseded_at IS NULL OR (length(superseded_at) = 27 AND superseded_at GLOB "
+            "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-"
+            "9][0-9][0-9][0-9][0-9][0-9]Z' AND datetime(superseded_at) IS NOT NULL)"
+        ),
+        name="ck_listing_links_superseded_at_utc",
+    ),
+    sa.CheckConstraint(
+        "typeof(schema_version) = 'integer' AND schema_version >= 1",
+        name="ck_listing_links_schema_version_range",
+    ),
+)
+sa.Index("ix_listing_links_ticker", listing_links.c.ticker)
 sa.Index("ix_analysis_runs_ticker", analysis_runs.c.ticker)
 sa.Index("ix_analysis_runs_method_id", analysis_runs.c.method_id)
 sa.Index("ix_analysis_runs_outcome", analysis_runs.c.outcome)

@@ -196,7 +196,31 @@ See the SEC's [EDGAR search resources](https://www.sec.gov/search-filings) and [
 ### SEC EDGAR Ticker List
 The SEC's list of the companies that file with it, each under its US ticker symbol.
 
-A company listed on an exchange outside the United States appears only under its US symbol, if it has one. Nutrien is NTR on the New York Stock Exchange, and NTR.TO on the Toronto Stock Exchange is not in the list. A company that does not file with the SEC is not in it at all. An analysis that reads a company's financial statements from SEC filings finds the company through this list, so it is unavailable for a ticker the list does not include. See [EDGAR](#edgar) and [listing venue](#listing-venue).
+A company listed on an exchange outside the United States appears only under its US symbol, if it has one. Nutrien is NTR on the New York Stock Exchange, and NTR.TO on the Toronto Stock Exchange is not in the list under that symbol. This application can still link such a ticker to the company's US listing, as [linked listing](#listing-link) explains. A company that does not file with the SEC is not in the list at all, and an analysis that reads a company's financial statements from SEC filings is unavailable for it. See [EDGAR](#edgar) and [listing venue](#listing-venue).
+
+<a id="cik"></a>
+### CIK (Central Index Key)
+The number the SEC assigns to each company, fund or person that files with it. It identifies the filer in every SEC record, whatever symbol the company trades under.
+
+A company keeps one CIK for as long as it files, even if its name or ticker symbol changes, so the CIK is a steadier way to name a company than its symbol. The number is written with leading zeros, ten digits in all. See [SEC EDGAR ticker list](#sec-ticker-list) and [EDGAR](#edgar).
+
+<a id="share-class"></a>
+### Share Class
+One of the kinds of shares a company issues, such as Class A and Class B shares. Classes of one company can carry different voting rights and trade under different ticker symbols.
+
+Every listing of the same class, on any exchange, is the same ownership in the company. Teck Resources' Class B shares trade in Toronto as TECK-B.TO and in New York as TECK, and its Class A shares are a different share class with a different ticker symbol. See [FIGI](#figi) and [linked listing](#listing-link).
+
+<a id="figi"></a>
+### FIGI (Financial Instrument Global Identifier)
+An open, free identifier for a financial instrument. A share class has one FIGI that is the same on every exchange where it trades.
+
+That makes the share-class FIGI a safe way to tell that two ticker symbols on different exchanges are the same shares, which a company name cannot do reliably. See [share class](#share-class) and [linked listing](#listing-link).
+
+<a id="listing-link"></a>
+### Linked Listing
+The connection from a ticker listed outside the United States to the US ticker of the same share class. It lets an analysis find that company's SEC filings.
+
+The link goes through the share class's FIGI, never through the company name. A ticker links only when its share class has exactly one US listing and the SEC lists that US ticker. Otherwise the analysis says why, and a registrant can be named in the settings folder instead. A found link is remembered for 30 days and a failed search for one day. See [share class](#share-class), [FIGI](#figi), [CIK](#cik) and [SEC EDGAR ticker list](#sec-ticker-list).
 
 <a id="cache"></a>
 ### Cache
@@ -442,25 +466,25 @@ OTC Markets Group operates the main US over-the-counter quotation system, which 
 ### Toronto Stock Exchange
 The Toronto Stock Exchange, Canada's main exchange for senior companies, with the market identifier code XTSE.
 
-Many of Canada's largest companies are listed there, and some are also listed in the United States under a US ticker symbol. See [listing venue](#listing-venue) and [SEC EDGAR ticker list](#sec-ticker-list).
+Many of Canada's largest companies are listed there, and some are also listed in the United States under a US ticker symbol. See [listing venue](#listing-venue) and [SEC EDGAR ticker list](#sec-ticker-list) and [linked listing](#listing-link).
 
 <a id="listing-venue-tsxv"></a>
 ### TSX Venture Exchange
 The TSX Venture Exchange, a Canadian exchange for early-stage and smaller companies, with the market identifier code XTSX.
 
-Its companies are usually smaller and trade less often than those on the Toronto Stock Exchange, and few of them file with the SEC. See [listing venue](#listing-venue) and [SEC EDGAR ticker list](#sec-ticker-list).
+Its companies are usually smaller and trade less often than those on the Toronto Stock Exchange, and few of them file with the SEC. See [listing venue](#listing-venue) and [SEC EDGAR ticker list](#sec-ticker-list) and [linked listing](#listing-link).
 
 <a id="listing-venue-cboe-canada"></a>
 ### Cboe Canada
 Cboe Canada, a Canadian exchange formerly called the NEO Exchange, with the market identifier code NEOE.
 
-It lists companies and many exchange-traded funds. See [listing venue](#listing-venue) and [SEC EDGAR ticker list](#sec-ticker-list).
+It lists companies and many exchange-traded funds. See [listing venue](#listing-venue) and [SEC EDGAR ticker list](#sec-ticker-list) and [linked listing](#listing-link).
 
 <a id="listing-venue-cse"></a>
 ### Canadian Securities Exchange
 The Canadian Securities Exchange, a Canadian exchange for smaller and emerging companies, with the market identifier code XCNQ.
 
-Its companies are usually small, and few of them file with the SEC. See [listing venue](#listing-venue) and [SEC EDGAR ticker list](#sec-ticker-list).
+Its companies are usually small, and few of them file with the SEC. See [listing venue](#listing-venue) and [SEC EDGAR ticker list](#sec-ticker-list) and [linked listing](#listing-link).
 
 <a id="quote-freshness"></a>
 ### Quote Freshness

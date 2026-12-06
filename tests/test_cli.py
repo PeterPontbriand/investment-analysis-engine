@@ -508,7 +508,11 @@ def test_graham_resolver_passes_configured_sec_identity_explicitly(
 
     build_graham_resolver(context, resolver_type=resolver_type, clock=lambda: datetime.now(UTC))
 
-    mock_sec_adapter.assert_called_once_with(user_agent=declared_identity, ticker_overrides={})
+    mock_sec_adapter.assert_called_once()
+    keywords = mock_sec_adapter.call_args.kwargs
+    assert keywords["user_agent"] == declared_identity
+    assert keywords["ticker_overrides"] == {}
+    assert keywords["listing_links"] is None
 
 
 def test_cli_graham_number_concise_analysis(fixture_resolver: GrahamNumberInputResolver) -> None:

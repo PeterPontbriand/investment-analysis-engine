@@ -25,14 +25,14 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | CAN.0 | [Evidence and plan](#can0--evidence-and-plan) | Complete | 2026-12-04 |
 | CAN.4 | [Prove no preferred stock from the equity lines](#can4--prove-no-preferred-stock-from-the-equity-lines) | Complete | 2026-12-05 |
 | CAN.5 | [Book value per ordinary share for IFRS filers](#can5--book-value-per-ordinary-share-for-ifrs-filers) | Complete | 2026-12-05 |
-| CAN.1 | [Link a Canadian ticker to its SEC filer](#can1--link-a-canadian-ticker-to-its-sec-filer) | Planned | |
-| CAN.2 | [Currency conversion for price comparisons](#can2--currency-conversion) | Planned | |
+| CAN.1 | [Link a Canadian ticker to its SEC filer](#can1--link-a-canadian-ticker-to-its-sec-filer) | Complete | 2026-12-06 |
+| CAN.2 | [Currency conversion for price comparisons](#can2--currency-conversion) | Next | |
 | CAN.3 | [A source for companies that do not file with the SEC](#can3--companies-that-do-not-file-with-the-sec) | Deferred | |
 
 Engine order around this package: API.24, **CAN.0**, **CAN.1**, issue
 [#307](https://github.com/PeterPontbriand/investment-analysis-engine/issues/307), API.20 and API.21, API.25 and API.26,
 **CAN.2**, then Step 3.5's 3.5.5 ([API plan C18, C19, R9](../api/API_CONTRACT_AND_SLICE_PLAN.md#a20-sec-edgar-ticker-coverage-explained-and-warned-2026-11-25)).
-API.20 through API.26 are complete. By decision [CD2](#a2-decisions-made-while-can0-ran-2026-12-04), the investigation in issue [#357](https://github.com/PeterPontbriand/investment-analysis-engine/issues/357) and issue [#294](https://github.com/PeterPontbriand/investment-analysis-engine/issues/294) come before CAN.1 completes, so no CAN row is marked Next until that work is planned.
+API.20 through API.26 are complete. By decision [CD2](#a2-decisions-made-while-can0-ran-2026-12-04), the investigation in issue [#357](https://github.com/PeterPontbriand/investment-analysis-engine/issues/357) and issue [#294](https://github.com/PeterPontbriand/investment-analysis-engine/issues/294) come before CAN.1 completes, and both are complete. CAN.1 is complete, so CAN.2 is Next.
 
 ## 3. The slices
 
@@ -80,10 +80,9 @@ API.20 through API.26 are complete. By decision [CD2](#a2-decisions-made-while-c
 - **Problem:** SEC's ticker list holds US symbols only, so every strategy that reads financial facts stops for `NTR.TO`.
 - **Decision:** deterministic linking only ([C15](#a1-decisions-c12-to-c17-approved-2026-11-25)). The method is the
   share-class FIGI match with a reviewed table for exceptions, and the investor's declared link stays ([CD1](#a2-decisions-made-while-can0-ran-2026-12-04)).
-- **Scope:** the link, its evidence in the instrument profile, and the strategies running for linked tickers; price
-  comparisons stay suppressed when currencies differ.
-- **Branch:** to be named when the slice starts.
-- **Detail:** ⚠ no slice plan yet
+- **Scope:** the link through OpenFIGI, stored as its own record (`listing_links`) that doubles as the cache, read by the SEC adapter after the override and SEC's list; the explanation and the glossary entries (CIK, share class, FIGI, linked listing). Price comparisons stay suppressed when currencies differ.
+- **Branch:** `feat/can-figi-link`
+- **Detail:** [specs/CAN.1.md](specs/CAN.1.md); the capture it rests on is [CAN1_FIGI_CAPTURE.md](CAN1_FIGI_CAPTURE.md)
 
 ### CAN.2 — Currency conversion
 
@@ -193,3 +192,23 @@ option B for IB11 the same day. The findings F13 to F18 of the full capture sett
 | IB9 | Provenance names the evidence pattern, the accession and every line used; no stored shape changes. |
 | IB10 | Documents changed: `FINANCE_MATH.md`, `GLOSSARY.md`, the help bundle, `ARCHITECTURE.md` §7 and this plan; the unit closes #294 after a smoke check. |
 | IB11 | The preference deduction reaches the calculation through a new input of the book value derivation (`preference_capital`), not through the preferred share count, so provenance never shows a bank's preference capital as zero. |
+
+### A5. Decisions CL1 to CL15 and their amendments (approved 2026-12-06)
+
+| Id | Decision |
+| :--- | :--- |
+| CL1 | Scope: the four known Canadian venues (`.TO`, `.V`, `.NE`, `.CN`) whose company has a US listing in SEC's list. Other countries, currency conversion (CAN.2), Canada-only filers (CAN.3) and Nutrien's authorised share classes are out. |
+| CL2 | A narrow OpenFIGI reader in the `data` package, injected into the SEC adapter; CIK resolution becomes override, then SEC's list, then the link. Strategies and analyzers do not change. |
+| CL3 | A link is attempted only for an unoverridden ticker that SEC's list lacks and that ends in a known venue suffix. The override always wins. |
+| CL4 | A fixed table from Yahoo suffix to market identifier code, and one class-marker rule (`-X` becomes `/X`), both captured live first; a form not captured is not linked. |
+| CL5 | Two lookups: the ticker on its venue gives exactly one share-class FIGI; that FIGI gives the US tickers of the share class, of which exactly one must be in SEC's list under one CIK. Never by company name. |
+| CL6 | Reviewed exceptions go in the shipped `[ticker_overrides]`, which stays empty; no second table. |
+| CL7 (amended) | The link is a stored record of its own beside the instrument profile (table `listing_links`, migration 0010); provenance of each fact still carries `cik_source=figi_link`, the FIGI and the US ticker. |
+| CL8 | Currency unchanged: a quote in another currency still suppresses price comparisons. |
+| CL9 (amended) | The record is also the cache: 30 days when linked, one day when not; a superseded row is kept. Without a database the link is held in memory for the process. |
+| CL10 | Failures name OpenFIGI or say no link could be made, and mention the override file (CD7); no guess. |
+| CL11 | Only the ticker, exchange code and security type are sent, with a generic client name and never the SEC contact. |
+| CL12 | The capture ran on the project owner's PC first; see [CAN1_FIGI_CAPTURE.md](CAN1_FIGI_CAPTURE.md). |
+| CL13 | A ticker that links gets no `ticker_not_in_sec_list` warning; the glossary entry describes the link. |
+| CL14 | Documents: glossary (including CIK, share class and FIGI), help bundle, `ARCHITECTURE.md` §7, the evidence roadmap row, `PROVIDER_DEBUGGING.md` and this plan. |
+| CL15 | Done when the captured issuers and the negative cases pass and `ian graham-number NTR.TO` gives the result of `NTR`. #301 stays open for CAN.2. |

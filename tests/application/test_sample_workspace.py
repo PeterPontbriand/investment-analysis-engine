@@ -138,6 +138,7 @@ def test_an_older_schema_in_the_bundled_sample_is_upgraded_in_the_working_copy(
     try:
         connection.execute("DROP TABLE workspace_state")
         connection.execute("DROP TABLE sec_identity")
+        connection.execute("DROP TABLE listing_links")
         connection.execute("UPDATE alembic_version SET version_num = '0007_company_about'")
         connection.commit()
     finally:

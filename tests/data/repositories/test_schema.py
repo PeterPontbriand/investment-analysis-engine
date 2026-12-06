@@ -48,6 +48,7 @@ EXPECTED_COLUMNS = {
     "company_about": "ticker refreshed_at provider_id schema_version details_json",
     "workspace_state": "singleton active",
     "sec_identity": "singleton identity set_at",
+    "listing_links": ("link_id ticker outcome cik share_class_figi us_ticker resolved_at superseded_at schema_version"),
 }
 
 

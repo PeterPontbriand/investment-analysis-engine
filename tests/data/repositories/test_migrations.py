@@ -62,11 +62,12 @@ def test_cli_schema_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
                         "company_about",
                         "workspace_state",
                         "sec_identity",
+                        "listing_links",
                     }
                 )
                 assert set(tables) == expected
                 versions = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars().all()
-                assert versions == ([] if operation == "downgrade" else ["0009_sec_identity"])
+                assert versions == ([] if operation == "downgrade" else ["0010_listing_links"])
         finally:
             database.close()
     assert not unused.exists()
@@ -99,7 +100,7 @@ def test_workspace_revision_downgrade_retains_predecessor_data(tmp_path: Path) -
         command.upgrade(config, "head")
         with database.read() as connection:
             assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == (
-                "0009_sec_identity"
+                "0010_listing_links"
             )
     finally:
         database.close()
@@ -225,7 +226,7 @@ def test_borrowed_transaction_is_not_committed_or_closed(tmp_path: Path) -> None
             assert not connection.closed
             assert connection.in_transaction()
             revision = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-            assert revision == "0009_sec_identity"
+            assert revision == "0010_listing_links"
             raise RuntimeError("outer rollback")
 
     try:
@@ -487,5 +488,25 @@ def test_sec_identity_revision_downgrade_drops_only_its_table(tmp_path: Path) ->
         command.upgrade(config, "head")
         with database.read() as connection:
             assert connection.exec_driver_sql("SELECT count(*) FROM sec_identity").scalar_one() == 0
+    finally:
+        database.close()
+
+
+def test_listing_links_revision_downgrade_drops_only_its_table(tmp_path: Path) -> None:
+    path = tmp_path / "listing-links-downgrade.sqlite3"
+    config = migration_config(path)
+    command.upgrade(config, "head")
+    database = SQLiteDatabase(ProjectSettings(database_url=f"sqlite:///{path.as_posix()}"))
+    try:
+        with database.transaction() as connection:
+            connection.exec_driver_sql("INSERT INTO sec_identity VALUES (1, 'Someone someone@example.com', 'now')")
+        command.downgrade(config, "0009_sec_identity")
+        with database.read() as connection:
+            tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
+            assert "listing_links" not in tables
+            assert connection.exec_driver_sql("SELECT count(*) FROM sec_identity").scalar_one() == 1
+        command.upgrade(config, "head")
+        with database.read() as connection:
+            assert connection.exec_driver_sql("SELECT count(*) FROM listing_links").scalar_one() == 0
     finally:
         database.close()
