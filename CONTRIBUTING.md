@@ -10,6 +10,13 @@ Thanks for helping improve Investment Analysis Engine (IAN). Contributions can i
 4. **Run relevant verification.** Follow the documentation's [quality gates](docs/project/README.md#quality-gates). For documentation-only changes, run the docs-only checks listed there; for code changes, use the applicable focused tests and slice check.
 5. **Open a pull request.** Explain the problem and the change, and report the checks you ran and their results. The project’s CI provides the pull-request checks described in the technical documentation index.
 
+## Before you open a pull request
+
+- **Title.** `main` is squash-merged, so the pull request's title becomes the commit message. Write it as `type(scope): description`, with `type` one of `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `build` or `perf`, a short lowercase `scope`, and a lowercase description with no trailing period. For example: `docs(contributing): state the pull request rules`.
+- **No attribution.** Commit messages, pull request and issue descriptions, comments and documentation carry no credit for any AI model or tool: no `Co-Authored-By:` line naming one and no "Generated with" footer. This applies to agent-assisted work too.
+- **Keep it out of the repository.** Never commit secrets, `.env` files, database files or raw logs.
+- **Merging.** The project owner reviews and merges every pull request.
+
 ## Project instructions
 
 [`AGENTS.md`](AGENTS.md) contains detailed instructions for coding agents working in this repository. It is authoritative for those agents, but it is not a prerequisite for understanding every contribution. Contributors should use the relevant project documentation and the task’s scope; consult `AGENTS.md` when its instructions apply to agent-assisted work.
