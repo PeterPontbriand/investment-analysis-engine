@@ -301,7 +301,7 @@ The integrated test creates and migrates a temporary database, writes telemetry,
 a resolved financial input and historical observations, closes/reopens storage,
 checks exact readback and database integrity, and verifies downgrade/re-upgrade.
 It blocks socket connections and uses synthetic data. It never targets the
-configured operational database or contacts a provider or local LLM.
+configured operational database or contacts a provider.
 
 The complete managed gate includes this test and the migration lifecycle,
 rollback, cache, and CLI composition suites:

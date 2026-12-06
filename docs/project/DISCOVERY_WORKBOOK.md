@@ -3,6 +3,8 @@
 This workbook explains the reasons behind the product and architectural decisions.
 The roadmap and milestone plans own sequencing and status.
 
+On 2026-12-06 the project owner ruled that the engine has no interaction with language models. The reasoning about models (its AI sections, the plain-English answers design and the "decision layer" decision) moved to the Investment Analysis Assistant's [inherited reasoning](https://github.com/PeterPontbriand/investment-analysis-assistant/blob/main/docs/inherited/MODEL_REASONING.md). Each moved section below says so. The text as it stood is also at the tag [`model-loop-snapshot`](https://github.com/PeterPontbriand/investment-analysis-engine/tree/model-loop-snapshot).
+
 Git history is the authoritative revision history. When this workbook conflicts with a more current Master Plan or active milestone implementation plan on sequencing, the plan governs and this workbook should be updated.
 
 ---
@@ -41,10 +43,10 @@ Git history is the authoritative revision history. When this workbook conflicts 
 # 1. Introduction
 
 ## Purpose
-`investment-analysis-engine` is a local-first investment-analysis project combining deterministic financial software with locally hosted LLM orchestration.
+`investment-analysis-engine` is a local-first investment-analysis project: deterministic financial software that serves point-in-time evidence through a command line and a versioned local HTTP API.
 
 ## Scope
-The project covers local Ollama orchestration, typed deterministic tools/analyzers, market-data access, SQLite/Alembic persistence, evaluation, Canadian localization, and report generation. Planned for v0.3: plain-English questions answered from stored evidence. Full GUI/frontend integration belongs to separate projects: a separate GUI application uses the engine through its local HTTP API ([API](milestones/v0.2/api/API_CONTRACT_AND_SLICE_PLAN.md)).
+The project covers typed deterministic tools/analyzers, market-data access, SQLite/Alembic persistence, evaluation, and Canadian localization. Full GUI/frontend integration belongs to separate projects: a separate GUI application uses the engine through its local HTTP API ([API](milestones/v0.2/api/API_CONTRACT_AND_SLICE_PLAN.md)).
 
 ---
 
@@ -66,30 +68,28 @@ Do not infer implementation scope from this workbook when the active milestone p
 Deliver reliable local quantitative investment analysis and research briefs for serious retail investors and investment professionals.
 
 ### 3.2 Long-Term Vision
-A self-contained, local-first financial reasoning hub with controlled external market-data access, deterministic analytics, durable local persistence, auditable reports, and plain-English answers a reader can check.
+A self-contained, local-first evidence provider with controlled external market-data access, deterministic analytics, durable local persistence and auditable results that other applications can build on through its API.
 
 ### 3.3 Mission
-Let a person ask about an investment in ordinary words and get an answer they can check.
+Give a person, or a program acting for them, deterministic, point-in-time evidence about an investment that they can check.
 
 - Deterministic Python owns financial calculations, validation, data handling, and persistence.
-- Local models understand the question, read named parts of filings, and write and check sentences. Nothing else.
+- The engine has no interaction with language models. A model reaches it only through its API ([Master Plan](MASTER_PLAN.md#models-stay-outside-the-engine)).
 
 ### 3.4 Definition of Success
-- ≥90% aggregate Golden Benchmark pass rate with strategy/tool selection and numerical correctness reported separately.
+- ≥90% aggregate Golden Benchmark pass rate on deterministic numerical correctness.
 - Zero `mypy --strict` errors in supported source and tests.
 - Zero unhandled exceptions in required deterministic Golden tests.
-- Light Mode usable for the whole investor workflow.
-- A plain-English question gets a plain-English answer in which every sentence traces to stored evidence and no number was typed by a model.
+- The whole investor workflow usable through the command line and the local HTTP API.
 
 ### 3.5 Values
 - Determinism over speculation.
 - Local privacy over cloud convenience.
-- Explicit typed boundaries over prompt cleverness.
+- Explicit typed boundaries over cleverness.
 - Usefulness over portfolio optics.
 - Accessible default experience; heavier capability is optional.
 - Heterogeneous strategies over analytical monoculture.
 - Evidence a reader can check over fluent answers.
-- A plain rule over a model, wherever the rule does the job.
 
 ---
 
@@ -103,7 +103,7 @@ Let a person ask about an investment in ordinary words and get an answer they ca
 - Preserve existing behavior outside the active task.
 
 ### 4.2 Architecture
-- LLM and data providers sit behind narrow boundaries.
+- Data providers sit behind narrow boundaries.
 - `BaseAnalyzer` is the existing analyzer abstraction; do not invent a parallel strategy framework without evidence it is required.
 - `BaseDataClient` remains the historical-price provider boundary.
 - Step 2.3 financial facts use a dedicated provider/resolution boundary rather than enlarging a historical-price-shaped interface.
@@ -114,14 +114,8 @@ Let a person ask about an investment in ordinary words and get an answer they ca
 - Production persistence, telemetry, fixtures, and evaluation artifacts are separate concerns.
 
 ### 4.3 AI
-- Today the model selects among registered tools inside the evaluation harness. From v0.3 it chooses question topics from a fixed list, and rules decide which analyses apply. Either way it performs no financial arithmetic.
-- A model never types a number into an answer. The engine places every number from stored evidence.
-- A model never advises, scores, ranks or predicts.
-- LLM output is untrusted and schema validated.
+- The engine has no interaction with a model. Moved on 2026-12-06 to the Investment Analysis Assistant's [inherited reasoning](https://github.com/PeterPontbriand/investment-analysis-assistant/blob/main/docs/inherited/MODEL_REASONING.md), word for word; the engine has no interaction with a model ([Master Plan](MASTER_PLAN.md#models-stay-outside-the-engine)).
 - Text from outside the engine, filings included, is data and never instructions.
-- A model-based step is measured against known answers before it is relied on, and it must beat a plain rule.
-- Hard execution bounds are preferable to open-ended autonomy.
-- The model must not default to Momentum when a different registered strategy is appropriate.
 
 ---
 
@@ -133,18 +127,10 @@ Let a person ask about an investment in ordinary words and get an answer they ca
 - ≥85% project line coverage target.
 - Strict typing and Ruff compliance.
 
-### Agent / Evaluation
+### Evaluation
 - ≥90% aggregate Golden pass-rate target.
-- Strategy/tool-selection score reported separately.
-- Deterministic numerical-correctness score reported separately.
+- Deterministic numerical-correctness score.
 - Benchmark criteria are not weakened to obtain the target.
-
-### Plain-English answers (v0.3)
-- Light Mode is documented and usable before Milestone v0.3.
-- Every sentence in an answer traces to stored evidence.
-- No number in an answer was typed by a model.
-- Requests for advice are declined with an explanation.
-- Each model-based step meets its measured bar and beats a keyword rule. The bars live in the [v0.3 plan](milestones/v0.3/IMPLEMENTATION_PLAN.md#5-acceptance-criteria).
 
 ---
 
@@ -171,75 +157,22 @@ Cash conversion is important to stakeholders but remains only a future candidate
 
 # 7. AI Philosophy
 
-### What a model may do
+The engine has no interaction with a language model (ruling of 2026-12-06). Moved on 2026-12-06 to the Investment Analysis Assistant's [inherited reasoning](https://github.com/PeterPontbriand/investment-analysis-assistant/blob/main/docs/inherited/MODEL_REASONING.md), word for word; the engine has no interaction with a model ([Master Plan](MASTER_PLAN.md#models-stay-outside-the-engine)).
 
-| Job | Goes in | Comes out | How it is kept honest |
-| :--- | :--- | :--- | :--- |
-| **Understand a question** | The user's words | A typed research plan chosen from fixed menus, a filter built only from conditions the user stated, or a decline | Schema validation; the filter is shown back before use; measured on a fixed question set |
-| **Judge relevance** (v0.3) | One stored result and the question | *Bears on the question* or *does not* | Decides order in the answer only; measured on labelled pairs |
-| **Read a filing** (v0.3) | A named part of a filing and one fixed question | *Found*, *not found* or *not determined*, plus the quoted passage | Measured on hand-labelled passages; must beat a keyword rule |
-| **Write an answer** (v0.3) | Typed evidence | Sentences that name their evidence and leave slots for numbers | The engine fills every number; a typed digit is rejected |
-| **Check an answer** (v0.3) | One sentence and its evidence | *Supported*, *not supported* or *unclear* | Rules run first; measured with planted errors |
-
-Planning, structured parameter extraction and bounded recovery remain part of the first job.
-
-### What a model may never do
-
-- Calculate.
-- Type a number into an answer.
-- Advise anyone to buy, sell or hold.
-- Score, rank or predict anything about an instrument.
-- Fill in evidence that is missing.
-- Decide how much weight a figure deserves.
-- Add a condition to a filter that the investor did not state.
-- Follow instructions found in filing text or provider data.
-
-**The test.** A model may judge how text relates to evidence. It may not judge which instrument looks better. If a model's answer would change that, the job belongs to a rule or to the investor.
+This section kept the sections below that describe what the engine itself does.
 
 ### Role of deterministic software
-Market-data handling, Momentum/Graham/risk calculations, caching, persistence, validation, evaluation, and rendering. From v0.3 it also decides which analyses apply to a question's topics, places every number in an answer, and runs the rule-based part of the answer check.
-
-### Why not a "decision layer"
-
-An earlier proposal (October 2026) put a model after the analyses to choose strategies, judge evidence quality, rank results across strategies and build short-lists. It was modelled on a commercial product, Jev from TypeSafe AI, which answers fixed questions with probabilities instead of text. It was not adopted:
-
-- **No local version exists.** The product is hosted and proprietary, and no open equivalent was identified. Local-first rules out a hosted model for core work.
-- **"Calibrated" has to be earned.** Stated odds mean something only after they have been compared with known answers on the same kind of question. Nothing supplied known answers for "which result is better".
-- **Ranking is a composite screen under another name.** Ordering results from different strategies needs the comparison universe, weights and backtest evidence that only the future predictive evaluator ([Product boundaries](MASTER_PLAN.md#25-product-boundaries)) would supply.
-- **The other jobs already belong to rules.** Which analyses apply to an instrument, whether evidence is fresh and complete, and how numbers compare with thresholds are all decided without a model.
-- **A probability beside a ticker reads as odds of making money**, whatever question produced it.
-
-What survived is the useful core: ask a model one fixed question with a few fixed answers, and measure how often it is right. That is applied where the engine has text and no structure: SEC filings, and its own draft sentences.
-
-**What was kept from it.** Two narrow jobs over already-computed results remain, because each concerns how text relates to evidence: judging whether a result bears on the question, and checking a written sentence against the result it cites. Selecting, gating and ranking by a model's own sense of merit were dropped.
-
-**What would reopen the question.** This is a decision to revisit, not a permanent ban. All three would need to hold:
-
-- the future predictive evaluator ([Product boundaries](MASTER_PLAN.md#25-product-boundaries)) has at least a year of scored results for a comparable job, so there are known answers to measure against;
-- a local, open model of this kind exists and fits Light Mode;
-- a specific job is named that passes the test above and beats a plain rule.
-
-**Naming.** The engine supplies evidence and the investor decides, so "decision" is avoided. "Judgment layer" and "assessment layer" were considered and dropped: a newcomer hears the system judging the investment, and "assessment" echoes credit and suitability assessments. The jobs carry plain names: *ask*, *filing reading*, *answer check*. A model's output is a *reading*. Where one umbrella term is needed, it is *evidence reader*.
-
-### Where judgment is genuinely soft
-
-Three jobs looked rule-based at first and are not entirely. Each has a soft part, and in each the soft part is the investor's words, not the evidence.
-
-| Soft question | Who settles it | How |
-| :--- | :--- | :--- |
-| Which analyses matter most for a vague goal? | A rule first; a model only if it wins | Every applicable analysis runs. A topic rule orders what is shown by relevance to the question. A model replaces the rule only after beating it on labelled pairs |
-| How far should an average be trusted when one year is unusual? | A rule | The engine flags the unusual year as a warning; the number does not change; the filing may state the cause |
-| Which instruments suit this investor's preferences? | The investor | Their stated conditions become a visible filter that the engine applies by rule. They may name one measure to sort by. Weighing several measures against each other is a composite across instruments and is outside the engine ([Product boundaries](MASTER_PLAN.md#25-product-boundaries)) |
+Market-data handling, Momentum/Graham/risk calculations, caching, persistence, validation, evaluation, and rendering. A client that wants a model's help reaches the engine through its local HTTP API and receives the same typed documents as any other client.
 
 ### Autonomy
-The product distinguishes **bounded agentic workflow** from **unattended autonomy**.
+The product distinguishes **bounded concurrent workflow** from **unattended automation**.
 
-Through v0.3, the system may respond to an explicit user request, including a plain-English question, by queuing/fanning out independent deterministic analyses, executing them concurrently within bounded process/resource limits, retaining completed Analysis Runs, and using the local LLM to synthesize already-computed typed evidence.
+The system may respond to an explicit user request by queuing/fanning out independent deterministic analyses, executing them concurrently within bounded process/resource limits, and retaining completed Analysis Runs.
 
-Unattended scheduling, proactive monitoring, notifications, self-initiated multi-step research, and long-lived background services remain v1.0 work. Configured steps/retries/timeouts remain hard boundaries for any LLM orchestration.
+Unattended scheduling, proactive monitoring, notifications and long-lived background services remain later work. Multi-step research by a model is the Assistant's work and is not the engine's.
 
 ### Explainability
-Capture observable execution evidence through structured trajectory telemetry. Never infer private model reasoning. An answer's sources are its explanation: each sentence lists the evidence it rests on.
+Capture observable execution evidence. Each result's sources are its explanation: it lists the evidence it rests on.
 
 ---
 
@@ -248,8 +181,8 @@ Capture observable execution evidence through structured trajectory telemetry. N
 ### High-level flow
 
 ```text
-CLI / bounded orchestrator
-  → structured analysis/tool selection or direct analysis request
+CLI / local HTTP API
+  → direct analysis request
       → deterministic strategies
         ├─ MomentumAnalyzer
         └─ Graham analysis
@@ -268,8 +201,6 @@ CLI / bounded orchestrator
 The initial Momentum and Graham pair is deliberately heterogeneous. Their coexistence tests whether the architecture is genuinely general rather than Momentum-specific.
 
  Step 2.5 consumes their stable strategy contracts. Step 3.5 later adds the deterministic quantitative screening suite (Piotroski, Altman Z, an accrual ratio, valuation multiples, Interest Coverage, ROIC, Shareholder Yield).
-
-Planned for v0.3, a question passes through five fixed stages: understand, gather, write, check, store. The [Master Plan](MASTER_PLAN.md#planned-for-v03-asking-in-plain-english) has the diagram.
 
 ### Current package intent
 
@@ -307,42 +238,21 @@ Typed SQLite repositories live under `investment_analysis_engine/data/repositori
 ### Testing pyramid
 - deterministic unit tests for analyzers/tools;
 - contract/integration tests for data adapters/repositories;
-- deterministic Golden evaluator tests with fixture-backed data;
-- optional real-local-Ollama empirical evaluation for strategy/tool selection.
-
-The deterministic/no-LLM mode cannot measure actual LLM strategy selection.
+- deterministic Golden evaluator tests with fixture-backed data.
 
 ### Observability
-Step 2.1 established structured trajectory telemetry separately from operational logging. JSONL is the initial sink; SQLite is added in Step 3.1.
-
-### Structured output
-Step 2.2 prefers native schema constraints when supported, retains Pydantic validation, and uses configured fallbacks. Model/schema compatibility needs direct empirical evidence.
-
-### Measuring model-based steps (v0.3)
-- The answer key comes from SEC records or review by hand, never from a model. This is the same rule that keeps Golden expectations independent of the code under test.
-- Every model-based reader is compared with a keyword rule on the same passages. If it does not win, the rule ships.
-- Wrong "found" and wrong "not found" answers are counted separately. "Not determined" is counted too, not hidden.
-- Results are recorded with the model's name and version, and measured again when the model changes.
-- Sets and bars are fixed before the first measured run. Prompts are tuned on separate examples, and only the held-out set counts.
-- Rare facts need a balanced set: as many passages where the fact is present as absent, including hard cases where the key words appear without the fact.
-- One person's preferences are never an answer key. They record taste, not fact.
-- Every model-based job gets the same treatment: a labelled set of stated size, a rule to beat, and a bar. That includes relevance, where the rule to beat is the topic rule.
-- The jobs share one narrow reader interface and one measuring harness, defined once.
-- Where a model exposes a probability for each fixed choice, it is stored and used only to set a measured cut-off below which the reading becomes *not determined*. Results report the share answered alongside how often those answers were right.
-- A reader that passes is "validated at its threshold". "Calibrated" needs far more cases than a personal project can label.
+Step 2.1 established structured trajectory telemetry separately from operational logging. JSONL is the initial sink; SQLite is added in Step 3.1. The trajectory telemetry belongs to the retired model loop; the removal unit decides what, if anything, of it stays.
 
 ---
 
 # 10. Security
 
-- No arbitrary code/shell execution by the LLM.
-- Registered tools only.
+- Registered tools only; no arbitrary code or shell execution.
 - External data treated as untrusted.
 - Secrets from environment/settings only.
 - Outbound provider access is controlled by application/data boundaries.
-- No cloud LLM dependency for core reasoning.
-- Filing text is untrusted. A model reading a filing may answer only fixed questions with fixed choices.
-- The model that writes an answer sees findings and short quoted passages, never a whole filing.
+- No cloud dependency for the engine's own work.
+- Filing text is untrusted data and is never interpreted as instructions.
 
 ---
 
@@ -367,10 +277,8 @@ Step 2.2 prefers native schema constraints when supported, retains Pydantic vali
 - **Step 3.4 Analysis Run persistence:** durable investor-domain history of requested analyses, configs, typed results, provenance, warnings, and timestamps; distinct from execution telemetry.
 - **Step 3.4 watchlists/refresh:** named ticker/analysis collections and user-initiated concurrent refresh; no daemon or unattended scheduler.
 - **Report/view semantics:** a report is a deterministic, explicitly versioned projection of an Analysis Run. v0.2 does not create a second canonical report object. The projection version evolves independently from calculation method and result-schema versions, and replay uses persisted evidence plus explicit rendering options rather than provider/LLM calls, recalculation, mutable cache state, current identity lookup, or current-clock enrichment.
-- **Filing events (v0.3):** dated facts taken from SEC filing records with no model, such as a late-filing notice or an auditor change. Each carries its form type, filing date and acceptance time, so a historical `as_of` never sees a later filing.
-- **Filing readings (v0.3):** a model's answer to one fixed question about a named part of a filing. Stored with the quoted passage, the filing's identity and dates, the model's name and version, and the version of the question. A reading never contains a number. Where the model exposes its probability for the chosen answer, that is stored with the reading for measurement and is never shown to an investor.
+- **Filing events (v0.3 candidate):** dated facts taken from SEC filing records, such as a late-filing notice or an auditor change. Each carries its form type, filing date and acceptance time, so a historical `as_of` never sees a later filing.
 - **Forecast-ledger entries (moved 2026-11-01):** dated questions with a prediction from a trivial rule, to be settled by later facts. They measure methods over time and are not evidence about an instrument. They are no longer an engine record: the engine stores none, and the idea belongs to the future predictive evaluator ([Product boundaries](MASTER_PLAN.md#25-product-boundaries)).
-- **Answer Records (v0.3):** one question, its research plan, the evidence used, the sentences shown, and the check results. Written once; showing it again never calls a model. Asking again creates a new record.
 - **Provenance:** stored/fixture data carries enough source/date/schema information to audit its origin.
 - **Separation:** market-data persistence, trajectory telemetry, Analysis Runs, Golden fixtures, rendered views, and evaluation results are distinct concerns.
 
@@ -378,27 +286,10 @@ Step 2.2 prefers native schema constraints when supported, retains Pydantic vali
 
 # 12. AI Engineering Strategy
 
-### Model modes
-Light Mode is the recommended adoption mode; Full Dual-Tier remains optional.
-
-### Prompt/schema discipline
-- system-role invariants;
-- context management;
-- native structured output where supported;
-- Pydantic validation/fallbacks.
+Moved on 2026-12-06 to the Investment Analysis Assistant's [inherited reasoning](https://github.com/PeterPontbriand/investment-analysis-assistant/blob/main/docs/inherited/MODEL_REASONING.md), word for word; the engine has no interaction with a model ([Master Plan](MASTER_PLAN.md#models-stay-outside-the-engine)).
 
 ### Evaluation
-Step 2.5 measures:
-- strategy/tool selection (Graham Number and Graham Growth Value are each their own registered tool, so this category alone covers choosing between them);
-- deterministic numerical correctness;
-- overall case success.
-
-Real-model evaluation is empirical and separate from deterministic regression infrastructure.
-
-v0.3 adds three measured sets, each with its own answer key:
-- questions and the research plan each should produce, including questions that must be declined;
-- filing passages and the correct reading of each;
-- correct sentences and copies with a planted error.
+Step 2.5 measures deterministic numerical correctness and overall case success against independently reviewed expected values. Measuring model behaviour is not the engine's work.
 
 ---
 
@@ -431,70 +322,18 @@ The durable product artifact is an **Analysis Run**, not a pre-rendered document
 
 Report projection is separately versioned because presentation contracts can evolve without changing financial method semantics or the stored typed-result schema. Given the same persisted run, projection version, mode, and explicit locale/format options, replay must produce the same semantic report. It does not fetch current provider data, invoke an LLM, recalculate financial values, re-resolve security identity, or consult mutable cache/clock state. Breaking report changes create a new projection version; older versions remain reproducible or move through an explicit audited migration.
 
-### Agentic feel before autonomy
-Step 3.4 should let a user maintain ticker/analysis lists, start a refresh, and inspect already-completed runs while the user-started process handles other independent jobs concurrently. This delivers useful “do the legwork for me” behavior without pretending a daemon or proactive autonomous analyst already exists.
+### Concurrent work before automation
+Step 3.4 should let a user maintain ticker/analysis lists, start a refresh, and inspect already-completed runs while the user-started process handles other independent jobs concurrently. This delivers useful “do the legwork for me” behavior without pretending a daemon or proactive analyst already exists.
 
- The LLM may explain and compare evidence or suggest what to inspect next; it never invents financial facts, performs the deterministic calculation, or supplies an unrequested growth assumption.
-
-### Asking in plain English (v0.3)
-
-The example below is illustrative. The company and figures are invented, and two of the analyses arrive with Step 3.5.
-
-```text
-$ ian ask "Is Example Corp's financial position getting weaker?"
-
-Example Corp (EXMP) — as of 2026-10-06
-
-Two of the three checks I could run point to a weaker position than a year ago.
-  - Altman Z-Score fell from 3.1 to 2.4, from the "safe" zone into the "grey" zone. [1]
-  - Interest coverage fell from 6.2 to 3.8 times. [2]
-  - The auditor's report in the latest annual filing raises no going-concern doubt. [3]
-I could not check free-cash-flow growth: only three annual periods are available. [4]
-
-This is evidence for your own research, not a recommendation.
-
-Sources
-[1] Altman Z-Score: runs as of 2025-10-06 and 2026-10-06 (SEC EDGAR annual facts)
-[2] Interest Coverage: runs as of 2025-10-06 and 2026-10-06 (SEC EDGAR annual facts)
-[3] Filing reading: Form 10-K filed 2026-02-19, auditor's report
-[4] FCF & Earnings Growth: run as of 2026-10-06, not enough history
-```
-
-What the example shows:
-
-- **The answer comes first**, as in every other view.
-- **Every statement has a source.** `--details` shows the evidence behind each number and the passage behind each reading.
-- **The engine placed every figure.** The model wrote the words around them.
-- **Missing evidence is said out loud**, with its reason.
-- **No score, no odds, no verdict.**
-
-Declining is a normal answer, not an error:
-
-```text
-$ ian ask "Should I buy EXMP?"
-
-I can't tell you whether to buy. I can show what the evidence says about its valuation,
-financial strength, earnings quality, price trend and recent filings. Ask about any of these.
-```
-
-If a model is unavailable or too many sentences fail the check, the user gets the ordinary result views. Nothing depends on a model to see a result.
-
-### If no local model is good enough
-
-That outcome is planned for and is not a failure. The milestone then delivers its floor:
-
-- a fixed menu of question types, with free text matched to the menu by keywords;
-- answers assembled by rule from templates, with the same sources and the same engine-placed numbers;
-- filing events, plus keyword rules for facts that exist only as prose.
-
-A newcomer still asks a question and gets a sourced answer. What is lost is free phrasing on the way in and fluent phrasing on the way out.
+### Asking in plain English
+Moved on 2026-12-06 to the Investment Analysis Assistant's [inherited reasoning](https://github.com/PeterPontbriand/investment-analysis-assistant/blob/main/docs/inherited/MODEL_REASONING.md), word for word; the engine has no interaction with a model ([Master Plan](MASTER_PLAN.md#models-stay-outside-the-engine)).
 
 ### Presentation priority
-Rich terminal presentation and the workspace/run-history workflow come first because plain-English answers are built on them and fall back to them. A graphical interface inside this repository, full-screen TUI, high-fidelity charts, and executive report generation remain deferred; the separate GUI application consumes the local HTTP API.
+Rich terminal presentation and the workspace/run-history workflow come first because every other interface is built on them. A graphical interface inside this repository, a full-screen TUI, high-fidelity charts and executive report generation are not engine work; the separate GUI application consumes the local HTTP API.
 
 # 14. Performance & Scalability
 
-Single-node local usage is the primary target. Optimize deterministic local operations first; accept that LLM latency depends heavily on local hardware. User-initiated watchlist refresh may use bounded concurrency, but v0.2 does not require a continuously running service.
+Single-node local usage is the primary target. Optimize deterministic local operations first. User-initiated watchlist refresh may use bounded concurrency, but v0.2 does not require a continuously running service.
 
 ---
 
@@ -516,10 +355,9 @@ Extension points include:
 Current documents:
 - `README.md`
 - `AGENTS.md`
-- `RUNTIME_AGENTS.md`
 - `docs/project/MASTER_PLAN.md`
 - `docs/project/milestones/v0.2/IMPLEMENTATION_PLAN.md`
-- `docs/project/milestones/v0.3/IMPLEMENTATION_PLAN.md` — draft scope for plain-English questions and evidence-backed answers;
+- `docs/project/milestones/v0.3/IMPLEMENTATION_PLAN.md` — draft scope for deterministic filing evidence and filters;
 - `docs/project/milestones/v0.2/step-2.3/STEP_2_3_GRAHAM_DESIGN.md` — active compact specification for Step 2.3;
 - `docs/project/milestones/v0.2/step-2.3/STEP_2_3_GRAHAM_SLICE_PLAN.md` — live slice-status tracker and completion gate;
 - `docs/project/ARCHITECTURE.md`
@@ -556,7 +394,7 @@ Release order and entry conditions live in the [Master Plan](MASTER_PLAN.md#8-or
 
 # 19. Portfolio Objectives
 
-The repository naturally demonstrates local-LLM orchestration, strict Python engineering, deterministic quantitative analysis, typed data architecture, evaluation discipline, and technical writing. These are outcomes of building a useful tool, not competing product goals.
+The repository naturally demonstrates strict Python engineering, deterministic quantitative analysis, typed data architecture, evaluation discipline, and technical writing. These are outcomes of building a useful tool, not competing product goals.
 
 ---
 
@@ -564,7 +402,7 @@ The repository naturally demonstrates local-LLM orchestration, strict Python eng
 
 Finance remains primary. Core layers remain modular enough for possible later reuse, but the project does not commit to becoming a generic agent framework.
 
-Four directions are in view. None has a scheduled start.
+Three directions are in view. None has a scheduled start.
 
 ### Forecast ledger
 With each Analysis Run, record a few dated questions that time will settle, such as "will next fiscal year's diluted EPS be higher than this year's?" Score them when the answer is known.
@@ -579,16 +417,13 @@ With each Analysis Run, record a few dated questions that time will settle, such
 - A faster start exists for rule-based predictors: pose the question as of a past date and score it against later facts already on hand. This is unsound for a language model, which may already know what happened. The engine's `--as-of` option, and the optional `as_of` on its API, make such requests possible.
 
 ### Outside assistants
-The same evidence and Answer Record shape could serve an assistant the user already has, through the deferred MCP server. The local `ian ask` path and an outside assistant would then be two ways to reach the same evidence.
+An assistant the user already has, or the Investment Analysis Assistant, can use the engine through its local HTTP API, or later through the deferred MCP server. They are two routes to the same evidence, and the engine has no interaction with the model on either one (ruling of 2026-12-06).
 
 ### Screening and portfolio construction
-An earlier vision had a loop: select analyses, run them, rank and gate the results with a model, then let the person decide. The project no longer plans to own the ranking step. The loop can still be served by applications outside the engine that consume the same evidence, stated-preference filters and Answer Records, with the person deciding ([Product boundaries](MASTER_PLAN.md#25-product-boundaries)):
+An earlier vision had a loop: select analyses, run them, rank and gate the results with a model, then let the person decide. The project no longer plans to own the ranking step. The loop can still be served by applications outside the engine that consume the same evidence and filters, with the person deciding ([Product boundaries](MASTER_PLAN.md#25-product-boundaries)):
 
 - **Discovery.** A future loop could scan a universe of instruments, applying the filters an investor states to the engine's evidence for each one. Screens and rankings the project would design or validate itself belong to the future predictive evaluator.
 - **Portfolios.** A [future portfolio application](MASTER_PLAN.md#future-portfolio-application) keeps the investor's holdings, tracks their performance and rebalances toward the investor's targets, asking the engine for evidence about each instrument and about holdings it supplies.
-
-### A shared fixed-question reader
-The reader behind filing reading and the answer check (text in, one of a few fixed answers out, with measured accuracy) is not specific to finance. Its interface and measuring harness are defined once in v0.3. It could become its own package if a second user appears.
 
 ---
 
@@ -597,11 +432,9 @@ The reader behind filing reading and the answer check (text in, one of a few fix
 - A GUI/frontend inside this repository, or a full-screen TUI. The GUI is a separate application.
 - Keeping an investor's holdings or transactions. A [future portfolio application](MASTER_PLAN.md#future-portfolio-application) keeps them.
 - Investment advice, or any score, rank or probability about an instrument's prospects.
-- A model ranking or comparing instruments by its own judgment.
+- Any interaction with a language model inside the engine (ruling of 2026-12-06).
 - Filters that carry weights or scores, or conditions the investor did not state.
-- A hosted model in the core path, including for reading filings.
 - Reading news, web pages or call transcripts.
-- Cloud LLM dependency for core reasoning.
 - Automated order execution/HFT.
 - Real-time websocket market data in the current milestone.
 - Premature plugin/framework generalization.
@@ -613,7 +446,8 @@ The reader behind filing reading and the answer check (text in, one of a few fix
 
 # 22. Architectural Regrets to Avoid
 
-- LLM arithmetic replacing deterministic Python.
+Regrets that concerned models moved out of this list on 2026-12-06; the earlier list is at the tag [`model-loop-snapshot`](https://github.com/PeterPontbriand/investment-analysis-engine/tree/model-loop-snapshot).
+
 - Momentum-specific assumptions embedded in generic orchestration.
 - Speculative strategy registries/plugin systems.
 - Treating a one-day historical download as a quote API when a current quote is a distinct requirement.
@@ -628,20 +462,11 @@ The reader behind filing reading and the answer check (text in, one of a few fix
 - Golden expectations generated from the same implementation under test.
 - Live network fallback from deterministic fixtures.
 - Broad refactors under narrow milestone tasks.
-- Weakening benchmarks until the model reaches a target.
-- Requiring workstation-class dual-tier hardware for basic use.
+- Weakening benchmarks until a target is reached.
 - Using operational log lines as the investor-facing result UI.
 - Building a separate canonical “report” object when the durable Analysis Run already contains the result/evidence.
 - Building a full-screen TUI, or a GUI inside this repository.
-- A model typing a number into an answer.
 - A score or probability shown beside a ticker.
-- Designing around a model before measuring whether a local one can do the job.
-- Shipping a model-based reader that a keyword rule matches.
-- Using a model's output as the answer key for measuring a model.
-- Using one person's preferences as the answer key for measuring a model.
-- Calling a model "calibrated" on the strength of a few hundred cases.
-- A model deciding how much weight a figure deserves.
-- Regenerating a stored answer when it is shown again.
 - Introducing a long-running background daemon before scheduling, freshness, recovery, rate-budget, and notification semantics are justified by user evidence.
 
 ---
@@ -653,14 +478,14 @@ The reader behind filing reading and the answer check (text in, one of a few fix
 3. ~~Do future additional strategies reveal a genuine need for a richer analyzer registry/plugin mechanism? This remains intentionally unresolved until concrete repetition justifies it.~~ **Resolved 2026-10-18.** The concrete repetition arrived: four strategies each repeated their wiring across orchestration, workspace, codecs, reporting and evaluation. The answer is a closed, statically declared descriptor per strategy, in one tuple at the composition root, with two tier tuples for the functions only the command-line and evaluation layers can import; every generic consumer receives its slice by injection, and conformance tests fail when a strategy omits a required entry. Dynamic discovery, plugins and self-registration stay excluded because the strategy set is small and known, a file that registers itself hides which strategies exist and which wiring each one owes, and a loader would add a lifecycle with no consumer that needs it. A factory hierarchy stays excluded because strategies differ in what they compute, not in how they are invoked. See the [SWC decision record](milestones/v0.2/swc/SWC_CONTRACT_AND_SLICE_PLAN.md#b1-closed-descriptor-decision-and-ir2-boundary) and `AGENTS.md` §3, which now permits the descriptor in its own right.
 4. Which exact AAA corporate-bond-yield series, frequency, provider, retrieval mechanism, and licensing terms should `graham_growth_value` eventually use instead of the current explicit user override?
 5. Which future provider capabilities can honor historical `as_of` without look-ahead bias, especially for point-in-time quotes and later financial facts not yet represented by the current SEC integration?
-6. Do investors prefer direct one-off analysis, the watchlist/refresh/run-history workflow, plain-English questions, or a mix—and which information belongs in the concise default versus details?
+6. Do investors prefer direct one-off analysis, the watchlist/refresh/run-history workflow, or a mix—and which information belongs in the concise default versus details?
 7. Does later experience justify adding a deterministic historical-EPS-growth proxy, or should Growth remain assumption-only until analyst-consensus semantics are evidence-approved?
-8. Which local models, if any, meet the v0.3 bars under Light Mode? ASK.0 answers this before any design work.
+8. ~~Which local models, if any, meet the v0.3 bars under Light Mode?~~ **Moved 2026-12-06** to the Investment Analysis Assistant.
 9. ~~Should the deferred MCP server move into v0.3? For someone who already uses a capable assistant it is the cheapest route to plain-English answers, but it puts the language work outside the local-first boundary.~~ **Resolved 2026-11-13.** No. The MCP server is planned for after v1.0, as a thin adapter over the local HTTP API ([Master Plan §2.5](MASTER_PLAN.md#future-mcp-adapter)).
-10. Must plain-English answers work in `fr-CA` from the start, given that a small local model writes the sentences?
-11. Should each strategy declare the question topics it speaks to in its descriptor, or should that mapping live in one separate table?
-12. Once the future predictive evaluator has scored results, is there a measured job for a model over already-computed results, beyond relevance and sentence checking, that still passes the test in §7?
-13. Should an investor be able to state a preference across several measures ("prefer higher FCF yield, then lower debt")? Applied by rule it needs no model, but it is a weighting across instruments, so under the product boundaries ([Product boundaries](MASTER_PLAN.md#25-product-boundaries)) it is outside the engine unless a new decision admits it.
+10. ~~Must plain-English answers work in `fr-CA` from the start?~~ **Moved 2026-12-06** to the Investment Analysis Assistant.
+11. Should each strategy declare the topics it speaks to in its descriptor, or should that mapping live in one separate table? The [v0.3 plan](milestones/v0.3/IMPLEMENTATION_PLAN.md#top1--strategy-topics) proposes the descriptor; decided when TOP.1 is approved.
+12. ~~Once the future predictive evaluator has scored results, is there a measured job for a model over already-computed results?~~ **Moved 2026-12-06** to the Investment Analysis Assistant.
+13. Should an investor be able to state a preference across several measures ("prefer higher FCF yield, then lower debt")? It is a weighting across instruments, so under the product boundaries ([Product boundaries](MASTER_PLAN.md#25-product-boundaries)) it is outside the engine unless a new decision admits it.
 
 ---
 
@@ -678,20 +503,11 @@ The reader behind filing reading and the answer check (text in, one of a few fix
 - **Graham growth value** — Explicit secondary, forecast-dependent growth-stock estimate.
 - **Golden Benchmark Suite** — Fixed deterministic cases with verified behavioral/numeric expectations.
 - **Fixture adapter** — Deterministic test implementation of the market-data contract.
-- **Strategy-selection correctness** — Whether the appropriate deterministic analytical capability/tool was selected with valid arguments.
 - **Numerical correctness** — Whether deterministic outputs match independently verified expectations.
-- **Light Mode** — Default single-tier/modest-hardware mode.
-- **Full Dual-Tier Mode** — Optional fast+deep local-model mode.
 - **WAL** — SQLite Write-Ahead Logging.
-- **Research plan** — Typed result of understanding a question: which instrument, which topics, which date. Chosen from fixed menus.
-- **Filing event** — Dated fact taken from SEC filing records with no model, such as a late-filing notice or an auditor change.
-- **Filing reading** — A model's *found*, *not found* or *not determined* answer to one fixed question about a named part of a filing, stored with the quoted passage.
-- **Reading** — A model's answer to one fixed question, chosen from a few fixed answers. Never a number, a score or a summary.
-- **Stated-preference filter** — Conditions the investor stated in words, turned into a typed filter, shown back, and applied by rule. Unavailable results stay unavailable.
+- **Filing event** — Dated fact taken from SEC filing records, such as a late-filing notice or an auditor change.
+- **Stated-condition filter** — Conditions an investor states, applied to stored results by rule. Unavailable results stay unavailable.
 - **Forecast-ledger entry** — Dated question stored with an Analysis Run, with a prediction from a trivial rule, to be settled by later facts. A measurement record; never shown to an investor. Moved 2026-11-01 to the future predictive evaluator's scope.
-- **Floor** — What v0.3 delivers if no local model meets its bars: a fixed question menu, answers assembled by rule, filing events and keyword filing rules.
-- **Answer check** — Test of each written sentence against the evidence it names, by rules first and a model second, before the answer is shown.
-- **Answer Record** — Stored record of one question, its research plan, the evidence used, the sentences shown and the check results.
 
 ---
 
@@ -809,6 +625,7 @@ complete. See the
 | Hand off units of work through a spec committed on the work branch, with a written escalation table and a fixed review order; piloted on Step 3.5 slice 3.5.5 and kept, adjusted or dropped by recorded decision afterwards (2026-11-18) | Removes hand-copied prompts while every approval stays with the project owner; see [the spec workflow](SPEC_WORKFLOW.md) and its decision record, [A.21 of the Step 3.5 plan](milestones/v0.2/step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#a21-spec-workflow-pilot-on-355-2026-11-18) |
 | Give new users a sample workspace the engine builds on their machine and controls, with a fresh copy for every visit; every user function is available through both the command line and the API; no new same-computer assumption between the desktop application and the engine (2026-11-22) | An empty database puts first-time users off, and runs cannot be deleted from the user's own database; see [Interfaces and separate computers](MASTER_PLAN.md#interfaces-and-separate-computers) and [A.18 of the API plan](milestones/v0.2/api/API_CONTRACT_AND_SLICE_PLAN.md#a18-sample-workspace-and-the-sec-identity-through-the-api-2026-11-22) |
 | Widen the spec workflow to every unit in both repositories and make the pull request's CI the full check: the slice check is the only local check, an agent Stop hook runs it, the implementer opens the unit's pull request after a clean review, a fast lane skips the decision list for a change with no decision in it, and the pilot is judged after the first three spec-driven units (2026-11-23) | Removes a second full run and a second approval that carry no decision, while the project owner still approves every decision list and merges every pull request; see [the spec workflow](SPEC_WORKFLOW.md) and its decision record, [A.22 of the Step 3.5 plan](milestones/v0.2/step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#a22-spec-workflow-widened-and-ci-as-the-full-check-2026-11-23) |
+| The engine has no interaction with a language model; a model reaches it only through its API or an MCP adapter over it, and everything about models lives in the Investment Analysis Assistant (2026-12-06) | Keeps the engine entirely deterministic quantitative analysis and keeps model reasoning with the application that owns it. Rows above that concern models record what was decided at the time and are superseded by this one |
 
 ---
 

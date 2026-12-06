@@ -23,7 +23,7 @@ The workflow uses these project terms. Each is explained in more depth under [Ba
 | Descriptor | The strategy's one entry in `STRATEGIES` (`investment_analysis_engine/strategy_wiring.py`): its identifiers, versions, types and references to its functions. The generator writes it. |
 | Behavior | The bundle of the strategy's own functions that the descriptor carries (encode, decode, render, replay, headline, whether a selection reads SEC EDGAR, and the like), so shared code can call the strategy without naming it. |
 | Tier | A small table that pairs each strategy with the functions one layer needs but cannot import by name: the CLI tier (`cli_strategy_wiring.py`), the application tier (`application/tier.py`) and the evaluation tier (`evaluation/strategy_fixtures.py`). The generator adds the strategy's row to each. |
-| Tool, tool name | Each strategy is also exposed to a local model as a tool; the tool name identifies it there and in the Golden cases. |
+| Tool, tool name | Each strategy is also exposed through the tool-dispatch layer as a tool; the tool name identifies it there and in the Golden cases. |
 | Selection | The stored, typed record of the parameters a run used (the `as_of` boundary, the cache choice and any strategy parameter). A watchlist entry holds one. |
 | Stored run, replay | A run saved with `--save-run` or by a watchlist refresh; replaying shows it again from the saved result, with no provider call or recalculation. |
 | Native status | The calculation status the strategy's own result reports (`ok`, `not_applicable`, `input_unavailable` and so on), which the shared code turns into the run's outcome. |
@@ -347,7 +347,7 @@ Users override any subset of the keys in `strategies/<alias>.toml` in their sett
 | Direct command | A loader function in the strategy's `application.py`, such as `momentum_settings`, takes the application context and supplies the command's option defaults, so `--help` shows the configured values |
 | Workspace selection | The configured values are copied into the selection when it is created; a later edit to the file never changes a saved entry, and replay never reads settings |
 | Calculation constants | Passed to the analyzer when it is built |
-| Local-model tool | The handler receives the settings in its dependencies; a tool argument with a configured default is optional, `None` means "use the configured value", and the field description says so |
+| Tool handler | The handler receives the settings in its dependencies; a tool argument with a configured default is optional, `None` means "use the configured value", and the field description says so |
 
 Golden evaluation never reads a settings file: its composition passes fixed settings, so editing a file cannot change Golden results or the model prompt.
 

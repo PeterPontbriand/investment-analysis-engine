@@ -8,7 +8,7 @@ Setup problems on a new machine are covered by the
 
 The checks assert response *shape* (the fields and columns an adapter reads), never a value. They make real
 requests, at most three per check, and never run in the default test run, the managed quality gate or the normal
-continuous-integration workflow. The local Ollama service is not an online dependency and is not checked.
+continuous-integration workflow.
 
 The check bodies live in one module, [`investment_analysis_engine/data/provider_checks.py`](../../investment_analysis_engine/data/provider_checks.py). The live
 tests and the `health` command call the same functions, so a probe is written once. The exceptions are the SEC filing-header test, which makes a single request to the SEC archive for a filing header and checks the fields the industry-class reader uses, the SEC cover test, which makes a single request to the SEC archive for the rendered cover of an annual filing and checks the rows the listing check reads (the document type, the registrant's CIK and, for each registered security, its title, trading symbol and exchange), and the Yahoo split-history test, which makes two requests (the unadjusted download and the currency lookup) and checks the columns, the split ratios and the adjustment date.

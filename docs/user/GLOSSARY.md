@@ -1731,15 +1731,3 @@ The project uses UUIDs for values such as run or event identifiers where globall
 <a id="sqlite"></a>
 ### SQLite
 The embedded relational database selected for the project's production persistence layer.
-
-<a id="light-mode"></a>
-### Light Mode
-The recommended operating mode for modest hardware, using a single model tier.
-
-<a id="full-dual-tier-mode"></a>
-### Full Dual-Tier Mode
-An optional local configuration that uses a fast execution tier plus a larger deep-reasoning tier.
-
-<a id="llm"></a>
-### LLM (Large Language Model)
-The AI model used for planning, tool selection and narrative synthesis. Financial calculations remain deterministic and are never done by the model.
