@@ -22,6 +22,7 @@ from investment_analysis_engine.data.financial.provenance import FinancialSubjec
 from investment_analysis_engine.data.financial.resolver import InputResolver
 from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PROVIDER_ID, SecEdgarFinancialFactsAdapter
 from investment_analysis_engine.evaluation.fixtures.sec_edgar_fpi import SEC_FPI_FIXTURE_ROOT
+from tests._ifrs_instance import nutrien, serve
 from tests._sec_ticker_file import exchange_file
 
 NOW = datetime(2026, 9, 1, 14, 0, tzinfo=UTC)
@@ -51,7 +52,9 @@ class _Fetcher:
 
 
 def _adapter() -> SecEdgarFinancialFactsAdapter:
-    return SecEdgarFinancialFactsAdapter(json_fetcher=_Fetcher(), clock=lambda: NOW, user_agent=_USER_AGENT)
+    return SecEdgarFinancialFactsAdapter(
+        json_fetcher=_Fetcher(), clock=lambda: NOW, user_agent=_USER_AGENT, instance_fetcher=serve(nutrien())
+    )
 
 
 def _request(field: FinancialField) -> FinancialFactRequest:
@@ -129,4 +132,4 @@ def test_book_value_per_share_names_book_value_without_a_component_prefix() -> N
 
     assert result.status is CalculationStatus.INPUT_UNAVAILABLE
     assert result.reason_code is ReasonCode.UNSUPPORTED_MAPPING
-    assert result.reason == "This application does not yet read book value from IFRS filings."
+    assert result.reason == "This application cannot read book value from this company's IFRS filing."

@@ -181,7 +181,7 @@
           "heading": "Data sources are capabilities, not interchangeable labels",
           "id": "data-sources-are-capabilities-not-interchangeable-labels",
           "level": 3,
-          "markdown": "This application uses different sources for different kinds of information:\n\n- **SEC EDGAR** — completed annual company financial facts used by Graham and FCF/Earnings Growth. Reviewed [US GAAP](help:terms/us-gaap) duration concepts accept `10-K`/`20-F`/`40-F` annual forms; reviewed [IFRS](help:terms/ifrs) support is limited to exact diluted EPS, diluted weighted-average shares, operating cash flow, and physical-PP&E CapEx concepts.\n- **Yahoo Finance data via [`yfinance`](https://ranaroussi.github.io/yfinance/)** — historical market prices for Momentum and current quote comparison for Graham where applicable. `yfinance` is an independent open-source library and is not affiliated with, endorsed by, or vetted by Yahoo.\n- **AAA corporate-bond yield** — currently supplied explicitly by the user for Graham Growth Value; no automatic live series is integrated.\n\nA source is used only for financial values whose meaning and time behavior are understood well enough for the selected calculation."
+          "markdown": "This application uses different sources for different kinds of information:\n\n- **SEC EDGAR** — completed annual company financial facts used by Graham and FCF/Earnings Growth. Reviewed [US GAAP](help:terms/us-gaap) duration concepts accept `10-K`/`20-F`/`40-F` annual forms; reviewed [IFRS](help:terms/ifrs) support is limited to exact diluted EPS, diluted weighted-average shares, operating cash flow, physical-PP&E CapEx concepts, and book value per share for the filers that [state their share capital by class](help:documents/finance-math#book-value-per-common-share).\n- **Yahoo Finance data via [`yfinance`](https://ranaroussi.github.io/yfinance/)** — historical market prices for Momentum and current quote comparison for Graham where applicable. `yfinance` is an independent open-source library and is not affiliated with, endorsed by, or vetted by Yahoo.\n- **AAA corporate-bond yield** — currently supplied explicitly by the user for Graham Growth Value; no automatic live series is integrated.\n\nA source is used only for financial values whose meaning and time behavior are understood well enough for the selected calculation."
         },
         {
           "heading": "Historical series and current quotes are different",
@@ -241,7 +241,7 @@
           "heading": "Book value per common share",
           "id": "book-value-per-common-share",
           "level": 3,
-          "markdown": "```text\nBVPS = common shareholders' equity / period-end common shares outstanding\n```\n\nA BVPS reported by a data source is usable only when its definition is understood. The SEC EDGAR calculation derives fiscal-year-end BVPS from compatible accounting evidence when a safe direct value is unavailable.\n\nA filing that tags no preferred stock concept at all does not by itself show that the company has none, and a missing preferred share count is never assumed to be zero. The SEC EDGAR calculation accepts zero preferred shares from the filing's own balance sheet when the equity lines stated at the fiscal year-end add up exactly to total stockholders' equity: common stock (with additional paid-in capital, stated together or as two lines), retained earnings and accumulated other comprehensive income, less treasury stock. The sum is exact, with no tolerance. It is refused when a line is missing, when a line would be counted twice, when the filing states any preferred stock concept, or when the lines fall short of total stockholders' equity, as they do when preferred stock is part of it. Noncontrolling interest is not a line, because total stockholders' equity excludes it. This applies to filings tagged in US GAAP only.\n\nTangible BVPS is a different measure and is not silently substituted."
+          "markdown": "```text\nBVPS = common shareholders' equity / period-end common shares outstanding\n```\n\nA BVPS reported by a data source is usable only when its definition is understood. The SEC EDGAR calculation derives fiscal-year-end BVPS from compatible accounting evidence when a safe direct value is unavailable.\n\nA filing that tags no preferred stock concept at all does not by itself show that the company has none, and a missing preferred share count is never assumed to be zero. The SEC EDGAR calculation accepts zero preferred shares from the filing's own balance sheet when the equity lines stated at the fiscal year-end add up exactly to total stockholders' equity: common stock (with additional paid-in capital, stated together or as two lines), retained earnings and accumulated other comprehensive income, less treasury stock. The sum is exact, with no tolerance. It is refused when a line is missing, when a line would be counted twice, when the filing states any preferred stock concept, or when the lines fall short of total stockholders' equity, as they do when preferred stock is part of it. Noncontrolling interest is not a line, because total stockholders' equity excludes it. This applies to filings tagged in US GAAP only.\n\nAn IFRS filer's book value per share is the ordinary shareholders' equity per ordinary share, read from the XBRL instance of its anchor annual filing, because Company Facts does not keep the share class of an amount. All of these must hold, with exact equality and no tolerance, or the book value is `unavailable` with `unsupported_mapping`:\n\n- Total equity, and the equity components stated by name (retained earnings, reserves, contributed surplus, non-controlling interests), are stated in one currency at the balance-sheet date.\n- Share capital is stated by class, issued capital less treasury shares for each class, or the outstanding capital where the filing states it, and the ordinary class is one of them.\n- All share capital is total equity less the components. The ordinary class's capital is subtracted from it, and what is left, the preference shares and other equity instruments, is zero or equals the capital of exactly one stated class (so a combined class, or a class that already contains its series such as limited recourse capital notes, is never counted twice).\n- The ordinary share count is the one stated for the ordinary class at the balance-sheet date; an undimensioned count and the cover-page count are never used.\n\nBook value per share is then (total equity less non-controlling interests, less the preference share capital and other equity instruments) divided by the ordinary shares outstanding. A class that is not stated is never taken as zero: a filing that does not state its capital by class, such as Nutrien's, gives no value. Toronto-Dominion Bank at 2025-10-31 gives (127,827 - 11,621) million CAD over 1,689.496 million shares, 68.78 CAD; Royal Bank of Canada gives (139,092 - 11,675) million CAD over 1,400.114 million shares, 91.00 CAD.\n\nTangible BVPS is a different measure and is not silently substituted."
         },
         {
           "heading": "Fiscal year of the inputs",
@@ -271,7 +271,7 @@
           "heading": "EPS basis",
           "id": "eps-basis",
           "level": 3,
-          "markdown": "- Graham Number always uses three-year-average diluted EPS; it has no EPS-basis option.\n- Graham Growth uses three-year-average diluted EPS by default, for every data source. An explicit single completed fiscal-year EPS basis is also supported for reviewed workflows.\n\nAn unsupported basis is rejected rather than silently transformed into a different calculation.\n\nSEC IFRS support does not include BVPS or preferred-zero inference: for a company whose anchor filing is tagged in IFRS,\nbook value per share is `unavailable` with `unsupported_mapping`, and the stockholders' equity and preferred share count\nare not read. Filing\nper-share values are compared with quotes only when ordinary-share 1:1 unit\nevidence and matching currencies are affirmative. ADR/ADS and currency\nconversion are not performed."
+          "markdown": "- Graham Number always uses three-year-average diluted EPS; it has no EPS-basis option.\n- Graham Growth uses three-year-average diluted EPS by default, for every data source. An explicit single completed fiscal-year EPS basis is also supported for reviewed workflows.\n\nAn unsupported basis is rejected rather than silently transformed into a different calculation.\n\nSEC IFRS support does not include a preferred share count or a preferred-zero inference. Book value per share of a company\nwhose anchor filing is tagged in IFRS is read from the filing's XBRL instance and only when its amounts reconcile exactly\n([Book value per common share](help:documents/finance-math#book-value-per-common-share)); otherwise it is `unavailable` with `unsupported_mapping`\nand the preferred share count is not read. Filing\nper-share values are compared with quotes only when ordinary-share 1:1 unit\nevidence and matching currencies are affirmative. ADR/ADS and currency\nconversion are not performed."
         },
         {
           "heading": "Fiscal year of the EPS",
@@ -914,6 +914,8 @@
         "bvps",
         "common-shareholders-equity",
         "shares-outstanding",
+        "ordinary-shares",
+        "preference-shares",
         "book-value",
         "tangible-book-value",
         "cagr",
@@ -1239,7 +1241,7 @@
       "name": "Book Value"
     },
     "bvps": {
-      "body": "When it comes from SEC EDGAR data, it is derived from eligible fiscal-year-end balance-sheet components rather than read from a single reported figure.\n\nWhen a company's balance sheet shows that its equity is made up only of common stock, retained earnings and similar lines that add up exactly to total equity, the company has no preferred stock, and book value per share is calculated.",
+      "body": "When it comes from SEC EDGAR data, it is derived from eligible fiscal-year-end balance-sheet components rather than read from a single reported figure.\n\nWhen a company's balance sheet shows that its equity is made up only of common stock, retained earnings and similar lines that add up exactly to total equity, the company has no preferred stock, and book value per share is calculated.\n\nFor a company that reports under [IFRS](help:terms/ifrs), book value per share is its ordinary shareholders' equity: total equity less non-controlling interests, less the preference shares and other equity instruments the filing states, divided by the ordinary shares outstanding. It is calculated only when the filing's share capital by class and its other equity lines add up exactly to total equity.",
       "definition": "Book value attributable to common shareholders divided by period-end common shares outstanding. It is an accounting measure of net assets per share, not a market price.",
       "group": "company-financial-measures",
       "name": "BVPS (Book Value Per Share)"
@@ -1833,7 +1835,7 @@
       "name": "Historical Market Data"
     },
     "ifrs": {
-      "body": "A company based outside the United States may file its statements with the SEC under IFRS instead of [US GAAP](help:terms/us-gaap). The two standards name and group some figures differently. This application reads a figure from an IFRS filing only when it has already established which IFRS line corresponds to that figure; other figures are [not supported for this filing basis](help:terms/reason-unsupported-mapping).",
+      "body": "A company based outside the United States may file its statements with the SEC under IFRS instead of [US GAAP](help:terms/us-gaap). The two standards name and group some figures differently. This application reads a figure from an IFRS filing only when it has already established which IFRS line corresponds to that figure; other figures are [not supported for this filing basis](help:terms/reason-unsupported-mapping). Book value per share is read only when the filing states its [ordinary shares](help:terms/ordinary-shares) and any [preference shares](help:terms/preference-shares) separately and the amounts add up exactly to total equity.",
       "definition": "International Financial Reporting Standards: the accounting rules that most companies outside the United States, including in Canada and Europe, follow in their financial statements.",
       "group": "market-data-and-timing",
       "name": "IFRS"
@@ -2048,6 +2050,12 @@
       "group": "company-financial-measures",
       "name": "Operating Cash Flow (OCF)"
     },
+    "ordinary-shares": {
+      "body": "Book value per share is calculated per ordinary share. See [BVPS](help:terms/bvps) and [preference shares](help:terms/preference-shares).",
+      "definition": "A company's common shares, the name used outside the United States. Their holders are paid after the holders of preference shares.",
+      "group": "company-financial-measures",
+      "name": "Ordinary Shares"
+    },
     "outcome-completed": {
       "body": "It is the outcome of a run whose calculation status is [ok](help:terms/status-ok). It says that a result exists, not that the result is favorable: a screen can complete and still report that a company failed it.",
       "definition": "A run outcome meaning the strategy calculated its result from the inputs it was given.",
@@ -2107,6 +2115,12 @@
       "definition": "A financial-strength screen that runs nine pass/fail tests on three consecutive fiscal years of reported statements and counts those passed. It is not a valuation.",
       "group": "piotroski-f-score-strategy-terms",
       "name": "Piotroski F-Score Strategy"
+    },
+    "preference-shares": {
+      "body": "Some companies also count other instruments that rank alongside them, such as limited recourse capital notes, as separate equity. These are deducted before book value per ordinary share is calculated. See [BVPS](help:terms/bvps) and [ordinary shares](help:terms/ordinary-shares).",
+      "definition": "Shares whose holders are paid dividends, and repaid if the company closes, before ordinary shareholders. US companies call them preferred stock.",
+      "group": "company-financial-measures",
+      "name": "Preference Shares"
     },
     "price-basis": {
       "body": "The basis shows which price series the averages and the RSI were calculated from. Data sources revise adjusted prices after the fact, so an adjusted close can differ from the price quoted on that day.",

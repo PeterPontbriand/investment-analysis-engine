@@ -38,3 +38,19 @@ Source: [CAN_EQUITY_LINES.md](CAN_EQUITY_LINES.md), captured by `scripts/can_equ
 | F12 | Noncontrolling interest is outside `StockholdersEquity` (Duke Energy: 51,842 million parent equity, 53,019 million with the noncontrolling interest of 1,177 million), so it is not a line of the sum | DUK |
 
 BE1.1 is answered: Company Facts holds the lines, so BE1 reads Company Facts and needs no new reader (BE1.3 does not apply).
+
+## Follow-up: IFRS equity facts in full (captured 2026-12-05)
+
+Source: [CAN_IFRS_EQUITY.md](CAN_IFRS_EQUITY.md), captured by `scripts/can_ifrs_equity_capture.py` at each issuer's newest year-end (Nutrien 2025-12-31; TD and RY 2026-10-31). A finding holds for these three issuers.
+
+| # | Finding | Issuers |
+| :--- | :--- | :--- |
+| F13 | The total `Equity` with no dimension, and the equity components with only `ComponentsOfEquityAxis` (retained earnings, reserves, contributed surplus, non-controlling interests), are stated by every issuer. TD states no `EquityAttributableToOwnersOfParent`; RY does, and it equals total equity less the non-controlling interest (146,070 - 58 = 146,012 million CAD) | TD, RY |
+| F14 | Share capital is stated by class: `Equity` with `ClassesOfShareCapitalAxis` and `ComponentsOfEquityAxis` = issued capital, treasury shares or (RY) an outstanding-capital member. Net capital is outstanding, or issued plus treasury. TD ordinary 23,957 - 76 = 23,881; RY ordinary 20,606 and preference 12,201 million CAD | TD, RY |
+| F15 | The classes and the other components add up to total equity exactly. TD: 23,881 + 12,826 (preferred shares and other equity instruments, 12,875 - 49) + 78,595 + 450 + 9,421 = 125,173. RY: 20,606 + 12,201 + 104,469 + 8,736 + 58 = 146,070. The limited recourse capital notes of RY (nine series, 9,804 million) are inside its 12,201 and must not be added again | TD, RY |
+| F16 | TD's custom member "preferred shares and other equity instruments" (12,875) equals its preference shares (2,850) plus other equity instruments (10,025); the treasury line (-49) is stated only for the combined member | TD |
+| F17 | The ordinary share count outstanding is stated for the ordinary class: TD `NumberOfSharesOutstanding` 1,623,650,000; RY `NumberOfSharesIssued` with the outstanding-capital member 1,376,206,000. TD's undimensioned `NumberOfSharesOutstanding` is rounded to the million (1,623,000,000) and is not used | TD, RY |
+| F18 | Nutrien states total equity, owners' equity, issued capital and components, but no class dimension on capital and no ordinary-class amount, so the preference question is not answered by the filing | Nutrien |
+
+Book value per ordinary share these findings give: TD (125,173 - 12,826) / 1,623.65 million = 69.19 CAD; RY (146,012 - 12,201) / 1,376.206 million = 97.23 CAD.
+

@@ -104,6 +104,7 @@ def _expected_unit(field_name: FinancialField) -> FinancialUnit:
         field_name
         in (
             FinancialField.STOCKHOLDERS_EQUITY,
+            FinancialField.PREFERENCE_CAPITAL,
             FinancialField.OPERATING_CASH_FLOW,
             FinancialField.CAPITAL_EXPENDITURES,
         )
@@ -114,6 +115,7 @@ def _expected_unit(field_name: FinancialField) -> FinancialUnit:
     if field_name in (
         FinancialField.COMMON_SHARES_OUTSTANDING,
         FinancialField.PREFERRED_SHARES_OUTSTANDING,
+        FinancialField.ORDINARY_SHARES_OUTSTANDING,
         FinancialField.WEIGHTED_AVERAGE_DILUTED_SHARES,
     ):
         return FinancialUnit.SHARES
@@ -163,6 +165,8 @@ class FinancialField(StrEnum):
     LONG_TERM_DEBT_TOTAL = "long_term_debt_total"
     LEASE_LIABILITIES_AS_DEBT = "lease_liabilities_as_debt"
     PREFERRED_STOCK = "preferred_stock"
+    PREFERENCE_CAPITAL = "preference_capital"
+    ORDINARY_SHARES_OUTSTANDING = "ordinary_shares_outstanding"
     NONCONTROLLING_INTEREST = "noncontrolling_interest"
     SALES = "sales"
     COST_OF_REVENUE = "cost_of_revenue"
@@ -201,6 +205,8 @@ FINANCIAL_FIELD_LABELS: Final[Mapping[FinancialField, str]] = MappingProxyType(
         FinancialField.LONG_TERM_DEBT_TOTAL: "total long-term debt",
         FinancialField.LEASE_LIABILITIES_AS_DEBT: "lease liabilities counted as debt",
         FinancialField.PREFERRED_STOCK: "preferred stock",
+        FinancialField.PREFERENCE_CAPITAL: "preference capital and other equity instruments",
+        FinancialField.ORDINARY_SHARES_OUTSTANDING: "ordinary share count",
         FinancialField.NONCONTROLLING_INTEREST: "noncontrolling interest",
         FinancialField.SALES: "sales",
         FinancialField.COST_OF_REVENUE: "cost of revenue",

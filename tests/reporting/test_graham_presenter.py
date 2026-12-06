@@ -717,16 +717,18 @@ def test_a_missing_preferred_share_count_is_explained_in_the_document_and_the_te
 def test_an_ifrs_company_gets_the_true_reason_for_its_missing_book_value() -> None:
     presentation = _bvps_failure(
         ReasonCode.UNSUPPORTED_MAPPING,
-        "Book value per share is unavailable: This application does not yet read book value from IFRS filings.",
+        "Book value per share is unavailable: This application cannot read book value from this company's IFRS filing.",
         (ResolutionEvent("stockholders_equity", ResolutionStage.PROVIDER, ResolutionOutcome.UNAVAILABLE, "none"),),
     )
 
     explanation = json.loads(render_graham_number(presentation, PresentationMode.JSON))["explanation"]
 
     assert explanation["found"] == (
-        "MSFT reports under IFRS, and this application does not yet read book value per share from IFRS filings."
+        "MSFT reports under IFRS, and this application can read its book value per share only when the annual "
+        "report states the company's ordinary share capital and share count and its equity adds up exactly. "
+        "MSFT's does not."
     )
-    assert explanation["why_no_number"].startswith("The figures are in the filing, but no reviewed mapping")
+    assert explanation["why_no_number"].startswith("A wrong line would give a wrong value")
 
 
 def test_a_run_that_has_a_number_has_no_explanation() -> None:
