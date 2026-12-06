@@ -325,7 +325,6 @@ class StrategyDescriptor:
     term: str
     tool: ToolName
     tool_arguments: type[AnalysisToolArguments]
-    tool_description: str
     behavior: BehaviorView
     config_schema_version: int
     method_version: int
@@ -409,7 +408,6 @@ MOMENTUM: Final = StrategyDescriptor(
     term="momentum-strategy",
     tool=ToolName.ANALYZE_MOMENTUM,
     tool_arguments=MomentumToolArguments,
-    tool_description="Analyze historical price momentum with structured SMA and RSI metrics.",
     behavior=MOMENTUM_BEHAVIOR,
     config_schema_version=MOMENTUM_CONFIG_SCHEMA_VERSION,
     method_version=1,
@@ -429,7 +427,6 @@ GRAHAM_NUMBER: Final = StrategyDescriptor(
     term="graham-number-strategy",
     tool=ToolName.ANALYZE_GRAHAM_NUMBER,
     tool_arguments=GrahamNumberToolArguments,
-    tool_description="Calculate the Graham Number company-level valuation ceiling.",
     behavior=GRAHAM_NUMBER_BEHAVIOR,
     config_schema_version=GRAHAM_NUMBER_CONFIG_SCHEMA_VERSION,
     method_version=2,
@@ -449,7 +446,6 @@ GRAHAM_GROWTH: Final = StrategyDescriptor(
     term="graham-growth-value-strategy",
     tool=ToolName.ANALYZE_GRAHAM_GROWTH_VALUE,
     tool_arguments=GrahamGrowthValueToolArguments,
-    tool_description="Calculate the explicit Graham growth-value method.",
     behavior=GRAHAM_GROWTH_BEHAVIOR,
     config_schema_version=GRAHAM_GROWTH_CONFIG_SCHEMA_VERSION,
     method_version=2,
@@ -469,7 +465,6 @@ FCF_GROWTH: Final = StrategyDescriptor(
     term="fcf-growth-strategy",
     tool=ToolName.ANALYZE_FCF_EARNINGS_GROWTH,
     tool_arguments=FCFEarningsGrowthToolArguments,
-    tool_description="Analyze company free-cash-flow and diluted-EPS growth.",
     behavior=FCF_GROWTH_BEHAVIOR,
     config_schema_version=FCF_GROWTH_CONFIG_SCHEMA_VERSION,
     method_version=FCF_GROWTH_METHOD_VERSION,
@@ -504,7 +499,6 @@ PIOTROSKI: Final = StrategyDescriptor(
     term="piotroski-strategy",
     tool=ToolName.ANALYZE_PIOTROSKI,
     tool_arguments=PiotroskiToolArguments,
-    tool_description="Run the Piotroski F-Score analysis.",
     behavior=PIOTROSKI_BEHAVIOR,
     config_schema_version=PIOTROSKI_CONFIG_SCHEMA_VERSION,
     method_version=2,

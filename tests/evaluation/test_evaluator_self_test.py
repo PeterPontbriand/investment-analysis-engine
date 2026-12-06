@@ -10,7 +10,6 @@ from investment_analysis_engine.evaluation.evaluator import (
 from investment_analysis_engine.evaluation.models import (
     ComponentKind,
     ComponentOutcome,
-    ExecutionMode,
     NumericalExpectation,
     NumericalObservation,
     Observation,
@@ -27,7 +26,6 @@ EXPECTED = NumericalExpectation(
 def _observation(value: float) -> Observation:
     """Build one direct numerical observation for the self-test only."""
     return Observation(
-        execution_mode=ExecutionMode.DETERMINISTIC_NO_LLM,
         observed_at=EXECUTED_AT,
         numerical_observations=(NumericalObservation(field_path="result.value", value=value),),
     )

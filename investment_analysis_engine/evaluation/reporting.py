@@ -10,9 +10,6 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    StrictBool,
-    StrictInt,
-    StrictStr,
     field_validator,
     model_validator,
 )
@@ -21,12 +18,9 @@ from investment_analysis_engine.evaluation.models import (
     ComponentKind,
     ComponentOutcome,
     ComponentResult,
-    ExecutionMode,
 )
 
-FiniteFloat = Annotated[float, Field(allow_inf_nan=False)]
 Rate = Annotated[float, Field(ge=0.0, le=1.0, allow_inf_nan=False)]
-SettingValue = StrictStr | StrictBool | StrictInt | FiniteFloat | None
 
 
 def _normalize_text(value: str, *, label: str) -> str:
@@ -50,46 +44,6 @@ class CaseOutcome(StrEnum):
     PASS = "pass"
     FAIL = "fail"
     SKIPPED = "skipped"
-
-
-class ModelSetting(BaseModel):
-    """One deterministic, finite model-configuration setting."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    name: str
-    value: SettingValue
-
-    @field_validator("name")
-    @classmethod
-    def validate_name(cls, value: str) -> str:
-        """Normalize and reject a blank setting name."""
-        return _normalize_text(value, label="model setting name")
-
-
-class ModelConfiguration(BaseModel):
-    """Explicit provider, model, and settings for empirical execution."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    provider_id: str
-    model_id: str
-    settings: tuple[ModelSetting, ...] = ()
-
-    @field_validator("provider_id", "model_id")
-    @classmethod
-    def validate_identifier(cls, value: str) -> str:
-        """Normalize and reject blank model configuration identifiers."""
-        return _normalize_text(value, label="model configuration identifier")
-
-    @field_validator("settings")
-    @classmethod
-    def validate_settings(cls, values: tuple[ModelSetting, ...]) -> tuple[ModelSetting, ...]:
-        """Reject duplicate names and return deterministic setting order."""
-        names = tuple(value.name for value in values)
-        if len(names) != len(set(names)):
-            raise ValueError("model setting names must be unique")
-        return tuple(sorted(values, key=lambda value: value.name))
 
 
 class CaseEvaluationResult(BaseModel):
@@ -197,10 +151,8 @@ class EvaluationReport(BaseModel):
     suite_id: str
     suite_version: str
     fixture_set_version: str
-    execution_mode: ExecutionMode
     executed_at: datetime
     required_component_kinds: tuple[ComponentKind, ...]
-    model_configuration: ModelConfiguration | None = None
     run_id: str | None = None
     total_cases: int = Field(ge=0)
     executed_cases: int = Field(ge=0)
@@ -270,15 +222,6 @@ class EvaluationReport(BaseModel):
     @model_validator(mode="after")
     def validate_report_invariants(self) -> EvaluationReport:  # noqa: PLR0912
         """Enforce mode, case, aggregate, and failure-reason invariants."""
-        if self.execution_mode is ExecutionMode.DETERMINISTIC_NO_LLM:
-            if self.model_configuration is not None:
-                raise ValueError("deterministic_no_llm reports must not contain model_configuration")
-            selection_kinds = {ComponentKind.STRATEGY_SELECTION}
-            if selection_kinds & set(self.required_component_kinds):
-                raise ValueError("deterministic_no_llm reports must not require unmeasured selection components")
-        elif self.model_configuration is None:
-            raise ValueError("real_local_ollama reports require model_configuration")
-
         expected_total = len(self.case_results)
         expected_passed = sum(case.outcome is CaseOutcome.PASS for case in self.case_results)
         expected_failed = sum(case.outcome is CaseOutcome.FAIL for case in self.case_results)
@@ -307,14 +250,6 @@ class EvaluationReport(BaseModel):
             if case.outcome is CaseOutcome.SKIPPED:
                 continue
             by_kind = {component.kind: component for component in case.components}
-            if self.execution_mode is ExecutionMode.DETERMINISTIC_NO_LLM:
-                for kind in (ComponentKind.STRATEGY_SELECTION,):
-                    selection = by_kind.get(kind)
-                    if selection is not None and selection.outcome not in (
-                        ComponentOutcome.NOT_APPLICABLE,
-                        ComponentOutcome.NOT_MEASURED,
-                    ):
-                        raise ValueError("deterministic_no_llm selection components must not be scored as pass or fail")
             missing = required - set(by_kind)
             if missing:
                 names = ", ".join(sorted(value.value for value in missing))
@@ -403,11 +338,9 @@ def build_evaluation_report(  # noqa: PLR0913
     suite_id: str,
     suite_version: str,
     fixture_set_version: str,
-    execution_mode: ExecutionMode,
     executed_at: datetime,
     required_component_kinds: tuple[ComponentKind, ...],
     case_results: tuple[CaseEvaluationResult, ...],
-    model_configuration: ModelConfiguration | None = None,
     run_id: str | None = None,
 ) -> EvaluationReport:
     """Aggregate supplied case results into a deterministic report."""
@@ -419,10 +352,8 @@ def build_evaluation_report(  # noqa: PLR0913
         suite_id=suite_id,
         suite_version=suite_version,
         fixture_set_version=fixture_set_version,
-        execution_mode=execution_mode,
         executed_at=executed_at,
         required_component_kinds=required_component_kinds,
-        model_configuration=model_configuration,
         run_id=run_id,
         total_cases=len(case_results),
         executed_cases=executed,

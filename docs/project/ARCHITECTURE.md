@@ -43,7 +43,7 @@ For work-package sequencing and status, see the [milestone table](milestones/v0.
                               │
                ┌──────────────┴──────────────┐
                ▼                             ▼
-       direct analysis request        bounded orchestrator flow
+       direct analysis request        Golden Suite case         
                │                             │
                └──────────────┬──────────────┘
                               ▼
@@ -202,7 +202,7 @@ A strategy's editable defaults, such as window lengths or configured constants, 
 - **Descriptor.** `StrategyDescriptor.settings_type` names the model, or is `None` for a strategy with no file.
 - **Loader.** One generic loader, `load_component_settings` in `config/component_settings.py`, serves strategies and providers alike; it reads the shipped file and the user's file and validates the merged keys into the model it is given. It knows no strategy and caches the result per settings folder for the life of the process.
 - **Entry points.** Strategies never read settings. The composition roots load them and pass them in: the direct commands take their option defaults from them, the watchlist commands copy the values into the selection they create (so a later edit never changes a saved entry and replay never reads settings), calculation constants are given to the analyzer when it is built, and the local-model tool handler receives the settings with its dependencies and uses them for any argument the model omits.
-- **Evaluation.** Golden composition passes fixed settings of its own and never reads a settings file, so editing a file cannot change Golden results or the model prompt.
+- **Evaluation.** Golden composition passes fixed settings of its own and never reads a settings file, so editing a file cannot change Golden results.
 - **Startup validation.** Every declared file is loaded when the commands are defined, so a missing shipped file or an invalid file stops every command, including `--help`, with exit code 2 and one message that gives the full path of the file the key came from, names the key and never repeats the value. A missing user file is normal.
 
 A test checks that every declared model has a shipped file that validates, that every shipped file belongs to a descriptor with a model, and that every model is frozen, forbids unknown keys and has no defaults.
@@ -486,52 +486,41 @@ Each strategy's concise view uses investor-facing wording specific to its own me
 
 ---
 
-## 10. Orchestration and evaluation
+## 10. Tool dispatch and evaluation
 
-### Structured-output boundary
+### Tool dispatch
 
-Structured-output enforcement uses layered defenses:
-
-1. use native Ollama/provider schema constraints when capability is confirmed;
-2. retain Pydantic validation at the application boundary;
-3. use the configured prompt-based schema fallback when native capability is unavailable or unknown;
-4. retain legacy compatibility parsing only as the final fallback where required.
-
-Do not rewrite the runtime around a model-specific assumption merely to make one model pass.
+Every strategy is reached through one tool boundary: a tool name, a strict arguments model and a handler that runs the strategy's analyzer and returns its native typed result. The `investment_analysis_engine/orchestrator/` package holds that boundary: the dispatcher, the registration of the strategies' handlers, the tool names, the shared base for tool arguments and handlers, and the request and result shapes of one call. Direct commands, the application layer and the Golden Suite all use it, so a fixture run and a live run go through the same code. The package once also held the loop that let a language model choose tools. That loop was removed on 2026-12-06 when the engine stopped interacting with models; its code is kept at the tag [`model-loop-snapshot`](https://github.com/PeterPontbriand/investment-analysis-engine/tree/model-loop-snapshot) and in the [Investment Analysis Assistant repository](https://github.com/PeterPontbriand/investment-analysis-assistant/tree/main/reference/ian-loop). Renaming the package to say what it now holds is a separate, later unit.
 
 ### Golden-Suite architecture
 
-The production orchestration seam gives each strategy its own dependency class and handler in its `tool.py` under `investment_analysis_engine/strategies/` (see [*Analysis strategies: the boundary*](#6-analysis-strategies-the-boundary)); the handler is built from that dependency class and a shared `ToolRuntime` (`investment_analysis_engine/orchestrator/tool_runtime.py`) that carries only the injected clock and optional profile resolver. The composition root, `investment_analysis_engine/strategy_wiring.py`, declares one frozen descriptor per strategy (identity, tool, arguments model, description and a typed behavior bundle) and builds read-only indexes from that closed tuple. `register_analysis_tools(dispatcher, handlers)` in `investment_analysis_engine/orchestrator/analysis_tools.py` registers an injected mapping from tool to bound handler on the existing `AsyncToolDispatcher`, and rejects the mapping unless it matches `ToolName` in both directions. The caller builds the mapping with `bind_handlers(...)` from each strategy's injected analyzers, provider selections, calculation policy and the runtime. This keeps deterministic fixture composition and live production composition behind the same tool boundary without import-time registration, a second dispatcher, or a generic strategy framework. The tool names are the `ToolName` enum in `investment_analysis_engine/orchestrator/tool_names.py`. Each strategy's strict Pydantic arguments model lives in its `tool.py` and subclasses `AnalysisToolArguments` (`investment_analysis_engine/orchestrator/analysis_tool_arguments.py`). Tool argument schemas are read from each descriptor's `tool_arguments`; an input that matches no declared strategy raises `UndeclaredStrategyError` (`investment_analysis_engine/core/strategy_errors.py`) rather than falling to a default. Successful calls retain each strategy's native typed execution result. A failed call is classified where the dispatcher catches the exception: `ToolCallResult` carries a `reason_code` (the stable `FailureReasonCode` that `classify_failure` in `investment_analysis_engine/core` gives the exception) and, for a provider failure that carries a kind and a provider, the shared `provider_failure` element built by `provider_failure_of_exception` in `investment_analysis_engine/core`, which the failure envelope also calls. A call to an unregistered tool is `invalid_input`. A successful call carries neither field. The text sent back to the model is unchanged.
+The production orchestration seam gives each strategy its own dependency class and handler in its `tool.py` under `investment_analysis_engine/strategies/` (see [*Analysis strategies: the boundary*](#6-analysis-strategies-the-boundary)); the handler is built from that dependency class and a shared `ToolRuntime` (`investment_analysis_engine/orchestrator/tool_runtime.py`) that carries only the injected clock and optional profile resolver. The composition root, `investment_analysis_engine/strategy_wiring.py`, declares one frozen descriptor per strategy (identity, tool, arguments model and a typed behavior bundle) and builds read-only indexes from that closed tuple. `register_analysis_tools(dispatcher, handlers)` in `investment_analysis_engine/orchestrator/analysis_tools.py` registers an injected mapping from tool to bound handler on the existing `AsyncToolDispatcher`, and rejects the mapping unless it matches `ToolName` in both directions. The caller builds the mapping with `bind_handlers(...)` from each strategy's injected analyzers, provider selections, calculation policy and the runtime. This keeps deterministic fixture composition and live production composition behind the same tool boundary without import-time registration, a second dispatcher, or a generic strategy framework. The tool names are the `ToolName` enum in `investment_analysis_engine/orchestrator/tool_names.py`. Each strategy's strict Pydantic arguments model lives in its `tool.py` and subclasses `AnalysisToolArguments` (`investment_analysis_engine/orchestrator/analysis_tool_arguments.py`). Tool argument schemas are read from each descriptor's `tool_arguments`; an input that matches no declared strategy raises `UndeclaredStrategyError` (`investment_analysis_engine/core/strategy_errors.py`) rather than falling to a default. Successful calls retain each strategy's native typed execution result. A failed call is classified where the dispatcher catches the exception: `ToolCallResult` carries a `reason_code` (the stable `FailureReasonCode` that `classify_failure` in `investment_analysis_engine/core` gives the exception) and, for a provider failure that carries a kind and a provider, the shared `provider_failure` element built by `provider_failure_of_exception` in `investment_analysis_engine/core`, which the failure envelope also calls. A call to an unregistered tool is `invalid_input`. A successful call carries neither field.
 
 Deterministic fixture composition follows the same shape. A Golden case selects fixtures by identifier only, each identifier defined in the fixture module of its evidence. The generic `investment_analysis_engine/evaluation/composition.py` builds one cross-strategy context (`investment_analysis_engine/evaluation/fixture_context.py`) and asks the evaluation tier, the closed tuple `EVALUATION_STRATEGIES` in `investment_analysis_engine/evaluation/strategy_fixtures.py`, for each declared strategy's dependency class, fixture requirement and declared fixture identifiers (the supported identifier set is derived from the entries). Each strategy states both in its package's `evaluation.py` (the two Graham strategies share `investment_analysis_engine/strategies/_graham/evaluation.py`), and the tier pairs them with the strategy's core bundle by dependency type; a declared tool with no entry raises `UndeclaredStrategyError`. Each case module under `investment_analysis_engine/evaluation/cases/` is single-strategy, named for its strategy package, and holds the reviewed production arguments beside its cases; `investment_analysis_engine/evaluation/catalog.py` fixes the case order and suite versions and reads the arguments from those modules.
 
 ```text
 Golden Case
    │
-   ├── prompt/task
+   ├── task and the tool it exercises
    ├── fixture IDs
-   ├── expected strategy/tool behavior
-   └── independently verified numeric expectations
+   └── independently verified numeric and domain-outcome expectations
    │
    ▼
-real orchestration flow
+production tool dispatch over fixtures
    │
-   ├── structured strategy/tool evidence
+   ├── native typed strategy result
    └── deterministic result
    │
    ▼
 Evaluator
-   ├── strategy/tool-selection score
-   ├── Graham method-selection score
    ├── numerical-correctness score
+   ├── fixture and execution status
    └── overall case pass/fail
 ```
 
-Deterministic/no-LLM tests validate fixtures, contracts, analytics, evaluator behavior, and report serialization. They cannot measure actual model strategy selection.
+The Golden Suite is deterministic: it validates fixtures, contracts, analytics, evaluator behavior and report serialization, and it never calls a model or a live provider. Whether a model picks the right strategy is not measured here; a model reaches the engine only through its API, and any such measure belongs to the application that runs the model. The `evaluate` CLI runs one canonical full-suite or named-case request set and writes one explicit local JSON report.
 
-Real-local-Ollama evaluation is an empirical mode and remains separate from deterministic regression/CI tests unless explicitly configured. The shared `evaluate` CLI selects one mode, one canonical full-suite or named-case request set, and one explicit local JSON report destination; it does not merge deterministic and empirical scores.
-
-The ≥90% target is a measurement target, not permission to weaken cases until a model passes. Expected native domain outcomes are first-class evidence: a deliberate `input_unavailable` or `not_applicable` result passes only when the case expects its exact observable contract, and the same result fails when success was expected. Infrastructure/fixture failures remain distinct from valid non-success analytical outcomes.
+The ≥90% target is a measurement target, not permission to weaken cases until they pass. Expected native domain outcomes are first-class evidence: a deliberate `input_unavailable` or `not_applicable` result passes only when the case expects its exact observable contract, and the same result fails when success was expected. Infrastructure/fixture failures remain distinct from valid non-success analytical outcomes.
 
 The deterministic runner requires one canonical versioned case catalog and
 request-building boundary so a mandatory gate can produce one auditable report.
@@ -543,7 +532,7 @@ that complete-suite operation.
 ## 11. Reliability, logging and telemetry
 
 ### `TrajectoryEvent` / `TrajectoryRecorder` / `TrajectorySink`
-Structured telemetry supports JSONL (the default) and SQLite sinks. `SQLiteTrajectorySink` delegates event persistence to `SQLiteTrajectoryRepository`, retaining synchronous locking and database ownership. The recorder owns sanitization and fail-open handling. The error event of a failed tool call keeps the error type `ToolExecutionError` and adds the call's `reason_code` and, when there is one, its `provider_failure` to the event's free-form `error`; the call's `tool_result` summary carries the same two keys. Both are values inside existing event fields, so the event schema is unchanged.
+Structured telemetry supports JSONL (the default) and SQLite sinks. `SQLiteTrajectorySink` delegates event persistence to `SQLiteTrajectoryRepository`, retaining synchronous locking and database ownership. The recorder owns sanitization and fail-open handling. The Golden Suite runner is its producer: it records the run, each case's step, its tool call and result, and any fixture or execution error.
 
 Telemetry records observable execution evidence and does not provide benchmark ground truth.
 
@@ -552,7 +541,7 @@ Telemetry records observable execution evidence and does not provide benchmark g
 Operational logging, investor presentation, and trajectory telemetry remain separate:
 
 ```text
-Agent Runtime
+Engine
    │
    ├── typed analysis result ─► investor presenter ─► terminal/run view
    ├── operational logging ───► human-readable execution diagnostics
@@ -562,30 +551,13 @@ Agent Runtime
                                 └── SQLite
 ```
 
-Telemetry may capture observable provider/model metadata, prompts/completions, tool arguments/results, latency, and exposed token metrics subject to retention/redaction policy.
+Telemetry may capture observable provider metadata, tool arguments and results, and latency, subject to retention and redaction policy.
 
-Private model reasoning is never reconstructed.
+### Failure boundary
 
-### Failure and reliability boundary
-
-- Recoverable failures may enter a bounded retry/repair flow.
+- A failed tool call is classified where the dispatcher catches the exception, as described under *Tool dispatch*.
 - Non-recoverable failures halt with structured diagnostics.
-- Hard execution/time/error caps are enforced through one immutable
-  `ReliabilityLimits` value per orchestration run. The default caps are 10
-  planning steps, 3 transient retries, 4 consecutive schema violations, 300
-  seconds overall, 180 seconds per step, 120 seconds per LLM call, and 60
-  seconds per tool call; terminal diagnostics retain 5 sanitized recent-event
-  summaries.
-- A breached cap returns `ReliabilityFailure` on the terminal
-  `AgentStepResult`. Its stable reason and `run_id` cross the consumer boundary;
-  the internal circuit-trip exception does not.
-- Overall, step, and operation deadlines use monotonic time, and the earliest
-  applicable deadline determines the reason. No new work begins after a trip.
-- Asynchronous work is cooperatively cancelled. Synchronous tool handlers run
-  off the event-loop thread, but Python cannot safely terminate arbitrary
-  running thread work; a timeout therefore reports unconfirmed cancellation,
-  and handlers still require their own I/O timeouts and idempotency safeguards.
-- The configured limits are authoritative; runtime documents must not invent a separate fixed turn limit.
+- Synchronous tool handlers run off the event-loop thread. Python cannot safely terminate arbitrary running thread work, so handlers still require their own I/O timeouts and idempotency safeguards.
 - Telemetry sink failures fail open.
 
 ---
@@ -606,24 +578,21 @@ This table is the single declaration of the top-level units under `investment_an
 | --- | --- | --- | --- |
 | `core` | 0 | The package root, the shared clock, core result and status types, strategy errors, constants, the ticker normalization rule, the stable failure codes and the classifier that maps an exception to one, the trajectory event model, and the glossary term of each value of the status, reason, failure and provider code sets, which sit beside the code sets. |  |
 | `help` | 0 | The served help content: the generated help bundle, its model and its loader. |  |
-| `tools` | 0 | The tool registry, tool-argument schema generation, and parsing of tool calls from model output. |  |
-| `config` | 1 | The application settings object and its environment and profile loading, the reliability-limits and schema-enforcement settings shapes it holds, path validation, and the strategy-settings loader. | `core` |
+| `config` | 1 | The application settings object and its environment and profile loading, path validation, and the strategy-settings loader. | `core` |
 | `data` | 2 | Provider contracts and adapters, financial-fact provenance and resolution, instrument identity and profiles, the SQLite database layer with the provider-data, cache and trajectory repositories, and the glossary terms of the input-source, reporting-period, accounting-scope, capital-expenditure-sign, instrument-kind and quote-freshness code sets. | `config`, `core` |
-| `llm` | 2 | The local-model client. | `config` |
-| `schema` | 2 | The structured-output schema constraint and its validation of model output. | `config` |
 | `utils` | 2 | Logging setup. | `config` |
 | `analysis` | 3 | The `BaseAnalyzer` and `AnalysisContext` contract, the strategy-neutral financial-resolution helpers, the shared pure metrics (market capitalization, gross profit, EBIT, depreciation and amortization, EBITDA, total debt, long-term debt, enterprise value, invested capital, free cash flow and its yield), the selection base, the run-outcome models, and the glossary terms of the run outcomes and of the shared industry-class, share-count and split-adjustment code sets. | `core`, `data` |
+| `orchestrator` | 3 | The tool dispatcher, the registration of analysis-tool handlers, the tool names, the request and result shapes of one tool call, and the shared base for tool arguments and handlers. | `core`, `data` |
 | `telemetry` | 3 | Structured trajectory telemetry for the agent runtime: the recorder, its sinks, redaction, the run context, the quality-decision hook, and the recent-event summary. | `config`, `core`, `data` |
-| `orchestrator` | 4 | The LLM tool-selection loop, the tool dispatcher and the reliability circuit and failure models, the registration of analysis-tool handlers, and the shared base for tool arguments and handlers. | `config`, `core`, `data`, `llm`, `schema`, `telemetry`, `tools` |
 | `reporting` | 4 | The presentation helpers the strategy presenters share, the replay-projector contract the strategies implement, the typed models of the `--json` documents no single strategy or workspace command owns and of the parts several documents share, the failure envelope, and the headline cell with its glossary term. | `analysis`, `core`, `data`, `help` |
 | `strategies` | 5 | One package per analysis strategy, each with its analyzer, configuration, settings model, result, selection, tool arguments and handler, presenter, CLI command, evaluation fixture composition, replay projector, and `--json` document model, plus the code several strategies share. Each strategy's vocabulary also holds the glossary term of each of its headline cells and of each value of the code sets it defines. | `analysis`, `core`, `data`, `orchestrator`, `reporting` |
 | `workspace` | 6 | The closed selection and native-evidence unions, analysis requests, run capture, watchlists, refresh, and the run and watchlist repositories. | `analysis`, `core`, `data`, `strategies` |
 | `strategy_wiring` | 7 | The closed, statically declared list of supported strategies and their shared wiring, including each strategy's glossary term and the term tables its vocabulary declares. | `analysis`, `core`, `orchestrator`, `reporting`, `strategies`, `workspace` |
 | `workspace_documents` | 7 | Saved-run replay and the typed refresh, runs and watchlist documents, with the table of the `--json` documents no single strategy owns. | `analysis`, `core`, `reporting`, `workspace` |
 | `application` | 8 | The read operations (watchlist list and show, runs list, show and compare), the instrument profile read and lookup, direct analysis (`analyze` and its outcome, with the saving of a run and the provider check after a failure), refresh (`prepare_refresh`, `run_refresh` and its outcome, with its progress callback), the refresh job an API server keeps (`RefreshJobs`), the application context they take, the one readiness-checked database opener, the production provider and cache composition, and the application tier that pairs each strategy's run function with its core bundle. Each strategy contributes its own `application.py` (its settings loader, run function and text renderer). They return domain objects and documents and raise typed failures; they hold no CLI code, and the only module in `application/` that names strategies is the tier. | `analysis`, `config`, `core`, `data`, `reporting`, `strategies`, `strategy_wiring`, `workspace`, `workspace_documents` |
-| `evaluation` | 8 | The Golden case catalog, deterministic evaluator, fixtures, and evaluation reporting. | `config`, `core`, `data`, `llm`, `orchestrator`, `strategies`, `strategy_wiring`, `telemetry`, `tools`, `workspace` |
+| `evaluation` | 8 | The Golden case catalog, deterministic evaluator, fixtures, and evaluation reporting. | `core`, `data`, `orchestrator`, `strategies`, `strategy_wiring`, `telemetry`, `workspace` |
 | `api` | 9 | The local HTTP interface served under `/v1`: the application factory, the route table, the endpoint handlers, the request bodies, the request checks (Host, Origin, bearer token), the error mapping, the selection forms and the documents only the API serves, the help documents, locale negotiation and the headers that state the locale, and the registry of the shared code sets with the glossary term of each of their values. It calls the application operations, reads the help bundle directly because reading help is not an application operation, and holds no calculation and no logging setup. | `analysis`, `application`, `config`, `core`, `data`, `help`, `reporting`, `strategy_wiring`, `workspace`, `workspace_documents` |
-| `cli` | 10 | The Typer commands (including `serve`, which launches the local HTTP interface), their production wiring, and the process entry point. | `analysis`, `api`, `application`, `config`, `core`, `data`, `evaluation`, `llm`, `reporting`, `strategies`, `strategy_wiring`, `telemetry`, `utils`, `workspace`, `workspace_documents` |
+| `cli` | 10 | The Typer commands (including `serve`, which launches the local HTTP interface), their production wiring, and the process entry point. | `analysis`, `api`, `application`, `config`, `core`, `data`, `evaluation`, `reporting`, `strategies`, `strategy_wiring`, `telemetry`, `utils`, `workspace`, `workspace_documents` |
 
 The provider/resolver/cache seams live with the narrowest responsible package rather than inside `BaseDataClient`. `data` owns the SQLite database layer (connection, schema, migrations and readiness) and the provider-data, cache and trajectory repositories, under `investment_analysis_engine/data/repositories/`; `workspace` owns the repositories of its own records, analysis runs and watchlists, under `investment_analysis_engine/workspace/repositories/`; callers consume typed domain objects rather than SQL rows.
 

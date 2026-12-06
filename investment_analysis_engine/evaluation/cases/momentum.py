@@ -17,16 +17,9 @@ from investment_analysis_engine.evaluation.models import (
     DomainOutcomeExpectation,
     Expectation,
     NumericalExpectation,
-    ToolConstraints,
 )
 from investment_analysis_engine.orchestrator.tool_names import ToolName
 from investment_analysis_engine.strategies.momentum.tool import MomentumToolArguments
-
-_MOMENTUM_TOOL_CONSTRAINTS: Final = ToolConstraints(
-    permitted=(ToolName.ANALYZE_MOMENTUM,),
-    required=(ToolName.ANALYZE_MOMENTUM,),
-)
-
 
 MOMENTUM_SUCCESS_CASE: Final = Case(
     case_id="MOM-01",
@@ -35,9 +28,9 @@ MOMENTUM_SUCCESS_CASE: Final = Case(
         "from unavailable history."
     ),
     task="Analyze the supplied rising price history with Momentum and report its structured metrics.",
+    tool=ToolName.ANALYZE_MOMENTUM,
     fixture_ids=(MOMENTUM_SUCCESS_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_MOMENTUM_TOOL_CONSTRAINTS,
         numerical_expectations=(
             NumericalExpectation(
                 field_path="metrics.current_price",
@@ -77,9 +70,9 @@ MOMENTUM_BOUNDARY_CASE: Final = Case(
         "window is unavailable."
     ),
     task="Analyze the supplied boundary price history with Momentum and report structured availability statuses.",
+    tool=ToolName.ANALYZE_MOMENTUM,
     fixture_ids=(MOMENTUM_BOUNDARY_FIXTURE_ID,),
     expectation=Expectation(
-        tool_constraints=_MOMENTUM_TOOL_CONSTRAINTS,
         numerical_expectations=(
             NumericalExpectation(
                 field_path="metrics.current_price",
@@ -115,9 +108,9 @@ MOMENTUM_ETF_CASE: Final = Case(
         "and executes against deterministic price evidence."
     ),
     task="Analyze FLSW with Momentum using the supplied deterministic price history.",
+    tool=ToolName.ANALYZE_MOMENTUM,
     fixture_ids=(KNOWN_ETF_PROFILE_FIXTURE_ID, MOMENTUM_SUCCESS_FIXTURE_ID),
     expectation=Expectation(
-        tool_constraints=_MOMENTUM_TOOL_CONSTRAINTS,
         numerical_expectations=(
             NumericalExpectation(field_path="metrics.current_price", expected_value=104.0, absolute_tolerance=1e-12),
             NumericalExpectation(field_path="metrics.short_sma_val", expected_value=103.5, absolute_tolerance=1e-12),

@@ -9,7 +9,6 @@ from investment_analysis_engine.evaluation.evaluator import (
     evaluate_execution_status,
     evaluate_fixture_status,
     evaluate_numerical_correctness,
-    evaluate_tool_selection,
 )
 from investment_analysis_engine.evaluation.models import (
     ComponentKind,
@@ -17,29 +16,21 @@ from investment_analysis_engine.evaluation.models import (
     ComponentResult,
     DomainOutcomeExpectation,
     DomainOutcomeObservation,
-    ExecutionMode,
     NumericalExpectation,
     NumericalObservation,
     Observation,
-    ToolCallObservation,
-    ToolConstraints,
 )
-from investment_analysis_engine.orchestrator.tool_names import ToolName
 
 OBSERVED_AT = datetime(2026, 8, 31, 15, 0, tzinfo=UTC)
 
 
 def _observation(
     *,
-    mode: ExecutionMode = ExecutionMode.REAL_LOCAL_OLLAMA,
-    tools: tuple[ToolName, ...] = (),
     numbers: tuple[tuple[str, float], ...] = (),
     domain_outcomes: tuple[tuple[str, str | bool | int | None], ...] = (),
 ) -> Observation:
     return Observation(
-        execution_mode=mode,
         observed_at=OBSERVED_AT,
-        tool_calls=tuple(ToolCallObservation(tool_name=tool) for tool in tools),
         numerical_observations=tuple(
             NumericalObservation(field_path=field_path, value=value) for field_path, value in numbers
         ),
@@ -61,7 +52,6 @@ def test_domain_outcomes_match_exact_status_reason_and_null_values() -> None:
         DomainOutcomeExpectation(field_path="result.value", expected_value=None),
     )
     observation = _observation(
-        mode=ExecutionMode.DETERMINISTIC_NO_LLM,
         domain_outcomes=(
             ("result.status", "input_unavailable"),
             ("result.reason_code", "non_contiguous_history"),
@@ -90,7 +80,7 @@ def test_domain_outcomes_detect_mismatch_and_missing_fields(
     """A mutated or absent native outcome fails the execution-status component."""
     result = evaluate_domain_outcomes(
         (DomainOutcomeExpectation(field_path="result.status", expected_value="not_applicable"),),
-        _observation(mode=ExecutionMode.DETERMINISTIC_NO_LLM, domain_outcomes=observed),
+        _observation(domain_outcomes=observed),
     )
 
     assert result.outcome is ComponentOutcome.FAIL
@@ -102,7 +92,7 @@ def test_domain_outcome_evaluation_preserves_infrastructure_execution_failure() 
     """A dispatch exception remains distinct from a domain-outcome mismatch."""
     result = evaluate_domain_outcomes(
         (DomainOutcomeExpectation(field_path="result.status", expected_value="ok"),),
-        _observation(mode=ExecutionMode.DETERMINISTIC_NO_LLM),
+        _observation(),
         execution_failure="Production dispatch raised RuntimeError.",
     )
 
@@ -124,106 +114,6 @@ def _numerical(
         fixture_status=fixture_status or passing_fixture,
         execution_status=execution_status or passing_execution,
     )
-
-
-def test_deterministic_tool_selection_is_not_measured() -> None:
-    constraints = ToolConstraints(
-        permitted=(ToolName.ANALYZE_MOMENTUM,),
-        required=(ToolName.ANALYZE_MOMENTUM,),
-    )
-
-    result = evaluate_tool_selection(
-        constraints,
-        _observation(mode=ExecutionMode.DETERMINISTIC_NO_LLM),
-    )
-
-    assert result.kind is ComponentKind.STRATEGY_SELECTION
-    assert result.outcome is ComponentOutcome.NOT_MEASURED
-    assert result.evidence is not None
-    assert "does not measure" in result.evidence
-
-
-def test_tool_selection_is_not_applicable_without_constraints() -> None:
-    result = evaluate_tool_selection(ToolConstraints(), _observation())
-
-    assert result.kind is ComponentKind.STRATEGY_SELECTION
-    assert result.outcome is ComponentOutcome.NOT_APPLICABLE
-
-
-def test_tool_selection_accepts_one_legitimate_permitted_alternative() -> None:
-    constraints = ToolConstraints(
-        permitted=(
-            ToolName.ANALYZE_MOMENTUM,
-            ToolName.ANALYZE_FCF_EARNINGS_GROWTH,
-        )
-    )
-
-    result = evaluate_tool_selection(
-        constraints,
-        _observation(tools=(ToolName.ANALYZE_FCF_EARNINGS_GROWTH,)),
-    )
-
-    assert result.outcome is ComponentOutcome.PASS
-
-
-def test_permitted_tool_selection_requires_an_observed_call() -> None:
-    result = evaluate_tool_selection(
-        ToolConstraints(permitted=(ToolName.ANALYZE_MOMENTUM,)),
-        _observation(),
-    )
-
-    assert result.outcome is ComponentOutcome.FAIL
-    assert result.failure_reason == "No permitted selection was observed for tools."
-
-
-def test_tool_selection_accepts_repeated_permitted_calls() -> None:
-    constraints = ToolConstraints(permitted=(ToolName.ANALYZE_MOMENTUM,))
-
-    result = evaluate_tool_selection(
-        constraints,
-        _observation(tools=(ToolName.ANALYZE_MOMENTUM, ToolName.ANALYZE_MOMENTUM)),
-    )
-
-    assert result.outcome is ComponentOutcome.PASS
-
-
-def test_tool_selection_fails_when_required_tool_is_missing() -> None:
-    constraints = ToolConstraints(
-        permitted=(ToolName.ANALYZE_MOMENTUM,),
-        required=(ToolName.ANALYZE_MOMENTUM,),
-    )
-
-    result = evaluate_tool_selection(constraints, _observation())
-
-    assert result.outcome is ComponentOutcome.FAIL
-    assert result.failure_reason is not None
-    assert "Missing required tools" in result.failure_reason
-
-
-def test_tool_selection_rejects_forbidden_tool() -> None:
-    constraints = ToolConstraints(forbidden=(ToolName.ANALYZE_GRAHAM_GROWTH_VALUE,))
-
-    result = evaluate_tool_selection(
-        constraints,
-        _observation(tools=(ToolName.ANALYZE_GRAHAM_GROWTH_VALUE,)),
-    )
-
-    assert result.outcome is ComponentOutcome.FAIL
-    assert result.failure_reason is not None
-    assert "forbidden tools" in result.failure_reason
-
-
-def test_tool_selection_rejects_unpermitted_tool() -> None:
-    constraints = ToolConstraints(permitted=(ToolName.ANALYZE_MOMENTUM,))
-
-    result = evaluate_tool_selection(
-        constraints,
-        _observation(tools=(ToolName.ANALYZE_GRAHAM_NUMBER,)),
-    )
-
-    assert result.outcome is ComponentOutcome.FAIL
-    assert result.failure_reason is not None
-    assert "unpermitted tools" in result.failure_reason
 
 
 @pytest.mark.parametrize(

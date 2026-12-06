@@ -36,7 +36,6 @@ SPECIMEN: Final = StrategyDescriptor(
     term=TERM,
     tool=as_tool_name(SpecimenTool.ANALYZE_SPECIMEN),
     tool_arguments=SpecimenToolArguments,
-    tool_description="Scale a value by the specimen's configured multiplier.",
     behavior=SPECIMEN_BEHAVIOR,
     config_schema_version=CONFIG_SCHEMA_VERSION,
     method_version=METHOD_VERSION,

@@ -42,7 +42,6 @@ def test_reports_are_compared_without_the_fields_that_identify_a_run() -> None:
 def test_the_expected_package_data_lists_the_files_the_project_file_names() -> None:
     expected = expected_package_data(REPOSITORY_ROOT)
 
-    assert f"{PACKAGE_NAME}/orchestrator/RUNTIME_AGENTS.md" in expected
     assert f"{PACKAGE_NAME}/strategies/momentum/settings.toml" in expected
     assert f"{PACKAGE_NAME}/strategies/graham_growth/settings.toml" in expected
     assert f"{PACKAGE_NAME}/evaluation/fixtures/sec_edgar/step_2_5a_d0/SHA256SUMS" in expected

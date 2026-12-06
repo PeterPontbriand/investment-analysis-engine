@@ -1,4 +1,8 @@
-"""Shared validation base for production analysis-tool arguments."""
+"""Shared validation base for production analysis-tool arguments.
+
+Every strategy's strict arguments model subclasses ``AnalysisToolArguments`` and lives in its own ``tool`` module;
+this base holds only what all of them share: the ticker rule and the ``as_of`` and ``use_cache`` fields.
+"""
 
 from __future__ import annotations
 

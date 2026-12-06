@@ -37,17 +37,6 @@ def test_project_settings_reads_sec_user_agent_from_environment(monkeypatch: pyt
     assert configured.sec_user_agent == declared_identity
 
 
-def test_project_settings_reads_nested_reliability_limit_from_environment(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reliability caps can be changed through the existing nested settings convention."""
-    monkeypatch.setenv("IAN_RELIABILITY_LIMITS__OVERALL_TIMEOUT_SECONDS", "240")
-
-    configured = ProjectSettings()
-
-    assert configured.reliability_limits.overall_timeout_seconds == 240
-
-
 def test_database_defaults_follow_the_data_directory(tmp_path: Path) -> None:
     configured = ProjectSettings(data_dir=tmp_path / "data")
 

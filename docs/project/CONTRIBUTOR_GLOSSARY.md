@@ -90,12 +90,6 @@ Production persistence is separate from Golden fixtures.
 ### Golden Benchmark Suite
 The project's deterministic benchmark of typed cases, fixtures, expected behavior and independently verified numerical results.
 
-<a id="tool-selection-correctness"></a>
-### Strategy/Tool-Selection Correctness
-Whether the runtime selected the appropriate registered deterministic capability and supplied valid arguments for the case.
-
-For example, it checks for Graham Number rather than Graham Growth Value, or either rather than Momentum. Each strategy is its own registered capability, so this single category covers both distinctions; there is no separate, narrower category for choosing between strategies that happen to share a fundamentals-valuation family.
-
 <a id="numerical-correctness"></a>
 ### Numerical Correctness
 Whether deterministic Python output matches independently verified expected values within case-specific tolerance.
@@ -103,20 +97,6 @@ Whether deterministic Python output matches independently verified expected valu
 <a id="overall-case-pass"></a>
 ### Overall Case Pass
 Whether all required case-level acceptance criteria pass.
-
-A correct strategy choice does not rescue an incorrect deterministic result, and vice versa.
-
-<a id="deterministic-evaluation-mode"></a>
-### Deterministic / No-LLM Mode
-A test mode that validates fixtures, contracts, analyzers, evaluator logic and report serialization without a live model.
-
-It cannot measure actual LLM strategy selection.
-
-<a id="local-model-evaluation"></a>
-### Real-Local-Ollama Evaluation
-An empirical evaluation mode that measures actual local-model behavior.
-
-It remains separate from deterministic regression testing.
 
 <a id="golden-fixture"></a>
 ### Golden Fixture

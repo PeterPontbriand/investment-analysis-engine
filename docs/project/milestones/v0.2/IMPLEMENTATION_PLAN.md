@@ -104,9 +104,9 @@ sequencing meaning.
 | 14B | [Pattern cleanup before Step 3.5 (PC)](pattern-cleanup/PC_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-10-21 |
 | 14A | [Gate reliability (GR)](gate-reliability/GR_GATE_RELIABILITY_PLAN.md#2-sequence-and-status) | Complete | 2026-10-21 |
 | 15A | [Local HTTP API for the GUI application (API)](api/API_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-11-10 |
+| 16 | [Model code removal (SUITE.3)](#413-model-code-removal-suite3) | Complete | 2026-12-06 |
 | 15 | [Quantitative screens (3.5)](step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
 | 15B | [Canadian listings (CAN)](canadian-listings/CAN_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
-| 16 | [Model code removal (SUITE.3)](#decision-record-light-mode-and-model-work-left-the-engine-2026-12-06) | Next | |
 | Deferred | [ETF aggregation (P2-ETF)](#47a-p2--durable-instrument-profiles--etf-aggregate-fcf-growth) | Deferred | |
 | Deferred | [Standard delivery surfaces (MCP server, Parquet/Arrow export)](deferred/DEFERRED_STANDARD_DELIVERY_SURFACES.md) | Deferred | |
 
@@ -377,11 +377,11 @@ Step 3.6 ("Light Mode Support") was never built. It was removed from the engine 
 
 ### 4.13 Model code removal (SUITE.3)
 
-- **Problem:** the engine still holds the model loop, and the plans above no longer ask for it.
-- **Decision:** remove all of the loop's code after the plans were revised: the orchestration loop, its prompts and runtime guardrails file, the model client and the model-output schema code, the parsing of tool calls from model output, the Ollama mode of `ian evaluate` and the Golden Suite's strategy-selection scoring, and the `ollama` dependency. Keep the tool-dispatch layer that every strategy uses, and the deterministic Golden Suite. Start with a file-by-file dependency check of what else uses each module.
-- **Scope:** code, tests, package data, the installed-package check, ARCHITECTURE's package table and loop sections, the Evaluations guide, release notes and an engine pre-release. Renaming the `orchestrator` package is a separate later unit, because it touches every strategy.
-- **Branch:** not opened.
-- **Detail:** ⚠ no slice plan yet
+- **Problem:** the engine still held the model loop, and the plans no longer ask for it.
+- **Decision:** remove all of the loop's code: the orchestration loop, its prompts and runtime guardrails file, its message context and reliability circuit, the model client and the model-output schema code, the parsing of tool calls from model output and the tool-schema generator, the Ollama mode of `ian evaluate` and the Golden Suite's strategy-selection scoring, the model and reliability settings, and the `ollama` dependency. Keep the tool-dispatch layer that every strategy uses, and the deterministic Golden Suite.
+- **Scope:** done. A file-by-file check found that the dispatcher, the tool registration, the tool names, the arguments base, the tool runtime and the call request and result shapes are used by every strategy and by the Golden Suite, so they stay; the telemetry recorder stays as the Golden Suite runner's record of a run. The suite moved to version `h1-v8`: reports lose `execution_mode`, `model_configuration` and the `strategy_selection` component, and each case declares the tool it exercises. The `tool_description` field of the strategy descriptor, which only the removed schema generator read, is gone. The stored trajectory event types and their database constraint were left as they are, because changing them is a migration. Release `0.2.0a7` carries the change. Renaming the `orchestrator` package stays a separate later unit, because it touches every strategy.
+- **Branch:** `feat/remove-model-code`.
+- **Detail:** ⚠ no slice plan; the [release notes](../../../releases/0.2.0a7.md) and the [Evaluations guide](../../../EVALUATIONS.md) describe the result.
 
 ### Decision record: Light Mode and model work left the engine (2026-12-06)
 

@@ -59,12 +59,6 @@ def test_the_declared_identifiers_are_the_existing_ones() -> None:
         ("graham_growth_value", "graham_growth_value", "analyze_graham_growth_value"),
         ("fcf_earnings_growth", "reported_fcf_eps_cagr", "analyze_fcf_earnings_growth"),
     ]
-    assert [d.tool_description for d in STRATEGIES[:4]] == [
-        "Analyze historical price momentum with structured SMA and RSI metrics.",
-        "Calculate the Graham Number company-level valuation ceiling.",
-        "Calculate the explicit Graham growth-value method.",
-        "Analyze company free-cash-flow and diluted-EPS growth.",
-    ]
 
 
 _ALL = build_indexes(STRATEGIES)

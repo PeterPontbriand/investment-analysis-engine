@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "investment-analysis-engine"
-version = "0.2.0a6"
+version = "0.2.0a7"
 description = "Deterministic, provenance-aware investment analysis engine with a command line and a versioned local HTTP API"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -28,7 +28,6 @@ dependencies = [
     "numpy>=1.26.0",
     "matplotlib>=3.8.0",
     "seaborn>=0.13.0",          # Better plotting
-    "ollama>=0.4.0",            # Official Python client for your local Ollama
     "python-dotenv>=1.0.0",     # For .env files (API keys later)
     "pydantic>=2.8.0",          # For clean data models
     "pydantic-settings>=2.2.0",
@@ -67,7 +66,6 @@ include = ["investment_analysis_engine*"]
 
 [tool.setuptools.package-data]
 investment_analysis_engine = [
-    "orchestrator/RUNTIME_AGENTS.md",
     "sample_data/sample.sqlite3",
     "sample_data/sample.json",
     "sample_data/NOTICE",

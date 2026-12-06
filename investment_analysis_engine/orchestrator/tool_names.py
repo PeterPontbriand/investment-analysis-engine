@@ -1,4 +1,8 @@
-"""Approved production analysis-tool identifiers."""
+"""Approved production analysis-tool identifiers.
+
+One tool per analysis strategy. The tool enumeration is a type-level list that no descriptor can generate, so adding a
+strategy adds a member here.
+"""
 
 from enum import StrEnum
 

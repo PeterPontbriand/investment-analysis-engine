@@ -17,8 +17,6 @@ from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 
 import investment_analysis_engine.config.paths as anchored_paths  # noqa: PLR0402 - the initializer cannot name its own package in a from-import
-from investment_analysis_engine.config.reliability_limits import ReliabilityLimits
-from investment_analysis_engine.config.schema_config import SchemaConfig
 from investment_analysis_engine.config.user_folders import (
     CONFIG_DIR_VARIABLE,
     resolve_settings_folder,
@@ -166,16 +164,6 @@ class ProjectSettings(BaseSettings):
     in any case. An ``IAN_`` variable that names no setting, or two variables differing only by case for one
     setting, raise :class:`SettingsEnvironmentError`.
     """
-
-    # AI/Agent Settings
-    ollama_base_url: str = "http://localhost:11434"
-    model_selection: str = "deepseek-r1:14b"
-
-    # Native Schema Enforcement Settings
-    schema_config: SchemaConfig = Field(default_factory=SchemaConfig)
-
-    # Orchestration reliability limits
-    reliability_limits: ReliabilityLimits = Field(default_factory=ReliabilityLimits)
 
     # External data-provider settings
     sec_user_agent: str | None = Field(default=None, validation_alias="SEC_USER_AGENT")

@@ -43,19 +43,13 @@ def test_any_letter_case_of_the_documented_name_is_honoured(
     assert ProjectSettings().data_dir == (tmp_path / "cased").resolve()
 
 
-def test_nested_settings_are_prefixed_and_case_insensitive(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("IAN_RELIABILITY_LIMITS__MAX_STEPS", "7")
-    monkeypatch.setenv("Ian_Schema_Config__Max_Validation_Retries", "9")
-    monkeypatch.setenv("IAN_SCHEMA_CONFIG__OLLAMA_VERSION", "0.9.0")
+def test_prefixed_names_are_case_insensitive(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("Ian_Log_Level", "DEBUG")
 
-    configured = ProjectSettings()
-
-    assert configured.reliability_limits.max_steps == 7
-    assert configured.schema_config.max_validation_retries == 9
-    assert configured.schema_config.ollama_version == "0.9.0"
+    assert ProjectSettings().log_level == "DEBUG"
 
 
-@pytest.mark.parametrize("unprefixed", ["DATA_DIR", "data_dir", "SCHEMA_MAX_RETRIES", "OLLAMA_VERSION", "VERSION"])
+@pytest.mark.parametrize("unprefixed", ["DATA_DIR", "data_dir", "LOG_LEVEL", "VERSION"])
 def test_unprefixed_names_are_not_read(unprefixed: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     defaults = ProjectSettings()
     monkeypatch.setenv(unprefixed, str(tmp_path / "ignored"))
@@ -64,8 +58,6 @@ def test_unprefixed_names_are_not_read(unprefixed: str, tmp_path: Path, monkeypa
 
     assert configured.data_dir == defaults.data_dir
     assert configured.data_dir != (tmp_path / "ignored").resolve()
-    assert configured.schema_config.max_validation_retries == 3
-    assert configured.schema_config.ollama_version is None
 
 
 @pytest.mark.parametrize(
@@ -89,7 +81,7 @@ def test_unknown_engine_variable_fails_closed_naming_it(unknown: str, monkeypatc
     ("first", "second"),
     [
         ("IAN_DATA_DIR", "ian_data_dir"),
-        ("IAN_RELIABILITY_LIMITS__MAX_STEPS", "ian_reliability_limits__max_steps"),
+        ("IAN_LOG_LEVEL", "ian_log_level"),
         ("SEC_USER_AGENT", "sec_user_agent"),
     ],
 )

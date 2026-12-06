@@ -32,6 +32,7 @@ from investment_analysis_engine.evaluation.models import (
 from investment_analysis_engine.evaluation.reporting import CaseEvaluationResult, CaseOutcome
 from investment_analysis_engine.evaluation.runner import DeterministicCaseRequest, run_deterministic_suite
 from investment_analysis_engine.orchestrator.analysis_tool_arguments import AnalysisToolArguments
+from investment_analysis_engine.orchestrator.tool_names import ToolName
 from investment_analysis_engine.strategies.fcf_growth.tool import FCFEarningsGrowthToolArguments
 from investment_analysis_engine.strategies.graham_growth.tool import GrahamGrowthValueToolArguments
 from investment_analysis_engine.strategies.graham_number.tool import GrahamNumberToolArguments
@@ -100,10 +101,6 @@ async def test_canonical_twenty_case_suite_produces_one_passing_versioned_report
     assert report.failed_cases == 0
     assert report.overall_pass_rate == 1.0
     assert all(result.outcome is CaseOutcome.PASS for result in report.case_results)
-    assert all(
-        _component(result, ComponentKind.STRATEGY_SELECTION).outcome is ComponentOutcome.NOT_MEASURED
-        for result in report.case_results
-    )
 
 
 @pytest.mark.asyncio
@@ -169,7 +166,7 @@ def test_each_case_module_declares_arguments_for_exactly_its_cases_with_its_own_
     """A module's tuple lists every case in it, and its arguments table covers those cases and no others."""
     assert tuple(case.case_id for case in cases) == tuple(arguments)
     assert all(type(item) is model for item in arguments.values())
-    assert all(case.expectation.tool_constraints.required for case in cases)
+    assert all(isinstance(case.tool, ToolName) for case in cases)
 
 
 def test_the_case_modules_together_hold_the_catalog_cases_exactly_once() -> None:
