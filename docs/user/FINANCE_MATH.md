@@ -158,7 +158,7 @@ An IFRS filer's book value per share is the ordinary shareholders' equity per or
 - All share capital is total equity less the components. The ordinary class's capital is subtracted from it, and what is left, the preference shares and other equity instruments, is zero or equals the capital of exactly one stated class (so a combined class, or a class that already contains its series such as limited recourse capital notes, is never counted twice).
 - The ordinary share count is the one stated for the ordinary class at the balance-sheet date; an undimensioned count and the cover-page count are never used.
 
-Book value per share is then (total equity less non-controlling interests, less the preference share capital and other equity instruments) divided by the ordinary shares outstanding. A class that is not stated is never taken as zero: a filing that does not state its capital by class, such as Nutrien's, gives no value. Toronto-Dominion Bank at 2026-10-31 gives (125,173 - 12,826) million CAD over 1,623.65 million shares, 69.19 CAD; Royal Bank of Canada gives (146,012 - 12,201) million CAD over 1,376.206 million shares, 97.23 CAD.
+Book value per share is then (total equity less non-controlling interests, less the preference share capital and other equity instruments) divided by the ordinary shares outstanding. A class that is not stated is never taken as zero: a filing that does not state its capital by class, such as Nutrien's, gives no value. Toronto-Dominion Bank at 2025-10-31 gives (127,827 - 11,621) million CAD over 1,689.496 million shares, 68.78 CAD; Royal Bank of Canada gives (139,092 - 11,675) million CAD over 1,400.114 million shares, 91.00 CAD.
 
 Tangible BVPS is a different measure and is not silently substituted.
 
