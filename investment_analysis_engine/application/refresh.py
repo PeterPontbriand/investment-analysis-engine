@@ -14,7 +14,7 @@ finished event carries the job's :class:`StrategyRun` in memory.
 
 import threading
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from uuid import uuid4
 
 from pydantic import JsonValue
@@ -45,6 +45,7 @@ from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.data.instrument_profile_cache import InstrumentProfileResolver
+from investment_analysis_engine.data.repositories.listing_links import SQLiteListingLinkRepository
 from investment_analysis_engine.strategy_wiring import RUN_SPECS_BY_KEY
 from investment_analysis_engine.workspace.capture import ExecutionCapture
 from investment_analysis_engine.workspace.refresh import (
@@ -407,9 +408,10 @@ def run_refresh(
     """
     with open_database(context) as database:
         profile_cache = production_instrument_profile_cache(context, database, clock=utc_now)
+        stored_links = replace(context, listing_links=SQLiteListingLinkRepository(database))
 
         def executor(ticker: str, selection: AnalysisSelection) -> StrategyRun:
-            return _run_job(context, ticker, selection, profile_cache=profile_cache)
+            return _run_job(stored_links, ticker, selection, profile_cache=profile_cache)
 
         summary = coordinate_refresh(
             prepared.snapshot,

@@ -20,6 +20,7 @@ from investment_analysis_engine.data.financial.production import ProductionFinan
 from investment_analysis_engine.data.http_json import fetch_json
 from investment_analysis_engine.data.instrument_profile_cache import CachedInstrumentProfileResolver
 from investment_analysis_engine.data.market_data import SPLIT_ADJUSTED_PRICE
+from investment_analysis_engine.data.openfigi.client import OpenFigiClient
 from investment_analysis_engine.data.provider_checks import (
     ConnectionStep,
     ProviderClients,
@@ -62,7 +63,12 @@ def build_sec_edgar_adapter(context: ApplicationContext) -> SecEdgarFinancialFac
             '"Your Name your-email@example.com" (the SEC_USER_AGENT environment variable also works), then retry.'
         )
     overrides = {ticker: str(cik) for ticker, cik in sec_edgar_settings(context).ticker_overrides.items()}
-    return SecEdgarFinancialFactsAdapter(user_agent=user_agent, ticker_overrides=overrides)
+    return SecEdgarFinancialFactsAdapter(
+        user_agent=user_agent,
+        ticker_overrides=overrides,
+        listing_source=OpenFigiClient(),
+        listing_links=context.listing_links,
+    )
 
 
 def build_sec_production_provider(context: ApplicationContext) -> ProductionFinancialFactsProvider:

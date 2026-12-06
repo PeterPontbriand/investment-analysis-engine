@@ -13,8 +13,8 @@ def test_the_context_holds_the_settings_it_was_built_with() -> None:
     assert ApplicationContext(settings=settings).settings is settings
 
 
-def test_the_context_is_frozen_and_has_one_field() -> None:
+def test_the_context_is_frozen_and_holds_the_settings_and_the_optional_link_store() -> None:
     context = ApplicationContext(settings=ProjectSettings(database_url="sqlite:///:memory:"))
-    assert [field.name for field in dataclasses.fields(context)] == ["settings"]
+    assert [field.name for field in dataclasses.fields(context)] == ["settings", "listing_links"]
     with pytest.raises(dataclasses.FrozenInstanceError):
         context.settings = ProjectSettings(database_url="sqlite:///:memory:")  # type: ignore[misc]

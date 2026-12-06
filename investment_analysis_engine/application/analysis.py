@@ -7,7 +7,7 @@ module builds the document and the text of its own run, and the outcome carries 
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from uuid import UUID
 
@@ -28,6 +28,7 @@ from investment_analysis_engine.application.strategy_run import StrategyRun
 from investment_analysis_engine.application.tier import analysis_runner_for
 from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.tickers import normalize_ticker
+from investment_analysis_engine.data.repositories.listing_links import SQLiteListingLinkRepository
 from investment_analysis_engine.data.repositories.readiness import ensure_database_ready
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from investment_analysis_engine.data.repositories.workspaces import workspace_settings
@@ -91,10 +92,11 @@ def _run_and_save(  # noqa: PLR0913
         ensure_database_ready(database)
         repository = SQLiteAnalysisRunRepository(database)
         profile_cache = production_instrument_profile_cache(context, database, clock=lambda: executed_at)
+        stored_links = replace(context, listing_links=SQLiteListingLinkRepository(database))
         holder: list[StrategyRun] = []
 
         def capture() -> ExecutionCapture:
-            run = runner(context, ticker, selection, executed_at=executed_at, profile_cache=profile_cache)
+            run = runner(stored_links, ticker, selection, executed_at=executed_at, profile_cache=profile_cache)
             holder.append(run)
             return run.execution
 

@@ -13,7 +13,7 @@ import pytest
 
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.financial.facts import FinancialProviderError
-from investment_analysis_engine.data.http_json import JsonFetcher, fetch_json
+from investment_analysis_engine.data.http_json import JsonFetcher, JsonPoster, fetch_json, post_json
 from investment_analysis_engine.data.sec_edgar.filing_document import FilingFetcher, FilingReaderPolicy, fetch_filing
 from investment_analysis_engine.evaluation.fixtures.sec_edgar_fpi import _FrozenSecFetcher
 
@@ -221,3 +221,49 @@ def test_omitting_a_keyword_is_a_type_error() -> None:
         fetch_json("https://example.test/x", headers=_HEADERS, provider_id="sec_edgar")  # type: ignore[call-arg]
     with pytest.raises(TypeError):
         fetch_json("https://example.test/x", headers=_HEADERS, not_found=_NO_DATA)  # type: ignore[call-arg]
+
+
+# --- post_json ----------------------------------------------------------------------------------
+
+
+def _post(**overrides: Any) -> object:
+    arguments: dict[str, Any] = {"provider_id": "openfigi"} | overrides
+    return post_json("https://example.test/x", [{"idType": "TICKER"}], headers=_HEADERS, **arguments)
+
+
+def test_a_posted_body_is_sent_as_json_and_the_answer_is_decoded() -> None:
+    with _patched_json([_response(b'[{"data": []}]')]) as opener:
+        assert _post() == [{"data": []}]
+    request = opener.call_args.args[0]
+    assert request.get_method() == "POST"
+    assert request.get_header("Content-type") == "application/json"
+    assert json.loads(request.data) == [{"idType": "TICKER"}]
+    assert request.get_header("User-agent") == "Synthetic test"
+
+
+@pytest.mark.parametrize(
+    ("failure", "kind"),
+    [
+        (_http_error(404), _UNEXPECTED),
+        (_http_error(429), _RATE_LIMITED),
+        (_http_error(500), _UNREACHABLE),
+        (URLError("down"), _UNREACHABLE),
+        (TimeoutError(), _UNREACHABLE),
+    ],
+)
+def test_a_post_failure_is_classified_and_names_the_provider(failure: Exception, kind: ProviderFailureKind) -> None:
+    with _patched_json(failure), pytest.raises(FinancialProviderError) as caught:
+        _post()
+    assert caught.value.kind is kind
+    assert caught.value.provider_id == "openfigi"
+
+
+def test_a_post_answer_that_is_not_json_is_an_unexpected_response() -> None:
+    with _patched_json([_response(b"<html>")]), pytest.raises(FinancialProviderError) as caught:
+        _post()
+    assert caught.value.kind is _UNEXPECTED
+
+
+def test_post_json_satisfies_the_poster_protocol() -> None:
+    poster: JsonPoster = post_json
+    assert poster is post_json
