@@ -1,5 +1,7 @@
 # CAN.0 — Survey of sources for companies that do not file with the SEC
 
+> Outcome: CAN.3 was retired on 2026-12-07; none of these sources is pursued. See [A7](CAN_CONTRACT_AND_SLICE_PLAN.md#a7-decisions-ct1-to-ct13-approved-2026-12-07). The survey below is kept as history.
+
 Candidates for CAN.3 ([C17](CAN_CONTRACT_AND_SLICE_PLAN.md#a1-decisions-c12-to-c17-approved-2026-11-25)), read on
 2026-12-04. No source is chosen here; this lists what was verified and what was not, so the project owner's later
 decision starts from facts. Criteria: licence for local use, cost, point-in-time support, coverage.

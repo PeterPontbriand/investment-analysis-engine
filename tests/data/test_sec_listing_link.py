@@ -168,26 +168,41 @@ def test_toronto_t_is_never_read_as_the_american_company_with_that_ticker() -> N
     assert not any(f"CIK{_ATT:010d}" in url for url in sec.urls)
 
 
+_NO_FILER_TEXT = (
+    "This application reads company statements from SEC filings only. "
+    "A company that files only in Canada is not supported."
+)
+
+
 @pytest.mark.parametrize(
-    ("lookup", "detail"),
+    ("lookup", "detail", "no_filer"),
     [
-        (ListingLookup(ListingLinkOutcome.TICKER_NOT_FOUND), "OpenFIGI knows no common stock under NTR.TO."),
-        (ListingLookup(ListingLinkOutcome.SHARE_CLASS_AMBIGUOUS), "OpenFIGI gives NTR.TO more than one share class."),
+        (ListingLookup(ListingLinkOutcome.TICKER_NOT_FOUND), "OpenFIGI knows no common stock under NTR.TO.", False),
+        (
+            ListingLookup(ListingLinkOutcome.SHARE_CLASS_AMBIGUOUS),
+            "OpenFIGI gives NTR.TO more than one share class.",
+            False,
+        ),
         (
             ListingLookup(ListingLinkOutcome.NO_US_LISTING, _FIGI),
             f"OpenFIGI shows no US listing of the share class of NTR.TO ({_FIGI}).",
+            True,
         ),
         (
             ListingLookup(ListingLinkOutcome.US_LISTING_AMBIGUOUS, _FIGI),
             f"OpenFIGI shows more than one US listing of the share class of NTR.TO ({_FIGI}).",
+            False,
         ),
         (
             ListingLookup(ListingLinkOutcome.LINKED, _FIGI, "CDNAF"),
             "its US listing CDNAF is not in SEC EDGAR's ticker list.",
+            True,
         ),
     ],
 )
-def test_an_unlinked_ticker_says_why_and_names_the_override_file(lookup: ListingLookup, detail: str) -> None:
+def test_an_unlinked_ticker_says_why_and_offers_the_override_file_only_where_it_can_help(
+    lookup: ListingLookup, detail: str, no_filer: bool
+) -> None:
     store = InMemoryListingLinkStore()
     adapter = _adapter(_nutrien_sec(), _Source({"NTR.TO": lookup}), store=store)
     error = _missing(adapter, "NTR.TO")
@@ -197,8 +212,14 @@ def test_an_unlinked_ticker_says_why_and_names_the_override_file(lookup: Listing
     message = str(error)
     assert message.startswith("SEC EDGAR's ticker list does not include NTR.TO, and NTR.TO could not be linked")
     assert detail in message
-    assert "providers/sec_edgar.toml" in message
-    assert "[ticker_overrides] NTR.TO = <cik>" in message
+    if no_filer:
+        assert message.endswith(_NO_FILER_TEXT)
+        assert "providers/sec_edgar.toml" not in message
+        assert "ticker_overrides" not in message
+    else:
+        assert _NO_FILER_TEXT not in message
+        assert "providers/sec_edgar.toml" in message
+        assert "[ticker_overrides] NTR.TO = <cik>" in message
     record = store.current("NTR.TO")
     assert record is not None
     assert record.cik is None
