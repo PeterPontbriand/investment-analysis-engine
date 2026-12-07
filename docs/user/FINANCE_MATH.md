@@ -246,7 +246,9 @@ A compatible current market price is optional to either formula itself.
 
 Automatic share-unit verification currently covers only a single positively
 identified ordinary common-stock class in SEC domestic US GAAP `10-K` evidence
-for current requests. It checks original source values and contexts without
+for current requests, whether the filing calls it common stock or common shares.
+A Canadian-listed ticker qualifies through its linked listing, when the filing
+registers the class under the linked US ticker. It checks original source values and contexts without
 replacing the financial inputs or changing the formula. Matching the sole
 registered common class to entity-wide common-share inputs supports the 1:1
 unit inference; an equity classification alone does not. Missing, contradictory,

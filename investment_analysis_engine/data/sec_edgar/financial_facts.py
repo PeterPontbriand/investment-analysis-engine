@@ -102,6 +102,7 @@ from investment_analysis_engine.data.sec_edgar.instant_series import (
     select_instant_series,
 )
 from investment_analysis_engine.data.sec_edgar.security_unit import (
+    LINKED_LISTING_MAPPING_ID,
     MAPPING_ID,
     UnitMappingError,
     parse_unit_document,
@@ -415,6 +416,8 @@ class SecEdgarAnalysisSnapshot:
     current_tickers: tuple[str, ...] = ()
     submission_pages: tuple[SubmissionPage, ...] = ()
     cik_source: str = CIK_SOURCE_TICKER_FILE
+    linked_us_ticker: str | None = None
+    """Set when the CIK came from a listing link: the US ticker that shares the Canadian listing's share class."""
     after_boundary_message: str | None = None
     """Set when the registrant's annual filings all came after the boundary: the message to show."""
     anchor_search_message: str | None = None
@@ -569,6 +572,7 @@ class SecEdgarFinancialFactsAdapter:
             current_tickers=_submission_tickers(submissions_raw),
             submission_pages=pages,
             cik_source=self._cik_source(ticker),
+            linked_us_ticker=self._linked_us_ticker(ticker),
             after_boundary_message=after_boundary_message,
             anchor_search_message=anchor_search_message,
             anchor_without_facts_message=without_facts_message,
@@ -864,22 +868,29 @@ class SecEdgarFinancialFactsAdapter:
         return fallback if evidence is None else ListingResolution(evidence=evidence)
 
     def resolve_security_unit(self, request: SecurityUnitRequest) -> SecurityUnitResolution:  # noqa: PLR0911
-        """Verify the exact source filings inside the current financial snapshot."""
+        """Verify the exact source filings inside the current financial snapshot.
+
+        The filings' cover page must register the single common class under the quoted ticker, or, for a
+        Canadian-listed ticker whose CIK came from its listing link, under the US ticker that link ties its share
+        class to. SEC's ticker file lists that US ticker under the filer's CIK (the link's own rule), and the filer's
+        current tickers must include it. A CIK override names a company, not a share class, so it is no such evidence.
+        """
         if request.as_of is not None:
             return SecurityUnitResolution(SecurityUnitResolutionReason.UNSUPPORTED_TEMPORAL_EVIDENCE)
         snapshot = _ACTIVE_SNAPSHOT.get()
         if request.provider_id != SEC_PROVIDER_ID or snapshot is None or snapshot.taxonomy != "us-gaap":
             return SecurityUnitResolution(SecurityUnitResolutionReason.PROVIDER_UNSUPPORTED)
+        cover_ticker = snapshot.linked_us_ticker or request.ticker
         if (
             snapshot.subject_id != request.ticker
             or snapshot.cik is None
-            or request.ticker not in snapshot.current_tickers
+            or cover_ticker not in snapshot.current_tickers
         ):
             return SecurityUnitResolution(SecurityUnitResolutionReason.SOURCE_MISMATCH)
         if request.quote.provider_id != "yfinance" and request.quote.source_kind.value != "override":
             return SecurityUnitResolution(SecurityUnitResolutionReason.PROVIDER_UNSUPPORTED)
         try:
-            return self._verify_security_unit(request, snapshot)
+            return self._verify_security_unit(request, snapshot, cover_ticker)
         except UnitMappingError:
             return SecurityUnitResolution(SecurityUnitResolutionReason.UNSUPPORTED_EVIDENCE)
         except (FinancialProviderError, DataFetchError) as exc:
@@ -888,7 +899,7 @@ class SecEdgarFinancialFactsAdapter:
             )
 
     def _verify_security_unit(  # noqa: PLR0911
-        self, request: SecurityUnitRequest, snapshot: SecEdgarAnalysisSnapshot
+        self, request: SecurityUnitRequest, snapshot: SecEdgarAnalysisSnapshot, cover_ticker: str
     ) -> SecurityUnitResolution:
         assert snapshot.cik is not None
         leaves = source_leaves(request.inputs)
@@ -928,7 +939,7 @@ class SecEdgarFinancialFactsAdapter:
             )
             if len(markup.encode("utf-8")) > self._filing_policy.max_document_bytes:
                 return SecurityUnitResolution(SecurityUnitResolutionReason.UNSUPPORTED_EVIDENCE)
-            parsed = parse_unit_document(markup, cik=snapshot.cik, ticker=request.ticker)
+            parsed = parse_unit_document(markup, cik=snapshot.cik, ticker=cover_ticker)
             context_ids = set(parsed.class_contexts)
             for leaf in leaves:
                 if source_accession(leaf) == accession:
@@ -941,6 +952,7 @@ class SecEdgarFinancialFactsAdapter:
             )
         if len(titles) != 1:
             return SecurityUnitResolution(SecurityUnitResolutionReason.AMBIGUOUS_CLASS)
+        mapping_id = MAPPING_ID if snapshot.linked_us_ticker is None else LINKED_LISTING_MAPPING_ID
         return SecurityUnitResolution(
             SecurityUnitResolutionReason.RESOLVED,
             SecurityUnitEvidence(
@@ -949,9 +961,9 @@ class SecEdgarFinancialFactsAdapter:
                 SecurityUnitKind.ORDINARY_SHARE,
                 1.0,
                 SEC_PROVIDER_ID,
-                MAPPING_ID,
+                mapping_id,
             ),
-            SecurityUnitProvenance(MAPPING_ID, snapshot.cik, titles.pop(), tuple(documents)),
+            SecurityUnitProvenance(mapping_id, snapshot.cik, titles.pop(), tuple(documents)),
         )
 
     @contextmanager
@@ -1631,6 +1643,12 @@ class SecEdgarFinancialFactsAdapter:
         if ticker in self._ticker_overrides:
             return CIK_SOURCE_OVERRIDE
         return CIK_SOURCE_FIGI_LINK if ticker in self._linked else CIK_SOURCE_TICKER_FILE
+
+    def _linked_us_ticker(self, ticker: str) -> str | None:
+        """Return the US ticker a link made in this run ties the ticker to, when its CIK came from that link."""
+        if self._cik_source(ticker) != CIK_SOURCE_FIGI_LINK:
+            return None
+        return self._linked[ticker].us_ticker
 
     def _lists_cik(self, cik: str) -> bool:
         """Return whether SEC's ticker file lists any ticker under the CIK."""

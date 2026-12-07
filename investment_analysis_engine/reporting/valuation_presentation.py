@@ -28,6 +28,7 @@ from investment_analysis_engine.data.exchange_rate import RateFailure
 from investment_analysis_engine.data.financial.provenance import ResolvedInput, SourceKind
 from investment_analysis_engine.data.financial.quote_freshness import evaluate_quote_freshness
 from investment_analysis_engine.data.provider_names import provider_display_name
+from investment_analysis_engine.data.sec_edgar.security_unit import LINKED_LISTING_MAPPING_ID
 from investment_analysis_engine.reporting.evidence_presentation import basis_display_name
 from investment_analysis_engine.reporting.listing_venue_text import cover_venue_text
 from investment_analysis_engine.reporting.presentation import (
@@ -100,9 +101,15 @@ def investor_comparison_evidence(comparison: PriceComparison | None) -> list[str
     lines = ["", "Evidence and assumptions", f"Share-unit comparison: {comparison.reason.replace('_', ' ')}"]
     resolution = comparison.security_unit_resolution
     if resolution is not None and resolution.provenance is not None:
+        linked = resolution.provenance.mapping_id == LINKED_LISTING_MAPPING_ID
         for document in resolution.provenance.documents:
             venue = cover_venue_text(document.listing_venue)
-            if venue is not None:
+            if venue is not None and linked:
+                lines.append(
+                    f"The filing lists {venue} for the company's US listing; this quote comes from a linked listing "
+                    "of the same share class on another exchange."
+                )
+            elif venue is not None:
                 lines.append(f"Filing lists {venue}; current venue not independently verified.")
             lines.append(f"Filing accepted {format_date(document.available_at)}: {document.url}")
     return lines

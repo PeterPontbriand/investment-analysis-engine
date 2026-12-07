@@ -27,12 +27,13 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | CAN.5 | [Book value per ordinary share for IFRS filers](#can5--book-value-per-ordinary-share-for-ifrs-filers) | Complete | 2026-12-05 |
 | CAN.1 | [Link a Canadian ticker to its SEC filer](#can1--link-a-canadian-ticker-to-its-sec-filer) | Complete | 2026-12-06 |
 | CAN.2 | [Currency conversion for price comparisons](#can2--currency-conversion) | Complete | 2026-12-06 |
+| CAN.6 | [Price comparisons for linked listings](#can6--price-comparisons-for-linked-listings) | Complete | 2026-12-07 |
 | CAN.3 | [Companies that file only in Canada](#can3--companies-that-file-only-in-canada) | Retired | |
 
 Engine order around this package: API.24, **CAN.0**, **CAN.1**, issue
 [#307](https://github.com/PeterPontbriand/investment-analysis-engine/issues/307), API.20 and API.21, API.25 and API.26,
 **CAN.2**, then Step 3.5's 3.5.5 ([API plan C18, C19, R9](../api/API_CONTRACT_AND_SLICE_PLAN.md#a20-sec-edgar-ticker-coverage-explained-and-warned-2026-11-25)).
-API.20 through API.26 are complete. By decision [CD2](#a2-decisions-made-while-can0-ran-2026-12-04), the investigation in issue [#357](https://github.com/PeterPontbriand/investment-analysis-engine/issues/357) and issue [#294](https://github.com/PeterPontbriand/investment-analysis-engine/issues/294) come before CAN.1 completes, and both are complete. CAN.1 and CAN.2 are complete.
+API.20 through API.26 are complete. By decision [CD2](#a2-decisions-made-while-can0-ran-2026-12-04), the investigation in issue [#357](https://github.com/PeterPontbriand/investment-analysis-engine/issues/357) and issue [#294](https://github.com/PeterPontbriand/investment-analysis-engine/issues/294) come before CAN.1 completes, and both are complete. CAN.1, CAN.2 and CAN.6 are complete.
 
 ## 3. The slices
 
@@ -93,6 +94,20 @@ API.20 through API.26 are complete. By decision [CD2](#a2-decisions-made-while-c
 - **Branch:** `feat/can-fx-conversion`
 - **Detail:** [CAN2_FX_CAPTURE.md](CAN2_FX_CAPTURE.md) (the capture it rests on) and [A6](#a6-decisions-cx1-to-cx17-approved-2026-12-06).
 - **Follow-on:** showing the rate and its date in the Desktop application is a separate unit of that application. It needs no change to the local HTTP API, because the evidence is in the quote's notes. It is recorded as an issue in the Desktop repository and takes its row in that application's plan when it starts.
+
+### CAN.6 — Price comparisons for linked listings
+
+- **Problem:** a Canadian-listed ticker linked to its SEC filer, such as `WCN.TO`, had its price comparison withheld
+  (`source_mismatch`): the share-unit check required the filing's cover page to name the quoted ticker, and it accepted
+  only "Common Stock" wording, while Waste Connections registers "Common Shares, no par value"
+  ([#371](https://github.com/PeterPontbriand/investment-analysis-engine/issues/371)).
+- **Decision:** the link's share-class FIGI, SEC's ticker file and the cover page's own symbol together prove the class;
+  the cover page must register it under the linked US ticker. The Canadian wording "Common Shares" is accepted for
+  every ticker. Decisions SL1 to SL8 are in [A8](#a8-decisions-sl1-to-sl8-approved-2026-12-07).
+- **Scope:** the SEC share-unit check, a second mapping identifier for linked results, the investor's evidence line, and
+  the documents that describe them. No stored shape, local HTTP API, migration or outbound host changes.
+- **Branch:** `fix/can-linked-share-unit`
+- **Detail:** [A8](#a8-decisions-sl1-to-sl8-approved-2026-12-07); the filings read are listed there.
 
 ### CAN.3 — Companies that file only in Canada
 
@@ -269,3 +284,25 @@ suite earns revenue (decision of 2026-11-30).
 | CT11 | Issue #371 (the share-unit check fails for a linked Canadian ticker) is a separate defect for a company that does file with the SEC, and needs its own decision list. |
 | CT12 | The unit follows CAN.2 and is based on its branch until the CAN.2 pull request merges. |
 | CT13 | Done when the documents and tests above are in and CI is green. |
+
+### A8. Decisions SL1 to SL8 (approved 2026-12-07)
+
+The project owner approved these on 2026-12-07 for issue #371.
+
+Evidence: the 2025 annual reports read on 2026-12-07. Waste Connections (CIK 1318220, accession 0001104659-26-013700)
+registers "Common Shares, no par value", symbol `WCN`, New York Stock Exchange, with no class dimension; all its
+financial share facts are entity-wide. "Toronto Stock Exchange" appears on its cover page as untagged text only.
+Restaurant Brands International (`QSR`) registers "Common Shares, without par value". Canadian Pacific Kansas City
+(`CP`) registers a Class A member with the issuer's name in the title, and Shopify (`SHOP`) Class A subordinate voting
+shares with class-specific facts; both stay refused.
+
+| Id | Decision |
+| :--- | :--- |
+| SL1 | A linked ticker's filing is accepted only when the link record is `linked` (one share-class FIGI, one US listing), SEC's ticker file lists that US ticker under the filer's CIK, the filer's current tickers include it, and every verified 10-K registers the single common class under it. Never by name; untagged cover text is not evidence. |
+| SL2 | A CIK override for a Canadian ticker names a company, not a share class: the comparison stays withheld (`source_mismatch`). |
+| SL3 | "Common Shares", "Common Shares, no par value" and "Common Shares, without par value" are accepted single-class titles, for every ticker. |
+| SL4 | Linked results carry the mapping identifier `sec_linked_listing_single_common_class_v1`; direct tickers keep `sec_domestic_single_common_class_v1`. No stored shape or API change, so no version bump: the link's FIGI, US ticker and time are in the facts' notes. |
+| SL5 | For a linked result, the investor's evidence line says that the filing lists the venue for the company's US listing and that the quote comes from a linked listing of the same share class on another exchange. |
+| SL6 | 10-K filers only; point-in-time runs unchanged; `complete_security_unit_profile` unchanged, with a test that it keeps a linked result. No host, migration or dependency. |
+| SL7 | One unit, CAN.6, recorded here; the smoke test for `WCN.TO` now expects a price relationship. |
+| SL8 | Deterministic tests for the linked match, its refusals and the class titles; one live check of `WCN.TO` and `WCN` on the project owner's PC. |
