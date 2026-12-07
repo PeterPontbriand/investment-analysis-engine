@@ -10,8 +10,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 
 - **What this work package does:** ties a Canadian listing to the company's SEC filings, so the strategies that read
   financial facts run for it, and later converts currencies so price comparisons work across them.
-- **What it is not:** a new strategy, a new analysis method, or a source for companies that file only in Canada. That
-  source is a separate decision ([C17](#a1-decisions-c12-to-c17-approved-2026-11-25)) and is not made here.
+- **What it is not:** a new strategy, a new analysis method, or a source for companies that file only in Canada. Those
+  companies are not supported ([CAN.3](#can3--companies-that-file-only-in-canada), retired).
 - **Rules every slice follows:** a link between a Canadian ticker and its SEC filer is deterministic and never matched
   by company name; no comparison across currencies without conversion; the link and any exchange rate record their
   evidence and are current only, as every identity is; a new outbound host gets its own decision.
@@ -27,7 +27,7 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | CAN.5 | [Book value per ordinary share for IFRS filers](#can5--book-value-per-ordinary-share-for-ifrs-filers) | Complete | 2026-12-05 |
 | CAN.1 | [Link a Canadian ticker to its SEC filer](#can1--link-a-canadian-ticker-to-its-sec-filer) | Complete | 2026-12-06 |
 | CAN.2 | [Currency conversion for price comparisons](#can2--currency-conversion) | Complete | 2026-12-06 |
-| CAN.3 | [A source for companies that do not file with the SEC](#can3--companies-that-do-not-file-with-the-sec) | Deferred | |
+| CAN.3 | [Companies that file only in Canada](#can3--companies-that-file-only-in-canada) | Retired | |
 
 Engine order around this package: API.24, **CAN.0**, **CAN.1**, issue
 [#307](https://github.com/PeterPontbriand/investment-analysis-engine/issues/307), API.20 and API.21, API.25 and API.26,
@@ -94,14 +94,16 @@ API.20 through API.26 are complete. By decision [CD2](#a2-decisions-made-while-c
 - **Detail:** [CAN2_FX_CAPTURE.md](CAN2_FX_CAPTURE.md) (the capture it rests on) and [A6](#a6-decisions-cx1-to-cx17-approved-2026-12-06).
 - **Follow-on:** showing the rate and its date in the Desktop application is a separate unit of that application. It needs no change to the local HTTP API, because the evidence is in the quote's notes. It is recorded as an issue in the Desktop repository and takes its row in that application's plan when it starts.
 
-### CAN.3 — Companies that do not file with the SEC
+### CAN.3 — Companies that file only in Canada
 
 - **Problem:** a company that files only in Canada has no SEC facts.
-- **Decision:** none; no source is chosen ([C17](#a1-decisions-c12-to-c17-approved-2026-11-25)). Starts only if the
-  project owner approves a source after CAN.0's survey.
-- **Scope:** a source for those companies' financial facts.
-- **Branch:** not started.
-- **Detail:** ⚠ no slice plan yet
+- **Decision:** retired on 2026-12-07 ([A7](#a7-decisions-ct1-to-ct13-approved-2026-12-07)). The engine does not support
+  these companies for the strategies that read company financial statements. No source is planned.
+- **What an investor sees:** the run's reason says that the company files only in Canada and is not supported;
+  Momentum, which needs only prices, still works.
+- **Reopening:** user-entered statements are to be considered if real users' complaints about companies that file only
+  in Canada are received ([A7](#a7-decisions-ct1-to-ct13-approved-2026-12-07), CT4 and CT5).
+- **Branch:** `docs/can-3-retire`.
 
 ## 4. Scope limits and acceptance
 
@@ -237,3 +239,33 @@ Evidence: [CAN2_FX_CAPTURE.md](CAN2_FX_CAPTURE.md), captured on the project owne
 | CX15 | CAN.2 is one pull request, in the Engine. The Desktop follow-up is a "Follow-on" line in the CAN.2 section and an issue in the Desktop repository; its plan row is added when that unit starts. |
 | CX16 | No cross-application sequence table in the suite repository. Each application's plan names the units of other applications it waits on or enables, with a link; the suite repository holds only standing rules. |
 | CX17 | The open issues and plans of each repository are the record of what waits across applications; no new document. |
+
+### A7. Decisions CT1 to CT13 (approved 2026-12-07)
+
+The project owner approved these on 2026-12-07, with CT4 and CT5 as written here. They supersede
+[C17](#a1-decisions-c12-to-c17-approved-2026-11-25) and CD6. X1 stands.
+
+Why: every route to the figures of a company that files only in Canada is closed. SEDAR+ is closed for good
+(decision of 2026-12-05): its public site forbids scraping and building a database from its content, and the regulators'
+bulk data service was quoted at CAD 126,000 a year plus a one-time archive fee of CAD 144,000. Extracting figures from
+free-form documents is ruled out (X1; project owner's rule of 2026-12-04, reaffirmed on 2026-12-07 after the strongest
+case against it was made and did not hold: self-checks of a statement catch internal inconsistency, not a wrong line,
+and the engine has no model to read layouts). The vendors read in [CAN0_SURVEY.md](CAN0_SURVEY.md) are paid, and their
+personal-use licences forbid giving the data on to others; the budget is zero for paid services until the application
+suite earns revenue (decision of 2026-11-30).
+
+| Id | Decision |
+| :--- | :--- |
+| CT1 | CAN.3 is retired. Companies that file only in Canada are unsupported by decision, not a gap awaiting a source. |
+| CT2 | The unit is documents plus one wording change: no source, host, migration, setting or version bump. Branch `docs/can-3-retire`. |
+| CT3 | This record; the CAN.3 section and row; the live line in the milestone plan; a pointer at the top of the survey. The dated records C14 and `api-23.md` stay as written. |
+| CT4 | Considered and not chosen now: a bring-your-own-key vendor reader (licence, coverage, IFRS handling and point-in-time behaviour unverified; needs its own evidence class); user-entered statements (the user types the few figures a strategy needs, stored as entered by the user with the filing date). User-entered statements are to be considered if real users' complaints about companies that file only in Canada are received. Neither is planned or started. |
+| CT5 | Reopening: complaints from real users are the trigger to consider user-entered statements, through a new decision list. SEDAR+, extraction from free-form documents and a paid source stay closed and are not to be proposed again, unless the project owner decides otherwise in writing. |
+| CT6 | The reason shown when no US listing of a Canadian ticker is found, or its US listing is not in SEC's list, ends with: "This application reads company statements from SEC filings only. A company that files only in Canada is not supported." and no longer offers the override file, which needs a CIK. The other four outcomes keep their text and the override instruction. |
+| CT7 | The warning `ticker_not_in_sec_list` is unchanged. The glossary entry "SEC EDGAR Ticker List" gains a sentence. No new glossary entry. |
+| CT8 | One sentence in the README's limitations: companies that file only in Canada are not supported. |
+| CT9 | No change to the local HTTP API; the Desktop shows the engine's reason as written. No Desktop issue is needed. |
+| CT10 | Deterministic tests for the two changed reasons and the four unchanged ones. |
+| CT11 | Issue #371 (the share-unit check fails for a linked Canadian ticker) is a separate defect for a company that does file with the SEC, and needs its own decision list. |
+| CT12 | The unit follows CAN.2 and is based on its branch until the CAN.2 pull request merges. |
+| CT13 | Done when the documents and tests above are in and CI is green. |

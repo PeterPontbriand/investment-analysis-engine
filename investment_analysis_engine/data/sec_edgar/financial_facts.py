@@ -1840,6 +1840,10 @@ def _row_cik(row: _TickerRow) -> str | None:
     return cik_text.zfill(10) if cik_text.isdigit() else None
 
 
+# The outcomes that show no SEC registrant to read; an override file cannot help, because it needs a CIK.
+_NO_SEC_FILER_OUTCOMES = frozenset({ListingLinkOutcome.NO_US_LISTING, ListingLinkOutcome.NOT_IN_SEC_LIST})
+
+
 def _unlinked_message(ticker: str, record: ListingLinkRecord) -> str:
     """Return the reason shown for a Canadian-listed ticker that no link could be made for."""
     details = {
@@ -1856,6 +1860,12 @@ def _unlinked_message(ticker: str, record: ListingLinkRecord) -> str:
             f"SEC EDGAR's ticker list names its US listing {record.us_ticker} under more than one CIK."
         ),
     }
+    if record.outcome in _NO_SEC_FILER_OUTCOMES:
+        return (
+            f"SEC EDGAR's ticker list does not include {ticker}, and {ticker} could not be linked to a US listing: "
+            f"{details[record.outcome]} This application reads company statements from SEC filings only. "
+            "A company that files only in Canada is not supported."
+        )
     example = _OVERRIDE_EXAMPLE.format(ticker=ticker, cik="<cik>")
     return (
         f"SEC EDGAR's ticker list does not include {ticker}, and {ticker} could not be linked to a US listing: "
