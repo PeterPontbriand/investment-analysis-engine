@@ -141,6 +141,12 @@ def test_a_failed_request_is_tried_again_for_the_same_day() -> None:
     assert len(source.requests) == 2
 
 
+def test_a_failed_request_is_logged_with_its_kind(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level("WARNING"), pytest.raises(RateUnavailableError):
+        _rates(Source(fail=True)).rate_for(USD_CAD_SERIES, date(2026, 12, 4))
+    assert "FXUSDCAD could not be read (unreachable): unreachable" in caplog.text
+
+
 def test_a_rate_must_be_positive_finite_and_aware() -> None:
     with pytest.raises(ValueError, match="positive finite"):
         ExchangeRate(USD_CAD_SERIES, date(2026, 12, 3), 0.0, NOW)

@@ -9,6 +9,7 @@ object that finds the rate a quote needs.
 
 from __future__ import annotations
 
+import logging
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -34,6 +35,9 @@ PUBLICATION_DELAY: Final = timedelta(days=1)
 """A day's rate is published after 16:30 Eastern, so it is known from the next calendar day."""
 
 BANK_OF_CANADA_PROVIDER_ID: Final = "bank_of_canada"
+
+
+logger = logging.getLogger(__name__)
 
 
 class RateFailure(StrEnum):
@@ -151,7 +155,8 @@ class ExchangeRates:
         end = quote_day - PUBLICATION_DELAY
         try:
             published = self._source.fetch(series, start, end)
-        except FinancialProviderError:
+        except FinancialProviderError as exc:
+            logger.warning("Exchange rates for %s could not be read (%s): %s", series, exc.kind, exc)
             return held
         self._topped_up.add(key)
         stamp = self._clock()
