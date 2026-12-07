@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-_STATUSES = ("Complete", "In progress", "Next", "Planned", "Deferred")
+_STATUSES = ("Complete", "In progress", "Next", "Planned", "Deferred", "Retired")
 _STATUS_ORDER = {status: index for index, status in enumerate(_STATUSES)}
 _FENCE_RE = re.compile(r"^(```+|~~~+)")
 

@@ -173,6 +173,8 @@ Investment Analysis Engine is not an investment recommendation engine. A determi
 
 Each strategy answers a bounded analytical question. A historical screen does not establish future performance, and a formula-based estimate depends on its assumptions. Read the selected strategy's guide for the scope and limitations of its results.
 
+Companies that file only in Canada are not supported by the strategies that read company financial statements, because those statements are read from SEC filings. Canadian-listed companies that also file with the SEC are supported.
+
 Nothing in this repository, its documentation, generated output, or related materials constitutes financial, investment, legal, or tax advice. Verify source data, assumptions, methods, and outputs independently before making investment decisions.
 
 ---

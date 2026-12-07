@@ -196,7 +196,7 @@ See the SEC's [EDGAR search resources](https://www.sec.gov/search-filings) and [
 ### SEC EDGAR Ticker List
 The SEC's list of the companies that file with it, each under its US ticker symbol.
 
-A company listed on an exchange outside the United States appears only under its US symbol, if it has one. Nutrien is NTR on the New York Stock Exchange, and NTR.TO on the Toronto Stock Exchange is not in the list under that symbol. This application can still link such a ticker to the company's US listing, as [linked listing](#listing-link) explains. A company that does not file with the SEC is not in the list at all, and an analysis that reads a company's financial statements from SEC filings is unavailable for it. See [EDGAR](#edgar) and [listing venue](#listing-venue).
+A company listed on an exchange outside the United States appears only under its US symbol, if it has one. Nutrien is NTR on the New York Stock Exchange, and NTR.TO on the Toronto Stock Exchange is not in the list under that symbol. This application can still link such a ticker to the company's US listing, as [linked listing](#listing-link) explains. A company that does not file with the SEC is not in the list at all, and an analysis that reads a company's financial statements from SEC filings is unavailable for it. A company that files only in Canada is not supported for that reason; a strategy that needs only prices, such as Momentum, still works for its ticker. See [EDGAR](#edgar) and [listing venue](#listing-venue).
 
 <a id="cik"></a>
 ### CIK (Central Index Key)

@@ -36,6 +36,7 @@ def test_status_order_passes_and_backwards_transition_fails() -> None:
             "C | c | Next |",
             "D | d | Planned |",
             "E | e | Deferred |",
+            "F | f | Retired |",
         )
         == []
     )
@@ -45,6 +46,7 @@ def test_status_order_passes_and_backwards_transition_fails() -> None:
 
 def test_only_allowed_statuses_pass() -> None:
     assert check("A | a | Deferred |") == []
+    assert check("A | a | Retired |") == []
     violations = check("A | a | Unknown |")
     assert any("unknown status" in violation.reason for violation in violations)
 
