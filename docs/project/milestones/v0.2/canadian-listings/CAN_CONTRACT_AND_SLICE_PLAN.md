@@ -26,13 +26,13 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | CAN.4 | [Prove no preferred stock from the equity lines](#can4--prove-no-preferred-stock-from-the-equity-lines) | Complete | 2026-12-05 |
 | CAN.5 | [Book value per ordinary share for IFRS filers](#can5--book-value-per-ordinary-share-for-ifrs-filers) | Complete | 2026-12-05 |
 | CAN.1 | [Link a Canadian ticker to its SEC filer](#can1--link-a-canadian-ticker-to-its-sec-filer) | Complete | 2026-12-06 |
-| CAN.2 | [Currency conversion for price comparisons](#can2--currency-conversion) | Next | |
+| CAN.2 | [Currency conversion for price comparisons](#can2--currency-conversion) | Complete | 2026-12-06 |
 | CAN.3 | [A source for companies that do not file with the SEC](#can3--companies-that-do-not-file-with-the-sec) | Deferred | |
 
 Engine order around this package: API.24, **CAN.0**, **CAN.1**, issue
 [#307](https://github.com/PeterPontbriand/investment-analysis-engine/issues/307), API.20 and API.21, API.25 and API.26,
 **CAN.2**, then Step 3.5's 3.5.5 ([API plan C18, C19, R9](../api/API_CONTRACT_AND_SLICE_PLAN.md#a20-sec-edgar-ticker-coverage-explained-and-warned-2026-11-25)).
-API.20 through API.26 are complete. By decision [CD2](#a2-decisions-made-while-can0-ran-2026-12-04), the investigation in issue [#357](https://github.com/PeterPontbriand/investment-analysis-engine/issues/357) and issue [#294](https://github.com/PeterPontbriand/investment-analysis-engine/issues/294) come before CAN.1 completes, and both are complete. CAN.1 is complete, so CAN.2 is Next.
+API.20 through API.26 are complete. By decision [CD2](#a2-decisions-made-while-can0-ran-2026-12-04), the investigation in issue [#357](https://github.com/PeterPontbriand/investment-analysis-engine/issues/357) and issue [#294](https://github.com/PeterPontbriand/investment-analysis-engine/issues/294) come before CAN.1 completes, and both are complete. CAN.1 and CAN.2 are complete.
 
 ## 3. The slices
 
@@ -88,10 +88,11 @@ API.20 through API.26 are complete. By decision [CD2](#a2-decisions-made-while-c
 
 - **Problem:** a quote in Canadian dollars cannot be compared with statements in US dollars, and the reverse holds for
   US listings of companies that report in Canadian dollars.
-- **Decision:** official, free, point-in-time rates with a recorded publication time ([C16](#a1-decisions-c12-to-c17-approved-2026-11-25)); the Bank of Canada's daily average, credited to the Bank, labelled indicative, and treated as known from the next day ([CD5](#a2-decisions-made-while-can0-ran-2026-12-04)).
-- **Scope:** conversion for price comparisons, with the rate and its time in provenance.
-- **Branch:** to be named when the slice starts.
-- **Detail:** ⚠ no slice plan yet
+- **Decision:** official, free, point-in-time rates with a recorded publication time ([C16](#a1-decisions-c12-to-c17-approved-2026-11-25)); the Bank of Canada's daily average, credited to the Bank, labelled indicative, and treated as known from the next day ([CD5](#a2-decisions-made-while-can0-ran-2026-12-04)). The decisions CX1 to CX17 are in [A6](#a6-decisions-cx1-to-cx17-approved-2026-12-06).
+- **Scope:** converting a quote in Canadian or US dollars into the currency of the statements for the price comparison of the Graham strategies, with the rate, its date, the day it became usable and when it was read in the quote's provenance; the Bank of Canada reader, the stored rates (`exchange_rates`, migration 0011), the wording, and the documents. Other currency pairs and companies that file only in Canada stay out.
+- **Branch:** `feat/can-fx-conversion`
+- **Detail:** [CAN2_FX_CAPTURE.md](CAN2_FX_CAPTURE.md) (the capture it rests on) and [A6](#a6-decisions-cx1-to-cx17-approved-2026-12-06).
+- **Follow-on:** showing the rate and its date in the Desktop application is a separate unit of that application. It needs no change to the local HTTP API, because the evidence is in the quote's notes. It is recorded as an issue in the Desktop repository and takes its row in that application's plan when it starts.
 
 ### CAN.3 — Companies that do not file with the SEC
 
@@ -212,3 +213,27 @@ option B for IB11 the same day. The findings F13 to F18 of the full capture sett
 | CL13 | A ticker that links gets no `ticker_not_in_sec_list` warning; the glossary entry describes the link. |
 | CL14 | Documents: glossary (including CIK, share class and FIGI), help bundle, `ARCHITECTURE.md` §7, the evidence roadmap row, `PROVIDER_DEBUGGING.md` and this plan. |
 | CL15 | Done when the captured issuers and the negative cases pass and `ian graham-number NTR.TO` gives the result of `NTR`. #301 stays open for CAN.2. |
+
+### A6. Decisions CX1 to CX17 (approved 2026-12-06)
+
+Evidence: [CAN2_FX_CAPTURE.md](CAN2_FX_CAPTURE.md), captured on the project owner's PC on 2026-12-06. **F1** `FXUSDCAD` is a business-daily series in Canadian dollars per US dollar, and the answer holds only the terms address, so no observation carries a publication time; the response headers carry only `Date`, `Cache-Control` (30 seconds) and `Expires`, no `Last-Modified`. **F2** Weekends and holidays are absent: at the 2025 year-end the observations run 2025-12-24, then 2025-12-29 (five days), then 2025-12-30, 2025-12-31 and 2026-01-02. **F3** A day with no observation, such as Saturday 2026-12-05, is an answer with an empty list, not an error. **F4** On Sunday 2026-12-06 the newest rate is dated 2026-12-04. **F5** The Bank also publishes the reverse series `FXCADUSD`; CX2 does not use it.
+
+| Id | Decision |
+| :--- | :--- |
+| CX1 | Scope: the price comparison of the Graham strategies when quote and statements are one in Canadian and one in US dollars. Other currency pairs stay suppressed; companies that file only in Canada (CAN.3), converting statement values and ADR/ADS ratios are out. |
+| CX2 | Source and series: Bank of Canada Valet, `FXUSDCAD` only; Canadian to US dollars uses its reciprocal. |
+| CX3 | The quote is converted into the statements' currency; the formula and its percentage are unchanged. The original quote, rate and converted quote are shown. |
+| CX4 | A quote observed on day Q uses the newest rate dated strictly before Q, with Q the Eastern calendar day of the observation (else of the requested boundary, else of the retrieval). A past date never sees a later rate. |
+| CX5 | A rate more than 7 calendar days before Q is refused: the comparison is unavailable with `exchange_rate_stale`. No rate at all is `exchange_rate_unavailable`. |
+| CX6 | Rates are kept in their own table `exchange_rates` (migration 0011), one row for each series and date, never rewritten; in memory where no database is open. A missing range is asked for once for a day in a process. |
+| CX7 | The conversion is recorded in the quote's notes (`fx_*`), not in a new field, so no stored result shape, version or API schema changes. |
+| CX8 | A converted comparison says the quote was converted with the Bank of Canada's indicative daily average rate of a stated date, credits the Bank, and says the quote was changed; nothing implies endorsement. |
+| CX9 | The host `www.bankofcanada.ca` is approved through the guarded-egress route (a narrow reader in the `data` package, the existing HTTP JSON helper, no new dependency, nothing about the user sent). |
+| CX10 | If the Bank cannot be read, a stored rate no more than 7 days older than Q is still used; otherwise the comparison is unavailable and says so. The strategy's own result is unaffected. |
+| CX11 | One request for a range of dates, made at most once for a day in a process, and only when the day before Q has no stored rate. |
+| CX12 | The capture ran on the project owner's PC first; see [CAN2_FX_CAPTURE.md](CAN2_FX_CAPTURE.md). |
+| CX13 | Documents: glossary (Currency Conversion, Bank of Canada Daily Average Rate), the help bundle, `FINANCE_MATH.md`, the Graham strategy guides, `ARCHITECTURE.md` §7, the evidence roadmap, `PROVIDER_DEBUGGING.md`, `DATABASE.md`, `SMOKE_TESTING.md` and this plan. |
+| CX14 | Done when the captured behaviour (weekend, holiday, stale, unreachable) is covered by deterministic tests, and `ian graham-growth WCN.TO` shows the converted quote and the Bank of Canada credit on the project owner's PC. Branch `feat/can-fx-conversion`; the pull request closes #367. |
+| CX15 | CAN.2 is one pull request, in the Engine. The Desktop follow-up is a "Follow-on" line in the CAN.2 section and an issue in the Desktop repository; its plan row is added when that unit starts. |
+| CX16 | No cross-application sequence table in the suite repository. Each application's plan names the units of other applications it waits on or enables, with a link; the suite repository holds only standing rules. |
+| CX17 | The open issues and plans of each repository are the record of what waits across applications; no new document. |

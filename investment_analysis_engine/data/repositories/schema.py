@@ -652,6 +652,39 @@ listing_links = sa.Table(
     ),
 )
 sa.Index("ix_listing_links_ticker", listing_links.c.ticker)
+exchange_rates = sa.Table(
+    "exchange_rates",
+    metadata,
+    sa.Column("rate_id", sa.INTEGER(), nullable=False),
+    sa.Column("series", sa.TEXT(), nullable=False),
+    sa.Column("rate_date", sa.TEXT(), nullable=False),
+    sa.Column("value", sa.REAL(), nullable=False),
+    sa.Column("fetched_at", sa.TEXT(), nullable=False),
+    sa.Column("schema_version", sa.INTEGER(), nullable=False),
+    sa.PrimaryKeyConstraint("rate_id", name="pk_exchange_rates"),
+    sa.UniqueConstraint("series", "rate_date", name="uq_exchange_rates_1"),
+    sa.CheckConstraint("length(trim(series)) > 0", name="ck_exchange_rates_series_nonempty"),
+    sa.CheckConstraint(
+        (
+            "length(rate_date) = 10 AND rate_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' "
+            "AND date(rate_date) = rate_date"
+        ),
+        name="ck_exchange_rates_rate_date_iso",
+    ),
+    sa.CheckConstraint("typeof(value) = 'real' AND value > 0", name="ck_exchange_rates_value_positive"),
+    sa.CheckConstraint(
+        (
+            "length(fetched_at) = 27 AND fetched_at GLOB "
+            "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-"
+            "9][0-9][0-9][0-9][0-9][0-9]Z' AND datetime(fetched_at) IS NOT NULL"
+        ),
+        name="ck_exchange_rates_fetched_at_utc",
+    ),
+    sa.CheckConstraint(
+        "typeof(schema_version) = 'integer' AND schema_version >= 1",
+        name="ck_exchange_rates_schema_version_range",
+    ),
+)
 sa.Index("ix_analysis_runs_ticker", analysis_runs.c.ticker)
 sa.Index("ix_analysis_runs_method_id", analysis_runs.c.method_id)
 sa.Index("ix_analysis_runs_outcome", analysis_runs.c.outcome)

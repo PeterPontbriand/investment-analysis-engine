@@ -53,8 +53,13 @@ def evaluate_price_comparison(  # noqa: PLR0911, PLR0913
     security_unit_evidence: SecurityUnitEvidence | None = None,
     require_security_unit_evidence: bool = False,
     security_unit_resolution: SecurityUnitResolution | None = None,
+    conversion_failure: str | None = None,
 ) -> PriceComparison:
-    """Preserve calculation/quote/currency precedence and typed unit failures."""
+    """Preserve calculation/quote/currency precedence and typed unit failures.
+
+    ``conversion_failure`` is the reason a needed currency conversion of the quote could not be made; it replaces the
+    currency mismatch the unconverted quote would show.
+    """
 
     def unavailable(reason: str) -> PriceComparison:
         return PriceComparison("unavailable", reason, security_unit_resolution=security_unit_resolution)
@@ -66,7 +71,7 @@ def evaluate_price_comparison(  # noqa: PLR0911, PLR0913
     if reference_value <= 0:
         return unavailable("nonpositive_reference")
     if valuation_currency and current_price.currency and valuation_currency != current_price.currency:
-        return unavailable("currency_mismatch")
+        return unavailable(conversion_failure or "currency_mismatch")
     if require_security_unit_evidence:
         if security_unit_resolution is not None and security_unit_resolution.evidence is None:
             return unavailable(security_unit_resolution.reason.value)

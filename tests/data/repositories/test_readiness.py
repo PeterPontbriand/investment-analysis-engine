@@ -291,7 +291,7 @@ def test_real_predecessor_requires_explicit_upgrade_and_retains_existing_data(tm
             ensure_database_ready(database)
         assert caught.value.reason is DatabaseReason.UPGRADE_REQUIRED
 
-        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0010_listing_links")
+        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0011_exchange_rates")
         assert ensure_database_ready(database) is ReadinessOutcome.READY
         with database.read() as connection:
             assert (

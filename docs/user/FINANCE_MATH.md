@@ -213,8 +213,10 @@ whose anchor filing is tagged in IFRS is read from the filing's XBRL instance an
 ([Book value per common share](#book-value-per-common-share)); otherwise it is `unavailable` with `unsupported_mapping`
 and the preferred share count is not read. Filing
 per-share values are compared with quotes only when ordinary-share 1:1 unit
-evidence and matching currencies are affirmative. ADR/ADS and currency
-conversion are not performed.
+evidence and matching currencies are affirmative. A quote in Canadian or US
+dollars is first converted into the currency of the filing
+([Quotes in another currency](#quotes-in-another-currency)). ADR/ADS conversion
+is not performed.
 
 ### Fiscal year of the EPS
 
@@ -276,7 +278,14 @@ If a current quote is unavailable, the Graham calculation can still remain valid
 
 An invalid explicit quote override is instead a fatal input error. An override may omit currency; a quote from a data source may not. Quotes from a data source without verified currency are classified as unavailable. A known cross-currency quote remains visible, but its price relationship is suppressed.
 
-A quote in a different currency is not used for a price relationship without an approved currency-conversion mechanism.
+### Quotes in another currency
+
+A quote in a currency other than the currency of the financial statements is not compared as it stands. When one currency is the Canadian dollar and the other is the US dollar, the quote is [converted](GLOSSARY.md#currency-conversion) into the currency of the statements with the [Bank of Canada daily average rate](GLOSSARY.md#bank-of-canada-daily-rate), and the price relationship is then calculated exactly as for a quote that needed no conversion. The percentage is the same whichever side is converted. Any other pair of currencies is not converted, and the price relationship stays unavailable.
+
+- **Which rate:** the Bank of Canada publishes each day's rate after 16:30 Eastern Time, so a rate is known from the next calendar day. A quote observed on a day uses the newest rate dated strictly before that day, and a requested past date never uses a later rate. A quote with no observation time uses the time it was retrieved.
+- **A rate that is too old:** if the newest rate is more than 7 days older than the quote's day, the quote is not converted and the price relationship is unavailable, with that reason.
+- **No rate:** if no rate can be read, the quote is not converted and the price relationship is unavailable. The valuation itself is unaffected.
+- **What is kept:** the converted quote records the original quote and its currency, the rate, the rate's date, the day it became usable, when it was read, and the source. A converted comparison is labelled as using an indicative daily average, credits the Bank of Canada, and says the quote was changed from the original.
 
 ## Mathematical validation
 
