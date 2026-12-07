@@ -12,13 +12,15 @@ from datetime import date
 from typing import Final
 
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
+from investment_analysis_engine.data.bank_of_canada.certificates import EXTRA_CHAIN_PEM
 from investment_analysis_engine.data.exchange_rate import BANK_OF_CANADA_PROVIDER_ID
 from investment_analysis_engine.data.financial.facts import FinancialProviderError
-from investment_analysis_engine.data.http_json import JsonFetcher, fetch_json
+from investment_analysis_engine.data.http_json import JsonFetcher, fetch_json_with_chain
 
 _OBSERVATIONS_URL: Final = (
     "https://www.bankofcanada.ca/valet/observations/{series}/json?start_date={start}&end_date={end}"
 )
+_DEFAULT_FETCHER: Final = fetch_json_with_chain(EXTRA_CHAIN_PEM)
 _HEADERS: Final = {"User-Agent": "investment-analysis-engine", "Accept": "application/json"}
 
 
@@ -51,7 +53,7 @@ def _observation(series: str, entry: object) -> tuple[date, float]:
 class BankOfCanadaClient:
     """Read daily exchange rates from the Bank of Canada, without a key."""
 
-    def __init__(self, *, fetcher: JsonFetcher = fetch_json) -> None:
+    def __init__(self, *, fetcher: JsonFetcher = _DEFAULT_FETCHER) -> None:
         """Take the transport; the default makes real requests."""
         self._fetch = fetcher
 

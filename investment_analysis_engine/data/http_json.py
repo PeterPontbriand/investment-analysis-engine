@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import ssl
 from collections.abc import Mapping
 from http.client import HTTPException
 from typing import Protocol
@@ -52,11 +53,41 @@ def fetch_json(url: str, *, headers: Mapping[str, str], not_found: ProviderFailu
     Raises:
         FinancialProviderError: Carrying the kind of the failure and *provider_id*.
     """
+    return _fetch_json(url, headers=headers, not_found=not_found, provider_id=provider_id, extra_chain_pem=None)
+
+
+def fetch_json_with_chain(extra_chain_pem: str) -> JsonFetcher:
+    """Return a transport that also uses *extra_chain_pem* to build the server's certificate chain.
+
+    For a server that does not send its issuer's certificate. The extra certificates are not trusted on their own: the
+    chain must still end at a root certificate of the system, and host name and dates are still verified.
+    """
+
+    def fetch(url: str, *, headers: Mapping[str, str], not_found: ProviderFailureKind, provider_id: str) -> object:
+        return _fetch_json(
+            url, headers=headers, not_found=not_found, provider_id=provider_id, extra_chain_pem=extra_chain_pem
+        )
+
+    return fetch
+
+
+def _fetch_json(
+    url: str,
+    *,
+    headers: Mapping[str, str],
+    not_found: ProviderFailureKind,
+    provider_id: str,
+    extra_chain_pem: str | None,
+) -> object:
+    """Fetch and decode *url*, optionally with extra certificates for building the chain."""
     request = Request(url, headers=dict(headers))
 
     def read() -> bytes:
+        context = ssl.create_default_context()
+        if extra_chain_pem is not None:
+            context.load_verify_locations(cadata=extra_chain_pem)
         try:
-            with urlopen(request, timeout=20.0) as response:  # noqa: S310
+            with urlopen(request, timeout=20.0, context=context) as response:  # noqa: S310
                 body: bytes = response.read()
         except HTTPError as error:
             error.close()  # an HTTPError holds the response stream; classification reads only its code
