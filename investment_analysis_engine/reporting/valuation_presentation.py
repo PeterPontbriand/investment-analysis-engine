@@ -125,8 +125,10 @@ def conversion_lines(current_price: ResolvedInput) -> list[str]:
     if CONVERSION_SOURCE_NOTE not in notes:
         return []
     original = format_money(float(notes[CONVERSION_ORIGINAL_QUOTE_NOTE]), notes[CONVERSION_ORIGINAL_CURRENCY_NOTE])
+    converted = format_money(float(current_price.value), current_price.currency)
     return [
-        f"Quote converted from {original} at the Bank of Canada's {notes[CONVERSION_LABEL_NOTE]} rate of "
+        f"Quote converted from {original} to {converted} at the Bank of Canada's "
+        f"{notes[CONVERSION_LABEL_NOTE]} rate of "
         f"{float(notes[CONVERSION_RATE_NOTE]):.4f} Canadian dollars per US dollar, "
         f"dated {notes[CONVERSION_RATE_DATE_NOTE]}.",
         "Source: Bank of Canada. The rate is indicative and the converted quote is changed from the original.",

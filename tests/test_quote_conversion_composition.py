@@ -136,7 +136,10 @@ def test_the_rate_and_the_original_quote_are_in_the_quote_provenance(command: st
 
 def test_the_text_says_what_was_converted_and_credits_the_bank() -> None:
     stdout = str(_run("graham-number")["stdout"])
-    assert "Quote converted from 71.00 CAD at the Bank of Canada's indicative daily average rate of 1.4200" in stdout
+    assert (
+        "Quote converted from 71.00 CAD to 50.00 USD at the Bank of Canada's indicative daily average rate of 1.4200"
+        in stdout
+    )
     assert "dated 2026-09-04." in stdout
     assert (
         "Source: Bank of Canada. The rate is indicative and the converted quote is changed from the original." in stdout
