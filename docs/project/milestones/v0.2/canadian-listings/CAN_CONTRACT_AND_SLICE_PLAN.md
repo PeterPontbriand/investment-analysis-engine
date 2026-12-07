@@ -233,7 +233,7 @@ Evidence: [CAN2_FX_CAPTURE.md](CAN2_FX_CAPTURE.md), captured on the project owne
 | CX11 | One request for a range of dates, made at most once for a day in a process, and only when the day before Q has no stored rate. |
 | CX12 | The capture ran on the project owner's PC first; see [CAN2_FX_CAPTURE.md](CAN2_FX_CAPTURE.md). |
 | CX13 | Documents: glossary (Currency Conversion, Bank of Canada Daily Average Rate), the help bundle, `FINANCE_MATH.md`, the Graham strategy guides, `ARCHITECTURE.md` §7, the evidence roadmap, `PROVIDER_DEBUGGING.md`, `DATABASE.md`, `SMOKE_TESTING.md` and this plan. |
-| CX14 | Done when the captured behaviour (weekend, holiday, stale, unreachable) is covered by deterministic tests, and `ian graham-number NTR.TO` shows a price comparison on the project owner's PC. Branch `feat/can-fx-conversion`; the pull request closes #367. |
+| CX14 | Done when the captured behaviour (weekend, holiday, stale, unreachable) is covered by deterministic tests, and `ian graham-growth WCN.TO` shows the converted quote and the Bank of Canada credit on the project owner's PC. Branch `feat/can-fx-conversion`; the pull request closes #367. |
 | CX15 | CAN.2 is one pull request, in the Engine. The Desktop follow-up is a "Follow-on" line in the CAN.2 section and an issue in the Desktop repository; its plan row is added when that unit starts. |
 | CX16 | No cross-application sequence table in the suite repository. Each application's plan names the units of other applications it waits on or enables, with a link; the suite repository holds only standing rules. |
 | CX17 | The open issues and plans of each repository are the record of what waits across applications; no new document. |
