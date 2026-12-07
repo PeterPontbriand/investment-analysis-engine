@@ -12,10 +12,22 @@ from investment_analysis_engine.core.provider_failure_kind import ProviderFailur
 from investment_analysis_engine.data.base_client import DataFetchError
 from investment_analysis_engine.data.financial.facts import FinancialProviderError
 from investment_analysis_engine.data.financial.provenance import ResolvedInput, SourceKind
+from investment_analysis_engine.data.instrument_profile import InstrumentProfile, complete_security_unit_profile
+from investment_analysis_engine.data.listing_link import ListingLinkOutcome, ListingLookup
 from investment_analysis_engine.data.sec_edgar.filing_document import FilingReaderPolicy, fetch_filing, filing_url
 from investment_analysis_engine.data.sec_edgar.financial_facts import SecEdgarFinancialFactsAdapter
-from investment_analysis_engine.data.sec_edgar.security_unit import UnitMappingError, parse_unit_document
-from investment_analysis_engine.data.security_unit import SecurityUnitRequest, SecurityUnitResolutionReason
+from investment_analysis_engine.data.sec_edgar.security_unit import (
+    LINKED_LISTING_MAPPING_ID,
+    MAPPING_ID,
+    UnitMappingError,
+    parse_unit_document,
+)
+from investment_analysis_engine.data.security_identity import SecurityIdentity
+from investment_analysis_engine.data.security_unit import (
+    SecurityUnitRequest,
+    SecurityUnitResolution,
+    SecurityUnitResolutionReason,
+)
 from tests._sec_ticker_file import one_row_file
 
 NOW = datetime(2026, 9, 9, tzinfo=UTC)
@@ -467,3 +479,141 @@ def test_a_filing_the_provider_lists_but_cannot_be_addressed_is_an_unexpected_re
     assert resolution.provider_failure == ProviderFailureRecord(
         kind=ProviderFailureKind.UNEXPECTED_RESPONSE, provider_id="sec_edgar"
     )
+
+
+# --- Canadian wording of the common class -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("title", ["Common Shares", "Common Shares, no par value", "Common Shares, without par value"])
+def test_the_canadian_wording_of_a_single_common_class_is_accepted(title: str) -> None:
+    markup = filing_markup().replace("Common Stock, $0.25 Par Value", title)
+    parsed = parse_unit_document(markup, cik="21344", ticker="KO")
+    assert parsed.class_title == title.lower()
+    assert parsed.verify(eps_input()) == ("y2025",)
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Common Shares, without par value, of Synthetic Limited",
+        "Class A Subordinate Voting Shares",
+        "Common Shares, $1 par value",
+        "Preferred Shares",
+    ],
+)
+def test_other_share_titles_still_fail_closed(title: str) -> None:
+    with pytest.raises(UnitMappingError, match="Unsupported registered class"):
+        parse_unit_document(filing_markup().replace("Common Stock, $0.25 Par Value", title), cik="21344", ticker="KO")
+
+
+# --- a quote from a linked listing ----------------------------------------------------------------------------------
+
+_LINKED_TICKER = "KO.TO"
+_FIGI = "BBG000BMX289"
+
+
+class _Listing:
+    """Answer every Canadian ticker with one fixed lookup."""
+
+    def __init__(self, lookup: ListingLookup) -> None:
+        self.lookup = lookup
+
+    def find(self, ticker: str) -> ListingLookup:  # noqa: ARG002
+        return self.lookup
+
+
+def _linked_resolution(
+    fixture: FilingFixture,
+    *,
+    lookup: ListingLookup | None = None,
+    overrides: Mapping[str, str] | None = None,
+) -> SecurityUnitResolution:
+    adapter = SecEdgarFinancialFactsAdapter(
+        json_fetcher=fixture.json,
+        filing_fetcher=fixture.document,
+        clock=lambda: NOW,
+        user_agent="Synthetic",
+        ticker_overrides=overrides,
+        listing_source=_Listing(lookup or ListingLookup(ListingLinkOutcome.LINKED, _FIGI, "KO")),
+    )
+    request = SecurityUnitRequest(
+        _LINKED_TICKER, "sec_edgar", None, (eps_input(),), replace(eps_input(), provider_id="yfinance")
+    )
+    with adapter.analysis_scope(subject_id=_LINKED_TICKER, provider_id="sec_edgar", as_of=None):
+        return adapter.resolve_security_unit(request)
+
+
+def test_a_linked_listing_is_matched_through_the_us_ticker_on_the_cover_page() -> None:
+    fixture = FilingFixture()
+    resolution = _linked_resolution(fixture)
+    assert resolution.reason is SecurityUnitResolutionReason.RESOLVED
+    assert resolution.evidence is not None
+    assert resolution.evidence.ticker == _LINKED_TICKER
+    assert resolution.evidence.source == LINKED_LISTING_MAPPING_ID
+    assert resolution.provenance is not None
+    assert resolution.provenance.mapping_id == LINKED_LISTING_MAPPING_ID
+    assert resolution.provenance.cik == "0000021344"
+    assert len(fixture.documents) == 1
+
+
+def test_a_direct_us_ticker_keeps_the_domestic_mapping() -> None:
+    fixture = FilingFixture()
+    adapter = SecEdgarFinancialFactsAdapter(
+        json_fetcher=fixture.json, filing_fetcher=fixture.document, clock=lambda: NOW, user_agent="Synthetic"
+    )
+    request = SecurityUnitRequest("KO", "sec_edgar", None, (eps_input(),), replace(eps_input(), provider_id="yfinance"))
+    with adapter.analysis_scope(subject_id="KO", provider_id="sec_edgar", as_of=None):
+        resolution = adapter.resolve_security_unit(request)
+    assert resolution.provenance is not None
+    assert resolution.provenance.mapping_id == MAPPING_ID
+
+
+def test_a_cover_page_naming_another_symbol_refuses_the_linked_listing() -> None:
+    fixture = FilingFixture()
+    fixture.markup = fixture.markup.replace('contextRef="common">KO<', 'contextRef="common">OTHER<')
+    resolution = _linked_resolution(fixture)
+    assert resolution.reason is SecurityUnitResolutionReason.UNSUPPORTED_EVIDENCE
+    assert resolution.evidence is None
+
+
+def test_a_linked_us_ticker_the_filer_no_longer_lists_is_a_source_mismatch() -> None:
+    fixture = FilingFixture()
+    fixture.submissions["tickers"] = ["OTHER"]
+    resolution = _linked_resolution(fixture)
+    assert resolution.reason is SecurityUnitResolutionReason.SOURCE_MISMATCH
+    assert fixture.documents == []
+
+
+def test_a_cik_override_alone_does_not_match_a_canadian_listing() -> None:
+    fixture = FilingFixture()
+    resolution = _linked_resolution(fixture, overrides={_LINKED_TICKER: "0000021344"})
+    assert resolution.reason is SecurityUnitResolutionReason.SOURCE_MISMATCH
+    assert fixture.documents == []
+
+
+def test_a_canadian_listing_with_no_link_gets_no_share_unit_evidence() -> None:
+    fixture = FilingFixture()
+    resolution = _linked_resolution(fixture, lookup=ListingLookup(ListingLinkOutcome.TICKER_NOT_FOUND))
+    assert resolution.evidence is None
+    assert fixture.documents == []
+
+
+def test_the_profile_keeps_a_linked_listing_resolution_for_the_same_filer() -> None:
+    fixture = FilingFixture()
+    resolution = _linked_resolution(fixture)
+
+    class _Resolved:
+        def resolve_security_unit(self, request: SecurityUnitRequest) -> SecurityUnitResolution:  # noqa: ARG002
+            return resolution
+
+    identity = SecurityIdentity(
+        ticker=_LINKED_TICKER, provider_id="sec_edgar", resolved_at=NOW, issuer_identifier="0000021344"
+    )
+    profile = InstrumentProfile(ticker=_LINKED_TICKER, identity=identity, kind_evidence=None, diagnostics=())
+    request = SecurityUnitRequest(
+        _LINKED_TICKER, "sec_edgar", None, (eps_input(),), replace(eps_input(), provider_id="yfinance")
+    )
+    completed = complete_security_unit_profile(profile, _Resolved(), request)
+    assert resolution.evidence is not None
+    assert completed.security_unit_resolution is resolution
+    assert completed.security_unit_evidence is resolution.evidence

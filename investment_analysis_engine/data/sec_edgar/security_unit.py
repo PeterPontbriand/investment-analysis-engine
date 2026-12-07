@@ -14,7 +14,12 @@ from html.parser import HTMLParser
 from investment_analysis_engine.data.financial.provenance import ResolvedInput, SourceKind
 
 MAPPING_ID = "sec_domestic_single_common_class_v1"
-_COMMON = re.compile(r"common stock(?:, \$[0-9]+(?:\.[0-9]+)? par value|, par value \$[0-9]+(?:\.[0-9]+)? per share)?")
+LINKED_LISTING_MAPPING_ID = "sec_linked_listing_single_common_class_v1"
+"""The mapping of a quote from a linked listing: the filing's cover page names the linked US listing's symbol."""
+_COMMON = re.compile(
+    r"common stock(?:, \$[0-9]+(?:\.[0-9]+)? par value|, par value \$[0-9]+(?:\.[0-9]+)? per share)?"
+    r"|common shares(?:, no par value|, without par value)?"
+)
 _DEBT = re.compile(r"[0-9]+(?:\.[0-9]+)?% notes due [0-9]{4}")
 _VOID = frozenset(
     {"meta", "link", "br", "hr", "img", "input", "wbr", "area", "base", "col", "embed", "param", "source", "track"}
@@ -227,7 +232,11 @@ class ParsedUnitDocument:
 
 
 def parse_unit_document(markup: str, *, cik: str, ticker: str) -> ParsedUnitDocument:  # noqa: PLR0912, PLR0915
-    """Affirm only an explicitly registered single ordinary common-stock class."""
+    """Affirm only an explicitly registered single ordinary common-stock class.
+
+    ``ticker`` is the trading symbol the cover page must register the class under: the quoted ticker itself, or the US
+    ticker a linked listing shares its class with.
+    """
     parser = _DocumentParser()
     parser.feed(markup)
     parser.close()

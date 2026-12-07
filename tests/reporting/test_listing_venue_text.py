@@ -6,6 +6,7 @@ import pytest
 
 from investment_analysis_engine.analysis.shared.financial_resolution import PriceComparison
 from investment_analysis_engine.data.listing_venue import LISTING_VENUE_TERMS, ListingVenue
+from investment_analysis_engine.data.sec_edgar.security_unit import LINKED_LISTING_MAPPING_ID
 from investment_analysis_engine.data.security_identity import (
     IdentityResolutionStatus,
     SecurityIdentity,
@@ -144,12 +145,12 @@ def test_a_part_serializes_the_code_as_its_value(code: ListingVenue) -> None:
 _STAMP = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
 
 
-def _comparison(venue: str | None) -> PriceComparison:
+def _comparison(venue: str | None, mapping_id: str = "single_common_class") -> PriceComparison:
     unit = SecurityUnitEvidence(
         "KO", SecurityUnitKind.ORDINARY_SHARE, SecurityUnitKind.ORDINARY_SHARE, 1.0, "sec_edgar", "Annual filing"
     )
     provenance = SecurityUnitProvenance(
-        "single_common_class",
+        mapping_id,
         "123",
         "Common stock",
         (SecurityUnitDocument("001", "https://www.sec.gov/example", ("c1",), _STAMP, _STAMP, venue),),
@@ -179,6 +180,15 @@ def test_the_filing_venue_lines_write_the_cover_venue_the_same_way(cover_text: s
     assert part.provenance is not None
     assert part.provenance.documents[0].listing_venue is not None
     assert part_venue_text(part.provenance.documents[0].listing_venue) == written
+
+
+def test_a_quote_from_a_linked_listing_says_the_filing_venue_is_the_us_listing() -> None:
+    lines = investor_comparison_evidence(_comparison("New York Stock Exchange", LINKED_LISTING_MAPPING_ID))
+    assert (
+        "The filing lists New York Stock Exchange for the company's US listing; this quote comes from a linked "
+        "listing of the same share class on another exchange."
+    ) in lines
+    assert not any("not independently verified" in line for line in lines)
 
 
 @pytest.mark.parametrize("cover_text", [None, "NONE", "none"])

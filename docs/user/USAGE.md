@@ -428,6 +428,10 @@ Listing venue: Toronto
 Filing lists New York Stock Exchange (NYSE); current venue not independently verified.
 ```
 
+For a ticker listed in Canada and matched through its linked listing, the filing's listing line says instead that the
+filing lists the venue of the company's US listing and that the quote comes from a linked listing of the same share class
+on another exchange.
+
 Each name is a glossary term, and `Listing Venue` explains the field and what a provider's wording means. It contacts no data provider, and it shows
 the stored details however old they are. A ticker the engine has never analyzed or looked up has none, and the command says
 so and exits 1.
