@@ -271,7 +271,7 @@
           "heading": "EPS basis",
           "id": "eps-basis",
           "level": 3,
-          "markdown": "- Graham Number always uses three-year-average diluted EPS; it has no EPS-basis option.\n- Graham Growth uses three-year-average diluted EPS by default, for every data source. An explicit single completed fiscal-year EPS basis is also supported for reviewed workflows.\n\nAn unsupported basis is rejected rather than silently transformed into a different calculation.\n\nSEC IFRS support does not include a preferred share count or a preferred-zero inference. Book value per share of a company\nwhose anchor filing is tagged in IFRS is read from the filing's XBRL instance and only when its amounts reconcile exactly\n([Book value per common share](help:documents/finance-math#book-value-per-common-share)); otherwise it is `unavailable` with `unsupported_mapping`\nand the preferred share count is not read. Filing\nper-share values are compared with quotes only when ordinary-share 1:1 unit\nevidence and matching currencies are affirmative. ADR/ADS and currency\nconversion are not performed."
+          "markdown": "- Graham Number always uses three-year-average diluted EPS; it has no EPS-basis option.\n- Graham Growth uses three-year-average diluted EPS by default, for every data source. An explicit single completed fiscal-year EPS basis is also supported for reviewed workflows.\n\nAn unsupported basis is rejected rather than silently transformed into a different calculation.\n\nSEC IFRS support does not include a preferred share count or a preferred-zero inference. Book value per share of a company\nwhose anchor filing is tagged in IFRS is read from the filing's XBRL instance and only when its amounts reconcile exactly\n([Book value per common share](help:documents/finance-math#book-value-per-common-share)); otherwise it is `unavailable` with `unsupported_mapping`\nand the preferred share count is not read. Filing\nper-share values are compared with quotes only when ordinary-share 1:1 unit\nevidence and matching currencies are affirmative. A quote in Canadian or US\ndollars is first converted into the currency of the filing\n([Quotes in another currency](help:documents/finance-math#quotes-in-another-currency)). ADR/ADS conversion\nis not performed."
         },
         {
           "heading": "Fiscal year of the EPS",
@@ -301,7 +301,13 @@
           "heading": "Reference-value price comparison",
           "id": "reference-value-price-comparison",
           "level": 2,
-          "markdown": "This section applies to every strategy that compares a calculated reference value against a current market price — the Graham Number and Graham Growth Value today.\n\nA compatible current market price is optional to either formula itself.\n\nAutomatic share-unit verification currently covers only a single positively\nidentified ordinary common-stock class in SEC domestic US GAAP `10-K` evidence\nfor current requests. It checks original source values and contexts without\nreplacing the financial inputs or changing the formula. Matching the sole\nregistered common class to entity-wide common-share inputs supports the 1:1\nunit inference; an equity classification alone does not. Missing, contradictory,\nor unsupported evidence suppresses only the comparison with an explicit reason.\nSee the [Graham Number guide](help:documents/graham-number#current-price-comparison) or the\n[Graham Growth Value guide](help:documents/graham-growth#current-price-comparison) for scope,\ntiming limitations, and legacy-cache handling.\n\nWhen both a reference value and current price are available:\n\n```text\nmargin_of_safety_percent =\n    (reference_value - current_price)\n    / reference_value\n    × 100\n```\n\nInterpretation:\n\n- positive → current price is below the selected reference value;\n- zero → current price equals the reference value;\n- negative → current price exceeds the reference value.\n\nThe concise investor report describes this as a **price relationship** (for example, “25.00% below the Graham Number”) rather than requiring a reader to interpret an internal sign convention.\n\nThe relationship is to the latest available quote response, whose retrieval age is bounded independently from annual financial-fact age. The default maximum reuse age is 300 seconds, including equality; zero disables quote cache reuse. Missing or future retrieval times cannot establish eligibility. Yahoo retrieval time is not treated as an exchange observation or publication timestamp. User price overrides remain explicitly unverified assumptions.\n\nIf a current quote is unavailable, the Graham calculation can still remain valid while the price comparison is omitted.\n\nAn invalid explicit quote override is instead a fatal input error. An override may omit currency; a quote from a data source may not. Quotes from a data source without verified currency are classified as unavailable. A known cross-currency quote remains visible, but its price relationship is suppressed.\n\nA quote in a different currency is not used for a price relationship without an approved currency-conversion mechanism."
+          "markdown": "This section applies to every strategy that compares a calculated reference value against a current market price — the Graham Number and Graham Growth Value today.\n\nA compatible current market price is optional to either formula itself.\n\nAutomatic share-unit verification currently covers only a single positively\nidentified ordinary common-stock class in SEC domestic US GAAP `10-K` evidence\nfor current requests. It checks original source values and contexts without\nreplacing the financial inputs or changing the formula. Matching the sole\nregistered common class to entity-wide common-share inputs supports the 1:1\nunit inference; an equity classification alone does not. Missing, contradictory,\nor unsupported evidence suppresses only the comparison with an explicit reason.\nSee the [Graham Number guide](help:documents/graham-number#current-price-comparison) or the\n[Graham Growth Value guide](help:documents/graham-growth#current-price-comparison) for scope,\ntiming limitations, and legacy-cache handling.\n\nWhen both a reference value and current price are available:\n\n```text\nmargin_of_safety_percent =\n    (reference_value - current_price)\n    / reference_value\n    × 100\n```\n\nInterpretation:\n\n- positive → current price is below the selected reference value;\n- zero → current price equals the reference value;\n- negative → current price exceeds the reference value.\n\nThe concise investor report describes this as a **price relationship** (for example, “25.00% below the Graham Number”) rather than requiring a reader to interpret an internal sign convention.\n\nThe relationship is to the latest available quote response, whose retrieval age is bounded independently from annual financial-fact age. The default maximum reuse age is 300 seconds, including equality; zero disables quote cache reuse. Missing or future retrieval times cannot establish eligibility. Yahoo retrieval time is not treated as an exchange observation or publication timestamp. User price overrides remain explicitly unverified assumptions.\n\nIf a current quote is unavailable, the Graham calculation can still remain valid while the price comparison is omitted.\n\nAn invalid explicit quote override is instead a fatal input error. An override may omit currency; a quote from a data source may not. Quotes from a data source without verified currency are classified as unavailable. A known cross-currency quote remains visible, but its price relationship is suppressed."
+        },
+        {
+          "heading": "Quotes in another currency",
+          "id": "quotes-in-another-currency",
+          "level": 3,
+          "markdown": "A quote in a currency other than the currency of the financial statements is not compared as it stands. When one currency is the Canadian dollar and the other is the US dollar, the quote is [converted](help:terms/currency-conversion) into the currency of the statements with the [Bank of Canada daily average rate](help:terms/bank-of-canada-daily-rate), and the price relationship is then calculated exactly as for a quote that needed no conversion. The percentage is the same whichever side is converted. Any other pair of currencies is not converted, and the price relationship stays unavailable.\n\n- **Which rate:** the Bank of Canada publishes each day's rate after 16:30 Eastern Time, so a rate is known from the next calendar day. A quote observed on a day uses the newest rate dated strictly before that day, and a requested past date never uses a later rate. A quote with no observation time uses the time it was retrieved.\n- **A rate that is too old:** if the newest rate is more than 7 days older than the quote's day, the quote is not converted and the price relationship is unavailable, with that reason.\n- **No rate:** if no rate can be read, the quote is not converted and the price relationship is unavailable. The valuation itself is unaffected.\n- **What is kept:** the converted quote records the original quote and its currency, the rate, the rate's date, the day it became usable, when it was read, and the source. A converted comparison is labelled as using an indicative daily average, credits the Bank of Canada, and says the quote was changed from the original."
         },
         {
           "heading": "Mathematical validation",
@@ -493,7 +499,7 @@
           "heading": "SEC EDGAR",
           "id": "sec-edgar",
           "level": 3,
-          "markdown": "[SEC](help:terms/sec) [EDGAR](help:terms/edgar) is the U.S. Securities and Exchange Commission's public filing system.\n\nThis application currently uses eligible SEC filing facts for completed annual diluted EPS from reviewed `10-K`/`20-F`/`40-F` forms and exact [US GAAP](help:terms/us-gaap) or [IFRS](help:terms/ifrs) concepts.\n\nIFRS custom-extension fallbacks and broader-concept substitution are not supported. A filing per-share value is\ncompared with a current quote only when affirmative evidence establishes a\nmatching-currency ordinary-share 1:1 relationship. ADR/ADS and currency\nconversion are not performed; the valuation can remain available while its\nmarket-price comparison is unavailable.\n\nFor market-price comparison, this application obtains current quote data from Yahoo Finance through the third-party [`yfinance`](https://ranaroussi.github.io/yfinance/) library when available. `yfinance` is not affiliated with or endorsed by Yahoo."
+          "markdown": "[SEC](help:terms/sec) [EDGAR](help:terms/edgar) is the U.S. Securities and Exchange Commission's public filing system.\n\nThis application currently uses eligible SEC filing facts for completed annual diluted EPS from reviewed `10-K`/`20-F`/`40-F` forms and exact [US GAAP](help:terms/us-gaap) or [IFRS](help:terms/ifrs) concepts.\n\nIFRS custom-extension fallbacks and broader-concept substitution are not supported. A filing per-share value is\ncompared with a current quote only when affirmative evidence establishes a\nmatching-currency ordinary-share 1:1 relationship. A quote in Canadian or US dollars is first\nconverted into the currency of the filing ([how](help:documents/finance-math#quotes-in-another-currency)). ADR/ADS\nconversion is not performed; the valuation can remain available while its\nmarket-price comparison is unavailable.\n\nFor market-price comparison, this application obtains current quote data from Yahoo Finance through the third-party [`yfinance`](https://ranaroussi.github.io/yfinance/) library when available. `yfinance` is not affiliated with or endorsed by Yahoo."
         },
         {
           "heading": "Quotes and filing evidence",
@@ -529,7 +535,7 @@
           "heading": "Quote timing and currency",
           "id": "quote-timing-and-currency",
           "level": 3,
-          "markdown": "Otherwise identical calculations can show different price relationships if they compare against different market prices or incompatible currencies."
+          "markdown": "Otherwise identical calculations can show different price relationships if they compare against different market prices or incompatible currencies. A quote in Canadian or US dollars is converted with the [Bank of Canada daily average rate](help:terms/bank-of-canada-daily-rate) of the day before the quote, so the same quote compared on two different days can use two different rates."
         },
         {
           "heading": "Different Graham strategy",
@@ -619,7 +625,7 @@
           "heading": "SEC EDGAR",
           "id": "sec-edgar",
           "level": 3,
-          "markdown": "[SEC](help:terms/sec) [EDGAR](help:terms/edgar) is the U.S. Securities and Exchange Commission's public filing system.\n\nThis application currently uses eligible SEC filing facts for:\n\n- completed annual diluted EPS from reviewed `10-K`/`20-F`/`40-F` forms and\n  exact [US GAAP](help:terms/us-gaap) or [IFRS](help:terms/ifrs) concepts; and\n- US GAAP fiscal-year-end accounting components used to derive BVPS\n  conservatively.\n\nIFRS BVPS, preferred-zero inference for IFRS, custom-extension fallbacks, and\nbroader-concept substitution are not supported. A filing per-share value is\ncompared with a current quote only when affirmative evidence establishes a\nmatching-currency ordinary-share 1:1 relationship. ADR/ADS and currency\nconversion are not performed; the valuation can remain available while its\nmarket-price comparison is unavailable.\n\nFor market-price comparison, this application obtains current quote data from Yahoo Finance through the third-party [`yfinance`](https://ranaroussi.github.io/yfinance/) library when available. `yfinance` is not affiliated with or endorsed by Yahoo."
+          "markdown": "[SEC](help:terms/sec) [EDGAR](help:terms/edgar) is the U.S. Securities and Exchange Commission's public filing system.\n\nThis application currently uses eligible SEC filing facts for:\n\n- completed annual diluted EPS from reviewed `10-K`/`20-F`/`40-F` forms and\n  exact [US GAAP](help:terms/us-gaap) or [IFRS](help:terms/ifrs) concepts; and\n- US GAAP fiscal-year-end accounting components used to derive BVPS\n  conservatively.\n\nIFRS BVPS, preferred-zero inference for IFRS, custom-extension fallbacks, and\nbroader-concept substitution are not supported. A filing per-share value is\ncompared with a current quote only when affirmative evidence establishes a\nmatching-currency ordinary-share 1:1 relationship. A quote in Canadian or US dollars is first\nconverted into the currency of the filing ([how](help:documents/finance-math#quotes-in-another-currency)). ADR/ADS\nconversion is not performed; the valuation can remain available while its\nmarket-price comparison is unavailable.\n\nFor market-price comparison, this application obtains current quote data from Yahoo Finance through the third-party [`yfinance`](https://ranaroussi.github.io/yfinance/) library when available. `yfinance` is not affiliated with or endorsed by Yahoo."
         },
         {
           "heading": "Quotes and filing evidence",
@@ -661,7 +667,7 @@
           "heading": "Quote timing and currency",
           "id": "quote-timing-and-currency",
           "level": 3,
-          "markdown": "Otherwise identical calculations can show different price relationships if they compare against different market prices or incompatible currencies."
+          "markdown": "Otherwise identical calculations can show different price relationships if they compare against different market prices or incompatible currencies. A quote in Canadian or US dollars is converted with the [Bank of Canada daily average rate](help:terms/bank-of-canada-daily-rate) of the day before the quote, so the same quote compared on two different days can use two different rates."
         },
         {
           "heading": "Different Graham strategy",
@@ -893,7 +899,9 @@
         "listing-venue-cse",
         "quote-freshness",
         "reporting-currency",
-        "quote-currency"
+        "quote-currency",
+        "currency-conversion",
+        "bank-of-canada-daily-rate"
       ],
       "title": "Market data and timing"
     },
@@ -1220,6 +1228,12 @@
       "group": "local-research-workspace",
       "name": "Backup"
     },
+    "bank-of-canada-daily-rate": {
+      "body": "The Bank publishes each business day's rate after 16:30 Eastern Time, so it is used from the next calendar day. A weekend or holiday has no rate of its own, and the last published one applies. The Bank of Canada is the source, and it does not endorse this application. See [currency conversion](help:terms/currency-conversion).",
+      "definition": "The Bank of Canada's daily average exchange rate, in Canadian dollars per US dollar. It is indicative and published for statistical and analytical use, not for trading.",
+      "group": "market-data-and-timing",
+      "name": "Bank of Canada Daily Average Rate"
+    },
     "base-pe": {
       "body": "The initial conventional value is 8.5.",
       "definition": "The no-growth earnings multiple used as a configurable constant in the selected growth-value convention.",
@@ -1351,6 +1365,12 @@
       "definition": "Neither a bullish nor a bearish transition happened at the latest observation.",
       "group": "momentum-strategy-terms",
       "name": "No New Crossover"
+    },
+    "currency-conversion": {
+      "body": "A quote in the other currency is converted with the [Bank of Canada daily average rate](help:terms/bank-of-canada-daily-rate) of the day before the quote, because a day's rate is not known until the day after it. If no rate can be read, or the newest one is more than 7 days old, the price comparison is unavailable instead. The converted quote keeps the original price, the rate and its date. See [quote currency](help:terms/quote-currency) and [reporting currency](help:terms/reporting-currency).",
+      "definition": "Restating a price in another currency so that it can be compared with figures reported in that currency. Only Canadian and US dollars are converted.",
+      "group": "market-data-and-timing",
+      "name": "Currency Conversion"
     },
     "current-aaa-yield": {
       "body": "It is a value you supply and is identified as such.",
@@ -2217,7 +2237,7 @@
       "name": "Data Source Unreachable"
     },
     "quote-currency": {
-      "body": "It can differ from the reporting currency of the company's statements. A data source may report a smaller unit of a currency, such as pence. See [reporting currency](help:terms/reporting-currency) and [instrument profile](help:terms/instrument-profile).",
+      "body": "It can differ from the reporting currency of the company's statements. A data source may report a smaller unit of a currency, such as pence. A quote in Canadian or US dollars is converted when it differs from the statements' currency. See [reporting currency](help:terms/reporting-currency), [currency conversion](help:terms/currency-conversion) and [instrument profile](help:terms/instrument-profile).",
       "definition": "The currency a listing's price is quoted in, as the data source reports it, such as USD.",
       "group": "market-data-and-timing",
       "name": "Quote Currency"

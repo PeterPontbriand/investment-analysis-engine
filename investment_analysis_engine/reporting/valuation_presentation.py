@@ -12,9 +12,19 @@ apply to every strategy, not only ones that compare a reference value against a 
 from __future__ import annotations
 
 import math
+from typing import Final
 
 from investment_analysis_engine.analysis.shared.financial_resolution import PriceComparison
+from investment_analysis_engine.analysis.shared.quote_conversion import (
+    CONVERSION_LABEL_NOTE,
+    CONVERSION_ORIGINAL_CURRENCY_NOTE,
+    CONVERSION_ORIGINAL_QUOTE_NOTE,
+    CONVERSION_RATE_DATE_NOTE,
+    CONVERSION_RATE_NOTE,
+    CONVERSION_SOURCE_NOTE,
+)
 from investment_analysis_engine.core.analysis_status import CalculationStatus
+from investment_analysis_engine.data.exchange_rate import RateFailure
 from investment_analysis_engine.data.financial.provenance import ResolvedInput, SourceKind
 from investment_analysis_engine.data.financial.quote_freshness import evaluate_quote_freshness
 from investment_analysis_engine.data.provider_names import provider_display_name
@@ -98,6 +108,24 @@ def investor_comparison_evidence(comparison: PriceComparison | None) -> list[str
     return lines
 
 
+CONVERSION_FAILURE_REASONS: Final = frozenset({RateFailure.UNAVAILABLE.value, RateFailure.STALE.value})
+"""The comparison reasons that say a needed currency conversion of the quote could not be made."""
+
+
+def conversion_lines(current_price: ResolvedInput) -> list[str]:
+    """Return the lines that say a quote was converted, with the rate, its date and its source; none if it was not."""
+    notes = dict(note.split("=", 1) for note in current_price.notes if "=" in note)
+    if CONVERSION_SOURCE_NOTE not in notes:
+        return []
+    original = format_money(float(notes[CONVERSION_ORIGINAL_QUOTE_NOTE]), notes[CONVERSION_ORIGINAL_CURRENCY_NOTE])
+    return [
+        f"Quote converted from {original} at the Bank of Canada's {notes[CONVERSION_LABEL_NOTE]} rate of "
+        f"{float(notes[CONVERSION_RATE_NOTE]):.4f} Canadian dollars per US dollar, "
+        f"dated {notes[CONVERSION_RATE_DATE_NOTE]}.",
+        "Source: Bank of Canada. The rate is indicative and the converted quote is changed from the original.",
+    ]
+
+
 def comparison_reason(reason: str) -> str:
     """Translate stable comparison decisions without exposing provider exceptions."""
     return {
@@ -113,6 +141,12 @@ def comparison_reason(reason: str) -> str:
         "unsupported_unit_kind": "the quoted share unit is unsupported",
         "non_unit_ratio": "the quoted-to-filing share ratio is not 1:1",
         "currency_mismatch": "valuation and quote currencies differ",
+        "exchange_rate_unavailable": (
+            "no Bank of Canada exchange rate could be read, so the quote could not be converted"
+        ),
+        "exchange_rate_stale": (
+            "the newest Bank of Canada exchange rate is more than 7 days old, so the quote was not converted"
+        ),
         "missing_quote": "no current quote",
         "nonpositive_reference": "the reference value is non-positive",
         "calculation_unavailable": "the reference calculation is unavailable",
@@ -168,6 +202,7 @@ def comparison_lines(  # noqa: PLR0913
 
     label = "User-supplied price" if current_price.source_kind is SourceKind.OVERRIDE else "Latest available quote"
     lines = [f"{label}: {format_money(current_price.value, current_price.currency)}"]
+    lines.extend(conversion_lines(current_price))
     if current_price.source_kind is not SourceKind.OVERRIDE:
         lines.append(f"Quote retrieved: {format_utc_minute(current_price.retrieved_at)}")
         timing = comparison.quote_freshness if comparison is not None else None
@@ -184,6 +219,8 @@ def comparison_lines(  # noqa: PLR0913
             lines.append(f"Market observation: {format_utc_minute(observed)}")
     if reference_value is not None and reference_value <= 0:
         lines.append(f"Price comparison: unavailable ({reference_label} is non-positive)")
+    elif comparison is not None and comparison.reason in CONVERSION_FAILURE_REASONS:
+        lines.append(f"Price comparison: unavailable ({comparison_reason(comparison.reason)})")
     elif (
         valuation_currency is not None
         and current_price.currency is not None
