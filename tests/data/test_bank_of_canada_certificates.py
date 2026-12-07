@@ -10,15 +10,15 @@ from unittest.mock import MagicMock, patch
 
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.bank_of_canada.certificates import (
-    EXTRA_CHAIN_PEM,
     SECTIGO_OV_E36_PEM,
     SECTIGO_OV_E36_THUMBPRINT,
     SECTIGO_ROOT_E46_PEM,
     SECTIGO_ROOT_E46_THUMBPRINT,
+    TRUSTED_CHAIN_PEM,
     USERTRUST_ECC_ROOT_PEM,
     USERTRUST_ECC_ROOT_THUMBPRINT,
 )
-from investment_analysis_engine.data.http_json import fetch_json, fetch_json_with_chain
+from investment_analysis_engine.data.http_json import fetch_json, fetch_json_trusting
 
 _URL = "https://example.test/x"
 
@@ -52,12 +52,13 @@ def test_the_certificates_match_their_thumbprints() -> None:
     assert _thumbprint(USERTRUST_ECC_ROOT_PEM) == USERTRUST_ECC_ROOT_THUMBPRINT
 
 
-def test_the_chain_transport_adds_the_extra_certificates_and_keeps_verification_on() -> None:
+def test_the_trusting_transport_trusts_only_the_given_certificates_and_keeps_verification_on() -> None:
     (plain,) = _contexts(fetch_json)
-    (extended,) = _contexts(fetch_json_with_chain(EXTRA_CHAIN_PEM))
+    (extended,) = _contexts(fetch_json_trusting(TRUSTED_CHAIN_PEM))
     held = set(extended.get_ca_certs(binary_form=True))
     for pem in (SECTIGO_OV_E36_PEM, SECTIGO_ROOT_E46_PEM, USERTRUST_ECC_ROOT_PEM):
         assert ssl.PEM_cert_to_DER_cert(pem) in held
-    assert not {ssl.PEM_cert_to_DER_cert(SECTIGO_OV_E36_PEM)} & set(plain.get_ca_certs(binary_form=True))
+    assert len(held) == 3  # the system's certificates are not trusted for this server
+    assert len(plain.get_ca_certs()) > 3
     assert extended.verify_mode == ssl.CERT_REQUIRED
     assert extended.check_hostname is True

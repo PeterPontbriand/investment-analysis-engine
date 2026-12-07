@@ -53,20 +53,19 @@ def fetch_json(url: str, *, headers: Mapping[str, str], not_found: ProviderFailu
     Raises:
         FinancialProviderError: Carrying the kind of the failure and *provider_id*.
     """
-    return _fetch_json(url, headers=headers, not_found=not_found, provider_id=provider_id, extra_chain_pem=None)
+    return _fetch_json(url, headers=headers, not_found=not_found, provider_id=provider_id, trusted_pem=None)
 
 
-def fetch_json_with_chain(extra_chain_pem: str) -> JsonFetcher:
-    """Return a transport that also uses *extra_chain_pem* to build the server's certificate chain.
+def fetch_json_trusting(trusted_pem: str) -> JsonFetcher:
+    """Return a transport that trusts only the certificates in *trusted_pem*, instead of the system's.
 
-    For a server that does not send its issuer's certificate. The extra certificates are not trusted on their own: the
-    chain must still end at a root certificate of the system, and host name and dates are still verified.
+    For a server whose chain the system store cannot complete reliably: the result then does not depend on what the
+    machine has cached. The server name and the dates are still verified; a server that changes its certificate
+    authority fails until *trusted_pem* is updated.
     """
 
     def fetch(url: str, *, headers: Mapping[str, str], not_found: ProviderFailureKind, provider_id: str) -> object:
-        return _fetch_json(
-            url, headers=headers, not_found=not_found, provider_id=provider_id, extra_chain_pem=extra_chain_pem
-        )
+        return _fetch_json(url, headers=headers, not_found=not_found, provider_id=provider_id, trusted_pem=trusted_pem)
 
     return fetch
 
@@ -77,15 +76,17 @@ def _fetch_json(
     headers: Mapping[str, str],
     not_found: ProviderFailureKind,
     provider_id: str,
-    extra_chain_pem: str | None,
+    trusted_pem: str | None,
 ) -> object:
-    """Fetch and decode *url*, optionally with extra certificates for building the chain."""
+    """Fetch and decode *url*, trusting the system's certificates or only *trusted_pem*."""
     request = Request(url, headers=dict(headers))
 
     def read() -> bytes:
-        context = ssl.create_default_context()
-        if extra_chain_pem is not None:
-            context.load_verify_locations(cadata=extra_chain_pem)
+        if trusted_pem is None:
+            context = ssl.create_default_context()
+        else:
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)  # verifies the certificate and the host name
+            context.load_verify_locations(cadata=trusted_pem)
         try:
             with urlopen(request, timeout=20.0, context=context) as response:  # noqa: S310
                 body: bytes = response.read()

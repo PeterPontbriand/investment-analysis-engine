@@ -12,15 +12,15 @@ from datetime import date
 from typing import Final
 
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
-from investment_analysis_engine.data.bank_of_canada.certificates import EXTRA_CHAIN_PEM
+from investment_analysis_engine.data.bank_of_canada.certificates import TRUSTED_CHAIN_PEM
 from investment_analysis_engine.data.exchange_rate import BANK_OF_CANADA_PROVIDER_ID
 from investment_analysis_engine.data.financial.facts import FinancialProviderError
-from investment_analysis_engine.data.http_json import JsonFetcher, fetch_json_with_chain
+from investment_analysis_engine.data.http_json import JsonFetcher, fetch_json_trusting
 
 _OBSERVATIONS_URL: Final = (
     "https://www.bankofcanada.ca/valet/observations/{series}/json?start_date={start}&end_date={end}"
 )
-_DEFAULT_FETCHER: Final = fetch_json_with_chain(EXTRA_CHAIN_PEM)
+_DEFAULT_FETCHER: Final = fetch_json_trusting(TRUSTED_CHAIN_PEM)
 _HEADERS: Final = {"User-Agent": "investment-analysis-engine", "Accept": "application/json"}
 
 

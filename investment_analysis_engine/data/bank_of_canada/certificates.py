@@ -1,10 +1,11 @@
-"""Public certificates that complete the chain of the Bank of Canada's web server.
+"""The certificates that requests to the Bank of Canada's web server trust.
 
-The server presents only its own certificate, not the certificate of the authority that issued it. Browsers fetch the
-missing certificates by themselves; the Python standard library does not, so on a machine that has not cached them the
-secure connection fails with "unable to get issuer certificate". These three public certificates (the issuing
-authority, its cross-signed root and the public root above them, which not every machine has in its store) are added
-for building the chain, for requests to this server only. Verification of the server name and the dates stays on.
+The server presents only its own certificate. Windows completes the chain from what it has cached, so with the system's
+certificates a request from Python failed or passed at random on the same machine against the same server certificate.
+Requests to this server therefore trust only these three public certificates: Sectigo's issuing authority, its root
+cross-signed by USERTrust, and the USERTrust ECC root. The server name and the dates are still verified. If the Bank
+changes its certificate authority, every request fails with "certificate verify failed" until these are replaced with
+the new chain (read it as `docs/project/PROVIDER_DEBUGGING.md` describes).
 
 All were read from the server's chain and are checked against their thumbprints by the tests.
 """
@@ -75,4 +76,4 @@ HU6+4WMBzzuqQhFkoJ2UOQIReVx7Hfpkue4WQrO/isIJxOzksU0CMQDpKmFHjFJKS04YcPbWRNZu
 -----END CERTIFICATE-----
 """
 
-EXTRA_CHAIN_PEM: Final = SECTIGO_OV_E36_PEM + SECTIGO_ROOT_E46_PEM + USERTRUST_ECC_ROOT_PEM
+TRUSTED_CHAIN_PEM: Final = SECTIGO_OV_E36_PEM + SECTIGO_ROOT_E46_PEM + USERTRUST_ECC_ROOT_PEM
