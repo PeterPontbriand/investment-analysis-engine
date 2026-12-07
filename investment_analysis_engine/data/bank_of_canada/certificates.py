@@ -2,11 +2,11 @@
 
 The server presents only its own certificate, not the certificate of the authority that issued it. Browsers fetch the
 missing certificates by themselves; the Python standard library does not, so on a machine that has not cached them the
-secure connection fails with "unable to get issuer certificate". These two public certificates are added as extra
-certificates for building the chain. Neither is trusted on its own: the chain must still end at a root certificate of
-the operating system, and verification of the server name and the dates stays on.
+secure connection fails with "unable to get issuer certificate". These three public certificates (the issuing
+authority, its cross-signed root and the public root above them, which not every machine has in its store) are added
+for building the chain, for requests to this server only. Verification of the server name and the dates stays on.
 
-Both were read from the server's chain and are checked against their thumbprints by the tests.
+All were read from the server's chain and are checked against their thumbprints by the tests.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from typing import Final
 
 SECTIGO_OV_E36_THUMBPRINT: Final = "D6692AC3548DAD026951F53630AFF25AB22BED1C"
 SECTIGO_ROOT_E46_THUMBPRINT: Final = "3F969989F5310E9C050DFFD7ABC15530E3C13AA0"
+USERTRUST_ECC_ROOT_THUMBPRINT: Final = "D1CBCA5DB2D52A7F693B674DE5F05A1D0C957DF0"
 
 # Sectigo Public Server Authentication CA OV E36, valid until 2036-03-21.
 SECTIGO_OV_E36_PEM: Final = """-----BEGIN CERTIFICATE-----
@@ -57,4 +58,21 @@ D/m2Ko1HA5Bkmz7YQOFAiNDD49IWa2wdT7R3DtODaSXH/BiXv8fwB9su4tU=
 -----END CERTIFICATE-----
 """
 
-EXTRA_CHAIN_PEM: Final = SECTIGO_OV_E36_PEM + SECTIGO_ROOT_E46_PEM
+# USERTrust ECC Certification Authority, the public root that signs the certificate above; valid until 2038-01-18.
+USERTRUST_ECC_ROOT_PEM: Final = """-----BEGIN CERTIFICATE-----
+MIICjzCCAhWgAwIBAgIQXIuZxVqUxdJxVt7NiYDMJjAKBggqhkjOPQQDAzCBiDELMAkGA1UEBhMC
+VVMxEzARBgNVBAgTCk5ldyBKZXJzZXkxFDASBgNVBAcTC0plcnNleSBDaXR5MR4wHAYDVQQKExVU
+aGUgVVNFUlRSVVNUIE5ldHdvcmsxLjAsBgNVBAMTJVVTRVJUcnVzdCBFQ0MgQ2VydGlmaWNhdGlv
+biBBdXRob3JpdHkwHhcNMTAwMjAxMDAwMDAwWhcNMzgwMTE4MjM1OTU5WjCBiDELMAkGA1UEBhMC
+VVMxEzARBgNVBAgTCk5ldyBKZXJzZXkxFDASBgNVBAcTC0plcnNleSBDaXR5MR4wHAYDVQQKExVU
+aGUgVVNFUlRSVVNUIE5ldHdvcmsxLjAsBgNVBAMTJVVTRVJUcnVzdCBFQ0MgQ2VydGlmaWNhdGlv
+biBBdXRob3JpdHkwdjAQBgcqhkjOPQIBBgUrgQQAIgNiAAQarFRaqfloI+d61SRvU8Za2EurxtW2
+0eZzca7dnNYMYf3boIkDuAUU7FfO7l0/4iGzzvfUinngo4N+LZfQYcTxmdwlkWOrfzCjtHDix6Ez
+nPO/LlxTsV+zfTJ/ijTjeXmjQjBAMB0GA1UdDgQWBBQ64QmG1M8ZwpZ2dEl23OA1xmNjmjAOBgNV
+HQ8BAf8EBAMCAQYwDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAwNoADBlAjA2Z6EWCNzklwBB
+HU6+4WMBzzuqQhFkoJ2UOQIReVx7Hfpkue4WQrO/isIJxOzksU0CMQDpKmFHjFJKS04YcPbWRNZu
+9YO6bVi9JNlWSOrvxKJGgYhqOkbRqZtNyWHa0V1Xahg=
+-----END CERTIFICATE-----
+"""
+
+EXTRA_CHAIN_PEM: Final = SECTIGO_OV_E36_PEM + SECTIGO_ROOT_E46_PEM + USERTRUST_ECC_ROOT_PEM
