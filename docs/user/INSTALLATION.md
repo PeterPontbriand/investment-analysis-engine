@@ -10,7 +10,7 @@ Installing the application currently involves **three main things**:
 
 You do **not** need a GPU or a local AI model to run direct deterministic analysis.
 
-The steps are intended to work the same way on Windows, macOS, and Linux, and efforts have been made to keep them so. Unless the guide labels a command for particular terminals, the commands in `bash` blocks run in any of the terminals listed in [Choose an installation folder](#choose-an-installation-folder); where a step differs by system, the guide says so.
+The steps are intended to work the same way on Windows, macOS, and Linux, and efforts have been made to keep them so. Unless the guide labels a command for particular terminals, the commands in `bash` blocks run in any of the terminals listed in [Choose an installation folder](#choose-an-installation-folder). Where a step differs by system, the guide says so.
 
 If Git, Python virtual environments, and environment variables are already familiar to you, the [Quick Start](QUICKSTART.md) is much shorter.
 
@@ -246,19 +246,25 @@ IAN_DATA_DIR="E:/FinancialData"
 
 The values `IAN_DATA_DIR`, `IAN_LOG_DIR` and the file path in `IAN_DATABASE_URL` must be absolute paths.
 
-At startup (including `ian --help`) the application prints a one-sentence message naming the variable to the error stream and exits with code 2 when an `IAN_` variable matches no setting (usually a typo, or a setting the engine no longer has, such as the `IAN_TELEMETRY_` settings), when two variables that differ only by letter case are both set for the same setting, or when a variable's value is not valid for its setting (the message says what was wrong and never repeats the value). The application name, version and text encoding are fixed and cannot be overridden.
+At startup (including `ian --help`) the application checks the `IAN_` variables. It prints a one-sentence message that names the variable to the error stream and exits with code 2 in these cases:
+
+- An `IAN_` variable matches no setting. This is usually a typo, or a setting that the engine no longer has, such as the `IAN_TELEMETRY_` settings.
+- Two variables that differ only by letter case are both set for the same setting.
+- The value of a variable is not valid for its setting. The message says what was wrong and never repeats the value.
+
+The application name, version and text encoding are fixed and cannot be overridden.
 
 ### Strategy settings files
 
 Some analysis methods have tunable values: Momentum (the two moving-average windows, the RSI period and the first day of the price history) and Graham Growth (its constants). Their defaults ship inside the application and are not edited. To use other values, create a file named after the method in the `strategies` folder of your settings folder: `strategies/momentum.toml` or `strategies/graham-growth.toml`. The file may hold only the keys you want to change; every other key keeps its shipped default. For example, a `strategies/momentum.toml` holding only `rsi_period = 21` changes the RSI period and nothing else. The keys are listed in each method's guide ([Momentum](strategies/MOMENTUM.md), [Graham Growth](strategies/GRAHAM_GROWTH.md)).
 
-Changes take effect at the next command you run. A watchlist selection keeps the windows and RSI period it was created with, so editing those values changes only selections created afterwards; the first day of the price history applies whenever an analysis or refresh runs. Graham Growth's constants apply when an analysis runs, and each saved run records the constants it used.
+Changes take effect at the next command you run. A watchlist selection keeps the windows and RSI period that it was created with. Editing those values therefore changes only selections that you create afterwards. The first day of the price history applies whenever an analysis or refresh runs. Graham Growth's constants apply when an analysis runs, and each saved run records the constants it used.
 
-Every file is checked at startup, including by `ian --help`. A missing file of your own is normal. If a file is not valid TOML or holds an unknown key or an invalid value, every command stops with exit code 2 and prints one message that gives the full path of the file the key came from, names the key and says what is wrong. The message never repeats the value. Correct the key it names, or delete your file to return to the shipped defaults.
+Every file is checked at startup, including by `ian --help`. A missing file of your own is normal. A settings file can be invalid TOML, or it can hold an unknown key or an invalid value. In this case every command stops with exit code 2. It prints one message. The message gives the full path of the file that the key came from, names the key and says what is wrong. The message never repeats the value. Correct the key it names, or delete your file to return to the shipped defaults.
 
 ### Provider settings files
 
-SEC EDGAR maps a ticker to a registrant (a CIK) through SEC's own ticker file, and a ticker that SEC has moved to a new registrant, or lists under two, cannot be analyzed from it. To name the registrant yourself, create `providers/sec_edgar.toml` in your settings folder:
+SEC EDGAR maps a ticker to a registrant (a CIK) through SEC's own ticker file. The application cannot analyze a ticker from that file when SEC has moved the ticker to a new registrant or lists it under two. To name the registrant yourself, create `providers/sec_edgar.toml` in your settings folder:
 
 ```toml
 [ticker_overrides]
