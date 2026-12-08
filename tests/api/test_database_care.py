@@ -4,6 +4,7 @@ It includes a server started over a database that needs its one-time upgrade.
 """
 
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 
@@ -124,6 +125,21 @@ def test_a_server_over_a_database_that_needs_its_upgrade_serves_only_info_and_th
     assert (upgraded.status_code, document["outcome"], document["from_revision"]) == (200, "upgraded", OLDER_REVISION)
     assert document["backup"]["kind"] == "before_upgrade"
     assert after.status_code == 200
+
+
+def test_concurrent_requests_over_a_database_that_needs_its_upgrade_answer_as_sequential_ones(
+    tmp_path: Path,
+) -> None:
+    settings = older_database_settings(tmp_path)
+    paths = [DATABASE, "/v1/watchlists"] * 6
+    with client_for(settings) as client, ThreadPoolExecutor(len(paths)) as pool:
+        responses = list(pool.map(lambda path: client.get(path, headers=AUTH), paths))
+
+    for path, response in zip(paths, responses, strict=True):
+        if path == DATABASE:
+            assert (response.status_code, response.json()["state"]) == (200, "upgrade_required")
+        else:
+            assert (response.status_code, response.json()["reason_code"]) == (503, "database_upgrade_required")
 
 
 def test_upgrade_restore_and_erase_are_refused_while_a_refresh_runs(

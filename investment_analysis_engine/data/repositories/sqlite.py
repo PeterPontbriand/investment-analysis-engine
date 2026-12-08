@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from threading import Lock
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Connection, make_url
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.pool import NullPool, StaticPool
@@ -18,6 +18,15 @@ from investment_analysis_engine.data.repositories.database_errors import (
     is_read_only_error,
     storage_reason,
 )
+
+_WRITE_OPTION = "sqlite_begin_immediate"
+"""The execution option that makes a scope's transaction begin by taking the write lock."""
+
+
+def _begin(connection: Connection) -> None:
+    """Begin a scope's transaction: immediate for a write scope, deferred for a read scope."""
+    immediate = connection.get_execution_options().get(_WRITE_OPTION, False)
+    connection.exec_driver_sql("BEGIN IMMEDIATE" if immediate else "BEGIN")
 
 
 class SQLiteDatabase:
@@ -32,6 +41,11 @@ class SQLiteDatabase:
     denied, not a database or corrupt, an I/O error, full or can't-open) leaves the scope as a :class:`DatabaseError`
     chained from the driver's error. A read-only error inside a ``read()`` scope is a caller's write and is left
     unchanged. Any other error, such as a constraint violation, leaves it unchanged.
+
+    Every scope begins its own transaction explicitly. A ``transaction()`` scope begins with ``BEGIN IMMEDIATE``, so it
+    takes the write lock before its first statement and waits up to the busy timeout while another writer holds it. A
+    write transaction that began deferred would read first and then fail at once, without waiting, when another
+    connection committed in between. A ``read()`` scope begins deferred and never blocks writers (write-ahead log).
     """
 
     def __init__(self, settings: ProjectSettings) -> None:
@@ -44,6 +58,7 @@ class SQLiteDatabase:
         self._active = 0
         self._closed = False
         self._engine = create_engine(url, creator=self._connect, poolclass=StaticPool if self._memory else NullPool)
+        event.listen(self._engine, "begin", _begin)
 
     @property
     def database_path(self) -> Path | None:
@@ -81,8 +96,10 @@ class SQLiteDatabase:
                     raise RuntimeError("SQLite busy timeout could not be established.")
             finally:
                 cursor.close()
-            # Python 3.12+ modern transaction control covers SELECT and DDL too.
-            connection.autocommit = False
+            # The driver never begins a transaction itself: the engine's begin listener emits BEGIN for every scope,
+            # SELECT and DDL included, and the driver's commit and rollback end the transaction that is open.
+            connection.autocommit = sqlite3.LEGACY_TRANSACTION_CONTROL
+            connection.isolation_level = None
         except BaseException:
             connection.close()
             raise
@@ -120,9 +137,11 @@ class SQLiteDatabase:
 
     @contextmanager
     def transaction(self) -> Iterator[Connection]:
-        """Commit on success, roll back on failure, and release the connection."""
-        with self._connection() as connection, connection.begin():
-            yield connection
+        """Take the write lock, commit on success, roll back on failure, and release the connection."""
+        with self._connection() as connection:
+            connection.execution_options(**{_WRITE_OPTION: True})
+            with connection.begin():
+                yield connection
 
     @contextmanager
     def read(self) -> Iterator[Connection]:
