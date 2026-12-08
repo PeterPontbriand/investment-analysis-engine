@@ -65,9 +65,9 @@ count = 1
 
 [[patch]]
 path = "tests/evaluation/test_catalog.py"
-old = "from investment_analysis_engine.telemetry.recorder import TrajectoryRecorder\n"
+old = "from investment_analysis_engine.strategies.fcf_growth.tool import FCFEarningsGrowthToolArguments\n"
 new = '''from investment_analysis_engine.strategies.ci_probe.tool import CiProbeToolArguments
-from investment_analysis_engine.telemetry.recorder import TrajectoryRecorder
+from investment_analysis_engine.strategies.fcf_growth.tool import FCFEarningsGrowthToolArguments
 '''
 count = 1
 
