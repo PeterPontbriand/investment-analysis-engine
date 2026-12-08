@@ -12,35 +12,13 @@ import pytest
 from typer.testing import CliRunner
 
 from investment_analysis_engine.cli import app
-from investment_analysis_engine.core.trajectory_events import TrajectoryEvent
 from investment_analysis_engine.evaluation.catalog import DETERMINISTIC_CASES
 from investment_analysis_engine.evaluation.models import ComponentKind, ComponentOutcome, ComponentResult
 from investment_analysis_engine.evaluation.reporting import EvaluationReport, build_case_result, build_evaluation_report
 from investment_analysis_engine.evaluation.runner import DETERMINISTIC_REQUIRED_COMPONENT_KINDS
-from investment_analysis_engine.telemetry.recorder import TrajectoryRecorder
-from investment_analysis_engine.telemetry.run_context import RunContext
 from tests._cli_helpers import normalize_cli_output
 
 runner = CliRunner()
-
-
-class NullSink:
-    """Accept deterministic evaluation telemetry without persistence."""
-
-    def record(self, event: TrajectoryEvent) -> None:
-        """Accept one trajectory event."""
-        del event
-
-    def flush(self) -> None:
-        """Accept a flush request."""
-
-    def close(self) -> None:
-        """Accept recorder closure."""
-
-
-def _recorder() -> TrajectoryRecorder:
-    """Return a fresh in-memory recorder for one CLI invocation."""
-    return TrajectoryRecorder(RunContext.new(), NullSink())
 
 
 def _failed_deterministic_report() -> EvaluationReport:
@@ -76,10 +54,6 @@ def test_evaluate_cli_runs_full_deterministic_suite_and_writes_report(tmp_path: 
 
     with (
         patch(
-            "investment_analysis_engine.cli.TrajectoryRecorder.from_settings",
-            side_effect=lambda *_args, **_kwargs: _recorder(),
-        ),
-        patch(
             "investment_analysis_engine.application.providers.ensure_database_ready",
             side_effect=AssertionError("Evaluation must not migrate"),
         ) as ready,
@@ -106,11 +80,7 @@ def test_evaluate_cli_selects_one_named_case_case_insensitively(tmp_path: Path) 
     """A stable case ID narrows both execution and the serialized report."""
     target = tmp_path / "one-case.json"
 
-    with patch(
-        "investment_analysis_engine.cli.TrajectoryRecorder.from_settings",
-        side_effect=lambda *_args, **_kwargs: _recorder(),
-    ):
-        result = runner.invoke(app, ["evaluate", "--case", "grn-01", "--report", str(target)])
+    result = runner.invoke(app, ["evaluate", "--case", "grn-01", "--report", str(target)])
 
     assert result.exit_code == 0
     payload = json.loads(target.read_text(encoding="utf-8"))
@@ -163,14 +133,10 @@ def test_evaluate_cli_protects_existing_report_unless_overwrite_is_explicit(tmp_
     assert "Use --overwrite" in normalize_cli_output(blocked.output)
     assert target.read_text(encoding="utf-8") == "preserve me"
 
-    with patch(
-        "investment_analysis_engine.cli.TrajectoryRecorder.from_settings",
-        side_effect=lambda *_args, **_kwargs: _recorder(),
-    ):
-        replaced = runner.invoke(
-            app,
-            ["evaluate", "--case", "GRN-01", "--report", str(target), "--overwrite"],
-        )
+    replaced = runner.invoke(
+        app,
+        ["evaluate", "--case", "GRN-01", "--report", str(target), "--overwrite"],
+    )
 
     assert replaced.exit_code == 0
     assert json.loads(target.read_text(encoding="utf-8"))["total_cases"] == 1

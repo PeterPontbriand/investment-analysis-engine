@@ -1,5 +1,5 @@
 exit 0
 --- stdout
-Database: "<database>" State: initialized Revision: 0011_exchange_rates; expected: 0011_exchange_rates Database is ready.
+Database: "<database>" State: initialized Revision: 0012_remove_telemetry; expected: 0012_remove_telemetry Database is ready.
 --- stderr
 

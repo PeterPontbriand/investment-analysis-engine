@@ -1,8 +1,7 @@
 # Local Database Operations
 
 The CLI stores historical market-data snapshots and resolved financial inputs
-in SQLite through shared persistence interfaces. Trajectory telemetry defaults to JSONL; SQLite telemetry is
-optional. When required persistence is first used, the application initializes
+in SQLite through shared persistence interfaces. When required persistence is first used, the application initializes
 a missing or verified empty database through the Alembic migrations that ship inside the package. Ready
 storage is reused without migration. Existing schemas are never upgraded
 automatically; incompatible or incomplete storage is preserved and rejected.
@@ -40,7 +39,7 @@ The command initializes fresh storage, upgrades a structurally valid recognized
 ancestor, or succeeds without changes when already ready. It does not prompt for
 confirmation. Unknown/newer revisions, unversioned nonempty storage and schema
 drift require inspection with matching application code, not a blind upgrade.
-The bundle holds eleven revisions, `0001_persistence` to `0011_exchange_rates`,
+The bundle holds twelve revisions, `0001_persistence` to `0012_remove_telemetry`,
 and a database at any earlier one upgrades in place. The fifth rebuilds the
 run table without the `cancelled` outcome that no run ever had; it stops and changes
 nothing if a stored run somehow holds that outcome. The sixth adds the watchlist's ID
@@ -49,7 +48,7 @@ be listed; a run that names no watchlist keeps them empty. The last adds a table
 company details, one row per ticker, which a lookup replaces whole; it holds no data
 an earlier revision needs, so a downgrade drops it. The eighth adds the record of the active workspace, and the
 ninth the SEC identity stored through `ian sec-identity set` or the API, each at most one row in your own database and
-never in the sample workspace's files; a downgrade drops them. The tenth adds the record of each ticker's link to a US listing, with the earlier answers kept and marked superseded; a downgrade drops it. The eleventh adds the daily exchange rates a currency conversion has read, one row for each date, which are never changed once stored; a downgrade drops it. Upgrade behavior is tested with
+never in the sample workspace's files; a downgrade drops them. The tenth adds the record of each ticker's link to a US listing, with the earlier answers kept and marked superseded; a downgrade drops it. The eleventh adds the daily exchange rates a currency conversion has read, one row for each date, which are never changed once stored; a downgrade drops it. The twelfth drops the table of run telemetry, with the events it holds, because the engine no longer records any; the backup that `ian db upgrade` makes first keeps them, and a downgrade creates the table again, empty. Upgrade behavior is tested with
 synthetic migration history.
 
 Both maintenance commands accept `--database-url` and `--json`. An override is
@@ -131,7 +130,7 @@ The environment setting lasts for the terminal session. Add `IAN_DATABASE_URL` t
 The folder must be writable. Synchronous local SQLite URLs are supported; remote database URLs and SQLite
 URI query parameters are not.
 
-## Cache and telemetry behavior
+## Cache behavior
 
 - Historical reuse requires the same ticker, provider, request dates, and daily
   adjusted-price configuration. Other ranges refetch in full. The default
@@ -153,11 +152,6 @@ URI query parameters are not.
 - The company details of a ticker (`ian instrument about`, `/v1/company-about/{ticker}`) are one row in their own table, under
   a payload version, apart from the instrument profile. A row under another version counts as absent and the next lookup
   replaces it. No analysis, run or refresh reads or writes it.
-- `IAN_TELEMETRY_SINK=sqlite` selects SQLite trajectory storage where the runtime
-  creates a recorder. `IAN_TELEMETRY_SINK=jsonl` is the default;
-  `IAN_TELEMETRY_LEVEL=OFF` disables recording. Telemetry failures remain fail-open;
-  they do not initialize storage or control analysis readiness. If SQLite is used
-  only for telemetry, explicitly prepare its target with `db upgrade` first.
 
 `IAN_DATABASE_BUSY_TIMEOUT_MS` defaults to 5000. Connections enable foreign keys and
 WAL journaling. Transactions keep related rows atomic; caches do not import
@@ -302,7 +296,7 @@ Do not use `alembic stamp head` to conceal a failure.
 
 ## Offline persistence verification
 
-The integrated test creates and migrates a temporary database, writes telemetry,
+The integrated test creates and migrates a temporary database, writes
 a resolved financial input and historical observations, closes/reopens storage,
 checks exact readback and database integrity, and verifies downgrade/re-upgrade.
 It blocks socket connections and uses synthetic data. It never targets the

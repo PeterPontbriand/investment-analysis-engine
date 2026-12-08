@@ -223,9 +223,9 @@ Inside them:
 - `strategies/<name>.toml` in the settings folder holds your own values for an analysis method (see [Strategy settings files](#strategy-settings-files));
 - `providers/sec_edgar.toml` in the settings folder holds your reviewed ticker-to-registrant overrides for SEC data (see [Provider settings files](#provider-settings-files));
 - `investment-analysis-engine.sqlite3` in the data folder is the database (see [Local Database Operations](DATABASE.md));
-- `app.log` and a `trajectories` folder in the log folder are the application log and the run telemetry.
+- `app.log` in the log folder is the application log. A `trajectories` folder there was written by engine versions up to 0.2.0a9, which recorded run telemetry; nothing reads it, and you can delete it.
 
-Three variables move a folder, and each must be a full (absolute) path: `IAN_CONFIG_DIR` for the settings folder, `IAN_DATA_DIR` for the data folder and `IAN_LOG_DIR` for the log folder. `IAN_TELEMETRY_LOG_DIR` moves the telemetry alone and otherwise follows the log folder. `IAN_DATABASE_URL` names the database file directly and wins over `IAN_DATA_DIR`. `IAN_CONFIG_DIR` has to be set in the terminal's own environment, because it says where `.env` is; it cannot be set inside `.env`, and the application stops with a message if it is.
+Three variables move a folder, and each must be a full (absolute) path: `IAN_CONFIG_DIR` for the settings folder, `IAN_DATA_DIR` for the data folder and `IAN_LOG_DIR` for the log folder. `IAN_DATABASE_URL` names the database file directly and wins over `IAN_DATA_DIR`. `IAN_CONFIG_DIR` has to be set in the terminal's own environment, because it says where `.env` is; it cannot be set inside `.env`, and the application stops with a message if it is.
 
 A relative path in any of these is refused, with a message that names the variable. On Windows, a path Git Bash writes as `/e/Data` is refused too, because Windows would place it under the root of the current drive; write `E:/Data`.
 
@@ -233,7 +233,7 @@ The application only reads the settings folder and never writes to it.
 
 ### Engine settings
 
-Every engine setting is read from an environment variable named `IAN_<NAME>`, in any letter case. The documented spelling is upper case, for example `IAN_DATA_DIR`, `IAN_DATABASE_URL`, `IAN_LOG_DIR` or `IAN_RELIABILITY_LIMITS__OVERALL_TIMEOUT_SECONDS` (two underscores separate a group from the field inside it). Names without the `IAN_` prefix are not read.
+Every engine setting is read from an environment variable named `IAN_<NAME>`, in any letter case. The documented spelling is upper case, for example `IAN_DATA_DIR`, `IAN_DATABASE_URL` or `IAN_LOG_DIR`. Names without the `IAN_` prefix are not read.
 
 The provider credential keeps its own name and is the only exception: `SEC_USER_AGENT`, also in any letter case. Do not add the `IAN_` prefix to it.
 
@@ -244,9 +244,9 @@ SEC_USER_AGENT="Your Name your-email@example.com"
 IAN_DATA_DIR="E:/FinancialData"
 ```
 
-The values `IAN_DATA_DIR`, `IAN_LOG_DIR`, `IAN_TELEMETRY_LOG_DIR` and the file path in `IAN_DATABASE_URL` must be absolute paths.
+The values `IAN_DATA_DIR`, `IAN_LOG_DIR` and the file path in `IAN_DATABASE_URL` must be absolute paths.
 
-At startup (including `ian --help`) the application prints a one-sentence message naming the variable to the error stream and exits with code 2 when an `IAN_` variable matches no setting (usually a typo), when two variables that differ only by letter case are both set for the same setting, or when a variable's value is not valid for its setting (the message says what was wrong and never repeats the value). The application name, version and text encoding are fixed and cannot be overridden.
+At startup (including `ian --help`) the application prints a one-sentence message naming the variable to the error stream and exits with code 2 when an `IAN_` variable matches no setting (usually a typo, or a setting the engine no longer has, such as the `IAN_TELEMETRY_` settings), when two variables that differ only by letter case are both set for the same setting, or when a variable's value is not valid for its setting (the message says what was wrong and never repeats the value). The application name, version and text encoding are fixed and cannot be overridden.
 
 ### Strategy settings files
 

@@ -21,7 +21,7 @@ from investment_analysis_engine.cli_sample_workspace import register as register
 from investment_analysis_engine.cli_sec_identity import register as register_sec_identity_commands
 from investment_analysis_engine.cli_serve import register as register_serve_command
 from investment_analysis_engine.cli_strategy_wiring import add_strategy_commands
-from investment_analysis_engine.cli_support import get_cli_run_context, parameter_failures
+from investment_analysis_engine.cli_support import parameter_failures
 from investment_analysis_engine.cli_workspace import register as register_workspace_commands
 from investment_analysis_engine.config import paths, settings
 from investment_analysis_engine.core.clock import utc_now
@@ -34,12 +34,6 @@ from investment_analysis_engine.evaluation.catalog import (
 )
 from investment_analysis_engine.evaluation.reporting import EvaluationReport
 from investment_analysis_engine.evaluation.runner import DeterministicCaseRequest, run_deterministic_suite
-from investment_analysis_engine.telemetry.recorder import TrajectoryRecorder
-from investment_analysis_engine.telemetry.run_context import (
-    RunContext,
-    get_current_run_context,
-    set_current_run_context,
-)
 
 load_all_component_settings(ApplicationContext(settings=settings))
 
@@ -64,9 +58,7 @@ so they print no notice about it."""
 
 @app.callback()
 def main_entry_point(ctx: typer.Context) -> None:
-    """Initialize one RunContext for this CLI invocation if main.py did not, and note an active sample workspace."""
-    if get_current_run_context() is None:
-        set_current_run_context(RunContext.new())
+    """Note an active sample workspace."""
     if ctx.invoked_subcommand not in SAMPLE_WORKSPACE_GROUPS and not any(
         argument == "--database-url" or argument.startswith("--database-url=") for argument in sys.argv[1:]
     ):
@@ -132,14 +124,12 @@ async def _run_evaluation_command(
     executed_at: datetime,
 ) -> EvaluationReport:
     """Run the requested cases through the reviewed deterministic runner."""
-    recorder = TrajectoryRecorder.from_settings(get_cli_run_context())
     return await run_deterministic_suite(
         requests,
         suite_id=DETERMINISTIC_SUITE_ID,
         suite_version=DETERMINISTIC_SUITE_VERSION,
         fixture_set_version=DETERMINISTIC_FIXTURE_SET_VERSION,
         executed_at=executed_at,
-        recorder=recorder,
     )
 
 

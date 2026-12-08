@@ -114,13 +114,13 @@ def test_a_saved_analysis_that_raises_is_reported_missing_and_writes_nothing(
     assert not out.exists()
 
 
-def test_the_database_is_finished_without_caches_telemetry_or_sidecar_files(tmp_path: Path) -> None:
+def test_the_database_is_finished_without_caches_or_sidecar_files(tmp_path: Path) -> None:
     database = tmp_path / "built.sqlite3"
     connection = sqlite3.connect(database)
     try:
         connection.execute("CREATE TABLE market_price_observations (x)")
         connection.execute("INSERT INTO market_price_observations VALUES (1)")
-        for name in ("trajectory_events", "resolved_input_cache", "market_data_cache_entries"):
+        for name in ("resolved_input_cache", "market_data_cache_entries"):
             connection.execute(f"CREATE TABLE {name} (x)")
             connection.execute(f"INSERT INTO {name} VALUES (1)")
         connection.execute("CREATE TABLE keep (x)")
@@ -136,7 +136,7 @@ def test_the_database_is_finished_without_caches_telemetry_or_sidecar_files(tmp_
     assert _lines(database, "PRAGMA user_version") == [(7,)]
     assert _lines(database, "PRAGMA journal_mode") == [("delete",)]
     assert _lines(database, "SELECT COUNT(*) FROM keep") == [(1,)]
-    for name in ("trajectory_events", "resolved_input_cache", "market_data_cache_entries", "market_price_observations"):
+    for name in ("resolved_input_cache", "market_data_cache_entries", "market_price_observations"):
         assert _lines(database, f"SELECT COUNT(*) FROM {name}") == [(0,)]
 
 

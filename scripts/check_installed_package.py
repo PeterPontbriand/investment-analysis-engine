@@ -45,7 +45,7 @@ from investment_analysis_engine.help.locales import LOCALES
 from scripts.repository_root import REPOSITORY_ROOT
 
 PACKAGE_NAME = "investment_analysis_engine"
-RUN_IDENTITY_KEYS = frozenset({"executed_at", "run_id", "trajectory_id"})
+RUN_IDENTITY_KEYS = frozenset({"executed_at", "run_id"})
 VALID_USER_SETTINGS = "rsi_period = 21\n"
 INVALID_USER_SETTINGS = "rsi_period = -1\n"
 STEP_TIMEOUT_SECONDS = 900

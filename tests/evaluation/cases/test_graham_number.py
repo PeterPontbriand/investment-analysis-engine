@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from uuid import UUID
 
 import pytest
 
@@ -23,18 +22,8 @@ from investment_analysis_engine.evaluation.reporting import CaseEvaluationResult
 from investment_analysis_engine.evaluation.runner import DeterministicCaseRequest, run_deterministic_suite
 from investment_analysis_engine.orchestrator.tool_names import ToolName
 from investment_analysis_engine.strategies.graham_number.service import GrahamNumberAnalysis
-from investment_analysis_engine.telemetry.recorder import TrajectoryRecorder
-from investment_analysis_engine.telemetry.run_context import RunContext
-from tests._recording_sink import RecordingSink
 
 EXECUTED_AT = datetime(2026, 8, 31, 18, 30, tzinfo=UTC)
-RUN_ID = UUID("70000000-0000-0000-0000-000000000007")
-SESSION_ID = UUID("80000000-0000-0000-0000-000000000008")
-
-
-def _recorder() -> TrajectoryRecorder:
-    """Build a recorder with stable test identity."""
-    return TrajectoryRecorder(RunContext(run_id=RUN_ID, session_id=SESSION_ID), RecordingSink())
 
 
 def _request(case: Case) -> DeterministicCaseRequest:
@@ -101,7 +90,6 @@ async def test_reviewed_graham_number_cases_run_deterministically_and_pass() -> 
         suite_version="g2-v1",
         fixture_set_version="step-2.5-b2-v1",
         executed_at=EXECUTED_AT,
-        recorder=_recorder(),
     )
 
     assert report.total_cases == len(GRAHAM_NUMBER_CASES) == 5

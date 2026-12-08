@@ -32,8 +32,6 @@ from investment_analysis_engine.reporting.documents.failure import FailureEnvelo
 from investment_analysis_engine.reporting.documents.strategy_document import strategy_document_json
 from investment_analysis_engine.reporting.failure_envelope import failure_envelope
 from investment_analysis_engine.reporting.presentation import PresentationMode, failure_document_json
-from investment_analysis_engine.telemetry.quality import record_cli_quality
-from investment_analysis_engine.telemetry.run_context import RunContext, get_current_run_context
 from investment_analysis_engine.workspace.runs import Watchlist, WatchlistEntry
 from investment_analysis_engine.workspace.strategy_types import AnalysisSelection, SelectionMember
 from investment_analysis_engine.workspace.watchlists import StoredSelectionError, WatchlistName
@@ -46,14 +44,6 @@ logger = logging.getLogger(__name__)
 # Without a configured handler (``--no-logging``) Python's last-resort handler would write the logged failure and its
 # traceback to standard error; the null handler keeps standard error to the failure message alone.
 logger.addHandler(logging.NullHandler())
-
-
-def get_cli_run_context() -> RunContext:
-    """Return the explicit execution identity for the current CLI invocation."""
-    context = get_current_run_context()
-    if context is None:
-        raise RuntimeError("CLI RunContext has not been initialized.")
-    return context
 
 
 def presentation_mode(*, details: bool, diagnostics: bool, json_output: bool) -> PresentationMode:
@@ -193,8 +183,7 @@ def execution_errors(
     initial_mode = mode if mode is not None else (PresentationMode.JSON if json_output else None)
     scope = FailureScope(ticker=ticker, mode=initial_mode)
     try:
-        with record_cli_quality():
-            yield scope
+        yield scope
     except typer.Exit:
         raise
     except Exception as exc:

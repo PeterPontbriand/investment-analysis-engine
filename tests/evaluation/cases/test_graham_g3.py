@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from uuid import UUID
 
 import pytest
 
@@ -33,18 +32,8 @@ from investment_analysis_engine.orchestrator.tool_names import ToolName
 from investment_analysis_engine.strategies.graham_growth.service import GrahamGrowthAnalysis
 from investment_analysis_engine.strategies.graham_number.calculation import GrahamNumberInputResolver
 from investment_analysis_engine.strategies.graham_number.service import GrahamNumberAnalysis, run_graham_number_analysis
-from investment_analysis_engine.telemetry.recorder import TrajectoryRecorder
-from investment_analysis_engine.telemetry.run_context import RunContext
-from tests._recording_sink import RecordingSink
 
 EXECUTED_AT = datetime(2026, 8, 31, 18, 30, tzinfo=UTC)
-RUN_ID = UUID("b0000000-0000-0000-0000-00000000000b")
-SESSION_ID = UUID("c0000000-0000-0000-0000-00000000000c")
-
-
-def _recorder() -> TrajectoryRecorder:
-    """Build a recorder with stable test identity."""
-    return TrajectoryRecorder(RunContext(run_id=RUN_ID, session_id=SESSION_ID), RecordingSink())
 
 
 def _component(result: CaseEvaluationResult, kind: ComponentKind) -> ComponentResult:
@@ -131,7 +120,6 @@ async def test_growth_case_runner_passes_numerically() -> None:
         suite_version="g3-v1",
         fixture_set_version="step-2.5-b2-v1",
         executed_at=EXECUTED_AT,
-        recorder=_recorder(),
     )
 
     assert report.passed_cases == 1

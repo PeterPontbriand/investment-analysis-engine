@@ -1,4 +1,4 @@
-"""Integration checks for deterministic Golden-Suite execution and telemetry."""
+"""Integration checks for deterministic Golden-Suite execution."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ from uuid import UUID
 import pytest
 
 from investment_analysis_engine.core.strategy_errors import UndeclaredStrategyError
-from investment_analysis_engine.core.trajectory_events import TrajectoryEvent, TrajectoryEventType
 from investment_analysis_engine.evaluation import runner
 from investment_analysis_engine.evaluation.fixtures.instrument_profiles import KNOWN_ETF_PROFILE_FIXTURE_ID
 from investment_analysis_engine.evaluation.fixtures.market_data import (
@@ -33,35 +32,8 @@ from investment_analysis_engine.orchestrator.tool_names import ToolName
 from investment_analysis_engine.orchestrator.types import ToolCallResult
 from investment_analysis_engine.strategies.momentum.analyzer import MomentumRun
 from investment_analysis_engine.strategies.momentum.tool import MomentumToolArguments
-from investment_analysis_engine.telemetry.recorder import TrajectoryRecorder
-from investment_analysis_engine.telemetry.run_context import RunContext
-from tests._recording_sink import RecordingSink
 
 EXECUTED_AT = datetime(2026, 8, 31, 18, 30, tzinfo=UTC)
-RUN_ID = UUID("10000000-0000-0000-0000-000000000001")
-SESSION_ID = UUID("20000000-0000-0000-0000-000000000002")
-
-
-class FailingSink:
-    """Exercise the existing fail-open telemetry boundary."""
-
-    def record(self, event: TrajectoryEvent) -> None:
-        """Simulate unavailable telemetry storage."""
-        del event
-        raise OSError("telemetry unavailable")
-
-    def flush(self) -> None:
-        """Simulate a flush failure."""
-        raise OSError("telemetry unavailable")
-
-    def close(self) -> None:
-        """Simulate a close failure."""
-        raise OSError("telemetry unavailable")
-
-
-def _recorder(sink: RecordingSink | FailingSink) -> TrajectoryRecorder:
-    """Build a recorder with stable test identity."""
-    return TrajectoryRecorder(RunContext(run_id=RUN_ID, session_id=SESSION_ID), sink)
 
 
 def _momentum_case(*fixture_ids: str) -> Case:
@@ -112,10 +84,7 @@ def _request(*fixture_ids: str) -> DeterministicCaseRequest:
     )
 
 
-async def _run(
-    recorder: TrajectoryRecorder,
-    request: DeterministicCaseRequest,
-) -> EvaluationReport:
+async def _run(request: DeterministicCaseRequest) -> EvaluationReport:
     """Execute one explicitly supplied request with stable report metadata."""
     return await run_deterministic_suite(
         (request,),
@@ -123,7 +92,6 @@ async def _run(
         suite_version="e2-v1",
         fixture_set_version="step-2.5-b2-v1",
         executed_at=EXECUTED_AT,
-        recorder=recorder,
     )
 
 
@@ -133,20 +101,18 @@ def _component(report: EvaluationReport, kind: ComponentKind) -> ComponentResult
 
 
 @pytest.mark.asyncio
-async def test_deterministic_runner_connects_dispatch_evaluation_reporting_and_telemetry() -> None:
+async def test_deterministic_runner_connects_dispatch_evaluation_and_reporting() -> None:
     """One supplied typed case traverses the complete E2 deterministic pipeline."""
-    sink = RecordingSink()
-
-    report = await _run(_recorder(sink), _request(MOMENTUM_SUCCESS_FIXTURE_ID))
+    report = await _run(_request(MOMENTUM_SUCCESS_FIXTURE_ID))
 
     assert report.executed_at == EXECUTED_AT
-    assert report.run_id == str(RUN_ID)
+    assert report.run_id is not None
+    assert UUID(report.run_id).version == 4
     assert report.total_cases == 1
     assert report.passed_cases == 1
     assert report.failed_cases == 0
     assert report.overall_pass_rate == 1.0
     assert report.case_results[0].outcome is CaseOutcome.PASS
-    assert report.case_results[0].trajectory_id == str(RUN_ID)
     assert _component(report, ComponentKind.NUMERICAL_CORRECTNESS).outcome is ComponentOutcome.PASS
     assert _component(report, ComponentKind.FIXTURE_STATUS).outcome is ComponentOutcome.PASS
     assert _component(report, ComponentKind.EXECUTION_STATUS).outcome is ComponentOutcome.PASS
@@ -154,52 +120,18 @@ async def test_deterministic_runner_connects_dispatch_evaluation_reporting_and_t
     assert EvaluationReport.model_validate_json(serialized) == report
     assert report.model_dump_json() == serialized
 
-    assert [event.event_type for event in sink.events] == [
-        TrajectoryEventType.RUN_START,
-        TrajectoryEventType.STEP_START,
-        TrajectoryEventType.TOOL_CALL,
-        TrajectoryEventType.TOOL_RESULT,
-        TrajectoryEventType.STEP_END,
-        TrajectoryEventType.RUN_END,
-    ]
-    assert all(event.run_id == RUN_ID for event in sink.events)
-    assert all(event.model_tag is None for event in sink.events)
-    assert not any(
-        event.event_type in (TrajectoryEventType.PROMPT_SENT, TrajectoryEventType.LLM_RESPONSE) for event in sink.events
-    )
-    tool_call = next(event for event in sink.events if event.event_type is TrajectoryEventType.TOOL_CALL)
-    tool_result = next(event for event in sink.events if event.event_type is TrajectoryEventType.TOOL_RESULT)
-    assert tool_call.tool_name == ToolName.ANALYZE_MOMENTUM.value
-    run_payload = sink.events[0].payload
-    assert isinstance(run_payload, dict)
-    assert run_payload["executed_at"] == EXECUTED_AT.isoformat()
-    assert tool_call.tool_args is not None
-    assert tool_call.tool_args["ticker"] == "MOM"
-    assert isinstance(tool_result.tool_result_summary, dict)
-    assert tool_result.tool_result_summary["success"] is True
-    assert tool_result.tool_result_summary["calculation_status"] == "ok"
-    numerical_summary = tool_result.tool_result_summary["numerical_observations"]
-    assert isinstance(numerical_summary, list)
-    assert len(numerical_summary) == 4
-    assert sink.flushed is True
-    assert sink.closed is True
-
 
 @pytest.mark.asyncio
 async def test_fixture_composition_failure_is_reported_separately() -> None:
     """Missing price evidence fails the fixture component, not numerical correctness."""
-    sink = RecordingSink()
-
-    report = await _run(_recorder(sink), _request(KNOWN_ETF_PROFILE_FIXTURE_ID))
+    report = await _run(_request(KNOWN_ETF_PROFILE_FIXTURE_ID))
 
     assert report.failed_cases == 1
     assert report.case_results[0].outcome is CaseOutcome.FAIL
     assert _component(report, ComponentKind.FIXTURE_STATUS).outcome is ComponentOutcome.FAIL
     assert _component(report, ComponentKind.EXECUTION_STATUS).outcome is ComponentOutcome.PASS
     assert _component(report, ComponentKind.NUMERICAL_CORRECTNESS).outcome is ComponentOutcome.NOT_APPLICABLE
-    assert any(event.event_type is TrajectoryEventType.ERROR for event in sink.events)
-    tool_result = next(event for event in sink.events if event.event_type is TrajectoryEventType.TOOL_RESULT)
-    assert tool_result.tool_result_summary == {"success": False, "stage": "fixture_composition"}
+    assert _component(report, ComponentKind.FIXTURE_STATUS).failure_reason is not None
 
 
 @pytest.mark.asyncio
@@ -223,23 +155,12 @@ async def test_domain_outcome_path_through_null_intermediate_is_missing() -> Non
         ),
     )
 
-    report = await _run(_recorder(RecordingSink()), request)
+    report = await _run(request)
 
     execution = _component(report, ComponentKind.EXECUTION_STATUS)
     assert execution.outcome is ComponentOutcome.FAIL
     assert execution.failure_reason is not None
     assert "missing metrics.long_sma_val.impossible" in execution.failure_reason
-
-
-@pytest.mark.asyncio
-async def test_telemetry_sink_failure_does_not_change_case_or_report_outcome() -> None:
-    """Step 2.1 storage failures remain observational and fail open."""
-    report = await _run(_recorder(FailingSink()), _request(MOMENTUM_SUCCESS_FIXTURE_ID))
-
-    assert report.passed_cases == 1
-    assert report.failed_cases == 0
-    assert report.case_results[0].outcome is CaseOutcome.PASS
-    assert report.run_id == str(RUN_ID)
 
 
 class _SubclassedMomentumRun(MomentumRun):
@@ -263,8 +184,6 @@ def test_native_result_rejects_a_subclass_of_a_declared_result() -> None:
     subclassed = object.__new__(_SubclassedMomentumRun)
     with pytest.raises(UndeclaredStrategyError, match="_SubclassedMomentumRun"):
         runner._native_result(_tool_result(subclassed))
-    with pytest.raises(UndeclaredStrategyError, match="_SubclassedMomentumRun"):
-        runner._native_status(subclassed)
 
 
 @pytest.mark.asyncio
@@ -278,10 +197,10 @@ async def test_an_undeclared_result_is_reported_as_a_result_contract_failure(
         return _tool_result(object())
 
     monkeypatch.setattr(runner, "dispatch_fixture_case", dispatch_undeclared)
-    sink = RecordingSink()
 
-    report = await _run(_recorder(sink), _request(MOMENTUM_SUCCESS_FIXTURE_ID))
+    report = await _run(_request(MOMENTUM_SUCCESS_FIXTURE_ID))
 
-    assert _component(report, ComponentKind.EXECUTION_STATUS).outcome is ComponentOutcome.FAIL
-    tool_result = next(event for event in sink.events if event.event_type is TrajectoryEventType.TOOL_RESULT)
-    assert tool_result.tool_result_summary == {"success": False, "stage": "result_contract"}
+    execution = _component(report, ComponentKind.EXECUTION_STATUS)
+    assert execution.outcome is ComponentOutcome.FAIL
+    assert execution.failure_reason is not None
+    assert "production result type" in execution.failure_reason

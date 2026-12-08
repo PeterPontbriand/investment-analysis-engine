@@ -1,16 +1,15 @@
 # investment_analysis_engine/config/__init__.py
 """Application configurations managed via Pydantic-settings and external TOML profiles."""
 
-import dataclasses
 import os
 import re
 from collections import defaultdict
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Final, Literal, Self
+from typing import Any, Final, Self
 
 from dotenv import dotenv_values, load_dotenv
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import Field, ValidationError, model_validator
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, EnvSettingsSource, PydanticBaseSettingsSource, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
@@ -27,9 +26,20 @@ from investment_analysis_engine.config.user_folders import (
 from investment_analysis_engine.core.settings_error import SettingsEnvironmentError
 
 ENV_PREFIX = "IAN_"
-NESTED_DELIMITER = "__"
 DATABASE_FILE_NAME = "investment-analysis-engine.sqlite3"
 DOTENV_FILE_NAME = ".env"
+REMOVED_SETTINGS: Final = {
+    f"{ENV_PREFIX}{name}".lower(): "run telemetry setting"
+    for name in (
+        "TELEMETRY_SINK",
+        "TELEMETRY_LOG_DIR",
+        "TELEMETRY_LEVEL",
+        "TELEMETRY_MAX_LOG_FILES",
+        "TELEMETRY_MAX_TOTAL_SIZE",
+    )
+}
+"""Lower-cased variables of settings the engine once had, each with what it set, so that setting one is reported as
+removed rather than as a misspelling."""
 
 
 def load_user_dotenv(environ: Mapping[str, str]) -> Path:
@@ -84,15 +94,6 @@ DOTENV_SUPPLIED_NAMES: Final = names_supplied_by_dotenv(os.environ)
 load_user_dotenv(os.environ)
 
 
-def _nested_field_names(annotation: object) -> frozenset[str] | None:
-    """Return the field names of a nested settings model, or None when the field is a plain value."""
-    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
-        return frozenset(annotation.model_fields)
-    if isinstance(annotation, type) and dataclasses.is_dataclass(annotation):
-        return frozenset(item.name for item in dataclasses.fields(annotation))
-    return None
-
-
 def _environment_name(name: str, field: FieldInfo) -> str:
     """Return the upper-case environment variable that sets a field (its alias, or the prefixed field name)."""
     if isinstance(field.validation_alias, str):
@@ -103,18 +104,10 @@ def _environment_name(name: str, field: FieldInfo) -> str:
 def declared_environment_names(settings_cls: type[BaseSettings]) -> frozenset[str]:
     """Return every environment variable name the settings class accepts, lower-cased.
 
-    Plain fields are read as ``IAN_<FIELD>``; a field with a string validation alias keeps that alias (the
-    provider credentials). Nested model fields additionally accept ``IAN_<FIELD>__<SUBFIELD>`` and the
-    whole-object ``IAN_<FIELD>`` form.
+    Fields are read as ``IAN_<FIELD>``; a field with a string validation alias keeps that alias (the provider
+    credentials).
     """
-    names: set[str] = set()
-    for name, field in settings_cls.model_fields.items():
-        base = _environment_name(name, field)
-        names.add(base.lower())
-        nested = _nested_field_names(field.annotation)
-        if nested is not None:
-            names.update(f"{base}{NESTED_DELIMITER}{sub}".lower() for sub in nested)
-    return frozenset(names)
+    return frozenset(_environment_name(name, field).lower() for name, field in settings_cls.model_fields.items())
 
 
 def check_environment(environ: Mapping[str, str], declared: frozenset[str]) -> None:
@@ -125,8 +118,9 @@ def check_environment(environ: Mapping[str, str], declared: frozenset[str]) -> N
         declared: Lower-cased names from :func:`declared_environment_names`.
 
     Raises:
-        SettingsEnvironmentError: An ``IAN_`` variable names no setting, or two variables that differ only
-            by case are both set for the same setting. The message names the offending variables.
+        SettingsEnvironmentError: An ``IAN_`` variable names no setting (a removed setting is named as removed),
+            or two variables that differ only by case are both set for the same setting. The message names the
+            offending variables.
     """
     spellings: dict[str, list[str]] = defaultdict(list)
     for key in environ:
@@ -134,6 +128,11 @@ def check_environment(environ: Mapping[str, str], declared: frozenset[str]) -> N
         if lowered in declared or lowered.startswith(ENV_PREFIX.lower()):
             spellings[lowered].append(key)
     for lowered, keys in sorted(spellings.items()):
+        if lowered in REMOVED_SETTINGS:
+            raise SettingsEnvironmentError(
+                f"Environment variable {keys[0]} set the {REMOVED_SETTINGS[lowered]}, which the engine no longer has; "
+                f"remove the variable from the environment or from {DOTENV_FILE_NAME} in the settings folder."
+            )
         if lowered not in declared:
             raise SettingsEnvironmentError(
                 f"Environment variable {keys[0]} matches no engine setting (engine settings are read as "
@@ -196,16 +195,6 @@ class ProjectSettings(BaseSettings):
     log_when: str = "D"  # Rotate daily
     log_interval: int = 1
 
-    # Structured trajectory telemetry
-    telemetry_sink: Literal["jsonl", "sqlite"] = "jsonl"
-    telemetry_log_dir: Path = Field(
-        default_factory=user_log_folder,
-        description="Folder holding the trajectory telemetry; the log folder in use unless this is set.",
-    )
-    telemetry_level: Literal["INFO", "DEBUG", "OFF"] = "INFO"
-    telemetry_max_log_files: int = 100
-    telemetry_max_total_size: int = 100 * 1024 * 1024
-
     # Database Configuration
     database_url: str = Field(
         default="",
@@ -257,7 +246,6 @@ class ProjectSettings(BaseSettings):
         extra="ignore",
         env_ignore_empty=True,
         env_prefix=ENV_PREFIX,
-        env_nested_delimiter=NESTED_DELIMITER,
         case_sensitive=False,
     )
 
@@ -286,7 +274,7 @@ class ProjectSettings(BaseSettings):
         if not isinstance(data, dict):
             return data
         windows = anchored_paths.is_windows()
-        for name in ("config_dir", "data_dir", "log_dir", "telemetry_log_dir"):
+        for name in ("config_dir", "data_dir", "log_dir"):
             if data.get(name) is not None:
                 anchored_paths.require_absolute_path(Path(data[name]).as_posix(), name=name, windows=windows)
         database_url = data.get("database_url")
@@ -303,15 +291,14 @@ class ProjectSettings(BaseSettings):
     def resolve_database_configuration(self) -> Self:
         """Resolve the folders and the SQLite target without opening a connection or creating anything.
 
-        The telemetry folder is the log folder unless set. The database is the file in the data folder unless a URL
-        is set. Explicit SQLite memory URLs remain available for injected tests.
+        The database is the file in the data folder unless a URL is set. Explicit SQLite memory URLs remain available
+        for injected tests.
         """
         # Assignments below add fields to model_fields_set, so the user's choices are captured first.
         user_set = frozenset(self.model_fields_set)
         self.config_dir = self.config_dir.resolve()
         self.data_dir = self.data_dir.resolve()
         self.log_dir = self.log_dir.resolve()
-        self.telemetry_log_dir = self.telemetry_log_dir.resolve() if "telemetry_log_dir" in user_set else self.log_dir
         if "database_url" not in user_set:
             self.database_url = URL.create(
                 "sqlite", database=(self.data_dir / DATABASE_FILE_NAME).as_posix()
@@ -364,7 +351,7 @@ def describe_validation_error(error: ValidationError, environ: Mapping[str, str]
     if owner is None:
         return f"The engine settings are invalid: {message}."
     name, field = owner
-    expected = _environment_name(name, field) + "".join(f"{NESTED_DELIMITER}{part.upper()}" for part in location[1:])
+    expected = _environment_name(name, field)
     actual = next((key for key in environ if key.lower() == expected.lower()), expected)
     return f"Environment variable {actual} is invalid: {message}."
 

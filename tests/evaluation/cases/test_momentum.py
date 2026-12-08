@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from uuid import UUID
 
 import pytest
 
@@ -31,13 +30,8 @@ from investment_analysis_engine.evaluation.runner import DeterministicCaseReques
 from investment_analysis_engine.orchestrator.tool_names import ToolName
 from investment_analysis_engine.strategies.momentum.analyzer import MomentumRun
 from investment_analysis_engine.strategies.momentum.tool import MomentumToolArguments
-from investment_analysis_engine.telemetry.recorder import TrajectoryRecorder
-from investment_analysis_engine.telemetry.run_context import RunContext
-from tests._recording_sink import RecordingSink
 
 EXECUTED_AT = datetime(2026, 8, 31, 18, 30, tzinfo=UTC)
-RUN_ID = UUID("30000000-0000-0000-0000-000000000003")
-SESSION_ID = UUID("40000000-0000-0000-0000-000000000004")
 
 
 def test_boundary_fixture_metadata_matches_its_actual_observations() -> None:
@@ -45,11 +39,6 @@ def test_boundary_fixture_metadata_matches_its_actual_observations() -> None:
     data = FixtureMarketDataProvider(frame).fetch_historical_data("MOM", "2026-01-01")
     assert data.context.data_as_of == frame.index[-1].date()
     assert data.context.observation_count == len(frame)
-
-
-def _recorder() -> TrajectoryRecorder:
-    """Build a recorder with stable test identity."""
-    return TrajectoryRecorder(RunContext(run_id=RUN_ID, session_id=SESSION_ID), RecordingSink())
 
 
 def _request(case: Case) -> DeterministicCaseRequest:
@@ -103,7 +92,6 @@ async def test_reviewed_momentum_cases_run_deterministically_and_pass() -> None:
         suite_version="g1-v1",
         fixture_set_version="step-2.5-b2-v1",
         executed_at=EXECUTED_AT,
-        recorder=_recorder(),
     )
 
     assert report.total_cases == 3

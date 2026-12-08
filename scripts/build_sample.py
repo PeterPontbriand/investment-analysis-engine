@@ -14,7 +14,7 @@ engine version and the file's SHA-256).
 
 Before it writes, the script prints an audit of what the file stores: every table's row count and, for every saved run,
 each retained input that names its data source, so the project owner can decide whether the file may be shipped. The
-engine's own cache tables and telemetry are emptied before the file is written, so the file holds the runs, the
+engine's own cache tables are emptied before the file is written, so the file holds the runs, the
 watchlist and the retained evidence, and no cached price history. ``--check-only`` skips the build and prints the audit
 of the committed file; it writes nothing.
 
@@ -62,12 +62,11 @@ from scripts.repository_root import REPOSITORY_ROOT
 logger = logging.getLogger(__name__)
 
 CACHE_TABLES: Final = (
-    "trajectory_events",
     "resolved_input_cache",
     "market_data_cache_entries",
     "market_price_observations",
 )
-"""The tables that only cache provider answers or record telemetry; they are emptied before the file is written."""
+"""The tables that only cache provider answers; they are emptied before the file is written."""
 
 NOT_COMPLETED_MESSAGE: Final = "no sample was written"
 
@@ -231,7 +230,7 @@ def audit_lines(database: Path) -> list[str]:
 
 
 def finish_database(database: Path, definition_version: int) -> None:
-    """Empty the cache and telemetry tables, stamp the definition version and make the file a single, plain file."""
+    """Empty the cache tables, stamp the definition version and make the file a single, plain file."""
     connection = sqlite3.connect(database)
     try:
         for name in CACHE_TABLES:

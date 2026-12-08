@@ -4,8 +4,8 @@
 This check, run when the session starts, confirms that every resolved location is inside that folder and otherwise stops
 the session, so that no test can reach the user's real settings, database or logs. A fixture in ``tests/conftest.py``
 then fails any test that creates the session's own database file, which a test that writes to a database must isolate,
-and any test that leaves a file in the session's telemetry folder, which a test that records telemetry must avoid by
-passing its own recorder.
+and any test that leaves a file in the session's log folder, which a test that writes a log must avoid by giving the
+log its own folder.
 """
 
 from __future__ import annotations
@@ -29,14 +29,12 @@ def session_database_file(configured: ProjectSettings) -> Path | None:
     return Path(database)
 
 
-SESSION_TELEMETRY_RULE = (
-    "A test that records telemetry passes its own recorder, over tests._recording_sink.RecordingSink."
-)
+SESSION_LOG_RULE = "A test that writes a log gives it a folder of its own, under the test's tmp_path."
 
 
-def session_telemetry_files(configured: ProjectSettings) -> list[Path]:
-    """Return every file under ``configured.telemetry_log_dir``, or none when the folder does not exist."""
-    return sorted(path for path in configured.telemetry_log_dir.rglob("*") if path.is_file())
+def session_log_files(configured: ProjectSettings) -> list[Path]:
+    """Return every file under ``configured.log_dir``, or none when the folder does not exist."""
+    return sorted(path for path in configured.log_dir.rglob("*") if path.is_file())
 
 
 def locations_outside(session_folder: Path, configured: ProjectSettings) -> list[str]:
@@ -45,7 +43,6 @@ def locations_outside(session_folder: Path, configured: ProjectSettings) -> list
         "settings folder": configured.config_dir,
         "data folder": configured.data_dir,
         "log folder": configured.log_dir,
-        "telemetry folder": configured.telemetry_log_dir,
     }
     database = session_database_file(configured)
     if database is not None:

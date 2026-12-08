@@ -15,7 +15,6 @@ from investment_analysis_engine.data.repositories.schema import (
     analysis_runs,
     market_data_cache_entries,
     resolved_input_cache,
-    trajectory_events,
 )
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from investment_analysis_engine.evaluation.fixtures.instrument_profiles import fixture_instrument_profile
@@ -251,7 +250,7 @@ def test_the_page_is_the_first_rows_in_order_and_the_extra_row_is_dropped(
     assert (first.has_more, second.has_more) == (True, False)
 
 
-def test_independent_cache_and_telemetry_deletion_cannot_erase_runs(
+def test_independent_cache_deletion_cannot_erase_runs(
     migrated_database: SQLiteDatabase, repository: SQLiteAnalysisRunRepository
 ) -> None:
     run = _momentum_run().model_copy(update={"analysis_run_id": MOMENTUM_ID})
@@ -260,7 +259,6 @@ def test_independent_cache_and_telemetry_deletion_cannot_erase_runs(
     watchlist_repository.create(WatchlistSpec(display_name="Unrelated Watchlist"))
 
     with migrated_database.transaction() as connection:
-        connection.execute(delete(trajectory_events))
         connection.execute(delete(resolved_input_cache))
         connection.execute(delete(market_data_cache_entries))
 

@@ -56,19 +56,12 @@ class CaseEvaluationResult(BaseModel):
     components: tuple[ComponentResult, ...]
     failure_reasons: tuple[str, ...] = ()
     skip_reason: str | None = None
-    trajectory_id: str | None = None
 
     @field_validator("case_id")
     @classmethod
     def validate_case_id(cls, value: str) -> str:
         """Normalize and reject a blank case identifier."""
         return _normalize_text(value, label="case_id")
-
-    @field_validator("trajectory_id")
-    @classmethod
-    def validate_trajectory_id(cls, value: str | None) -> str | None:
-        """Normalize an optional trajectory identifier."""
-        return _normalize_optional_text(value, label="trajectory_id")
 
     @field_validator("components")
     @classmethod
@@ -281,7 +274,6 @@ def build_case_result(
     components: tuple[ComponentResult, ...],
     required_component_kinds: tuple[ComponentKind, ...],
     skip_reason: str | None = None,
-    trajectory_id: str | None = None,
 ) -> CaseEvaluationResult:
     """Aggregate supplied components for one case without executing it."""
     if skip_reason is not None:
@@ -290,7 +282,6 @@ def build_case_result(
             outcome=CaseOutcome.SKIPPED,
             components=components,
             skip_reason=skip_reason,
-            trajectory_id=trajectory_id,
         )
     by_kind = {component.kind: component for component in components}
     missing = set(required_component_kinds) - set(by_kind)
@@ -303,7 +294,6 @@ def build_case_result(
         outcome=CaseOutcome.FAIL if failure_reasons else CaseOutcome.PASS,
         components=components,
         failure_reasons=failure_reasons,
-        trajectory_id=trajectory_id,
     )
 
 

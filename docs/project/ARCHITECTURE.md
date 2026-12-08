@@ -22,14 +22,13 @@ For work-package sequencing and status, see the [milestone table](milestones/v0.
 - **Shared capability lives in shared layers:** a capability more than one strategy could use is added to the shared layer that owns it, never rebuilt inside a strategy ([§6](#6-analysis-strategies-the-boundary)).
 - **Provider isolation:** Historical-price access stays behind its own narrow boundary (`BaseDataClient`/`MarketDataProvider`); financial facts use a dedicated provider/resolution boundary rather than enlarging a price-history-shaped interface.
 - **Historical prices, quotes, fundamentals, and macro series are distinct capabilities:** A composed valuation façade may coordinate narrow providers, but no upstream service is assumed to supply every capability.
-- **Evaluation is not persistence:** Golden fixtures, evaluation results, trajectory telemetry, and production market-data storage are separate concerns.
+- **Evaluation is not persistence:** Golden fixtures, evaluation results, and production market-data storage are separate concerns.
 - **No model interaction:** The engine has no interaction with language models. A model reaches it only through the versioned local HTTP API, or through an MCP adapter built on that API ([Product boundaries](MASTER_PLAN.md#25-product-boundaries); ruling of 2026-12-06).
-- **Telemetry is observational:** Telemetry failures must not change business execution semantics.
 - **Method-explicit financial semantics:** Distinct analysis methods retain explicit names, inputs, typed results, and limitations.
 - **Time-bounded provenance:** Resolved inputs preserve source, reporting/observation and availability dates, transformations, cache/override state, and requested analysis `as_of`.
 - **Presentation without homogenization:** Analysis strategies use a coherent investor-facing visual grammar while retaining their own typed result models.
-- **Operational logs are not product UI:** User results are rendered by a presentation boundary; logs and trajectory telemetry remain diagnostics/execution evidence.
-- **Analysis Run is a product-domain record:** persisted requested analysis/config/result/provenance history is kept separate from telemetry `RunContext`; reports/views render that record.
+- **Operational logs are not product UI:** User results are rendered by a presentation boundary; logs remain diagnostics.
+- **Analysis Run is a product-domain record:** persisted requested analysis/config/result/provenance history; reports/views render that record.
 - **Bounded concurrent work:** User-initiated refresh may execute independent analysis jobs concurrently. Daemons, unattended scheduling, proactive monitoring, and notifications remain later work.
 - **Deterministic, versioned investor-report projection:** A stored Analysis Run is projected into an investor report without provider access, financial recalculation, or current-state enrichment. The projection contract has its own explicit version, independent of strategy method and result-schema versions.
 - **One clock per run:** Time-dependent decisions use injected clocks derived from `executed_at`; see [*Time and the analysis boundary*](#5-time-and-the-analysis-boundary).
@@ -378,7 +377,6 @@ The project separately distinguishes persistence and artifacts:
 
 ```text
 Golden fixture data ──► fixture adapter ──► deterministic/evaluation execution
-trajectory events   ──► telemetry sink (JSONL / SQLite)
 production data     ──► SQLite/cache repositories
 analysis result     ──► Analysis Run repository
 identity/profile snapshot ─► same Analysis Run (never re-resolved for historical viewing)
@@ -387,7 +385,7 @@ report projection   ──► concise/details/diagnostic/JSON view
 evaluation result   ──► Golden evaluation artifact
 ```
 
-These stores/artifacts must not be collapsed merely because they can all be serialized. In particular, telemetry describes execution, while an Analysis Run is the durable investor-facing outcome of one requested analysis.
+These stores/artifacts must not be collapsed merely because they can all be serialized. An Analysis Run is the durable investor-facing outcome of one requested analysis; an evaluation result describes a Golden Suite run.
 
 ### Resolved-input cache seam
 A narrow in-memory/fixture-backed `get`/`put` seam proves precedence, temporal eligibility, and provenance. The resolver—not the cache—owns provider fallback. Durable SQLite-backed caching is implemented; see `SQLiteResolvedInputCache` below.
@@ -412,7 +410,6 @@ readiness failures identify the target and next action. See
 | `SQLiteInstrumentProfileRepository` | `get`, `get_by_id`, `put` | `put` mints, updates in place, or supersedes-and-mints a profile per the identity-anchor/ticker-reuse rule, atomically within one transaction. Only identity-anchored resolutions are ever written; a superseded row is retained, never deleted. |
 | `SQLiteAnalysisRunRepository` | `insert`, `get`, `list` | Runs are immutable and append-only: `insert` is the only write, a duplicate `analysis_run_id` conflicts, and there is no update or delete. `get` decodes the full envelope and cross-checks it against its own indexed relational columns; `list` reads only those indexed summary columns, so a corrupt full envelope elsewhere cannot break listing. |
 | `SQLiteWatchlistRepository` | `create`, `get`, `list`, `summary`, `rename`, `delete`, `add_entries`, `remove_entry`, `remove_entries_for_ticker`, `remove_entries_for_method` | Each public method is one short transaction; nothing is left partially written on failure. A watchlist holds one ordered, contiguous list of entries — every removal renumbers the survivors from zero rather than leaving a gap. `create`/`rename`/lookup/removal raise typed conflict/not-found errors rather than leaking SQLAlchemy/SQLite exceptions. `delete`, `rename`, `summary` and the removal methods never decode a stored entry, so they work on a watchlist holding an entry an earlier version saved; `delete` returns the decoded watchlist only when every entry can be read. |
-| `SQLiteTrajectoryRepository` | `record`, `read_trajectory` | Immutable atomic events; identical event-ID retries are no-ops, conflicts raise, and readback returns typed events in sequence order with gaps preserved. A missing run returns an empty list. |
 
 Both `list_keys` methods require an explicit positive integer `limit` and accept
 a nonnegative integer `offset` (default zero); booleans are rejected. They select
@@ -426,14 +423,6 @@ refresh, deletion, financial recalculation, or freshness-policy change. Normal
 financial input resolution continues through `get` / `get_series`; the existing
 cache protocols do not acquire these SQLite-specific inspection methods.
 
-`SQLiteTrajectorySink` and the public `read_trajectory(database, run_id)` function
-keep stable signatures and import paths, delegating to the repository underneath.
-The sink retains flush/close synchronization and optional database disposal;
-by default, closing it leaves the borrowed database open. Repository errors
-propagate; the recorder retains fail-open handling. Event encoding and readback
-validation preserve the existing contract, including the readback encoding
-check without adding a new write-time encoding policy.
-
 ### Durable instrument profiles
 
 `SQLiteInstrumentProfileRepository` persists composed identity/kind evidence keyed by a minted `profile_id`, not by ticker: only a resolution that yields a provider-verified identity anchor (`SecurityIdentity.issuer_identifier`) becomes durable, so a ticker that never earns an anchor keeps resolving live on every request, exactly as the request-scoped composer above does unwrapped. `CachedInstrumentProfileResolver` layers freshness/TTL/refresh over that repository: a fresh durable profile is reused without a provider call; a stale or missing one refreshes live. When a refresh's anchor disagrees with the stored one — a **ticker reuse**, such as delisting and relisting — the prior row is superseded (retained, never deleted or overwritten) and a new profile is minted; the resolver serializes this decision per ticker so concurrent callers (watchlist refresh's worker pool) cannot mint two competing profiles for the same ticker. Provider precedence and disagreement handling remain entirely owned by the request-scoped composer described above; the durable layer adds only persistence, freshness and the identity/ticker-reuse rule on top of it, matching the "Time-bounded provenance" invariant (see [*Architectural invariants*](#2-architectural-invariants)). See the [P2-Profiles contract](milestones/v0.2/p2-profiles/P2_PROFILES_CONTRACT_AND_SLICE_PLAN.md) for the full identity-key, precedence, freshness and historical-snapshot design.
@@ -443,7 +432,7 @@ Every production instrument-profile composition site (each strategy's execution 
 An `AnalysisRun`'s persisted `instrument_profile` is the immutable value captured at execution time regardless of whether it came from a live call or the durable cache; a later ticker-reuse supersession never relabels an already-persisted run, since replay (see [*`AnalysisRun`*](#analysisrun) below) reads only that stored snapshot and never the durable cache's current state.
 
 ### `AnalysisRun`
-A durable investor-domain record of one requested analysis. It owns an `analysis_run_id`, ticker, analysis/method, requested `as_of`, configuration snapshot, status, typed result payload, resolved-input provenance, warnings, timestamps, calculation/version identifiers, and the nullable security identity/instrument-profile snapshot used by that completed run (including provider and `resolved_at`). It may link to execution/trajectory identity but must not overload telemetry `RunContext`.
+A durable investor-domain record of one requested analysis. It owns an `analysis_run_id`, ticker, analysis/method, requested `as_of`, configuration snapshot, status, typed result payload, resolved-input provenance, warnings, timestamps, calculation/version identifiers, and the nullable security identity/instrument-profile snapshot used by that completed run (including provider and `resolved_at`). Its `telemetry_run_id` field is always empty: the engine records no run telemetry, and the field goes the next time the stored run format changes for another reason.
 
 A report is a rendering of an Analysis Run, not a second canonical result object. Viewing an old run must use its persisted identity snapshot rather than re-resolving the ticker and silently relabeling history after ticker reuse.
 
@@ -468,8 +457,7 @@ recheck, transactional DDL and revision/structure verification before commit.
 storage. The hidden `investment_analysis_engine/cli_database.py` maintenance group exposes these through
 `db status` and `db upgrade`, with target overrides and versioned JSON reports.
 Typed sanitized errors preserve stable reason categories and analysis envelopes.
-Optional telemetry neither initializes storage nor controls business execution;
-financial cache bypass and storage-free help/imports avoid opening that cache.
+Financial cache bypass and storage-free help/imports avoid opening that cache.
 The migration bundle currently comprises `0001_persistence`, `0002_research_workspace`,
 `0003_watchlist_entries`, `0004_instrument_profiles`, `0005_remove_cancelled_outcome`, `0006_run_watchlist_columns`, and `0007_company_about`; older-schema support
 is verified with synthetic history. See [Local Database Operations](../user/DATABASE.md)
@@ -531,36 +519,28 @@ that complete-suite operation.
 
 ---
 
-## 11. Reliability, logging and telemetry
+## 11. Reliability and logging
 
-### `TrajectoryEvent` / `TrajectoryRecorder` / `TrajectorySink`
-Structured telemetry supports JSONL (the default) and SQLite sinks. `SQLiteTrajectorySink` delegates event persistence to `SQLiteTrajectoryRepository`, retaining synchronous locking and database ownership. The recorder owns sanitization and fail-open handling. The Golden Suite runner is its producer: it records the run, each case's step, its tool call and result, and any fixture or execution error.
+### Logging boundary
 
-Telemetry records observable execution evidence and does not provide benchmark ground truth.
-
-### Logging and telemetry boundary
-
-Operational logging, investor presentation, and trajectory telemetry remain separate:
+Operational logging and investor presentation remain separate:
 
 ```text
 Engine
    │
    ├── typed analysis result ─► investor presenter ─► terminal/run view
-   ├── operational logging ───► human-readable execution diagnostics
-   │
-   └── trajectory telemetry ──► machine-readable execution evidence
-                                ├── JSONL
-                                └── SQLite
+   └── operational logging ───► human-readable execution diagnostics
 ```
 
-Telemetry may capture observable provider metadata, tool arguments and results, and latency, subject to retention and redaction policy.
+The engine records no machine-readable run telemetry. The trajectory telemetry it once had, which served its retired
+model loop, was removed; a copy is kept for study in the
+[Investment Analysis Assistant repository](https://github.com/PeterPontbriand/investment-analysis-assistant/tree/main/reference/ian-telemetry).
 
 ### Failure boundary
 
 - A failed tool call is classified where the dispatcher catches the exception, as described under *Tool dispatch*.
 - Non-recoverable failures halt with structured diagnostics.
 - Synchronous tool handlers run off the event-loop thread. Python cannot safely terminate arbitrary running thread work, so handlers still require their own I/O timeouts and idempotency safeguards.
-- Telemetry sink failures fail open.
 
 ---
 
@@ -578,25 +558,24 @@ This table is the single declaration of the top-level units under `investment_an
 
 | Package | Layer | Owns | Imports |
 | --- | --- | --- | --- |
-| `core` | 0 | The package root, the shared clock, core result and status types, strategy errors, constants, the ticker normalization rule, the stable failure codes and the classifier that maps an exception to one, the trajectory event model, and the glossary term of each value of the status, reason, failure and provider code sets, which sit beside the code sets. |  |
+| `core` | 0 | The package root, the shared clock, core result and status types, strategy errors, constants, the ticker normalization rule, the stable failure codes and the classifier that maps an exception to one, and the glossary term of each value of the status, reason, failure and provider code sets, which sit beside the code sets. |  |
 | `help` | 0 | The served help content: the generated help bundle, its model and its loader. |  |
 | `config` | 1 | The application settings object and its environment and profile loading, path validation, and the strategy-settings loader. | `core` |
-| `data` | 2 | Provider contracts and adapters, financial-fact provenance and resolution, instrument identity and profiles, the SQLite database layer with the provider-data, cache and trajectory repositories, and the glossary terms of the input-source, reporting-period, accounting-scope, capital-expenditure-sign, instrument-kind and quote-freshness code sets. | `config`, `core` |
+| `data` | 2 | Provider contracts and adapters, financial-fact provenance and resolution, instrument identity and profiles, the SQLite database layer with the provider-data and cache repositories, and the glossary terms of the input-source, reporting-period, accounting-scope, capital-expenditure-sign, instrument-kind and quote-freshness code sets. | `config`, `core` |
 | `utils` | 2 | Logging setup. | `config` |
 | `analysis` | 3 | The `BaseAnalyzer` and `AnalysisContext` contract, the strategy-neutral financial-resolution helpers, the shared pure metrics (market capitalization, gross profit, EBIT, depreciation and amortization, EBITDA, total debt, long-term debt, enterprise value, invested capital, free cash flow and its yield), the selection base, the run-outcome models, and the glossary terms of the run outcomes and of the shared industry-class, share-count and split-adjustment code sets. | `core`, `data` |
 | `orchestrator` | 3 | The tool dispatcher, the registration of analysis-tool handlers, the tool names, the request and result shapes of one tool call, and the shared base for tool arguments and handlers. | `core`, `data` |
-| `telemetry` | 3 | Structured trajectory telemetry for the agent runtime: the recorder, its sinks, redaction, the run context, the quality-decision hook, and the recent-event summary. | `config`, `core`, `data` |
 | `reporting` | 4 | The presentation helpers the strategy presenters share, the replay-projector contract the strategies implement, the typed models of the `--json` documents no single strategy or workspace command owns and of the parts several documents share, the failure envelope, and the headline cell with its glossary term. | `analysis`, `core`, `data`, `help` |
 | `strategies` | 5 | One package per analysis strategy, each with its analyzer, configuration, settings model, result, selection, tool arguments and handler, presenter, CLI command, evaluation fixture composition, replay projector, and `--json` document model, plus the code several strategies share. Each strategy's vocabulary also holds the glossary term of each of its headline cells and of each value of the code sets it defines. | `analysis`, `core`, `data`, `orchestrator`, `reporting` |
 | `workspace` | 6 | The closed selection and native-evidence unions, analysis requests, run capture, watchlists, refresh, and the run and watchlist repositories. | `analysis`, `core`, `data`, `strategies` |
 | `strategy_wiring` | 7 | The closed, statically declared list of supported strategies and their shared wiring, including each strategy's glossary term and the term tables its vocabulary declares. | `analysis`, `core`, `orchestrator`, `reporting`, `strategies`, `workspace` |
 | `workspace_documents` | 7 | Saved-run replay and the typed refresh, runs and watchlist documents, with the table of the `--json` documents no single strategy owns. | `analysis`, `core`, `reporting`, `workspace` |
 | `application` | 8 | The read operations (watchlist list and show, runs list, show and compare), the instrument profile read and lookup, direct analysis (`analyze` and its outcome, with the saving of a run and the provider check after a failure), refresh (`prepare_refresh`, `run_refresh` and its outcome, with its progress callback), the refresh job an API server keeps (`RefreshJobs`), the application context they take, the one readiness-checked database opener, the production provider and cache composition, and the application tier that pairs each strategy's run function with its core bundle. Each strategy contributes its own `application.py` (its settings loader, run function and text renderer). They return domain objects and documents and raise typed failures; they hold no CLI code, and the only module in `application/` that names strategies is the tier. | `analysis`, `config`, `core`, `data`, `reporting`, `strategies`, `strategy_wiring`, `workspace`, `workspace_documents` |
-| `evaluation` | 8 | The Golden case catalog, deterministic evaluator, fixtures, and evaluation reporting. | `core`, `data`, `orchestrator`, `strategies`, `strategy_wiring`, `telemetry`, `workspace` |
+| `evaluation` | 8 | The Golden case catalog, deterministic evaluator, fixtures, and evaluation reporting. | `core`, `data`, `orchestrator`, `strategies`, `strategy_wiring`, `workspace` |
 | `api` | 9 | The local HTTP interface served under `/v1`: the application factory, the route table, the endpoint handlers, the request bodies, the request checks (Host, Origin, bearer token), the error mapping, the selection forms and the documents only the API serves, the help documents, locale negotiation and the headers that state the locale, and the registry of the shared code sets with the glossary term of each of their values. It calls the application operations, reads the help bundle directly because reading help is not an application operation, and holds no calculation and no logging setup. | `analysis`, `application`, `config`, `core`, `data`, `help`, `reporting`, `strategy_wiring`, `workspace`, `workspace_documents` |
-| `cli` | 10 | The Typer commands (including `serve`, which launches the local HTTP interface), their production wiring, and the process entry point. | `analysis`, `api`, `application`, `config`, `core`, `data`, `evaluation`, `reporting`, `strategies`, `strategy_wiring`, `telemetry`, `utils`, `workspace`, `workspace_documents` |
+| `cli` | 10 | The Typer commands (including `serve`, which launches the local HTTP interface), their production wiring, and the process entry point. | `analysis`, `api`, `application`, `config`, `core`, `data`, `evaluation`, `reporting`, `strategies`, `strategy_wiring`, `utils`, `workspace`, `workspace_documents` |
 
-The provider/resolver/cache seams live with the narrowest responsible package rather than inside `BaseDataClient`. `data` owns the SQLite database layer (connection, schema, migrations and readiness) and the provider-data, cache and trajectory repositories, under `investment_analysis_engine/data/repositories/`; `workspace` owns the repositories of its own records, analysis runs and watchlists, under `investment_analysis_engine/workspace/repositories/`; callers consume typed domain objects rather than SQL rows.
+The provider/resolver/cache seams live with the narrowest responsible package rather than inside `BaseDataClient`. `data` owns the SQLite database layer (connection, schema, migrations and readiness) and the provider-data and cache repositories, under `investment_analysis_engine/data/repositories/`; `workspace` owns the repositories of its own records, analysis runs and watchlists, under `investment_analysis_engine/workspace/repositories/`; callers consume typed domain objects rather than SQL rows.
 
 `data/repositories/` owns all SQLite-specific code: importing `sqlite3`, importing `sqlalchemy.dialects`, raw SQL (`exec_driver_sql` and `sqlalchemy.text`) and reading `sqlite_errorcode`. Every other module that touches storage, `workspace/repositories/` included, uses dialect-neutral SQLAlchemy Core only (`select`, `insert`, `update`, `delete`, `func`, `Connection`, `RowMapping`, the exceptions in `sqlalchemy.exc`, and URL parsing). `scripts/check_database_boundary.py` enforces it and lists no exceptions; code that needs SQLite-specific behavior moves into `data/repositories/`. Issue #291 records why: a PostgreSQL option stays contained only while that code stays in one place.
 

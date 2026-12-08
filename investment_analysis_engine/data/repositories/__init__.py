@@ -1,1 +1,1 @@
-"""Typed data-access / repository layer (market data, trajectories, metadata)."""
+"""Typed data-access / repository layer (market data, workspace records, metadata)."""
