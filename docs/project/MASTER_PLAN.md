@@ -137,7 +137,7 @@ The product-boundary decisions of 2026-11-01 (the engine stays a point-in-time e
 
 1. **Deterministic Execution, No Models in the Engine:** Math, caching and data processing run in native Python functions. The engine has no interaction with language models; a model reaches it only through the versioned local HTTP API or an MCP adapter over it ([Product boundaries](#25-product-boundaries); ruling of 2026-12-06).
 2. **Local-First & Isolated by Default:** No cloud dependencies for the engine's own work; network outbound calls require an explicit local cache miss and pass through an outbound guardrail.
-3. **Observable & Auditable by Default:** Every result keeps its provenance, and human-oriented operational logging is a separate concern. Structured trajectory telemetry belongs to the retired model loop; the removal unit decides what, if anything, of it stays.
+3. **Observable & Auditable by Default:** Every result keeps its provenance, and human-oriented operational logging is a separate concern. The engine records no machine-readable run telemetry (removed with the model loop; [v0.2 plan record](milestones/v0.2/IMPLEMENTATION_PLAN.md#414-telemetry-removal-suite4)).
 4. **Moved.** Native schema enforcement on model output concerned the model loop. See [the Assistant's inherited principles](https://github.com/PeterPontbriand/investment-analysis-assistant/blob/main/docs/inherited/MODEL_PRINCIPLES.md). The engine's own boundary rule is the [local HTTP API rules](ARCHITECTURE.md#local-http-api-rules).
 5. **Fail Safely & Gracefully:** Classify failures into transient retries vs. hard boundaries; surface clear diagnostic traces rather than unhandled crashes.
 6. **Configurability over Brittle Dependencies:** Prefer clean abstractions and configuration so third-party libraries or engines can be swapped without cascading changes.
@@ -203,8 +203,7 @@ System settings are managed through the project's centralized `ProjectSettings` 
 - **Execution Limits:** Max transient retries (default: 3) and timeouts; later reliability work may add more explicit limits.
 - **Cache & Database:** SQLite connection path and later persistence/cache settings.
 - **Localization:** System default locale (`en-CA` / `fr-CA`), Currency defaults (`CAD`).
-- **Operational Logging:** `investment_analysis_engine/utils/logger_util.py` routes every logger's records at the configured level and above to one rotating log file (`app.log` in the per-user log folder by default) and writes nothing to the terminal. It uses configurable log level, file name, maximum file size, backup count, encoding, and time-based rotation settings. Structured trajectory telemetry should reuse the existing configuration conventions rather than inventing a separate logging configuration mechanism.
-- **Trajectory Telemetry:** Structured telemetry has its own configuration namespace within the same settings system where its storage/retention controls differ materially from human-readable operational logs. Retention and storage limits are configurable, not architectural constants.
+- **Operational Logging:** `investment_analysis_engine/utils/logger_util.py` routes every logger's records at the configured level and above to one rotating log file (`app.log` in the per-user log folder by default) and writes nothing to the terminal. It uses configurable log level, file name, maximum file size, backup count, encoding, and time-based rotation settings.
 
 ---
 
@@ -340,12 +339,11 @@ Every Pull Request must pass the following automated GitHub Actions pipeline bef
 The project distinguishes these related but separate concerns:
 
 1. **Operational logs** answer what happened operationally.
-2. **Trajectory telemetry** answers what the agent/runtime did during an execution.
-3. **Historical-price and financial-fact contracts** define what deterministic analytics may request.
-4. **Golden fixtures** provide immutable deterministic evidence for benchmark execution.
-5. **Production persistence/cache** provides durable market/fundamental data storage beginning in Step 3.1.
-6. **Evaluation results** record whether a benchmark run produced the correct deterministic result.
-7. **Analysis Runs** are durable investor-domain records of requested analyses, configurations, typed results, provenance, warnings, status, and timestamps; Step 3.4 owns this product-facing history.
+2. **Historical-price and financial-fact contracts** define what deterministic analytics may request.
+3. **Golden fixtures** provide immutable deterministic evidence for benchmark execution.
+4. **Production persistence/cache** provides durable market/fundamental data storage beginning in Step 3.1.
+5. **Evaluation results** record whether a benchmark run produced the correct deterministic result.
+6. **Analysis Runs** are durable investor-domain records of requested analyses, configurations, typed results, provenance, warnings, status, and timestamps; Step 3.4 owns this product-facing history.
 8. **Result views/reports** are deterministic, explicitly versioned projections of an Analysis Run in concise terminal, detailed, diagnostic, JSON, or later Markdown/PDF form. In v0.2 a report is not a second canonical persisted result object. Projection versions evolve independently from calculation method and result-schema versions; historical projections use only persisted run evidence and explicit rendering options.
 9. **Filing events** (v0.3 candidate) are dated evidence taken from SEC filings' records. Each carries its form type, filing date and acceptance time, so a historical `as_of` never sees a later filing.
 
@@ -378,16 +376,11 @@ Investor-facing output is a presentation concern, not an excuse to force heterog
 
 Operational logging remains on the diagnostics/logging subsystem and must not be used as the primary investor-facing renderer. The default view favors high-signal financial information; raw provider/cache mechanics are progressively disclosed.
 
-## 12. Telemetry & Operational Logging Boundary
+## 12. Operational Logging
 
-The project distinguishes **human-oriented operational logging** from **structured agent trajectory telemetry**.
+`investment_analysis_engine/utils/logger_util.py` is the operational logging infrastructure. It provides asynchronous queue-based logging to a file only (a root-logger queue handler, so third-party records are included; there is no console handler), time- and size-based rotation, configurable backup counts, background compression, graceful shutdown that flushes the queue before the process exits, and an uncaught-exception hook that logs a CRITICAL record and shows the traceback on standard error. Its configuration is driven through the existing settings system.
 
-- `investment_analysis_engine/utils/logger_util.py` remains the operational logging infrastructure. It provides asynchronous queue-based logging to a file only (a root-logger queue handler, so third-party records are included; there is no console handler), time- and size-based rotation, configurable backup counts, background compression, graceful shutdown that flushes the queue before the process exits, and an uncaught-exception hook that logs a CRITICAL record and shows the traceback on standard error. Its configuration is driven through the existing settings system.
-- Step 2.1 established a separate typed trajectory telemetry model and recorder for machine-readable execution history. Telemetry is observational and must not become a second orchestration engine.
-- The telemetry model records observable execution events such as step boundaries, tool calls/results, failures and latency. It belongs to the retired model loop; the removal unit decides what, if anything, of it stays.
-- JSONL is the first telemetry persistence sink. SQLite is added in Step 3.1 behind the same sink abstraction.
-- Telemetry retention is configurable and follows the project's existing configuration philosophy. It is not hard-coded into the event model.
-- Operational logs and trajectory telemetry may share configuration conventions and filesystem policy, but they serve different consumers and should not be collapsed into one record format.
+The engine records no machine-readable run telemetry. The trajectory telemetry of Steps 2.1 and 3.1 served the retired model loop and was removed by [SUITE.4](milestones/v0.2/IMPLEMENTATION_PLAN.md#414-telemetry-removal-suite4); a copy is kept for study in the Investment Analysis Assistant repository.
 
 ---
 

@@ -67,6 +67,8 @@ class AnalysisRun(_FrozenModel):
     batch_position: int | None = Field(default=None, ge=0)
     watchlist_id: UUID | None = None
     watchlist_name: str | None = None
+    # Always empty: the engine records no telemetry. The field stays because removing it changes the stored run
+    # format; it goes the next time that format's version changes for another reason.
     telemetry_run_id: UUID | None = None
 
     # Request

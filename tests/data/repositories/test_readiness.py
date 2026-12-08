@@ -134,13 +134,12 @@ def test_nonempty_unversioned_storage_is_preserved(tmp_path: Path, sql: str) -> 
         "UPDATE alembic_version SET version_num='untrusted-secret-version';",
         "INSERT INTO alembic_version VALUES ('second');",
         "DROP TABLE market_price_observations;",
-        "ALTER TABLE trajectory_events ADD COLUMN extra TEXT;",
-        "ALTER TABLE trajectory_events DROP COLUMN error_json;",
-        "DROP INDEX ix_trajectory_events_1;",
-        "CREATE INDEX extra_index ON trajectory_events(event_type);",
-        "CREATE INDEX expression_index ON trajectory_events(lower(event_type));",
-        "DROP INDEX ix_trajectory_events_1; "
-        "CREATE INDEX ix_trajectory_events_1 ON trajectory_events(session_id,timestamp DESC);",
+        "ALTER TABLE resolved_input_cache ADD COLUMN extra TEXT;",
+        "ALTER TABLE resolved_input_cache DROP COLUMN lineage_json;",
+        "DROP INDEX ix_listing_links_ticker;",
+        "CREATE INDEX extra_index ON listing_links(outcome);",
+        "CREATE INDEX expression_index ON listing_links(lower(outcome));",
+        "DROP INDEX ix_listing_links_ticker; CREATE INDEX ix_listing_links_ticker ON listing_links(ticker DESC);",
         "CREATE VIEW extra_view AS SELECT 1;",
         "CREATE TRIGGER extra_trigger AFTER INSERT ON schema_metadata BEGIN SELECT 1; END;",
         "UPDATE schema_metadata SET metadata_value=2 WHERE metadata_key='persistence_encoding_version';",
@@ -272,12 +271,6 @@ def test_real_predecessor_requires_explicit_upgrade_and_retains_existing_data(tm
             migrations.upgrade_database_revision(connection, resources, "0001_persistence")
             connection.exec_driver_sql("INSERT INTO schema_metadata VALUES ('retained_test_value', 42)")
             connection.exec_driver_sql(
-                "INSERT INTO trajectory_events "
-                "(event_id,run_id,session_id,sequence,timestamp,event_type,component,schema_version,mode,span_id) "
-                "VALUES ('event-1','run-1','session-1',1,'2026-09-15T12:00:00.000000Z',"
-                "'run_start','test',1,'light','span-1')"
-            )
-            connection.exec_driver_sql(
                 "INSERT INTO resolved_input_cache "
                 "(cache_key,subject_kind,subject_id,field_name,provider_id,schema_version,cached_at,value,"
                 "source_kind,resolved_at,notes_json) VALUES "
@@ -291,7 +284,7 @@ def test_real_predecessor_requires_explicit_upgrade_and_retains_existing_data(tm
             ensure_database_ready(database)
         assert caught.value.reason is DatabaseReason.UPGRADE_REQUIRED
 
-        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0011_exchange_rates")
+        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0012_remove_telemetry")
         assert ensure_database_ready(database) is ReadinessOutcome.READY
         with database.read() as connection:
             assert (
@@ -300,7 +293,6 @@ def test_real_predecessor_requires_explicit_upgrade_and_retains_existing_data(tm
                 ).scalar_one()
                 == 42
             )
-            assert connection.exec_driver_sql("SELECT event_id FROM trajectory_events").scalar_one() == "event-1"
             assert connection.exec_driver_sql("SELECT cache_key FROM resolved_input_cache").scalar_one() == "key-1"
     finally:
         database.close()

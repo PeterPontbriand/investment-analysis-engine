@@ -67,7 +67,6 @@ def _case(
         case_id=case_id,
         components=_deterministic_components(numerical_outcome),
         required_component_kinds=DETERMINISTIC_REQUIRED,
-        trajectory_id=f"trajectory-{case_id}",
     )
 
 

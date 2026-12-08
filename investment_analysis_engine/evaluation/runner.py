@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-import logging
 import math
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 from typing import Final
-from uuid import UUID
+from uuid import uuid4
 
-from investment_analysis_engine.core.strategy_errors import UndeclaredStrategyError, require, undeclared
-from investment_analysis_engine.core.trajectory_events import TrajectoryEventType
+from investment_analysis_engine.core.strategy_errors import UndeclaredStrategyError, undeclared
 from investment_analysis_engine.evaluation.composition import dispatch_fixture_case
 from investment_analysis_engine.evaluation.evaluator import (
     evaluate_domain_outcomes,
@@ -35,11 +33,8 @@ from investment_analysis_engine.evaluation.reporting import (
 )
 from investment_analysis_engine.orchestrator.analysis_tool_arguments import AnalysisToolArguments
 from investment_analysis_engine.orchestrator.types import ToolCallResult
-from investment_analysis_engine.strategy_wiring import BY_RESULT_TYPE, tool_for_arguments
-from investment_analysis_engine.telemetry.recorder import TrajectoryErrorRecord, TrajectoryRecord, TrajectoryRecorder
+from investment_analysis_engine.strategy_wiring import BY_RESULT_TYPE
 from investment_analysis_engine.workspace.strategy_types import NativeEvidence
-
-logger = logging.getLogger(__name__)
 
 DETERMINISTIC_REQUIRED_COMPONENT_KINDS: Final = (
     ComponentKind.FIXTURE_STATUS,
@@ -62,21 +57,19 @@ class _ExecutionEvidence:
 
     numerical_observations: tuple[NumericalObservation, ...]
     domain_outcome_observations: tuple[DomainOutcomeObservation, ...]
-    tool_result_summary: dict[str, object]
     fixture_failure: str | None = None
     execution_failure: str | None = None
 
 
-async def run_deterministic_suite(  # noqa: PLR0913
+async def run_deterministic_suite(
     requests: tuple[DeterministicCaseRequest, ...],
     *,
     suite_id: str,
     suite_version: str,
     fixture_set_version: str,
     executed_at: datetime,
-    recorder: TrajectoryRecorder,
 ) -> EvaluationReport:
-    """Execute supplied cases without an LLM and return an in-memory report.
+    """Execute supplied cases and return an in-memory report.
 
     Args:
         requests: Explicit case/production-argument pairs; no catalog is loaded.
@@ -84,7 +77,6 @@ async def run_deterministic_suite(  # noqa: PLR0913
         suite_version: Explicit suite contract version.
         fixture_set_version: Explicit fixture evidence version.
         executed_at: Timezone-aware ``datetime`` used for fixtures and reporting.
-        recorder: Caller-owned Step 2.1 recorder for observational telemetry.
 
     Returns:
         Aggregated deterministic evaluation report.
@@ -93,144 +85,21 @@ async def run_deterministic_suite(  # noqa: PLR0913
         ValueError: If case identifiers are duplicated or report metadata is invalid.
     """
     _reject_duplicate_cases(requests)
-
-    run_span_id = recorder.start_span()
-    run_status = "failed"
-    _record(
-        recorder,
-        TrajectoryRecord(
-            event_type=TrajectoryEventType.RUN_START,
-            component="evaluation.runner",
-            span_id=run_span_id,
-            provider="fixture",
-            payload={
-                "case_count": len(requests),
-                "suite_id": suite_id,
-                "suite_version": suite_version,
-                "fixture_set_version": fixture_set_version,
-                "executed_at": executed_at.isoformat(),
-            },
-        ),
+    case_results = [await _run_case(request, executed_at=executed_at) for request in requests]
+    return build_evaluation_report(
+        suite_id=suite_id,
+        suite_version=suite_version,
+        fixture_set_version=fixture_set_version,
+        executed_at=executed_at,
+        required_component_kinds=DETERMINISTIC_REQUIRED_COMPONENT_KINDS,
+        case_results=tuple(case_results),
+        run_id=str(uuid4()),
     )
-    case_results: list[CaseEvaluationResult] = []
-    try:
-        for step_index, request in enumerate(requests, start=1):
-            case_results.append(
-                await _run_case(
-                    request,
-                    executed_at=executed_at,
-                    recorder=recorder,
-                    run_span_id=run_span_id,
-                    step_index=step_index,
-                )
-            )
-        report = build_evaluation_report(
-            suite_id=suite_id,
-            suite_version=suite_version,
-            fixture_set_version=fixture_set_version,
-            executed_at=executed_at,
-            required_component_kinds=DETERMINISTIC_REQUIRED_COMPONENT_KINDS,
-            case_results=tuple(case_results),
-            run_id=str(recorder.run_id),
-        )
-        run_status = "completed"
-        return report
-    except Exception as exc:
-        _record_error(
-            recorder,
-            TrajectoryErrorRecord(
-                component="evaluation.runner",
-                message=str(exc),
-                span_id=run_span_id,
-                error_type=type(exc).__name__,
-            ),
-        )
-        raise
-    finally:
-        _record(
-            recorder,
-            TrajectoryRecord(
-                event_type=TrajectoryEventType.RUN_END,
-                component="evaluation.runner",
-                span_id=run_span_id,
-                provider="fixture",
-                payload={
-                    "status": run_status,
-                    "completed_case_count": len(case_results),
-                },
-            ),
-        )
-        recorder.flush()
-        recorder.close()
 
 
-async def _run_case(
-    request: DeterministicCaseRequest,
-    *,
-    executed_at: datetime,
-    recorder: TrajectoryRecorder,
-    run_span_id: UUID,
-    step_index: int,
-) -> CaseEvaluationResult:
+async def _run_case(request: DeterministicCaseRequest, *, executed_at: datetime) -> CaseEvaluationResult:
     """Execute and evaluate one supplied deterministic case."""
-    case_span_id = recorder.start_span()
-    tool_span_id = recorder.start_span()
-    tool_name = tool_for_arguments(request.arguments)
-    arguments = request.arguments.model_dump(mode="json")
-    _record(
-        recorder,
-        TrajectoryRecord(
-            event_type=TrajectoryEventType.STEP_START,
-            component="evaluation.runner",
-            span_id=case_span_id,
-            parent_span_id=run_span_id,
-            step_index=step_index,
-            provider="fixture",
-            payload={"case_id": request.case.case_id},
-        ),
-    )
-    _record(
-        recorder,
-        TrajectoryRecord(
-            event_type=TrajectoryEventType.TOOL_CALL,
-            component="evaluation.runner",
-            span_id=tool_span_id,
-            parent_span_id=case_span_id,
-            step_index=step_index,
-            provider="fixture",
-            tool_name=tool_name.value,
-            tool_args=arguments,
-        ),
-    )
-
     evidence = await _execute(request, executed_at=executed_at)
-    _record(
-        recorder,
-        TrajectoryRecord(
-            event_type=TrajectoryEventType.TOOL_RESULT,
-            component="evaluation.runner",
-            span_id=tool_span_id,
-            parent_span_id=case_span_id,
-            step_index=step_index,
-            provider="fixture",
-            tool_name=tool_name.value,
-            tool_result_summary=evidence.tool_result_summary,
-        ),
-    )
-    if evidence.fixture_failure is not None or evidence.execution_failure is not None:
-        failure = evidence.fixture_failure or evidence.execution_failure
-        assert failure is not None
-        _record_error(
-            recorder,
-            TrajectoryErrorRecord(
-                component="evaluation.runner",
-                message=failure,
-                step_index=step_index,
-                span_id=tool_span_id,
-                parent_span_id=case_span_id,
-                error_type="FixtureError" if evidence.fixture_failure is not None else "ExecutionError",
-            ),
-        )
     observation = Observation(
         observed_at=executed_at,
         numerical_observations=evidence.numerical_observations,
@@ -252,29 +121,15 @@ async def _run_case(
         fixture_status,
         execution_status,
     )
-    result = build_case_result(
+    return build_case_result(
         case_id=request.case.case_id,
         components=components,
         required_component_kinds=DETERMINISTIC_REQUIRED_COMPONENT_KINDS,
-        trajectory_id=str(recorder.run_id),
     )
-    _record(
-        recorder,
-        TrajectoryRecord(
-            event_type=TrajectoryEventType.STEP_END,
-            component="evaluation.runner",
-            span_id=case_span_id,
-            parent_span_id=run_span_id,
-            step_index=step_index,
-            provider="fixture",
-            payload={"case_id": request.case.case_id, "outcome": result.outcome.value},
-        ),
-    )
-    return result
 
 
 async def _execute(request: DeterministicCaseRequest, *, executed_at: datetime) -> _ExecutionEvidence:
-    """Dispatch one case and classify its native result without telemetry control flow."""
+    """Dispatch one case and classify its native result."""
     try:
         dispatch_result = await dispatch_fixture_case(
             request.case,
@@ -285,18 +140,12 @@ async def _execute(request: DeterministicCaseRequest, *, executed_at: datetime) 
         return _ExecutionEvidence(
             numerical_observations=(),
             domain_outcome_observations=(),
-            tool_result_summary={"success": False, "stage": "fixture_composition"},
             fixture_failure=str(exc),
         )
     except Exception as exc:
         return _ExecutionEvidence(
             numerical_observations=(),
             domain_outcome_observations=(),
-            tool_result_summary={
-                "success": False,
-                "stage": "production_dispatch",
-                "error_type": type(exc).__name__,
-            },
             execution_failure=f"Production dispatch raised {type(exc).__name__}: {exc}",
         )
 
@@ -304,7 +153,6 @@ async def _execute(request: DeterministicCaseRequest, *, executed_at: datetime) 
         return _ExecutionEvidence(
             numerical_observations=(),
             domain_outcome_observations=(),
-            tool_result_summary={"success": False, "stage": "production_handler"},
             execution_failure=dispatch_result.error_message or "Production dispatch failed without an error message.",
         )
     try:
@@ -313,7 +161,6 @@ async def _execute(request: DeterministicCaseRequest, *, executed_at: datetime) 
         return _ExecutionEvidence(
             numerical_observations=(),
             domain_outcome_observations=(),
-            tool_result_summary={"success": False, "stage": "result_contract"},
             execution_failure=str(exc),
         )
     try:
@@ -323,23 +170,11 @@ async def _execute(request: DeterministicCaseRequest, *, executed_at: datetime) 
         return _ExecutionEvidence(
             numerical_observations=(),
             domain_outcome_observations=(),
-            tool_result_summary={
-                "success": False,
-                "stage": "result_extraction",
-                "result_type": type(native_result).__name__,
-            },
             execution_failure=f"Structured result extraction failed: {exc}",
         )
     return _ExecutionEvidence(
         numerical_observations=numerical,
         domain_outcome_observations=domain_outcomes,
-        tool_result_summary={
-            "success": True,
-            "result_type": type(native_result).__name__,
-            "calculation_status": _native_status(native_result),
-            "numerical_observations": [observation.model_dump(mode="json") for observation in numerical],
-            "domain_outcome_observations": [observation.model_dump(mode="json") for observation in domain_outcomes],
-        },
     )
 
 
@@ -349,11 +184,6 @@ def _native_result(dispatch_result: ToolCallResult) -> NativeEvidence:
     if isinstance(result, NativeEvidence) and type(result) in BY_RESULT_TYPE:
         return result
     raise undeclared("production result type", type(result), BY_RESULT_TYPE)
-
-
-def _native_status(result: NativeEvidence) -> str:
-    """Return the value of the result-level status that the result's own strategy reports, for telemetry evidence."""
-    return require(BY_RESULT_TYPE, type(result), what="production result type").behavior.native_status_of(result).value
 
 
 def _numerical_observations(case: Case, result: NativeEvidence) -> tuple[NumericalObservation, ...]:
@@ -414,19 +244,3 @@ def _reject_duplicate_cases(requests: tuple[DeterministicCaseRequest, ...]) -> N
     case_ids = tuple(request.case.case_id for request in requests)
     if len(case_ids) != len(set(case_ids)):
         raise ValueError("deterministic case identifiers must be unique")
-
-
-def _record(recorder: TrajectoryRecorder, record: TrajectoryRecord) -> None:
-    """Keep recorder failures observational and outside execution semantics."""
-    try:
-        recorder.record(record)
-    except Exception:
-        logger.exception("Golden-Suite telemetry recording failed; continuing deterministic execution.")
-
-
-def _record_error(recorder: TrajectoryRecorder, error: TrajectoryErrorRecord) -> None:
-    """Keep error-telemetry failures observational and outside execution semantics."""
-    try:
-        recorder.record_error(error)
-    except Exception:
-        logger.exception("Golden-Suite error telemetry failed; continuing deterministic execution.")

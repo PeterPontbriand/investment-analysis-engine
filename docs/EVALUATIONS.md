@@ -13,9 +13,9 @@ The Golden Suite is the project's reproducible benchmark for the approved v0.2 a
 - Graham Growth Value; and
 - Free Cash Flow & Earnings Growth.
 
-It evaluates deterministic financial behavior only: the engine has no interaction with language models, so the suite never measures how a model chooses a strategy. It is an evaluation system, not a production data store, production cache, trajectory-log archive, or investor-facing Analysis Run library.
+It evaluates deterministic financial behavior only: the engine has no interaction with language models, so the suite never measures how a model chooses a strategy. It is an evaluation system, not a production data store, production cache, or investor-facing Analysis Run library.
 
-Step 2.5 implementation lives under `investment_analysis_engine/evaluation/`. The package consumes the existing strategy, market-data, financial-fact, provenance, resolution, tool-dispatch, and telemetry boundaries. It must not create a parallel strategy framework or force heterogeneous strategy results into one production result model.
+Step 2.5 implementation lives under `investment_analysis_engine/evaluation/`. The package consumes the existing strategy, market-data, financial-fact, provenance, resolution, and tool-dispatch boundaries. It must not create a parallel strategy framework or force heterogeneous strategy results into one production result model.
 
 ## 2. Implementation boundaries
 
@@ -93,15 +93,13 @@ Together with the existing Graham Number case, the scenario covers all four
 routes without treating the ticker as invalid or substituting an aggregate ETF
 strategy.
 
-The current `h1-v8` suite contains twenty cases (fixture set `step-2.5-h1-v5`). Its four Step 2.5A additions
+The current `h1-v9` suite contains twenty cases (fixture set `step-2.5-h1-v5`). Its four Step 2.5A additions
 cover a US-GAAP `20-F` success, an exact IFRS duration-fact success, an exact
 IFRS CapEx-concept negative, and a security-unit negative. Further expansion remains
 review-driven, not automatic; each addition must version the suite/fixture set
 and document the failure mode or signal it contributes.
 
-## 7. Telemetry and reporting
-
-End-to-end evaluation uses Step 2.1 trajectory telemetry as observable execution evidence where available. Telemetry may provide the tool name, validated arguments, structured results, errors, step boundaries, and run identity. It is observational evidence and must never control financial execution or substitute for benchmark expectations.
+## 7. Reporting
 
 The machine-readable report contains:
 
@@ -111,9 +109,9 @@ The machine-readable report contains:
 - case totals, executed/passed/failed/skipped counts, and `overall_pass_rate`;
 - one metric for every component, including measured/applicable denominators;
 - ordered per-case results, component evidence, and classified failure reasons; and
-- a run or trajectory identity where available.
+- a `run_id` that identifies the run.
 
-Generated reports and raw trajectories are local execution artifacts unless a separately reviewed sanitized result record is intentionally added. Secrets, API keys, raw operational logs, and raw trajectory logs must never be committed.
+Generated reports are local execution artifacts unless a separately reviewed sanitized result record is intentionally added. Secrets, API keys and raw operational logs must never be committed.
 
 ## 8. Evaluator self-test
 
@@ -174,6 +172,6 @@ When a case or fixture genuinely needs maintenance:
 4. establish changed expected values independently of the production calculator under test;
 5. version material case, fixture-set, evaluator, or report-contract changes deliberately;
 6. add focused deterministic tests, then run and review the full deterministic report; and
-7. keep generated reports and raw trajectories local unless a separate review explicitly approves a sanitized measured-result record.
+7. keep generated reports local unless a separate review explicitly approves a sanitized measured-result record.
 
 Never refresh a fixture merely because current provider data differs, copy production cache contents into the benchmark, or remove a useful failure to improve the aggregate score.

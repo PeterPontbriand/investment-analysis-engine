@@ -37,17 +37,10 @@ def main() -> None:
         print(error, file=sys.stderr)
         sys.exit(2)
 
-    from investment_analysis_engine.telemetry.run_context import (  # noqa: PLC0415
-        RunContext,
-        set_current_run_context,
-    )
     from investment_analysis_engine.utils.logger_util import (  # noqa: PLC0415
         setup_global_logging,
         teardown_global_logging,
     )
-
-    run_context = RunContext.new()
-    set_current_run_context(run_context)
 
     try:
         setup_global_logging()

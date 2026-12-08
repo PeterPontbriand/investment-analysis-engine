@@ -13,19 +13,12 @@ from unittest.mock import patch
 import pytest
 from typer.testing import CliRunner
 
-from investment_analysis_engine.application.context import ApplicationContext
-from investment_analysis_engine.application.providers import production_financial_cache
 from investment_analysis_engine.cli import app
 from investment_analysis_engine.cli_support import database_message
 from investment_analysis_engine.config import ProjectSettings
-from investment_analysis_engine.core.clock import utc_now
-from investment_analysis_engine.core.trajectory_events import TrajectoryEventType
 from investment_analysis_engine.data.repositories import migrations, readiness
 from investment_analysis_engine.data.repositories.database_errors import DatabaseError, DatabaseReason
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
-from investment_analysis_engine.telemetry.recorder import TrajectoryRecord, TrajectoryRecorder
-from investment_analysis_engine.telemetry.run_context import RunContext
-from investment_analysis_engine.telemetry.sinks.sqlite import SQLiteTrajectorySink
 from scripts.repository_root import REPOSITORY_ROOT
 
 pytestmark = pytest.mark.usefixtures("stub_yahoo_identity_metadata")
@@ -157,40 +150,9 @@ def test_help_never_opens_storage(tmp_path: Path, command: list[str]) -> None:
     assert not path.parent.exists()
 
 
-@pytest.mark.parametrize("incompatible", [False, True])
-def test_optional_telemetry_failure_does_not_control_cache_readiness(tmp_path: Path, incompatible: bool) -> None:
-    telemetry_path = tmp_path / "telemetry.sqlite3"
-    cache_path = tmp_path / "analysis.sqlite3"
-    telemetry_database = SQLiteDatabase(ProjectSettings(database_url=f"sqlite:///{telemetry_path.as_posix()}"))
-    selected = ProjectSettings(database_url=f"sqlite:///{cache_path.as_posix()}")
-    if incompatible:
-        cache_path.write_bytes(b"invalid-cache")
-    recorder = TrajectoryRecorder(RunContext.new(), SQLiteTrajectorySink(telemetry_database))
-    try:
-        with patch.object(readiness, "ensure_database_ready", side_effect=AssertionError("Telemetry must not migrate")):
-            assert recorder.record(TrajectoryRecord(TrajectoryEventType.RUN_START, "test")) is not None
-        assert not Path(str(telemetry_path) + ".readiness.lock").exists()
-        context = ApplicationContext(settings=selected)
-        if incompatible:
-            with (
-                pytest.raises(DatabaseError) as caught,
-                production_financial_cache(context, use_cache=True, clock=utc_now),
-            ):
-                pytest.fail("Invalid storage was accepted.")
-            assert caught.value.reason is DatabaseReason.INVALID_FILE
-        else:
-            with production_financial_cache(context, use_cache=True, clock=utc_now):
-                assert cache_path.exists()
-        with telemetry_database.read() as connection:
-            assert connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").all() == []
-    finally:
-        recorder.close()
-        telemetry_database.close()
-
-
 def test_fresh_process_cli_import_does_not_connect_or_create_storage(tmp_path: Path) -> None:
     path = tmp_path / "absent" / "import.sqlite3"
-    environment = dict(os.environ, IAN_DATABASE_URL=f"sqlite:///{path.as_posix()}", IAN_TELEMETRY_LEVEL="OFF")
+    environment = dict(os.environ, IAN_DATABASE_URL=f"sqlite:///{path.as_posix()}")
     script = (
         "from unittest.mock import patch\n"
         "with patch('sqlite3.connect', side_effect=AssertionError('Import must not connect')) as connect:\n"

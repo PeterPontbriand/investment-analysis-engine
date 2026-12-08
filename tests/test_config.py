@@ -19,11 +19,9 @@ def isolate_persistence_settings(monkeypatch: pytest.MonkeyPatch) -> None:
         "IAN_CONFIG_DIR",
         "IAN_DATA_DIR",
         "IAN_LOG_DIR",
-        "IAN_TELEMETRY_LOG_DIR",
         "IAN_DATABASE_URL",
         "IAN_DATABASE_BUSY_TIMEOUT_MS",
         "IAN_HISTORICAL_CACHE_TTL_SECONDS",
-        "IAN_TELEMETRY_SINK",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -47,7 +45,6 @@ def test_database_defaults_follow_the_data_directory(tmp_path: Path) -> None:
     )
     assert configured.database_busy_timeout_ms == 5_000
     assert configured.historical_cache_ttl_seconds == 3_600
-    assert configured.telemetry_sink == "jsonl"
     assert not (tmp_path / "data").exists()
 
 
@@ -57,7 +54,6 @@ def test_database_environment_override_ignores_cwd(tmp_path: Path, monkeypatch: 
     monkeypatch.setenv("IAN_DATABASE_URL", f"sqlite+pysqlite:///{database.as_posix()}")
     monkeypatch.setenv("IAN_DATABASE_BUSY_TIMEOUT_MS", "1200")
     monkeypatch.setenv("IAN_HISTORICAL_CACHE_TTL_SECONDS", "90.5")
-    monkeypatch.setenv("IAN_TELEMETRY_SINK", "sqlite")
 
     configured = ProjectSettings()
 
@@ -66,7 +62,6 @@ def test_database_environment_override_ignores_cwd(tmp_path: Path, monkeypatch: 
     assert url.database == database.resolve().as_posix()
     assert configured.database_busy_timeout_ms == 1_200
     assert configured.historical_cache_ttl_seconds == 90.5
-    assert configured.telemetry_sink == "sqlite"
 
 
 def test_absolute_database_override_is_preserved(tmp_path: Path) -> None:
@@ -117,17 +112,11 @@ def test_disabled_and_zero_historical_ttl_are_supported(ttl: float | None) -> No
     assert ProjectSettings(historical_cache_ttl_seconds=ttl).historical_cache_ttl_seconds == ttl
 
 
-def test_unknown_telemetry_sink_is_rejected() -> None:
-    with pytest.raises(ValidationError):
-        ProjectSettings.model_validate({"telemetry_sink": "unknown"})
-
-
 def test_import_does_not_create_database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     database_path = tmp_path / "database/not-created.sqlite3"
     monkeypatch.setenv("IAN_DATABASE_URL", f"sqlite:///{database_path.as_posix()}")
     monkeypatch.setenv("IAN_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("IAN_LOG_DIR", str(tmp_path / "logs"))
-    monkeypatch.setenv("IAN_TELEMETRY_LOG_DIR", str(tmp_path / "telemetry"))
     result = subprocess.run(
         [sys.executable, "-c", "import investment_analysis_engine.config"],
         cwd=REPOSITORY_ROOT,
@@ -139,7 +128,7 @@ def test_import_does_not_create_database(tmp_path: Path, monkeypatch: pytest.Mon
 
     assert result.returncode == 0, result.stderr
     assert not database_path.parent.exists()
-    assert not any((tmp_path / name).exists() for name in ("data", "logs", "telemetry"))
+    assert not any((tmp_path / name).exists() for name in ("data", "logs"))
 
 
 # --- Windows path anchoring guard -------------------------------------------------------------
@@ -148,11 +137,6 @@ _PARTLY_ANCHORED = [
     ("config_dir", Path("/e/Source/x"), "config_dir path '/e/Source/x' has a root but no drive letter"),
     ("data_dir", Path("/e/Source/x"), "data_dir path '/e/Source/x' has a root but no drive letter"),
     ("log_dir", Path("/e/Source/x"), "log_dir path '/e/Source/x' has a root but no drive letter"),
-    (
-        "telemetry_log_dir",
-        Path("/e/Source/x"),
-        "telemetry_log_dir path '/e/Source/x' has a root but no drive letter",
-    ),
     ("data_dir", Path("E:data"), "data_dir path 'E:data' has a drive letter but no root"),
     (
         "database_url",
@@ -172,7 +156,7 @@ _PARTLY_ANCHORED = [
 def windows_rules(monkeypatch: pytest.MonkeyPatch) -> None:
     """Apply the Windows path rule on any operating system."""
     monkeypatch.setattr("investment_analysis_engine.config.paths.is_windows", lambda: True)
-    for name in ("IAN_CONFIG_DIR", "IAN_DATA_DIR", "IAN_LOG_DIR", "IAN_TELEMETRY_LOG_DIR", "IAN_DATABASE_URL"):
+    for name in ("IAN_CONFIG_DIR", "IAN_DATA_DIR", "IAN_LOG_DIR", "IAN_DATABASE_URL"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -237,13 +221,13 @@ def test_defaults_are_accepted_on_windows() -> None:
     assert ProjectSettings().database_url
 
 
-@pytest.mark.parametrize("field", ["config_dir", "data_dir", "log_dir", "telemetry_log_dir"])
+@pytest.mark.parametrize("field", ["config_dir", "data_dir", "log_dir"])
 def test_relative_directories_are_rejected(field: str) -> None:
     with pytest.raises(ValidationError, match=f"{field} path 'my logs' must be an absolute path"):
         ProjectSettings.model_validate({field: Path("my logs")})
 
 
-@pytest.mark.parametrize("field", ["config_dir", "data_dir", "log_dir", "telemetry_log_dir"])
+@pytest.mark.parametrize("field", ["config_dir", "data_dir", "log_dir"])
 def test_absolute_directories_are_preserved(field: str, tmp_path: Path) -> None:
     target = tmp_path / "abs folder"
 

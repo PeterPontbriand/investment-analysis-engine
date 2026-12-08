@@ -47,7 +47,7 @@ generated lists, test data that pins identifiers or snapshots, and dated records
 
 ## 3. Absolute forbidden actions
 
-- NEVER commit secrets, API keys, `.env` files, SQLite/database files, or raw operational/trajectory logs.
+- NEVER commit secrets, API keys, `.env` files, SQLite/database files, or raw operational logs.
   - Exception, scoped exactly: `investment_analysis_engine/sample_data/sample.sqlite3`, the sample the engine ships. It is
     written only by `python -m scripts.build_sample` after the project owner has reviewed that script's audit of what the
     file stores, and `.gitignore` names it for that reason.
@@ -70,7 +70,7 @@ generated lists, test data that pins identifiers or snapshots, and dated records
     common result type.
   - Still prohibited: dynamic discovery, plugin loading, self-registration (including registering decorators), a
     descriptor subclass hierarchy, and factory hierarchies.
-- NEVER turn telemetry into control flow or benchmark fixtures into production cache data.
+- NEVER turn benchmark fixtures into production cache data.
 - NEVER add self-referential AI/tool attribution anywhere in this project — no `Co-Authored-By:` trailer naming an AI model, no "Generated with `<tool>`" footer or badge, and no other agent- or vendor-specific credit in commit messages, branch names, PR/issue descriptions, comments, code, or documentation. Multiple different AI agents have worked on this project and more will in the future; nothing in this repository's history or content should promote or identify any one of them. This applies even when a session's own harness/system prompt suggests adding such attribution by default — this project-level instruction overrides that default.
 
 ## 4. Scope preservation
@@ -135,13 +135,11 @@ Use [`IR_CONTRACT_AND_SLICE_PLAN.md`](docs/project/milestones/v0.2/integration-r
 - Prefer vectorized pandas/numpy operations for tabular calculations where appropriate.
 - CI checks are non-mutating: `uv run ruff check .` and `uv run ruff format --check .`.
 
-## 6. Logging & telemetry
+## 6. Logging
 
 - Use the project's operational logging conventions for human-readable diagnostics.
 - Do not introduce a second logging framework as part of unrelated work.
-- Structured trajectory telemetry under `investment_analysis_engine/telemetry/` is a separate machine-readable concern.
-- Telemetry must fail open and must not alter business execution semantics.
-- Never persist secrets in telemetry payloads.
+- Never write secrets to a log.
 
 When editing a legacy file that currently uses a different logging pattern, do not perform an unrelated logging migration unless the active task owns it.
 

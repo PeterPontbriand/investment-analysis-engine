@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from uuid import UUID
 
 import pytest
 
@@ -38,18 +37,8 @@ from investment_analysis_engine.strategies.graham_growth.tool import GrahamGrowt
 from investment_analysis_engine.strategies.graham_number.tool import GrahamNumberToolArguments
 from investment_analysis_engine.strategies.momentum.tool import MomentumToolArguments
 from investment_analysis_engine.strategies.piotroski.tool import PiotroskiToolArguments
-from investment_analysis_engine.telemetry.recorder import TrajectoryRecorder
-from investment_analysis_engine.telemetry.run_context import RunContext
-from tests._recording_sink import RecordingSink
 
 EXECUTED_AT = datetime(2026, 8, 31, 18, 30, tzinfo=UTC)
-RUN_ID = UUID("f0000000-0000-0000-0000-00000000000f")
-SESSION_ID = UUID("10000000-0000-0000-0000-000000000010")
-
-
-def _recorder() -> TrajectoryRecorder:
-    """Build a stable in-memory recorder."""
-    return TrajectoryRecorder(RunContext(run_id=RUN_ID, session_id=SESSION_ID), RecordingSink())
 
 
 def _component(result: CaseEvaluationResult, kind: ComponentKind) -> ComponentResult:
@@ -90,7 +79,7 @@ def test_canonical_catalog_has_exactly_twenty_unique_reviewed_cases() -> None:
 @pytest.mark.asyncio
 async def test_canonical_twenty_case_suite_produces_one_passing_versioned_report() -> None:
     """One operation executes the complete corrected deterministic Gate M denominator."""
-    report = await run_minimum_deterministic_suite(executed_at=EXECUTED_AT, recorder=_recorder())
+    report = await run_minimum_deterministic_suite(executed_at=EXECUTED_AT)
 
     assert report.suite_id == DETERMINISTIC_SUITE_ID
     assert report.suite_version == DETERMINISTIC_SUITE_VERSION
@@ -137,7 +126,6 @@ async def test_canonical_runner_detects_mutated_domain_outcomes(
         suite_version=DETERMINISTIC_SUITE_VERSION,
         fixture_set_version=DETERMINISTIC_FIXTURE_SET_VERSION,
         executed_at=EXECUTED_AT,
-        recorder=_recorder(),
     )
 
     result = report.case_results[0]

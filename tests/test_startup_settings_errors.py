@@ -74,7 +74,7 @@ def test_bad_plain_value_is_reported_at_startup(arguments: tuple[str, ...]) -> N
     _assert_one_message_failure(run, "IAN_DATABASE_BUSY_TIMEOUT_MS", "valid integer")
 
 
-@pytest.mark.parametrize("name", ["IAN_CONFIG_DIR", "IAN_DATA_DIR", "IAN_LOG_DIR", "IAN_TELEMETRY_LOG_DIR"])
+@pytest.mark.parametrize("name", ["IAN_CONFIG_DIR", "IAN_DATA_DIR", "IAN_LOG_DIR"])
 def test_a_relative_folder_is_reported_at_startup_naming_the_variable(name: str) -> None:
     run = _run_ian({name: "relative/folder"}, "--help")
 

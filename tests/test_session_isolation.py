@@ -21,7 +21,6 @@ def test_the_session_folder_is_a_temporary_folder_and_the_engine_variables_point
 
 def test_every_resolved_location_of_the_process_settings_is_inside_the_session_folder() -> None:
     assert locations_outside(SESSION_FOLDER, settings) == []
-    assert settings.telemetry_log_dir == settings.log_dir
 
 
 def test_a_location_outside_the_session_folder_is_named(tmp_path: Path) -> None:
@@ -40,9 +39,7 @@ def test_the_session_stops_before_any_test_when_a_location_lies_outside(tmp_path
         stop_session_if_outside(session, elsewhere)
 
     assert stopped.value.returncode == 2
-    assert "Test isolation failed: the settings folder, data folder, log folder, telemetry folder, database lie" in str(
-        stopped.value
-    )
+    assert "Test isolation failed: the settings folder, data folder, log folder, database lie" in str(stopped.value)
     assert not session.exists()
 
 

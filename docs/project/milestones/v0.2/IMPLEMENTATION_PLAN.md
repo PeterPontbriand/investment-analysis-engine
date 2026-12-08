@@ -105,6 +105,7 @@ sequencing meaning.
 | 14A | [Gate reliability (GR)](gate-reliability/GR_GATE_RELIABILITY_PLAN.md#2-sequence-and-status) | Complete | 2026-10-21 |
 | 15A | [Local HTTP API for the GUI application (API)](api/API_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-11-10 |
 | 16 | [Model code removal (SUITE.3)](#413-model-code-removal-suite3) | Complete | 2026-12-06 |
+| 16A | [Telemetry removal (SUITE.4)](#414-telemetry-removal-suite4) | Complete | 2026-12-08 |
 | 15 | [Quantitative screens (3.5)](step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
 | 15B | [Canadian listings (CAN)](canadian-listings/CAN_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
 | Deferred | [ETF aggregation (P2-ETF)](#47a-p2--durable-instrument-profiles--etf-aggregate-fcf-growth) | Deferred | |
@@ -175,7 +176,7 @@ approval. Follow the linked contract for local gates and scope changes.
 
 Trajectory logging separates typed, fail-open execution telemetry from operational logging. Retain provider-reported metrics, sanitize payloads before hashing/persistence, and preserve ordered span linkage.
 
-See [Architecture](../../ARCHITECTURE.md#logging-and-telemetry-boundary) and the [telemetry verification contract](issue-17/ISSUE_17_TELEMETRY_CLOSEOUT_PLAN.md).
+See [Architecture](../../ARCHITECTURE.md#logging-boundary) and the [telemetry verification contract](issue-17/ISSUE_17_TELEMETRY_CLOSEOUT_PLAN.md).
 
 ### 4.2 Step 2.2 – Native Schema Enforcement
 
@@ -382,6 +383,25 @@ Step 3.6 ("Light Mode Support") was never built. It was removed from the engine 
 - **Scope:** done. A file-by-file check found that the dispatcher, the tool registration, the tool names, the arguments base, the tool runtime and the call request and result shapes are used by every strategy and by the Golden Suite, so they stay; the telemetry recorder stays as the Golden Suite runner's record of a run. The suite moved to version `h1-v8`: reports lose `execution_mode`, `model_configuration` and the `strategy_selection` component, and each case declares the tool it exercises. The `tool_description` field of the strategy descriptor, which only the removed schema generator read, is gone. The stored trajectory event types and their database constraint were left as they are, because changing them is a migration. Release `0.2.0a7` carries the change. Renaming the `orchestrator` package stays a separate later unit, because it touches every strategy.
 - **Branch:** `feat/remove-model-code`.
 - **Detail:** ⚠ no slice plan; the [release notes](../../../releases/0.2.0a7.md) and the [Evaluations guide](../../../EVALUATIONS.md) describe the result.
+
+### 4.14 Telemetry removal (SUITE.4)
+
+- **Problem:** after the model loop left, the engine still held its trajectory telemetry: the recorder, its JSONL and
+  SQLite sinks, the `trajectory_events` table and five settings. Only the Golden Suite runner and the command line's
+  data-quality hook wrote events, and nothing read them back.
+- **Decision:** remove all of it; the project owner approved the decision list (TM1 to TM13) on 2026-12-08. The code
+  is kept unchanged for study in the Investment Analysis Assistant repository, under `reference/ian-telemetry/`.
+  Migration `0012_remove_telemetry` drops the table; `ian db upgrade` makes a backup first, which keeps the stored
+  events. Setting a removed `IAN_TELEMETRY_*` variable stops the engine with a message naming it as removed. The Golden
+  Suite report keeps a fresh `run_id` per run and loses each case's `trajectory_id`, so the suite moved to `h1-v9`.
+  The always-empty `telemetry_run_id` of a saved run stays, because removing it changes the stored run format; it goes
+  the next time that format's version changes for another reason (a follow-up issue tracks it).
+- **Scope:** done. Removed the `telemetry` package, the trajectory event model and repository, the unused
+  nested-settings support, and their tests; rewrote the logging rules in `AGENTS.md` §6, `ARCHITECTURE.md` §2, §8, §11
+  and §13 and `MASTER_PLAN.md` §12. Closes issue #370.
+- **Branch:** `refactor/remove-telemetry`.
+- **Detail:** ⚠ no slice plan; the decision is recorded here and the release notes of the next pre-release describe
+  the change.
 
 ### Decision record: Light Mode and model work left the engine (2026-12-06)
 

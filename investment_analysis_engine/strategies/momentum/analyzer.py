@@ -136,7 +136,7 @@ class MomentumAnalyzer(BaseAnalyzer[MomentumRun, MomentumConfig]):
         provider fetch. This method independently re-checks the same rules
         against the (possibly ``as_of``-truncated) frame actually handed to
         calculation, without publishing again — a fail-safe on the exact
-        input, not a second independent telemetry event.
+        input, not a second published quality decision.
 
         A provider failure, a failed quality check and no observation at or before the boundary are returned as a
         run without metrics, as is a history too short for the trend. Only a caller defect or a defect in the code
@@ -226,7 +226,7 @@ def compute_momentum_metrics(
 ) -> MomentumMetrics:
     """Calculate Simple Moving Average crossover indicators for one price series.
 
-    Genuinely pure: no quality check, no telemetry, no clock read, no
+    Genuinely pure: no quality check, no clock read, no
     logger. Takes a pre-loaded frame and the caller-sourced point-in-time
     ``timestamp`` this result describes.
     """

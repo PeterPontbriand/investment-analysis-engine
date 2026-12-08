@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.schema import SchemaItem, Table
 
 from investment_analysis_engine.config import ProjectSettings
-from investment_analysis_engine.data.repositories import migrations
+from investment_analysis_engine.data.repositories import migrations, readiness
 from investment_analysis_engine.data.repositories.readiness import ReadinessOutcome, ensure_database_ready
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from scripts.repository_root import REPOSITORY_ROOT
@@ -51,7 +51,6 @@ def test_cli_schema_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
                     else {
                         "alembic_version",
                         "schema_metadata",
-                        "trajectory_events",
                         "resolved_input_cache",
                         "market_data_cache_entries",
                         "market_price_observations",
@@ -68,7 +67,7 @@ def test_cli_schema_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
                 )
                 assert set(tables) == expected
                 versions = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars().all()
-                assert versions == ([] if operation == "downgrade" else ["0011_exchange_rates"])
+                assert versions == ([] if operation == "downgrade" else ["0012_remove_telemetry"])
         finally:
             database.close()
     assert not unused.exists()
@@ -101,7 +100,7 @@ def test_workspace_revision_downgrade_retains_predecessor_data(tmp_path: Path) -
         command.upgrade(config, "head")
         with database.read() as connection:
             assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == (
-                "0011_exchange_rates"
+                "0012_remove_telemetry"
             )
     finally:
         database.close()
@@ -227,7 +226,7 @@ def test_borrowed_transaction_is_not_committed_or_closed(tmp_path: Path) -> None
             assert not connection.closed
             assert connection.in_transaction()
             revision = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-            assert revision == "0011_exchange_rates"
+            assert revision == "0012_remove_telemetry"
             raise RuntimeError("outer rollback")
 
     try:
@@ -530,5 +529,77 @@ def test_exchange_rates_revision_downgrade_drops_only_its_table(tmp_path: Path) 
         command.upgrade(config, "head")
         with database.read() as connection:
             assert connection.exec_driver_sql("SELECT count(*) FROM exchange_rates").scalar_one() == 0
+    finally:
+        database.close()
+
+
+def test_telemetry_revision_drops_the_events_of_an_engine_0_2_0a7_database(tmp_path: Path) -> None:
+    """A database at the 0.2.0a7 schema, holding run telemetry, loses the table and keeps everything else."""
+    path = tmp_path / "engine-0.2.0a7.sqlite3"
+    config = migration_config(path)
+    command.upgrade(config, "0010_listing_links")
+    database = SQLiteDatabase(ProjectSettings(database_url=f"sqlite:///{path.as_posix()}"))
+    try:
+        with database.transaction() as connection:
+            for sequence, (event_type, mode, model_tag, prompt_tokens) in enumerate(
+                (
+                    ("run_start", "light", None, None),
+                    ("prompt_sent", "full", "local-model", None),
+                    ("llm_response", "full", "local-model", 12),
+                    ("recovery_attempted", "full", "local-model", None),
+                    ("tool_result", "light", None, None),
+                ),
+                start=1,
+            ):
+                connection.exec_driver_sql(
+                    "INSERT INTO trajectory_events (event_id, run_id, session_id, sequence, timestamp, event_type, "
+                    "component, schema_version, mode, span_id, model_tag, prompt_tokens) "
+                    "VALUES (?, 'run-1', 'session-1', ?, '2026-12-01T12:00:00.000000Z', ?, 'test', 1, ?, ?, ?, ?)",
+                    (f"event-{sequence}", sequence, event_type, mode, f"span-{sequence}", model_tag, prompt_tokens),
+                )
+            connection.exec_driver_sql("INSERT INTO sec_identity VALUES (1, 'Someone someone@example.com', 'now')")
+            connection.exec_driver_sql(
+                "INSERT INTO watchlists VALUES ('watchlist-1','core','Core','2026-09-15T12:00:00.000000Z',NULL)"
+            )
+
+        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0012_remove_telemetry")
+        assert ensure_database_ready(database) is ReadinessOutcome.READY
+        with database.read() as connection:
+            tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
+            indexes = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='index'").scalars())
+            assert "trajectory_events" not in tables
+            assert "ix_trajectory_events_1" not in indexes
+            assert connection.exec_driver_sql("SELECT identity FROM sec_identity").scalar_one() == (
+                "Someone someone@example.com"
+            )
+            assert connection.exec_driver_sql("SELECT display_name FROM watchlists").scalar_one() == "Core"
+    finally:
+        database.close()
+
+
+def test_telemetry_revision_downgrade_creates_the_empty_table_again(tmp_path: Path) -> None:
+    path = tmp_path / "telemetry-downgrade.sqlite3"
+    config = migration_config(path)
+    command.upgrade(config, "head")
+    database = SQLiteDatabase(ProjectSettings(database_url=f"sqlite:///{path.as_posix()}"))
+    try:
+        with database.transaction() as connection:
+            connection.exec_driver_sql("INSERT INTO sec_identity VALUES (1, 'Someone someone@example.com', 'now')")
+        command.downgrade(config, "0011_exchange_rates")
+        with database.read() as connection:
+            indexes = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='index'").scalars())
+            assert connection.exec_driver_sql("SELECT count(*) FROM trajectory_events").scalar_one() == 0
+            assert "ix_trajectory_events_1" in indexes
+            assert connection.exec_driver_sql("SELECT count(*) FROM sec_identity").scalar_one() == 1
+        with database.transaction() as connection:
+            connection.exec_driver_sql(
+                "INSERT INTO trajectory_events (event_id, run_id, session_id, sequence, timestamp, event_type, "
+                "component, schema_version, mode, span_id) VALUES ('event-1', 'run-1', 'session-1', 1, "
+                "'2026-12-01T12:00:00.000000Z', 'prompt_sent', 'test', 1, 'full', 'span-1')"
+            )
+        command.upgrade(config, "head")
+        with database.read() as connection:
+            tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
+            assert "trajectory_events" not in tables
     finally:
         database.close()

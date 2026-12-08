@@ -42,10 +42,9 @@ from investment_analysis_engine.evaluation.models import Case
 from investment_analysis_engine.evaluation.reporting import EvaluationReport
 from investment_analysis_engine.evaluation.runner import DeterministicCaseRequest, run_deterministic_suite
 from investment_analysis_engine.orchestrator.analysis_tool_arguments import AnalysisToolArguments
-from investment_analysis_engine.telemetry.recorder import TrajectoryRecorder
 
 DETERMINISTIC_SUITE_ID: Final = "step-2.5-golden-minimum"
-DETERMINISTIC_SUITE_VERSION: Final = "h1-v8"
+DETERMINISTIC_SUITE_VERSION: Final = "h1-v9"
 DETERMINISTIC_FIXTURE_SET_VERSION: Final = "step-2.5-h1-v5"
 
 DETERMINISTIC_CASES: Final[tuple[Case, ...]] = (
@@ -107,11 +106,7 @@ def build_deterministic_requests() -> tuple[DeterministicCaseRequest, ...]:
     )
 
 
-async def run_minimum_deterministic_suite(
-    *,
-    executed_at: datetime,
-    recorder: TrajectoryRecorder,
-) -> EvaluationReport:
+async def run_minimum_deterministic_suite(*, executed_at: datetime) -> EvaluationReport:
     """Execute the canonical twenty-case deterministic suite and return one report."""
     return await run_deterministic_suite(
         build_deterministic_requests(),
@@ -119,7 +114,6 @@ async def run_minimum_deterministic_suite(
         suite_version=DETERMINISTIC_SUITE_VERSION,
         fixture_set_version=DETERMINISTIC_FIXTURE_SET_VERSION,
         executed_at=executed_at,
-        recorder=recorder,
     )
 
 
