@@ -51,7 +51,7 @@ If the evidence required for a defensible calculation is unavailable, the result
 
 Both inputs come from the same annual report: the [anchor filing](../GLOSSARY.md#anchor-filing), the newest annual report filed by the analysis date. The newest of the three years of earnings and the balance sheet that gives book value must both end on that report's fiscal year-end, on exactly that date. When one ends on another day, the Graham Number is unavailable and says which input it is and which dates differ. The analysis never steps back to an older year to produce a number.
 
-The three earnings years must also be consecutive fiscal years. When one is missing, the Graham Number is unavailable and names the missing year. When a [stock split](../GLOSSARY.md#reason-earlier-basis) or conflicting filings left years out of the series and that is why fewer than three years are left, the message names each year left out and why, and the JSON lists them in `left_out_years`.
+The three earnings years must also be consecutive fiscal years. When one is missing, the Graham Number is unavailable and names the missing year. Sometimes a [stock split](../GLOSSARY.md#reason-earlier-basis) or conflicting filings leave years out of the series, and for that reason fewer than three years are left. In this case the message names each year left out and why. The JSON lists them in `left_out_years`.
 
 A value saved from an earlier run is not reused when it is for an older fiscal year: the data source is asked again, once, and keeps the answer. An EPS or book value you supply yourself has no year and is not checked. If you supply both, no filing is read and no anchor filing is reported.
 
@@ -205,7 +205,7 @@ Detailed provenance distinguishes guarded inferred zeroes from reported zeroes a
 
 An [as-of date](../GLOSSARY.md#as-of-date) creates an information boundary for this strategy.
 
-A fiscal period ending before that date is not automatically eligible. The supporting filing must also have been available by the requested boundary. A ticker names the registrant it maps to today: with an as-of date, every input is that registrant's evidence as filed or priced at the boundary, so the boundary limits the information used and not which company is studied.
+A fiscal period ending before that date is not automatically eligible. The supporting filing must also have been available by the requested boundary. A ticker names the registrant that it maps to today. With an as-of date, every input is the evidence of that registrant as filed or priced at the boundary. The boundary limits the information used, and it does not limit which company the analysis studies.
 
 This distinction helps prevent [look-ahead bias](../GLOSSARY.md#look-ahead-bias).
 
@@ -257,7 +257,7 @@ A filing's fiscal-year end and its public filing date are different things. A hi
 
 ### Quote timing and currency
 
-Otherwise identical calculations can show different price relationships if they compare against different market prices or incompatible currencies. A quote in Canadian or US dollars is converted with the [Bank of Canada daily average rate](../GLOSSARY.md#bank-of-canada-daily-rate) of the day before the quote, so the same quote compared on two different days can use two different rates.
+Otherwise identical calculations can show different price relationships if they compare against different market prices or incompatible currencies. The application converts a quote in Canadian or US dollars with the [Bank of Canada daily average rate](../GLOSSARY.md#bank-of-canada-daily-rate) of the day before the quote. The same quote can therefore use two different rates when you compare it on two different days.
 
 ### Different Graham strategy
 
