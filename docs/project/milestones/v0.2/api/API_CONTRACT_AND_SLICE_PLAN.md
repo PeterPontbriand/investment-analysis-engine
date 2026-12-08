@@ -82,6 +82,7 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 | API.28 | [A sample prepared once and shipped in the engine](#api28--a-sample-prepared-once-and-shipped-in-the-engine) | In progress | |
 | API.25 | [Database care through the API](#api25--database-care-through-the-api) | In progress | |
 | API.29 | [Keep the backups when erasing](#api29--keep-the-backups-when-erasing) | In progress | |
+| API.30 | [The database under concurrent use](#api30--the-database-under-concurrent-use) | In progress | |
 
 ## 3. The slices
 
@@ -704,6 +705,25 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 - **Branch:** `feat/erase-keep-backups`.
 - **Detail:** [A.34](#a34-erasing-keeps-the-backups-2026-12-04) records the decisions; the change is small enough
   that it has no spec of its own.
+
+### API.30 — The database under concurrent use
+
+- **Problem:** a refresh entry ended with a database failure while other entries were saving (engine issue 363), and
+  requests sent at once to a server over a database that needs its upgrade answered 500 instead of 503 (engine
+  issue 354). Three faults: Alembic keeps the migration it runs in module-level state, so two threads checking an older
+  database at once corrupt each other's check; a write transaction that began deferred and read first failed at once
+  with `database_busy` when another connection committed in between, without waiting; and every operation ran the full
+  schema check under an exclusive lock that admits one caller at a time.
+- **Decision:** every use of Alembic in the process is serialized and the reference schema of each older revision is
+  built once; every write transaction begins with `BEGIN IMMEDIATE`; the full schema check runs once per database
+  file per process, and later checks compare the file's identity without the lock
+  ([A.35](#a35-the-database-under-concurrent-use-2026-12-08), DR1 to DR9). SQLite stays, and the busy timeout stays
+  five seconds.
+- **Scope:** `SQLiteDatabase`, the migration helpers and the readiness check; tests with threads and with concurrent
+  API requests; `docs/user/API.md`. No stored format, API shape or migration changes.
+- **Branch:** `fix/db-robustness`.
+- **Detail:** [A.35](#a35-the-database-under-concurrent-use-2026-12-08) records the decisions; the change is small
+  enough that it has no spec of its own.
 
 ### Issue 305 — Investor glossary wording
 
@@ -1684,3 +1704,19 @@ needs explicit confirmation. They supersede DC13's rule on backups and leave the
 | DC26 | Desktop. | The removal confirmation says the backups are kept; an unticked box "Also delete all my backups" reveals a second acknowledgement before the application sends `delete_backups: true`. The engine cannot verify what a user was shown, so the explicit confirmation is the application's and the command line's. |
 | DC27 | Release and documents. | Pre-release `0.2.0a6`; no migration and no stored document changed. Documents: DATABASE.md, API.md and the release notes. |
 | DC28 | Order. | The engine first, then `0.2.0a6`, then the desktop. |
+
+### A.35 The database under concurrent use (2026-12-08)
+
+Approved by the project owner on 2026-12-08 for engine issues 363 and 354.
+
+| # | Decision | Record |
+| :--- | :--- | :--- |
+| DR1 | Migrations from several threads. | One process-wide lock serializes every Alembic run and every read of the bundled scripts; the reference schema of each older revision is built once per process and kept. |
+| DR2 | Write transactions. | `SQLiteDatabase.transaction()` begins with `BEGIN IMMEDIATE`, so a write waits up to the busy timeout for the write lock instead of failing when another writer committed after its first read. Read scopes stay deferred. No repository changes. |
+| DR3 | The schema check. | After the full check passes, the process remembers the file's identity (device, file number, SQLite's schema counter, the stored revision and the stored encoding version). A later check of the same file compares only that, without the readiness lock; any difference runs the full check under the lock. Initialization, upgrade, restore and erase keep their locking. |
+| DR4 | Busy timeout. | Unchanged at five seconds. |
+| DR5 | Requests while an upgrade is needed. | Concurrent requests answer as sequential ones: `GET /v1/database` 200 and every other database request 503 `database_upgrade_required`, never 500. |
+| DR6 | Serving an incompatible database. | Not in this unit; a separate issue. |
+| DR7 | The desktop's "Database Failure". | A desktop issue, so a failed entry names which database problem it was from the code the engine already sends. No engine change. |
+| DR8 | Tests. | Thread tests for each fault, a concurrent API test, and a run of the new tests on Windows before the pull request, because CI runs Ubuntu only and file identity differs on Windows. |
+| DR9 | Unit and records. | API.30 in this plan, `docs/user/API.md`, branch `fix/db-robustness`, one pull request closing 363 and 354. |

@@ -2,12 +2,13 @@
 
 import re
 import sqlite3
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
@@ -16,6 +17,7 @@ from sqlalchemy.pool import NullPool
 
 from investment_analysis_engine.data.repositories.database_errors import DatabaseError, DatabaseReason, storage_reason
 from investment_analysis_engine.data.repositories.migrations import (
+    ALEMBIC_LOCK,
     MigrationResources,
     migration_resources,
     upgrade_database_revision,
@@ -69,25 +71,56 @@ def _schema_objects(connection: Connection) -> dict[tuple[str, str], str | None]
     }
 
 
-def _verify_ancestor(connection: Connection, resources: MigrationResources, revision: str) -> None:
+@dataclass(frozen=True)
+class _AncestorReference:
+    """The schema objects an older bundled revision creates, and the metadata rows it requires."""
+
+    objects: dict[tuple[str, str], str | None]
+    required_metadata: tuple[tuple[Any, Any], ...] | None
+
+
+_ANCESTOR_REFERENCES: dict[tuple[Path, str], _AncestorReference] = {}
+"""The reference of each older revision of each migration folder, built once per process."""
+
+
+def _ancestor_reference(resources: MigrationResources, revision: str) -> _AncestorReference:
     # Build only the trusted bundled schema in disposable memory. Never use current
     # metadata as a substitute for the schema that this older revision actually owns.
-    engine = sa.create_engine(
-        "sqlite://", creator=lambda: sqlite3.connect(":memory:", autocommit=False), poolclass=NullPool
-    )
-    try:
-        with engine.begin() as reference:
-            upgrade_database_revision(reference, resources, revision)
-            if _schema_objects(connection) != _schema_objects(reference):
-                raise _SchemaMismatchError()
-            if ("table", "schema_metadata") in _schema_objects(reference):
-                required = reference.exec_driver_sql("SELECT metadata_key, metadata_value FROM schema_metadata").all()
-                metadata_rows = connection.exec_driver_sql("SELECT metadata_key, metadata_value FROM schema_metadata")
-                actual = {key: value for key, value in metadata_rows}  # noqa: C416
-                if any(actual.get(key) != value for key, value in required):
-                    raise _SchemaMismatchError()
-    finally:
-        engine.dispose()
+    key = (resources.directory, revision)
+    with ALEMBIC_LOCK:
+        cached = _ANCESTOR_REFERENCES.get(key)
+        if cached is not None:
+            return cached
+        engine = sa.create_engine(
+            "sqlite://", creator=lambda: sqlite3.connect(":memory:", autocommit=False), poolclass=NullPool
+        )
+        try:
+            with engine.begin() as reference:
+                upgrade_database_revision(reference, resources, revision)
+                objects = _schema_objects(reference)
+                required = (
+                    tuple(
+                        reference.exec_driver_sql("SELECT metadata_key, metadata_value FROM schema_metadata").tuples()
+                    )
+                    if ("table", "schema_metadata") in objects
+                    else None
+                )
+        finally:
+            engine.dispose()
+        built = _AncestorReference(objects, required)
+        _ANCESTOR_REFERENCES[key] = built
+        return built
+
+
+def _verify_ancestor(connection: Connection, resources: MigrationResources, revision: str) -> None:
+    reference = _ancestor_reference(resources, revision)
+    if _schema_objects(connection) != reference.objects:
+        raise _SchemaMismatchError()
+    if reference.required_metadata is not None:
+        metadata_rows = connection.exec_driver_sql("SELECT metadata_key, metadata_value FROM schema_metadata")
+        actual = {key: value for key, value in metadata_rows}  # noqa: C416
+        if any(actual.get(key) != value for key, value in reference.required_metadata):
+            raise _SchemaMismatchError()
 
 
 def _sql(value: object) -> str | None:
@@ -300,22 +333,100 @@ def _initialize(database: SQLiteDatabase, resources: MigrationResources) -> Read
     return ReadinessOutcome.INITIALIZED
 
 
+@dataclass(frozen=True)
+class _FileIdentity:
+    """What tells one verified database file apart from any other state of a file at the same path.
+
+    The device and file number change when the file is replaced (a restore, an erase, another file moved in), SQLite's
+    schema counter changes with every change to the schema, and the stored revision changes with every upgrade. The
+    stored encoding version is the one row of data the full verification also reads.
+    """
+
+    device: int
+    file_number: int
+    schema_version: int
+    revision: str
+    encoding: tuple[object, ...]
+
+
+_VERIFIED_FILES: dict[Path, _FileIdentity] = {}
+"""The identity of each database file this process has fully verified as ready, by its path."""
+
+_VERIFIED_FILES_LOCK: Final = threading.Lock()
+
+
+def _file_identity(database: SQLiteDatabase) -> _FileIdentity | None:
+    """Read the identity of the database file in one snapshot; ``None`` when it has none or changed while read."""
+    path = database.database_path
+    assert path is not None
+    try:
+        before = path.stat()
+        with _read_file(database) as connection:
+            schema_version = connection.exec_driver_sql("PRAGMA schema_version").scalar_one()
+            revisions = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars().all()
+            encoding = tuple(
+                connection.exec_driver_sql(
+                    "SELECT metadata_value FROM schema_metadata WHERE metadata_key='persistence_encoding_version'"
+                ).scalars()
+            )
+        after = path.stat()
+    except (OSError, sqlite3.Error, SQLAlchemyError):
+        return None
+    if (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino) or len(revisions) != 1:
+        return None
+    return _FileIdentity(after.st_dev, after.st_ino, int(schema_version), str(revisions[0]), encoding)
+
+
+def _known_ready(database: SQLiteDatabase, resources: MigrationResources) -> bool:
+    """Whether this process already verified this very file, unchanged since, at the bundled head revision."""
+    path = database.database_path
+    if path is None:
+        return False
+    with _VERIFIED_FILES_LOCK:
+        known = _VERIFIED_FILES.get(path)
+    if known is None or known.revision != resources.head:
+        return False
+    return _file_identity(database) == known
+
+
+def _remember_ready(database: SQLiteDatabase) -> None:
+    """Remember the file just verified as ready; called while the readiness lock is still held."""
+    path = database.database_path
+    if path is None:
+        return
+    identity = _file_identity(database)
+    with _VERIFIED_FILES_LOCK:
+        if identity is None:
+            _VERIFIED_FILES.pop(path, None)
+        else:
+            _VERIFIED_FILES[path] = identity
+
+
 def ensure_database_ready(database: SQLiteDatabase) -> ReadinessOutcome:
     """Verify storage or atomically initialize a proven empty database.
 
     Existing incompatible files are inspected read-only before application
     connection policy runs. The caller retains ownership of the database.
+
+    The full verification runs once per file per process, under the readiness lock. A later check of the same file
+    only compares the file's identity (:class:`_FileIdentity`) with the one remembered, without the lock; any
+    difference runs the full verification again.
     """
     path = database.database_path
     try:
         resources = migration_resources()
     except Exception as exc:
         raise DatabaseError(DatabaseReason.RESOURCES_UNAVAILABLE, path) from exc
+    if _known_ready(database, resources):
+        return ReadinessOutcome.READY
     try:
         with readiness_lock(path, database.busy_timeout_ms):
             if path is not None and _file_ready(database, resources):
+                _remember_ready(database)
                 return ReadinessOutcome.READY
-            return _initialize(database, resources)
+            outcome = _initialize(database, resources)
+            _remember_ready(database)
+            return outcome
     except _SchemaMismatchError as exc:
         raise DatabaseError(DatabaseReason.INCOMPATIBLE_SCHEMA, path, resources.head) from exc
     except _UpgradeRequiredError as exc:

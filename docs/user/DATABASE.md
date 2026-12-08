@@ -161,13 +161,18 @@ URI query parameters are not.
 
 `IAN_DATABASE_BUSY_TIMEOUT_MS` defaults to 5000. Connections enable foreign keys and
 WAL journaling. Transactions keep related rows atomic; caches do not import
-benchmark fixtures as production data.
+benchmark fixtures as production data. A write transaction takes the write lock
+when it starts and waits up to the busy timeout for it, so writers running at
+the same time take turns; reads never wait for writes.
 
 Help, imports and storage-free operations do not initialize the database.
 Financial `--no-cache` bypasses that cache only, not unrelated persistence.
 Concurrent initialization and maintenance coordinate through the persistent
 `<database>.readiness.lock` sidecar, recheck storage after ownership, and verify
-revision and structure before committing. Closing the handle or terminating the
+revision and structure before committing. A process verifies the structure of a
+database file in full once; later checks compare the file's identity and schema
+version with what it verified, and run the full check again on any difference,
+such as a restore, an upgrade or a replaced file. Closing the handle or terminating the
 owner releases its operating-system lock. **Do not delete the sidecar as stale**;
 its stable pathname is part of coordination. Keep it out of Git.
 
