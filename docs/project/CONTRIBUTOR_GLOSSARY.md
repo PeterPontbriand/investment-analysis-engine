@@ -78,7 +78,7 @@ The same fixture and configuration must produce the same resolved inputs and ana
 
 <a id="production-persistence"></a>
 ### Production Persistence
-SQLite and cache-backed durable access for persistent application data: market data, required financial facts, macro observations and telemetry.
+SQLite and cache-backed durable access for persistent application data: market data, required financial facts and macro observations.
 
 Production persistence is separate from Golden fixtures.
 
@@ -114,15 +114,11 @@ It accommodates controlled floating-point or rounding effects without masking su
 
 ## Reliability and observability
 
-<a id="trajectory-telemetry"></a>
-### Trajectory Telemetry
-Machine-readable structured execution history used to record observable application behavior.
-
 <a id="operational-logging"></a>
 ### Operational Logging
 Human-oriented runtime diagnostics.
 
-It is separate from trajectory telemetry and from investor-facing result presentation.
+It is separate from investor-facing result presentation.
 
 <a id="circuit-breaker"></a>
 ### Circuit Breaker
@@ -156,14 +152,9 @@ A proposed set of repository changes submitted for review before merge.
 
 <a id="pydantic"></a>
 ### Pydantic
-The Python validation library used to define typed request, configuration, result and telemetry models.
+The Python validation library used to define typed request, configuration and result models.
 
 <a id="sql"></a>
 ### SQL (Structured Query Language)
 The language used to define and query relational databases.
 
-<a id="jsonl"></a>
-### JSONL (JSON Lines)
-A text format containing one JSON object per line.
-
-Investment Analysis Engine uses JSONL for structured trajectory-telemetry records.

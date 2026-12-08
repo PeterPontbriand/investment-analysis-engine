@@ -55,7 +55,6 @@ def _run(tmp_path: Path, name: str, *arguments: str) -> CommandRun:
         "IAN_CONFIG_DIR": str(root / "config"),
         "IAN_DATA_DIR": str(root / "data"),
         "IAN_LOG_DIR": str(root / "logs"),
-        "IAN_TELEMETRY_LOG_DIR": str(root / "telemetry"),
         "PYTHONPATH": str(REPOSITORY_ROOT),
         # The pytest process forces colour for the CLI tests (tests/conftest.py); a real run writes to a pipe
         # without it, so the child must not inherit it.

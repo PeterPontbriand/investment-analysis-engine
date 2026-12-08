@@ -17,11 +17,6 @@ from tests._migrated_database import alembic_config, upgrade_to_head
 STAMP = "2026-09-05T12:00:00.000000Z"
 EXPECTED_COLUMNS = {
     "schema_metadata": "metadata_key metadata_value",
-    "trajectory_events": (
-        "event_id run_id session_id sequence timestamp event_type component schema_version mode span_id "
-        "parent_span_id model_tag provider step_index tool_name tool_args_json tool_result_summary_json "
-        "prompt_tokens completion_tokens latency_ms payload_json payload_hash error_json"
-    ),
     "resolved_input_cache": (
         "cache_key subject_kind subject_id field_name basis provider_id analysis_as_of schema_version "
         "key_period_start key_period_end cached_at value source_kind resolved_at units currency input_provider_id "
@@ -99,18 +94,6 @@ def test_migration_matches_core_metadata_and_approved_column_inventory(
 def base_row(table: str) -> dict[str, object]:
     rows: dict[str, dict[str, object]] = {
         "schema_metadata": {"metadata_key": "test_version", "metadata_value": 1},
-        "trajectory_events": {
-            "event_id": "event-1",
-            "run_id": "run-1",
-            "session_id": "session-1",
-            "sequence": 1,
-            "timestamp": STAMP,
-            "event_type": "run_start",
-            "component": "test",
-            "schema_version": 1,
-            "mode": "light",
-            "span_id": "span-1",
-        },
         "resolved_input_cache": {
             "cache_key": '["security","AAPL","eps",null,"test",null,1,null,null]',
             "subject_kind": "security",
@@ -173,14 +156,6 @@ def base_row(table: str) -> dict[str, object]:
     ("table", "field", "value"),
     [
         ("schema_metadata", "metadata_value", 0),
-        ("trajectory_events", "sequence", 0),
-        ("trajectory_events", "sequence", 1.5),
-        ("trajectory_events", "schema_version", 0),
-        ("trajectory_events", "run_id", " "),
-        ("trajectory_events", "mode", "other"),
-        ("trajectory_events", "event_type", "invented"),
-        ("trajectory_events", "prompt_tokens", -1),
-        ("trajectory_events", "latency_ms", -1),
         ("resolved_input_cache", "subject_kind", "watchlist"),
         ("resolved_input_cache", "source_kind", "cache"),
         ("resolved_input_cache", "subject_id", ""),
@@ -225,18 +200,6 @@ def test_database_checks_reject_invalid_rows(
     row[field] = value
     with pytest.raises(IntegrityError), migrated_database.transaction() as connection:
         connection.execute(metadata.tables[table].insert(), row)
-
-
-def test_duplicate_event_identity_and_run_sequence_are_rejected(migrated_database: SQLiteDatabase) -> None:
-    row = base_row("trajectory_events")
-    table = metadata.tables["trajectory_events"]
-    with migrated_database.transaction() as connection:
-        connection.execute(table.insert(), row)
-    with pytest.raises(IntegrityError), migrated_database.transaction() as connection:
-        connection.execute(table.insert(), row)
-    row["event_id"] = "event-2"
-    with pytest.raises(IntegrityError), migrated_database.transaction() as connection:
-        connection.execute(table.insert(), row)
 
 
 def test_nullable_cache_key_identity_and_period_checks(migrated_database: SQLiteDatabase) -> None:

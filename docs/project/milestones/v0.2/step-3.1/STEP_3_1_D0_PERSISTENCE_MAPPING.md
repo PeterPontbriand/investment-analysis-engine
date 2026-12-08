@@ -9,7 +9,7 @@ Local sequence and status: [companion plan](STEP_3_1_SQLITE_SLICE_PLAN.md#sequen
 This mapping follows the current source contracts, rather than the older
 illustrative telemetry vocabulary in the milestone overview:
 
-- [`TrajectoryEvent`](../../../../../investment_analysis_engine/core/trajectory_events.py)
+- [`TrajectoryEvent`](https://github.com/PeterPontbriand/investment-analysis-engine/blob/v0.2.0a9/investment_analysis_engine/core/trajectory_events.py) (removed after release `v0.2.0a9`)
 - [`ResolvedInputCacheKey`, `ResolvedInputCacheEntry`, and in-memory behavior](../../../../../investment_analysis_engine/data/financial/cache.py)
 - [`ResolvedInput` and `ComponentLineage`](../../../../../investment_analysis_engine/data/financial/provenance.py)
 - [`HistoricalMarketData` and `MarketDataContext`](../../../../../investment_analysis_engine/data/market_data.py)

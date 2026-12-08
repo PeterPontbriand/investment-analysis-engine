@@ -3,14 +3,12 @@
 import socket
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from uuid import uuid4
 
 import pytest
 from alembic import command
 from pandas.testing import assert_frame_equal
 
 from investment_analysis_engine.config import ProjectSettings
-from investment_analysis_engine.core.trajectory_events import TelemetryMode, TrajectoryEvent, TrajectoryEventType
 from investment_analysis_engine.data.financial.cache import ResolvedInputCacheEntry, ResolvedInputCacheKey
 from investment_analysis_engine.data.financial.provenance import FinancialSubjectKind, ResolvedInput, SourceKind
 from investment_analysis_engine.data.market_data import HistoricalMarketData, MarketDataContext
@@ -21,9 +19,7 @@ from investment_analysis_engine.data.repositories.market_data import (
 )
 from investment_analysis_engine.data.repositories.resolved_input_cache import SQLiteResolvedInputCache
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
-from investment_analysis_engine.data.repositories.trajectory import SQLiteTrajectoryRepository
 from investment_analysis_engine.evaluation.fixtures.market_data import momentum_success_frame
-from investment_analysis_engine.telemetry.sinks.sqlite import SQLiteTrajectorySink, read_trajectory
 from tests._migrated_database import alembic_config, upgrade_to_head
 
 
@@ -42,18 +38,6 @@ def test_fresh_database_persistence_lifecycle(tmp_path: Path, monkeypatch: pytes
     upgrade_to_head(config)
     upgrade_to_head(config)
     now = datetime(2026, 9, 6, tzinfo=UTC)
-    event = TrajectoryEvent(
-        run_id=uuid4(),
-        session_id=uuid4(),
-        span_id=uuid4(),
-        sequence=1,
-        timestamp=now,
-        event_type=TrajectoryEventType.TOOL_RESULT,
-        component="smoke",
-        mode=TelemetryMode.FULL,
-        tool_name="synthetic_analysis",
-        tool_result_summary={"value": 4.5},
-    )
     fact = ResolvedInput(
         field_name="eps",
         value=4.5,
@@ -83,30 +67,24 @@ def test_fresh_database_persistence_lifecycle(tmp_path: Path, monkeypatch: pytes
     history_key = MarketDataCacheKey("ACME", "fixture", date(2026, 1, 1), None, "1d:adjusted")
     database = SQLiteDatabase(settings)
     try:
-        sink = SQLiteTrajectorySink(database)
-        sink.record(event)
-        sink.close()
         SQLiteResolvedInputCache(database, clock=lambda: now).put(fact_key, fact)
         SQLiteMarketDataRepository(database, clock=lambda: now).put(history_key, history, fetch_completed_at=now)
-        assert SQLiteTrajectoryRepository(database).read_trajectory(event.run_id) == [event]
         assert SQLiteResolvedInputCache(database, clock=lambda: now).list_keys(limit=1) == (fact_key,)
         assert SQLiteMarketDataRepository(database).list_keys(limit=1) == (history_key,)
     finally:
         database.close()
     _assert_reopened(
         settings,
-        event,
         ResolvedInputCacheEntry(fact_key, fact, now),
         MarketDataCacheEntry(history_key, history, now, now),
     )
     command.downgrade(config, "base")
     upgrade_to_head(config)
-    _assert_empty(settings, event, fact_key, history_key)
+    _assert_empty(settings, fact_key, history_key)
 
 
 def _assert_reopened(
     settings: ProjectSettings,
-    event: TrajectoryEvent,
     expected_fact: ResolvedInputCacheEntry,
     expected_history: MarketDataCacheEntry,
 ) -> None:
@@ -115,7 +93,6 @@ def _assert_reopened(
     history_key, history = expected_history.key, expected_history.data
     reopened = SQLiteDatabase(settings)
     try:
-        assert read_trajectory(reopened, event.run_id) == [event]
         stored_fact = SQLiteResolvedInputCache(reopened, clock=lambda: now).get(fact_key)
         assert stored_fact is not None
         assert stored_fact.resolved_input == fact
@@ -128,7 +105,6 @@ def _assert_reopened(
         # Administrative inspection does not change eligibility or stored age.
         assert inspector.get(fact_key) is None
         assert SQLiteResolvedInputCache(reopened, clock=lambda: now).get(fact_key) == stored_fact
-        assert SQLiteTrajectoryRepository(reopened).read_trajectory(event.run_id) == [event]
         assert SQLiteMarketDataRepository(reopened).list_keys(limit=1) == (history_key,)
         stored_history = SQLiteMarketDataRepository(reopened).get(history_key)
         assert stored_history is not None
@@ -143,17 +119,13 @@ def _assert_reopened(
         reopened.close()
 
 
-def _assert_empty(
-    settings: ProjectSettings, event: TrajectoryEvent, fact_key: ResolvedInputCacheKey, history_key: MarketDataCacheKey
-) -> None:
+def _assert_empty(settings: ProjectSettings, fact_key: ResolvedInputCacheKey, history_key: MarketDataCacheKey) -> None:
     """Confirm re-upgrade recreates empty stores after the destructive downgrade."""
     empty = SQLiteDatabase(settings)
     now = datetime.now(UTC)
     try:
-        assert read_trajectory(empty, event.run_id) == []
         assert SQLiteResolvedInputCache(empty, clock=lambda: now).get(fact_key) is None
         assert SQLiteMarketDataRepository(empty).get(history_key) is None
-        assert SQLiteTrajectoryRepository(empty).read_trajectory(event.run_id) == []
         assert SQLiteResolvedInputCache(empty, clock=lambda: now).inspect(fact_key) is None
         assert SQLiteResolvedInputCache(empty, clock=lambda: now).list_keys(limit=1) == ()
         assert SQLiteMarketDataRepository(empty).list_keys(limit=1) == ()

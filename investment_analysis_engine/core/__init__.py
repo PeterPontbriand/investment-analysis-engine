@@ -1,1 +1,1 @@
-"""Shared clock, result and status types, strategy errors, constants, and trajectory telemetry."""
+"""Shared clock, result and status types, strategy errors, and constants."""

@@ -32,8 +32,8 @@ def test_the_environment_loses_pythonpath_and_every_engine_variable_in_any_case(
 
 
 def test_reports_are_compared_without_the_fields_that_identify_a_run() -> None:
-    first = {"run_id": "1", "cases": [{"trajectory_id": "a", "value": 2}], "executed_at": "t1"}
-    second = {"run_id": "2", "cases": [{"trajectory_id": "b", "value": 2}], "executed_at": "t2"}
+    first = {"run_id": "1", "cases": [{"value": 2}], "executed_at": "t1"}
+    second = {"run_id": "2", "cases": [{"value": 2}], "executed_at": "t2"}
 
     assert comparable(first) == comparable(second) == {"cases": [{"value": 2}]}
     assert comparable(first) != comparable({"cases": [{"value": 3}]})

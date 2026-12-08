@@ -28,12 +28,6 @@ os.environ["FORCE_COLOR"] = "1"
 # fake probe instead; a test of the setting's default removes this variable first.
 os.environ["IAN_PROVIDER_CHECK"] = "false"
 
-# Two paths record telemetry through the settings without being asked: the command-line quality telemetry and the
-# orchestrator's default recorder, both through ``TrajectoryRecorder.from_settings``. No test records telemetry through
-# the settings, so the suite turns it off here, once. A test of telemetry passes its own recorder, and a test of the
-# setting's default sets the variable itself.
-os.environ["IAN_TELEMETRY_LEVEL"] = "OFF"
-
 import logging  # noqa: E402
 from collections.abc import Generator  # noqa: E402
 
@@ -47,9 +41,9 @@ from tests._network_guard import block_external_sockets, block_live_yahoo  # noq
 from tests._sample_bundle import bundled_sample_directory  # noqa: E402
 from tests._session_isolation import (  # noqa: E402
     SESSION_DATABASE_RULE,
-    SESSION_TELEMETRY_RULE,
+    SESSION_LOG_RULE,
     session_database_file,
-    session_telemetry_files,
+    session_log_files,
     stop_session_if_outside,
 )
 from tests._socket_snapshot import pytest_runtest_makereport  # noqa: E402
@@ -129,34 +123,19 @@ def fail_if_session_database_exists() -> Generator[None, None, None]:
 
 
 @pytest.fixture(autouse=True)
-def fail_if_session_telemetry_folder_has_a_file() -> Generator[None, None, None]:
-    """Fail the test that leaves a file in the session's telemetry folder.
+def fail_if_session_log_folder_has_a_file() -> Generator[None, None, None]:
+    """Fail the test that leaves a file in the session's log folder.
 
-    The suite turns telemetry through the settings off, so a file in the folder after a test means the test turned it
-    on, or wrote a log, outside its own folder. A test that records telemetry passes its own recorder. Each file is
-    removed, so that only the test that created it fails.
+    No test writes to the log folder of the process settings, so a file there after a test means the test wrote a log
+    outside its own folder. Each file is removed, so that only the test that created it fails.
     """
     from investment_analysis_engine.config import settings  # noqa: PLC0415
 
     yield
-    leftovers = session_telemetry_files(settings)
+    leftovers = session_log_files(settings)
     if not leftovers:
         return
     for path in leftovers:
         path.unlink(missing_ok=True)
     names = ", ".join(str(path) for path in leftovers)
-    pytest.fail(f"{names} existed after the test. {SESSION_TELEMETRY_RULE}", pytrace=False)
-
-
-@pytest.fixture(autouse=True)
-def restore_current_run_context() -> Generator[None, None, None]:
-    """Give each test the run context it started with, so a context one test sets does not reach the next.
-
-    The command-line callback sets the context once for a process and keeps it, so without this a test that invokes the
-    CLI leaves its run identity to every test after it.
-    """
-    from investment_analysis_engine.telemetry.run_context import _current_run_context  # noqa: PLC0415
-
-    before = _current_run_context.get()
-    yield
-    _current_run_context.set(before)
+    pytest.fail(f"{names} existed after the test. {SESSION_LOG_RULE}", pytrace=False)

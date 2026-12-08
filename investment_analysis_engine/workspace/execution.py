@@ -31,9 +31,6 @@ Ordering and error-visibility guarantees:
   surfaced rather than hidden, is what "ready before work, never a false
   success" means at this layer. Composing a ready repository before
   calling :func:`execute` remains the caller's responsibility.
-- Telemetry is not imported or referenced anywhere in this module, so a
-  telemetry failure elsewhere can never affect whether a run is captured
-  or persisted here.
 """
 
 from collections.abc import Callable

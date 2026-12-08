@@ -4,6 +4,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
+from alembic import command
 
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.sample_definition import SAMPLE_DEFINITION_VERSION
@@ -23,6 +24,7 @@ from investment_analysis_engine.data.repositories.workspaces import (
     sample_files,
 )
 from scripts.build_sample import write_bundle
+from tests._migrated_database import alembic_config
 from tests._sample_bundle import TEST_BUILT_ON, write_test_bundle
 
 SAMPLE_WATCHLIST = "Shipped sample"
@@ -134,16 +136,7 @@ def test_opening_the_sample_with_no_bundle_is_refused_and_changes_nothing(
 def test_an_older_schema_in_the_bundled_sample_is_upgraded_in_the_working_copy(
     context: ApplicationContext, shipped: Path
 ) -> None:
-    connection = sqlite3.connect(shipped / BUNDLE_DATABASE_NAME)
-    try:
-        connection.execute("DROP TABLE workspace_state")
-        connection.execute("DROP TABLE sec_identity")
-        connection.execute("DROP TABLE listing_links")
-        connection.execute("DROP TABLE exchange_rates")
-        connection.execute("UPDATE alembic_version SET version_num = '0007_company_about'")
-        connection.commit()
-    finally:
-        connection.close()
+    command.downgrade(alembic_config(f"sqlite:///{(shipped / BUNDLE_DATABASE_NAME).as_posix()}"), "0007_company_about")
     # Describe the changed file again, so it still counts as the shipped one.
     write_bundle(
         shipped / BUNDLE_DATABASE_NAME,

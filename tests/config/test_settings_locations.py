@@ -34,7 +34,6 @@ _OVERRIDES = (
     "IAN_DATA_DIR",
     "IAN_LOG_DIR",
     "IAN_DATABASE_URL",
-    "IAN_TELEMETRY_LOG_DIR",
 )
 
 
@@ -120,7 +119,6 @@ def test_default_settings_use_the_user_folders_and_create_nothing(
     assert _same(configured.config_dir, platform_folders.folder("config"))
     assert _same(configured.data_dir, platform_folders.folder("data"))
     assert _same(configured.log_dir, platform_folders.folder("log"))
-    assert configured.telemetry_log_dir == configured.log_dir
     assert configured.database_url == f"sqlite:///{(configured.data_dir / DATABASE_FILE_NAME).as_posix()}"
     assert not any(path.exists() for path in folders)
     assert not platform_folders.root.exists()
@@ -138,20 +136,8 @@ def test_each_folder_variable_overrides_its_default(
     assert configured.config_dir == (tmp_path / "c").resolve()
     assert configured.data_dir == (tmp_path / "d").resolve()
     assert configured.log_dir == (tmp_path / "l").resolve()
-    assert configured.telemetry_log_dir == configured.log_dir
     assert configured.database_url == f"sqlite:///{((tmp_path / 'd').resolve() / DATABASE_FILE_NAME).as_posix()}"
     assert not (tmp_path / "d").exists()
-
-
-def test_the_telemetry_folder_follows_the_log_folder_unless_it_is_set(
-    no_overrides: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    del no_overrides
-    monkeypatch.setenv("IAN_LOG_DIR", str(tmp_path / "logs"))
-    assert ProjectSettings().telemetry_log_dir == (tmp_path / "logs").resolve()
-
-    monkeypatch.setenv("IAN_TELEMETRY_LOG_DIR", str(tmp_path / "telemetry"))
-    assert ProjectSettings().telemetry_log_dir == (tmp_path / "telemetry").resolve()
 
 
 def test_the_database_url_overrides_the_default_database(
@@ -164,7 +150,7 @@ def test_the_database_url_overrides_the_default_database(
     assert ProjectSettings().database_url == f"sqlite:///{(tmp_path / 'elsewhere.sqlite3').resolve().as_posix()}"
 
 
-@pytest.mark.parametrize("name", ["IAN_DATA_DIR", "IAN_LOG_DIR", "IAN_TELEMETRY_LOG_DIR", "IAN_CONFIG_DIR"])
+@pytest.mark.parametrize("name", ["IAN_DATA_DIR", "IAN_LOG_DIR", "IAN_CONFIG_DIR"])
 def test_a_relative_folder_variable_is_rejected_and_named(
     name: str, no_overrides: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -208,6 +194,32 @@ def test_the_removed_base_directory_setting_is_not_accepted(
     with pytest.raises(SettingsEnvironmentError, match="IAN_BASE_DIR matches no engine setting"):
         ProjectSettings()
     assert "base_dir" not in ProjectSettings.model_fields
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "IAN_TELEMETRY_SINK",
+        "IAN_TELEMETRY_LOG_DIR",
+        "IAN_TELEMETRY_LEVEL",
+        "IAN_TELEMETRY_MAX_LOG_FILES",
+        "ian_telemetry_max_total_size",
+    ],
+)
+def test_a_removed_telemetry_setting_is_named_as_removed(
+    name: str, no_overrides: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    del no_overrides
+    monkeypatch.setenv(name, "OFF")
+
+    with pytest.raises(SettingsEnvironmentError) as error:
+        ProjectSettings()
+
+    assert str(error.value) == (
+        f"Environment variable {name} set the run telemetry setting, which the engine no longer has; remove the "
+        "variable from the environment or from .env in the settings folder."
+    )
+    assert not any(field.startswith("telemetry") for field in ProjectSettings.model_fields)
 
 
 def test_the_settings_folder_comes_from_the_process_environment_then_the_user_folder(

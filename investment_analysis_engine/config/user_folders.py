@@ -1,7 +1,7 @@
 """The per-user folders the application uses, and how an environment variable overrides each.
 
 The settings folder holds the ``.env`` file and the user's strategy settings; the data folder holds the database; the
-log folder holds the application log and the trajectory telemetry. Resolving a folder never creates it.
+log folder holds the application log. Resolving a folder never creates it.
 """
 
 from collections.abc import Mapping
@@ -27,7 +27,7 @@ def user_data_folder() -> Path:
 
 
 def user_log_folder() -> Path:
-    """Return the per-user log folder, which holds the application log and the trajectory telemetry."""
+    """Return the per-user log folder, which holds the application log."""
     return Path(platformdirs.user_log_dir(APPLICATION_FOLDER_NAME, appauthor=False))
 
 
