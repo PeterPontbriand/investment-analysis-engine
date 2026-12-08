@@ -48,7 +48,7 @@ be listed; a run that names no watchlist keeps them empty. The last adds a table
 company details, one row per ticker, which a lookup replaces whole; it holds no data
 an earlier revision needs, so a downgrade drops it. The eighth adds the record of the active workspace, and the
 ninth the SEC identity stored through `ian sec-identity set` or the API, each at most one row in your own database and
-never in the sample workspace's files; a downgrade drops them. The tenth adds the record of each ticker's link to a US listing, with the earlier answers kept and marked superseded; a downgrade drops it. The eleventh adds the daily exchange rates a currency conversion has read, one row for each date, which are never changed once stored; a downgrade drops it. The twelfth drops the table of run telemetry, with the events it holds, because the engine no longer records any; the backup that `ian db upgrade` makes first keeps them, and a downgrade creates the table again, empty. Upgrade behavior is tested with
+never in the sample workspace's files; a downgrade drops them. The tenth adds the record of each ticker's link to a US listing, with the earlier answers kept and marked superseded; a downgrade drops it. The eleventh adds the daily exchange rates a currency conversion has read, one row for each date, which are never changed once stored; a downgrade drops it. The twelfth drops the table of run telemetry, with the events it holds, because the engine no longer records any. The backup that `ian db upgrade` makes first keeps the events. A downgrade creates the table again, empty. Upgrade behavior is tested with
 synthetic migration history.
 
 Both maintenance commands accept `--database-url` and `--json`. An override is
