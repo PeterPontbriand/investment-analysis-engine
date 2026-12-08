@@ -42,7 +42,7 @@ that must be preserved.
 
 Write in STE-style: a plain style based on Simplified Technical English (ASD-STE100), without its controlled dictionary. These rules apply to documentation, plans, plan records, decision lists, pull request and issue texts, and messages to the project owner. They do not apply to code identifiers, API field names, command names, file paths or quoted error text, which stay exact.
 
-- Use short sentences.
+- Keep each sentence short.
 - Use the active voice.
 - Give one action in each sentence.
 - Use one term for one concept, and do not use synonyms for it. If a term is already defined, for example in the glossary, use that term.
