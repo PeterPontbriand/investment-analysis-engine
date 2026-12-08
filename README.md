@@ -41,7 +41,7 @@ Sources / freshness: EPS — derived from SEC EDGAR (available 2026-02-20); BVPS
 Limitation: The Graham Number is a maximum indicated price / screening ceiling, not a complete intrinsic-value conclusion or investment recommendation.
 ```
 
-Live prices and newly published filings change, so the numbers above are illustrative. When supported provider evidence supplies an instrument name, the heading uses `Instrument Name (TICKER)`; otherwise it safely falls back to the ticker alone. The important part is the shape of the answer: the result names the method, shows the market comparison, identifies the financial basis, summarizes data sources/freshness, and states the method limitation.
+Live prices and newly published filings change, so the numbers above are illustrative. When evidence from a supported data source supplies an instrument name, the heading uses `Instrument Name (TICKER)`; otherwise it safely falls back to the ticker alone. The important part is the shape of the answer: the result names the method, shows the market comparison, identifies the financial basis, summarizes data sources/freshness, and states the method limitation.
 
 The current share price — a [quote](docs/user/GLOSSARY.md#current-quote) — comes from Yahoo Finance. By default the program reuses a quote for up to five minutes before asking for a fresh one. If a fresh price can’t be obtained, the report leaves out the price comparison rather than showing it with an old price; the Graham Number itself is still shown. “Market observation time not supplied” in the sample means Yahoo doesn’t tell the program when that price was last traded. The [Graham Number Strategy Guide](docs/user/strategies/GRAHAM_NUMBER.md) gives the exact timing rules. `--no-cache` makes the program fetch fresh data instead of reusing stored copies.
 
@@ -122,7 +122,7 @@ Two calculations can legitimately disagree because they use different formulas, 
 The core rule is simple: **the engine contains no AI model, and no AI model becomes the source of financial truth.**
 
 - Financial calculations, validation, resolution rules, and computed values are always performed by deterministic Python analysis strategies.
-- Data providers supply external information through narrow validated boundaries.
+- Data sources supply external information through narrow validated boundaries.
 - An AI assistant, script, or application reaches the engine only through its versioned local HTTP API (see the [API Guide](docs/user/API.md)). It receives the same typed results as any other client, and the engine never calls it.
 - Missing financial facts do not silently become zero.
 - Analysis strategies never receive invented financial values.
@@ -155,7 +155,7 @@ For implementation work, use:
 5. specialized references such as Financial Math and strategy guides; and
 6. convenience/readme material.
 
-The [Project & Technical Documentation Index](docs/project/README.md) is the single navigation point for identifying the active milestone, step, and slice documents. The root README intentionally does not hard-code that moving project status.
+The [Project & Technical Documentation Index](docs/project/README.md) is the single navigation point for identifying the active milestone, step, and slice documents. The root README does not hard-code that moving project status.
 
 ---
 
@@ -169,7 +169,7 @@ The [Project & Technical Documentation Index](docs/project/README.md) is the sin
 
 ## Limitations & disclaimer
 
-Investment Analysis Engine is not an investment recommendation engine. A deterministic formula can still be inappropriate for a particular company, and accurate provider data can still be incomplete, stale, restated, differently defined, or economically misleading without context.
+Investment Analysis Engine is not an investment recommendation engine. A deterministic formula can still be inappropriate for a particular company, and accurate data from a data source can still be incomplete, stale, restated, differently defined, or economically misleading without context.
 
 Each strategy answers a bounded analytical question. A historical screen does not establish future performance, and a formula-based estimate depends on its assumptions. Read the selected strategy's guide for the scope and limitations of its results.
 
