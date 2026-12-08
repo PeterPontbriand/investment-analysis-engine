@@ -76,7 +76,7 @@ Percentages and multiples are shown with two decimals; when two compared values 
 
 ### Complete and partial scores
 
-A score is **complete** when all nine tests could be decided. A test that cannot be decided is **unavailable**, never a fail: its line shows `unavailable` and the reason. A score is **partial** when six to eight tests are available, and it is always shown as "*x* of *n*" with the unavailable tests named, never as a bare number and never as "*x* of 9":
+A score is **complete** when all nine tests could be decided. A test that cannot be decided is **unavailable**, never a fail: its line shows `unavailable` and the reason. A score is **partial** when six to eight tests are available. The application always shows it as "*x* of *n*" with the unavailable tests named, never as a bare number and never as "*x* of 9":
 
 ```text
 MNST — Piotroski F-Score: 5 of 6 (partial: tests 1, 3, 4 unavailable)
@@ -105,7 +105,7 @@ The title shows the instrument name before the ticker, as in "Apple Inc. (AAPL)"
 
 With fewer than six available tests there is no score. The usual reading of the scale applies to complete scores only: a high score (8 or 9) is conventionally read as financial strength and a low score (0 or 1) as weakness. A partial score gets a note saying so and is not ranked against complete scores.
 
-In a side-by-side comparison of runs the strategy offers two cells, **Score** ("7 of 9", or "5 of 6" for a partial score) and **Completeness** ("complete" or "partial (1, 3, 4 unavailable)"), with the fiscal year-end and the filing's taxonomy.
+In a side-by-side comparison of runs the strategy offers two cells. The **Score** cell shows "7 of 9", or "5 of 6" for a partial score. The **Completeness** cell shows "complete" or "partial (1, 3, 4 unavailable)". The comparison also shows the fiscal year-end and the taxonomy of the filing.
 
 The strategy scores only the latest annual report at the boundary. If that year's inputs are missing, the affected tests are unavailable; an older year is never scored in its place.
 
@@ -116,7 +116,7 @@ The strategy scores only the latest annual report at the boundary. If that year'
 
 ## Industry class
 
-The industry class comes from the SIC code on the annual report the score rests on, as filed, never from the company's current code. The F-Score was designed for non-financial firms, so a financial issuer is scored with a warning: its gross-margin and current-ratio tests are typically unavailable. If the class cannot be established, the strategy still runs and a warning says why. When the annual report is stale, the next one being overdue at the as-of date and none filed, the score and its status do not change; a warning gives the fiscal year, the form and the latest date the next report was due, and the anchor filing is shown with the result (see [anchor filing](../GLOSSARY.md#anchor-filing)). An ETF is not scored: the run is reported as not applicable.
+The industry class comes from the SIC code on the annual report the score rests on, as filed, never from the company's current code. The F-Score was designed for non-financial firms, so a financial issuer is scored with a warning: its gross-margin and current-ratio tests are typically unavailable. If the class cannot be established, the strategy still runs and a warning says why. The annual report can be stale: the next one is overdue at the as-of date and none is filed. In this case the score and its status do not change. A warning gives the fiscal year, the form and the latest date that the next report was due. The result also shows the anchor filing (see [anchor filing](../GLOSSARY.md#anchor-filing)). An ETF is not scored: the run is reported as not applicable.
 
 ## Presentation modes
 <!-- help:exclude -->
