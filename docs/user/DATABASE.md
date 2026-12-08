@@ -76,7 +76,7 @@ Untrusted revision strings are not exposed. JSON operational reports use stdout
 only, without migration chatter. Text reports use stdout, operational failures
 stderr; parser-level usage errors retain normal CLI behavior (exit 2). A `--database-url` the command rejects, or a private-memory target, is not a maintenance report: it is the failure document (`reason_code` `invalid_parameter` with `parameters` `["--database-url"]`; a private-memory target that came from the settings is `configuration_error`), so `--json` can write a maintenance report or a failure document, told apart by the `command` key, which only the report has.
 
-Current financial quotes use `IAN_QUOTE_CACHE_TTL_SECONDS` (default 300 seconds), measured from the original provider response retrieval. Zero disables quote reuse. Unknown, future or expired response timing triggers refresh without stale fallback. This policy is separate from annual financial-input and historical-snapshot cache settings. Legacy quote keys refresh automatically without a schema migration; retrieval time does not establish an exchange trade timestamp.
+Current financial quotes use `IAN_QUOTE_CACHE_TTL_SECONDS` (default 300 seconds), measured from the original data source response retrieval. Zero disables quote reuse. Unknown, future or expired response timing triggers refresh without stale fallback. This policy is separate from annual financial-input and historical-snapshot cache settings. Legacy quote keys refresh automatically without a schema migration; retrieval time does not establish an exchange trade timestamp.
 
 ## Choose the database location
 
@@ -132,7 +132,7 @@ URI query parameters are not.
 
 ## Cache behavior
 
-- Historical reuse requires the same ticker, provider, request dates, and daily
+- Historical reuse requires the same ticker, data source, request dates, and daily
   adjusted-price configuration. Other ranges refetch in full. The default
   `IAN_HISTORICAL_CACHE_TTL_SECONDS` is 3600; zero permits no positive cache age.
   Programmatic `ProjectSettings(..., historical_cache_ttl_seconds=None)` disables
@@ -142,9 +142,9 @@ URI query parameters are not.
   eligibility checks. Commands that support `--no-cache` bypass resolved-input
   cache reads and writes without opening that cache's SQLite database. Check
   the command's `--help` for availability; use this option when refreshed
-  financial facts are required. Cache reuse preserves provider provenance and reports cache resolution.
+  financial facts are required. Cache reuse preserves data source provenance and reports cache resolution.
 - Historical prices do not become live quotes. Quote requests and optional
-  instrument-profile enrichment retain their provider boundaries.
+  instrument-profile enrichment retain their data source boundaries.
 - The durable instrument profile of a ticker is stored once, under a payload version. A profile stored under an older
   version counts as absent: it is never decoded, `ian instrument show` and the instrument profile endpoint report it as
   not stored, and the next analysis or lookup of the ticker that confirms an issuer identifier overwrites it. Nothing is
@@ -300,7 +300,7 @@ The integrated test creates and migrates a temporary database, writes
 a resolved financial input and historical observations, closes/reopens storage,
 checks exact readback and database integrity, and verifies downgrade/re-upgrade.
 It blocks socket connections and uses synthetic data. It never targets the
-configured operational database or contacts a provider.
+configured operational database or contacts a data source.
 
 The complete managed gate includes this test and the migration lifecycle,
 rollback, cache, and CLI composition suites:

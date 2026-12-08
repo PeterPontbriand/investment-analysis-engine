@@ -101,7 +101,7 @@ The share count line names its basis (`year end` or `cover page`), the date of t
 ### On the command line
 <!-- help:exclude -->
 
-The concise view has a `FCF yield:` line only when the yield is a number. When the yield is unavailable, the exit code is the same as without the yield, and no provider check is made.
+The concise view has a `FCF yield:` line only when the yield is a number. When the yield is unavailable, the exit code is the same as without the yield, and the application makes no check of the data source.
 
 `--details` adds the evidence behind the market capitalization under the calculation notes. `--diagnostics` shows the same lines, and `--json` carries the whole `market_capitalization` part, with every field above and the provenance of the share count.
 
@@ -214,12 +214,12 @@ ian fcf-growth MSFT --as-of 2025-12-31
 
 - The default view shows the classification, basis, period, principal metrics, source summary, warnings, and limitation.
 - `--details` adds a compact annual input table, calculation formulas, share counts, the [market capitalization evidence](#fcf-yield) behind the FCF yield, and optional-metric reasons, using readable monetary magnitudes.
-- `--diagnostics` retains full annual provider fields, dates, notes, recursive lineage, provider attempts, candidate selection/rejection, cache behavior, and execution trace information.
+- `--diagnostics` retains full annual fields from the data source, dates, notes, recursive lineage, attempts at each data source, candidate selection/rejection, cache behavior, and execution trace information.
 - `--json` returns the complete versioned typed result for software integration.
 
 The presentation modes render the same result. They do not recalculate or reclassify it. `--details`, `--diagnostics`, and `--json` are mutually exclusive.
 
-When supported provider evidence supplies an instrument name, the heading shows `Instrument Name (TICKER)`; otherwise it uses the ticker alone. JSON includes an explicit nullable security-identity snapshot. Identity metadata is descriptive and cannot change the screen classification or execution status.
+When evidence from a supported data source supplies an instrument name, the heading shows `Instrument Name (TICKER)`; otherwise it uses the ticker alone. JSON includes an explicit nullable security-identity snapshot. Identity metadata is descriptive and cannot change the screen classification or execution status.
 
 ## Data sources and provenance
 

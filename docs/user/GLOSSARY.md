@@ -264,7 +264,7 @@ Security identity is best-effort metadata recorded at a resolution time. A ticke
 ### Instrument Profile
 A security's identity plus a normalized kind of instrument, such as equity or ETF, each with its own provenance. It is kept so that repeated analyses do not look up details that rarely change.
 
-This application keeps a durable copy of an instrument profile and can show it without contacting a data source. A stored profile expires after a configured freshness window and is looked up again live when it does, and a lookup can also be asked for directly. A profile includes the [quote currency](#quote-currency) of the listing. The current description of the company is kept apart from it; see [About the Company](#company-about). If a refresh finds a genuinely different entity behind the same ticker — a **ticker reuse**, such as a delisting followed by a new listing under the same symbol — the prior profile is retired rather than overwritten, and every Analysis Run that already used it keeps showing that original entity: reopening an old result never relabels it using the ticker's current meaning.
+This application keeps a durable copy of an instrument profile and can show it without contacting a data source. A stored profile expires after a configured freshness window and is looked up again live when it does, and a lookup can also be asked for directly. A profile includes the [quote currency](#quote-currency) of the listing. The current description of the company is kept apart from it; see [About the Company](#company-about). If a refresh finds a different company behind the same ticker — a **ticker reuse**, such as a delisting followed by a new listing under the same symbol — the prior profile is retired rather than overwritten, and every Analysis Run that already used it keeps showing that original entity: reopening an old result never relabels it using the ticker's current meaning.
 
 <a id="company-about"></a>
 ### About the Company
@@ -1718,7 +1718,7 @@ An example is `ian graham-number TICKER`.
 ### API (Application Programming Interface)
 A defined way for software components or services to exchange requests and responses.
 
-A provider API may supply quotes, financial facts, or macro data.
+A data source API may supply quotes, financial facts, or macro data.
 
 <a id="json"></a>
 ### JSON (JavaScript Object Notation)
