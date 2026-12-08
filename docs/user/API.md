@@ -474,10 +474,11 @@ fabricates a result for an entry that never started.
 #### One job at a time, and one database
 
 A server runs one job at a time: a job is running until its `state` is `completed`, `stopped` or `failed`, and a new job
-may start from then on.  Two servers, or a server and the command line, may use one database: SQLite's
-write-ahead log and its busy timeout order their writes, and a write that waits too long is `database_busy`. A running
-refresh works from the entries it read when it was accepted, so the server's other actions proceed normally while it
-runs.
+may start from then on. Requests answered at the same time, the entries of a running refresh, a second server and
+the command line may all use one database: every write takes the database's write lock when it starts and waits up to
+the busy timeout for it, reads never wait for writes, and a write that waits too long is `database_busy`. Requests
+answered at the same time get the same answers they would get one after another. A running refresh works from the
+entries it read when it was accepted, so the server's other actions proceed normally while it runs.
 
 ### Workspaces and the sample
 

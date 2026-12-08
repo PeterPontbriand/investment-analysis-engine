@@ -1,8 +1,14 @@
-"""Online Alembic bootstrap using the shared SQLite transaction policy."""
+"""Online Alembic bootstrap using the shared SQLite transaction policy.
 
+Alembic keeps the migration it is running in module-level state, so two threads running migrations at once corrupt each
+other's run. Every Alembic run in this process, and every read of the bundled scripts, holds :data:`ALEMBIC_LOCK`.
+"""
+
+import threading
 from dataclasses import dataclass
 from io import StringIO
 from pathlib import Path
+from typing import Final
 
 from alembic import command, context
 from alembic.config import Config
@@ -14,6 +20,13 @@ from investment_analysis_engine.core.package_root import PACKAGE_ROOT
 from investment_analysis_engine.data.repositories.readiness_lock import readiness_lock
 from investment_analysis_engine.data.repositories.schema import metadata
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
+
+ALEMBIC_LOCK: Final = threading.RLock()
+"""Serializes every use of Alembic in this process: reading the bundled scripts and running a migration.
+
+A holder never waits for a database lock while holding it unless it already owns the database's write transaction or
+works only on a disposable in-memory database, so it cannot take part in a lock cycle.
+"""
 
 
 @dataclass(frozen=True)
@@ -30,12 +43,13 @@ def migration_resources() -> MigrationResources:
     directory = PACKAGE_ROOT / "data" / "repositories" / "migration_scripts"
     if not (directory / "env.py").is_file() or not (directory / "versions").is_dir():
         raise ValueError("Bundled migration resources are missing.")
-    script = ScriptDirectory(str(directory))
-    heads = script.get_heads()
-    if len(heads) != 1:
-        raise ValueError("Bundled migrations must have exactly one head.")
-    head = heads[0]
-    ancestors = frozenset(item.revision for item in script.walk_revisions() if item.revision != head)
+    with ALEMBIC_LOCK:
+        script = ScriptDirectory(str(directory))
+        heads = script.get_heads()
+        if len(heads) != 1:
+            raise ValueError("Bundled migrations must have exactly one head.")
+        head = heads[0]
+        ancestors = frozenset(item.revision for item in script.walk_revisions() if item.revision != head)
     return MigrationResources(directory, head, ancestors)
 
 
@@ -54,7 +68,8 @@ def upgrade_database_revision(connection: Connection, resources: MigrationResour
     config = Config(stdout=StringIO())
     config.set_main_option("script_location", str(resources.directory).replace("%", "%%"))
     config.attributes["connection"] = connection
-    command.upgrade(config, revision)
+    with ALEMBIC_LOCK:
+        command.upgrade(config, revision)
 
 
 def _run_on_connection(connection: Connection) -> None:
