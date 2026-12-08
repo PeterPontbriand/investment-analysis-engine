@@ -38,6 +38,17 @@ or the specific stakeholder role. Use terms such as "user approval" and
 or scientific distinction genuinely requires it, or in an exact quotation
 that must be preserved.
 
+### Writing style
+
+Write in STE-style: a plain style based on Simplified Technical English (ASD-STE100), without its controlled dictionary. These rules apply to documentation, plans, plan records, decision lists, pull request and issue texts, and messages to the project owner. They do not apply to code identifiers, API field names, command names, file paths or quoted error text, which stay exact.
+
+- Use short sentences.
+- Use the active voice.
+- Give one action in each sentence.
+- Use one term for one concept, and do not use synonyms for it. If a term is already defined, for example in the glossary, use that term.
+- Explain a technical term where it first appears, or link to its definition.
+- Keep every necessary condition, exception and statement of uncertainty. Do not delete them to make a text shorter.
+
 ### Strategy counts and lists
 
 A statement names how many strategies there are, or lists them, only where it depends on which ones exist. Everywhere
