@@ -70,7 +70,7 @@ Only price observations at or before the as-of boundary are used. The boundary i
 
 The result reports the latest observation that remained after the boundary was applied, not the boundary you requested. A date-only boundary includes that whole day.
 
-`data_as_of` and each price observation's `observed_at` are exchange-local trading dates. A daily series stamped at local midnight in its own timezone is read by those local calendar dates, so each observation is reported as that date at 00:00 UTC, the same form a timezone-naive series produces, and a date-only as-of boundary includes the bars dated on or before that date in the exchange's calendar. A series with any bar at another time of day keeps the exact instants its data source supplied. One case is not corrected: a daily bar stamped as the UTC instant of a non-UTC local midnight (for example 15:00 UTC for a Tokyo date), because the series does not carry the exchange's timezone.
+`data_as_of` and each price observation's `observed_at` are exchange-local trading dates. A daily series can have a time stamp at local midnight in its own timezone. The application reads such a series by its local calendar dates, so it reports each observation as that date at 00:00 UTC, the same form that a timezone-naive series produces. A date-only as-of boundary includes the bars that have that date or an earlier date in the calendar of the exchange. A series with any bar at another time of day keeps the exact instants its data source supplied. One case is not corrected: a daily bar stamped as the UTC instant of a non-UTC local midnight (for example 15:00 UTC for a Tokyo date), because the series does not carry the exchange's timezone.
 
 As-of runs fetch history only up to the boundary, so they are cached separately from live runs, and an invalid price dated after the boundary does not affect them. The one exception is a data source that stamps a daily price later in its date than the boundary time; Yahoo stamps daily prices at midnight, so it does not apply to them.
 
@@ -157,7 +157,7 @@ A saved run keeps a failed or unavailable outcome, and refreshing a watchlist en
 
 The exit code is 0 for an `ok` result and 1 otherwise.
 
-A result that could not be calculated has no `result` part in `--json`. In the text output, a result with a status other than `ok` is written to standard error, as the other strategies do, and after a data source failure the [data source check](../USAGE.md#after-a-provider-failure-the-first-line) runs unless you pass `--no-provider-check`.
+A result that could not be calculated has no `result` part in `--json`. In the text output, the application writes a result with a status other than `ok` to standard error, as the other strategies do. After a data source failure the [data source check](../USAGE.md#after-a-provider-failure-the-first-line) runs, unless you pass `--no-provider-check`.
 
 `--save-run` stores a failed or unavailable run, and [`refresh`](../WORKSPACE.md#refreshing-a-watchlist) records it as a run with its outcome instead of an error without a run. A refresh that holds one exits 1.
 

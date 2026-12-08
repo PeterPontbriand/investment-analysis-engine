@@ -18,7 +18,7 @@ Related terms: [method](#method), [structured evidence](#typed-evidence).
 ### Method
 One calculation approach within an analysis strategy. A strategy may offer one method or several.
 
-Several methods in one strategy are reserved for true variants of the same underlying calculation, such as a future Altman Z versus Z′′ strategy. They are not for strategies that merely address a related question with a different formula, the way Graham Number and Graham Growth Value do: each of those is its own strategy, not two methods of one.
+Several methods in one strategy are reserved for true variants of the same underlying calculation, such as a future Altman Z versus Z′′ strategy. They are not for strategies that address a related question with a different formula. Graham Number and Graham Growth Value are an example: each of them is its own strategy, not one of two methods of one strategy.
 
 A method is an application concept; it does not imply that Benjamin Graham or another source used the word “method” in exactly this project-specific sense.
 
@@ -68,7 +68,7 @@ SIC stands for Standard Industrial Classification. A historical analysis therefo
 ### Industry Class
 The group an issuer belongs to for deciding which screening strategies apply: financial, utility, manufacturer or other. It is unknown when the issuer's industry code cannot be established.
 
-It comes from the [as-filed SIC code](#as-filed-sic-code) of the annual report the analysis rests on. The groups are financial (SIC 6000 to 6799, which includes REITs), utility (4900 to 4999), manufacturer (2000 to 3999), or any other issuer. A strategy that does not apply to a class reports the issuer as not applicable; a strategy that depends on the class reports an unknown class as unavailable, and one that does not (Piotroski) runs and says the class is unknown. The SEC assigns one code per filer, so a diversified issuer has the class of that one code.
+It comes from the [as-filed SIC code](#as-filed-sic-code) of the annual report the analysis rests on. The groups are financial (SIC 6000 to 6799, which includes REITs), utility (4900 to 4999), manufacturer (2000 to 3999), or any other issuer. A strategy that does not apply to a class reports the issuer as not applicable. A strategy that depends on the class reports an unknown class as unavailable. A strategy that does not depend on the class (Piotroski) runs and says that the class is unknown. The SEC assigns one code per filer, so a diversified issuer has the class of that one code.
 
 ---
 
@@ -104,7 +104,7 @@ Related terms: [entry](#entry).
 ### Sample Workspace
 A separate workspace of example watchlists and saved runs for well-known companies, to explore. Anything you add there is discarded when you switch back to your own workspace.
 
-The sample is a snapshot of real figures prepared on a past date and supplied with the application, so it opens at once, with no network connection, and its figures are those of that day, not today's. Your own workspace is never touched by it. Opening the sample always starts from a fresh copy, so every visit begins the same way. Your own watchlists and saved runs return unchanged when you switch back.
+The sample is a snapshot of real figures. The project prepared it on a past date and supplies it with the application. It opens at once, with no network connection. Its figures are those of that day, not today's. Your own workspace is never touched by it. Opening the sample always starts from a fresh copy, so every visit begins the same way. Your own watchlists and saved runs return unchanged when you switch back.
 
 Related terms: [watchlist](#watchlist), [analysis run](#analysis-run).
 
@@ -264,7 +264,7 @@ Security identity is best-effort metadata recorded at a resolution time. A ticke
 ### Instrument Profile
 A security's identity plus a normalized kind of instrument, such as equity or ETF, each with its own provenance. It is kept so that repeated analyses do not look up details that rarely change.
 
-This application keeps a durable copy of an instrument profile and can show it without contacting a data source. A stored profile expires after a configured freshness window and is looked up again live when it does, and a lookup can also be asked for directly. A profile includes the [quote currency](#quote-currency) of the listing. The current description of the company is kept apart from it; see [About the Company](#company-about). If a refresh finds a different company behind the same ticker — a **ticker reuse**, such as a delisting followed by a new listing under the same symbol — the prior profile is retired rather than overwritten, and every Analysis Run that already used it keeps showing that original entity: reopening an old result never relabels it using the ticker's current meaning.
+This application keeps a durable copy of an instrument profile and can show it without contacting a data source. A stored profile expires after a configured freshness window. When it expires, the application looks it up again live. You can also ask for a lookup directly. A profile includes the [quote currency](#quote-currency) of the listing. The current description of the company is kept apart from it; see [About the Company](#company-about). Sometimes a refresh finds a different company behind the same ticker. This is a **ticker reuse**, for example a delisting followed by a new listing under the same symbol. The application then retires the earlier profile instead of overwriting it. Every Analysis Run that used the earlier profile keeps showing the original company. Opening an old result never relabels it with the current meaning of the ticker.
 
 <a id="company-about"></a>
 ### About the Company
@@ -292,7 +292,7 @@ A specific observation must retain its series identifier, units, source and obse
 ### Provenance
 The record of where a value came from and any changes or calculations applied to it.
 
-This record can include the kind of source, the data source itself, the name the source gives the figure, the period it covers, the time it was retrieved, the calculation steps, and whether you overrode it.
+This record can include these items: the kind of source, the data source itself, the name that the source gives the figure, the period that it covers, the time of retrieval, the calculation steps, and whether you overrode it.
 
 <a id="as-of-date"></a>
 ### As-of Date
@@ -562,7 +562,7 @@ Annual EPS observations must therefore retain their fiscal-period dates.
 ### Anchor Filing
 The annual report an analysis is based on: the newest annual report, original or amended, that the company had filed by the as-of date for its newest completed fiscal year.
 
-Its fiscal year-end is the date every input is taken at. The analysis reads the annual reports filed by the as-of date, starting from the newest. The first original report (not an amendment) fixes the fiscal year, and the anchor filing is the newest filing for that year: an amendment of that year can be the anchor, and an amendment of an older year never is. An amendment that holds no financial data, such as one that only adds the directors' and officers' information, is passed over: the anchor is then the newest filing of that year that does.
+Its fiscal year-end is the date every input is taken at. The analysis reads the annual reports filed by the as-of date, starting from the newest. The first original report (not an amendment) fixes the fiscal year. The anchor filing is the newest filing for that year. An amendment of that year can be the anchor. An amendment of an older year is never the anchor. An amendment that holds no financial data, such as one that only adds the directors' and officers' information, is passed over: the anchor is then the newest filing of that year that does.
 
 The anchor filing is stale when the next annual report was overdue at the as-of date and none had been filed. The due date is counted from the fiscal year-end, never from the filing date, and no warning is given before it passes. See [fiscal year](#fiscal-year), [as-of date](#as-of-date) and [stale anchor](#reason-stale-anchor).
 
@@ -618,7 +618,7 @@ Book value attributable to common shareholders divided by period-end common shar
 
 When it comes from SEC EDGAR data, it is derived from eligible fiscal-year-end balance-sheet components rather than read from a single reported figure.
 
-When a company's balance sheet shows that its equity is made up only of common stock, retained earnings and similar lines that add up exactly to total equity, the company has no preferred stock, and book value per share is calculated.
+Sometimes the equity of a company is only common stock, retained earnings and similar lines, and the lines add up exactly to total equity. In this case the company has no preferred stock, so the application calculates book value per share.
 
 For a company that reports under [IFRS](#ifrs), book value per share is its ordinary shareholders' equity: total equity less non-controlling interests, less the preference shares and other equity instruments the filing states, divided by the ordinary shares outstanding. It is calculated only when the filing's share capital by class and its other equity lines add up exactly to total equity.
 
@@ -780,7 +780,7 @@ The precise label and methodology depend on the rating agency or published serie
 ### Analyst Consensus Estimate
 An aggregation of forecasts from multiple analysts.
 
-The Free Cash Flow & Earnings Growth strategy can use analysts' consensus diluted EPS for the next two fiscal years as optional evidence, but SEC filings do not provide it, so it is often absent. Such an estimate is used only when its meaning, forecast horizon, source, update timing and licence are verified; the application never invents one.
+The Free Cash Flow & Earnings Growth strategy can use the consensus diluted EPS of analysts for the next two fiscal years as optional evidence. SEC filings do not provide it, so it is often absent. Such an estimate is used only when its meaning, forecast horizon, source, update timing and licence are verified; the application never invents one.
 
 <a id="price-comparison-status"></a>
 ### Price Comparison Status
@@ -1345,7 +1345,7 @@ A metric that is unavailable usually comes with a reason code that says why. See
 ### Input Unavailable
 A required input could not be found for the date and the data the analysis was asked to use. The analysis is not calculated rather than guessed.
 
-It is the calculation status of an [unavailable run](#outcome-unavailable). It is also the category of a failure whose data could not be used, such as a data-quality failure, a lack of observations or a data source that answered with nothing for a required input.
+It is the calculation status of an [unavailable run](#outcome-unavailable). It is also the category of a failure whose data the application could not use. Examples are a data-quality failure, a lack of observations, and a data source that answered with nothing for a required input.
 
 <a id="status-invalid-input"></a>
 ### Invalid Input
@@ -1381,7 +1381,7 @@ The data source may have changed its format. Nothing in the answer is used.
 ### No Data from the Data Source
 The data source answered correctly and has nothing for this request.
 
-Unlike an unreachable data source, the data source worked; it holds no data for what was asked. A run it stops is [unavailable](#outcome-unavailable), not failed, with this entry as its reason, and the data source is still checked, so a mistyped ticker can be told from a data source that is down. A ticker that is not in SEC EDGAR's ticker list is the common case for an analysis that reads SEC filings; see [SEC EDGAR ticker list](#sec-ticker-list).
+Unlike an unreachable data source, the data source worked; it holds no data for what was asked. A run that this stops is [unavailable](#outcome-unavailable), not failed, and this entry is its reason. The application still checks the data source, so it can tell a mistyped ticker from a data source that is down. A ticker that is not in SEC EDGAR's ticker list is the common case for an analysis that reads SEC filings; see [SEC EDGAR ticker list](#sec-ticker-list).
 
 <a id="provider-healthy"></a>
 ### Data Source Answering Normally
