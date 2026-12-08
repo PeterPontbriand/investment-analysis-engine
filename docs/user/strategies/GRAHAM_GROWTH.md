@@ -114,7 +114,7 @@ fresh inputs; this bypass does not rewrite existing cache entries.
 
 To replace older cached inputs as well as bypass them, temporarily set the
 existing financial-cache TTL to zero for a normal run. Only entries requested
-by that command are refreshed through the normal provider/cache path. For
+by that command are refreshed through the normal data source/cache path. For
 example, in PowerShell:
 
 ```powershell
@@ -152,7 +152,7 @@ Designed to answer:
 - What are the most important sources/assumptions?
 - Is there an important limitation or warning?
 
-When supported provider evidence supplies an instrument name, the heading shows `Instrument Name (TICKER)`; otherwise it uses the ticker alone. Identity metadata is descriptive and cannot change a calculation or its status.
+When evidence from a supported data source supplies an instrument name, the heading shows `Instrument Name (TICKER)`; otherwise it uses the ticker alone. Identity metadata is descriptive and cannot change a calculation or its status.
 
 ### `--details`
 
@@ -160,7 +160,7 @@ Shows compact financial inputs, reporting dates, bases, sources, calculation for
 
 ### `--diagnostics`
 
-Retains the full technical input evidence and software resolution behavior: provider fields, recursive lineage, notes, retrieval timestamps, share contexts, and override/cache/provider selection or failures. JSON also retains this evidence.
+Retains the full technical input evidence and software resolution behavior: fields from the data source, recursive lineage, notes, retrieval timestamps, share contexts, and override/cache/data source selection or failures. JSON also retains this evidence.
 
 ### `--json`
 

@@ -102,7 +102,7 @@ With `--no-cache` and without `--save-run`, the command does not open or create 
 ian momentum AAPL
 ```
 
-Shows the current moving averages, their relationship, recent crossover information when applicable, data-source/freshness information, and the strategy limitation. When provider metadata supplies an instrument name, the heading shows `Instrument Name (TICKER)`; otherwise it uses the ticker alone.
+Shows the current moving averages, their relationship, recent crossover information when applicable, data-source/freshness information, and the strategy limitation. When metadata from the data source supplies an instrument name, the heading shows `Instrument Name (TICKER)`; otherwise it uses the ticker alone.
 
 ### `--details`
 
@@ -157,7 +157,7 @@ A saved run keeps a failed or unavailable outcome, and refreshing a watchlist en
 
 The exit code is 0 for an `ok` result and 1 otherwise.
 
-A result that could not be calculated has no `result` part in `--json`. In the text output, a result with a status other than `ok` is written to standard error, as the other strategies do, and after a provider failure the [provider check](../USAGE.md#after-a-provider-failure-the-first-line) runs unless you pass `--no-provider-check`.
+A result that could not be calculated has no `result` part in `--json`. In the text output, a result with a status other than `ok` is written to standard error, as the other strategies do, and after a data source failure the [data source check](../USAGE.md#after-a-provider-failure-the-first-line) runs unless you pass `--no-provider-check`.
 
 `--save-run` stores a failed or unavailable run, and [`refresh`](../WORKSPACE.md#refreshing-a-watchlist) records it as a run with its outcome instead of an error without a run. A refresh that holds one exits 1.
 
