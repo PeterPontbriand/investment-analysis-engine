@@ -4,7 +4,21 @@ Thanks for helping improve Investment Analysis Engine (IAN). Contributions can i
 
 ## Contributor terms
 
-The project does not accept code pull requests yet. The project owner will accept them after a contributor license agreement is published. The agreement lets the project owner keep the right to change the license of future versions. Until then, open an issue to report a problem, ask a question or propose a change. Do not send code.
+The project does not accept code pull requests yet. The project owner will accept them after a contributor license agreement is published. The agreement lets the project owner keep the right to change the license of future versions. Until then, open an issue first to report a problem, ask a question or propose a change. A code pull request waits for published contribution terms. Do not send code.
+
+## Contribute a strategy
+
+A strategy is a new way of analyzing a company, such as the Altman Z-Score. The project handles strategy work in a fixed order. Follow it, so that your work is not lost.
+
+1. **Open an issue.** Name the strategy and the planned slice of the current plan. Link the plan rows that your proposal follows.
+2. **Write a decision list.** Use the [decision list template](docs/project/DECISION_LIST_TEMPLATE.md). Give each open decision its options, one recommendation and the reason. One page of options for each open item is enough. Post the list as a comment on the issue, or as a Markdown file in a pull request that changes no code.
+3. **Wait for approval.** The project owner approves or amends each decision. Nothing else starts before then.
+4. **The maintainer writes the spec.** The maintainer writes the slice plan and the spec for the approved list, as the [spec workflow](docs/project/SPEC_WORKFLOW.md) says. An outside contributor writes the decision list only.
+5. **Code follows the spec.** The spec lists the allowed files and the steps. A code pull request is accepted only when the spec exists, and only after the contributor license agreement is published (see [Contributor terms](#contributor-terms)).
+
+Do not send a code pull request before the spec exists. You may run a private experiment. That choice is yours, and the maintainer does not promise to read or use it.
+
+Read the [Strategy Development Guide](docs/project/STRATEGY_DEVELOPMENT.md) before you write the decision list. [`AGENTS.md`](AGENTS.md) §2 says which document wins when two documents differ.
 
 ## A short route to a contribution
 
