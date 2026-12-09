@@ -49,8 +49,16 @@ from investment_analysis_engine.workspace_documents.refreshes import (
     RUN_COUNT_DESCRIPTION,
     WATCHLIST_ID_DESCRIPTION,
     WATCHLIST_NAME_DESCRIPTION,
+    EndedAtField,
+    EndStateField,
+    EntryCountField,
+    NotStartedCountField,
+    OriginField,
     RefreshOutcomeCountsDocument,
+    StartedAtField,
+    UnexpectedProblemCountField,
     outcome_counts_document,
+    record_fields,
 )
 
 type CellStatusValue = Literal[
@@ -87,7 +95,7 @@ _UNREADABLE = ("unsupported_version", "strategy_not_declared")
 
 
 def no_runs_message(refresh_id: UUID) -> str:
-    """Return the one message for a refresh with no stored run.
+    """Return the one message for a refresh that has no stored run and no record.
 
     Storage cannot tell an unknown ID from a refresh run with ``--no-save``, so the message does not guess which.
     """
@@ -210,14 +218,21 @@ class RunsCompareDocument(_Document):
     ``schema_version`` is this document's own lineage and is independent of every other document's.
     """
 
-    schema_version: Literal[7] = 7
+    schema_version: Literal[8] = 8
     refresh_id: UUID
     watchlist_id: UUID | None = Field(description=WATCHLIST_ID_DESCRIPTION)
     watchlist_name: str | None = Field(description=WATCHLIST_NAME_DESCRIPTION)
-    first_completed_at: DocumentTimestamp = Field(description=FIRST_COMPLETED_DESCRIPTION)
-    last_completed_at: DocumentTimestamp = Field(description=LAST_COMPLETED_DESCRIPTION)
-    run_count: int = Field(ge=1, description=RUN_COUNT_DESCRIPTION)
+    first_completed_at: DocumentTimestamp | None = Field(description=FIRST_COMPLETED_DESCRIPTION)
+    last_completed_at: DocumentTimestamp | None = Field(description=LAST_COMPLETED_DESCRIPTION)
+    run_count: int = Field(ge=0, description=RUN_COUNT_DESCRIPTION)
     outcome_counts: RefreshOutcomeCountsDocument
+    origin: OriginField
+    started_at: StartedAtField
+    ended_at: EndedAtField
+    end_state: EndStateField
+    entry_count: EntryCountField
+    unexpected_problem_count: UnexpectedProblemCountField
+    not_started_count: NotStartedCountField
     strategies: tuple[CompareStrategyDocument, ...] = Field(description="The columns, in order.")
     rows: tuple[CompareRowDocument, ...] = Field(description="The tickers, in watchlist order.")
 
@@ -405,15 +420,14 @@ def build_runs_compare(refresh: StoredRefresh, columns: Sequence[CompareColumn])
         refresh: The refresh's summary and its stored runs, in batch order.
         columns: The declared strategies in column order.
 
+    A refresh with a record and no stored run gives a table with no strategy and no row.
+
     Raises:
-        ValueError: If there are no runs; the command checks for that first.
         DuplicateRefreshRunsError: If a ticker has more than one run of a strategy.
         InvalidStoredRunError: If a run's envelope or evidence is invalid.
     """
     refresh_id = refresh.summary.refresh_id
     runs = refresh.runs
-    if not runs:
-        raise ValueError(no_runs_message(refresh_id))
     declared = {(column.analysis_id, column.method_id): column for column in columns}
     duplicates = _duplicates(runs, declared)
     if duplicates:
@@ -458,6 +472,7 @@ def build_runs_compare(refresh: StoredRefresh, columns: Sequence[CompareColumn])
         last_completed_at=summary.last_completed_at,
         run_count=summary.run_count,
         outcome_counts=outcome_counts_document(summary),
+        **record_fields(summary.record).model_dump(),
         strategies=tuple(strategy_document(key[0], key[1], declared.get(key)) for key in ordered),
         rows=tuple(rows),
     )
@@ -639,10 +654,16 @@ def render_runs_compare_text(document: RunsCompareDocument) -> str:
     title = f"Refresh {document.refresh_id}"
     if document.watchlist_name is not None:
         title += f' · watchlist "{document.watchlist_name}"'
-    title += f" · completed {document.last_completed_at.isoformat()}"
+    if document.last_completed_at is None:
+        title += " · no stored runs"
+    else:
+        title += f" · completed {document.last_completed_at.isoformat()}"
     tickers = _count(len(document.rows), "ticker", "tickers")
     strategies = _count(len(document.strategies), "strategy", "strategies")
     title += f" · {tickers} · {strategies}"
+    if not document.rows:
+        state = "it is running" if document.end_state is None else f"it is {document.end_state}"
+        return "\n".join([title, "", f"This refresh has stored no runs; {state}."])
     labels = _column_labels(document)
     markers = _markers(labels)
     lines = [title, "", *_table(document, labels, markers)]

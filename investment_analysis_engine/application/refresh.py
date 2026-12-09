@@ -12,6 +12,7 @@ progress with a callback that receives each :class:`RefreshProgress` event on th
 finished event carries the job's :class:`StrategyRun` in memory.
 """
 
+import logging
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -61,7 +62,13 @@ from investment_analysis_engine.workspace.refresh import (
     RefreshSummary,
     coordinate_refresh,
 )
+from investment_analysis_engine.workspace.refresh_records import (
+    ORIGIN_COMMAND_LINE,
+    NewRefreshRecord,
+    RefreshRecordState,
+)
 from investment_analysis_engine.workspace.repositories.analysis_runs import SQLiteAnalysisRunRepository
+from investment_analysis_engine.workspace.repositories.refresh_records import SQLiteRefreshRecordRepository
 from investment_analysis_engine.workspace.runs import WatchlistEntry
 from investment_analysis_engine.workspace.strategy_types import AnalysisSelection
 from investment_analysis_engine.workspace.watchlists import (
@@ -72,6 +79,8 @@ from investment_analysis_engine.workspace.watchlists import (
     not_found_message,
 )
 from investment_analysis_engine.workspace_documents.refresh import RefreshResultDocument, RefreshSummaryDocument
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -109,12 +118,15 @@ class PreparedRefresh:
         workers: How many jobs run at once.
         save: Whether each finished job is persisted as an Analysis Run.
         provider_check: Whether to send one test request to a provider a failed job implicates after the batch.
+        origin: What started the refresh: ``command_line``, ``api`` or the name a client gave. A refresh that saves
+            its runs records it.
     """
 
     snapshot: RefreshSnapshot
     workers: int
     save: bool
     provider_check: bool
+    origin: str
 
 
 @dataclass(frozen=True)
@@ -246,13 +258,14 @@ def _watchlist_snapshot(context: ApplicationContext, ref: WatchlistRef) -> Refre
     )
 
 
-def prepare_refresh(
+def prepare_refresh(  # noqa: PLR0913
     context: ApplicationContext,
     target: RefreshTarget,
     *,
     workers: int,
     save: bool,
     provider_check: bool,
+    origin: str = ORIGIN_COMMAND_LINE,
 ) -> PreparedRefresh:
     """Check a refresh, freeze its entries and give it an ID, without running any job.
 
@@ -266,6 +279,7 @@ def prepare_refresh(
         workers: How many jobs run at once, from ``MIN_WORKERS`` to ``MAX_WORKERS``.
         save: Whether :func:`run_refresh` persists each finished job as an Analysis Run.
         provider_check: Whether :func:`run_refresh` sends one test request to a provider a failed job implicates.
+        origin: What started the refresh; the command line is the default, and the API passes its own.
 
     Returns:
         The prepared refresh, whose snapshot holds the refresh's ID.
@@ -288,7 +302,7 @@ def prepare_refresh(
         snapshot = RefreshSnapshot(refresh_id=uuid4(), entries=entries)
     else:
         snapshot = _watchlist_snapshot(context, target)
-    return PreparedRefresh(snapshot=snapshot, workers=workers, save=save, provider_check=provider_check)
+    return PreparedRefresh(snapshot=snapshot, workers=workers, save=save, provider_check=provider_check, origin=origin)
 
 
 def _run_job(
@@ -381,6 +395,121 @@ def build_refresh_document(summary: RefreshSummary, findings: ProviderCheckFindi
     )
 
 
+def new_record_of(prepared: PreparedRefresh) -> NewRefreshRecord:
+    """Return what the refresh's record holds before the refresh starts."""
+    snapshot = prepared.snapshot
+    return NewRefreshRecord(
+        refresh_id=snapshot.refresh_id,
+        watchlist_id=snapshot.watchlist_id,
+        watchlist_name=snapshot.watchlist_name,
+        origin=prepared.origin,
+        entry_count=len(snapshot.entries),
+    )
+
+
+def _unexpected_problem_count(summary: RefreshSummary) -> int:
+    """Return how many jobs stopped because of an unexpected problem, before they produced an outcome."""
+    return sum(1 for result in summary.results if result.error is not None)
+
+
+def _end_record_failed(records: SQLiteRefreshRecordRepository, prepared: PreparedRefresh) -> None:
+    """End the refresh's record as ``failed`` with empty counts; a failure to write it is logged and swallowed.
+
+    The refresh's own failure is the one the caller reports, and it is more useful than a second one.
+    """
+    try:
+        records.end(
+            prepared.snapshot.refresh_id,
+            RefreshRecordState.FAILED,
+            utc_now(),
+            unexpected_problem_count=None,
+            not_started_count=None,
+        )
+    except Exception:
+        logger.exception("The record of refresh %s could not be ended.", prepared.snapshot.refresh_id)
+
+
+def end_refresh_record_failed(context: ApplicationContext, prepared: PreparedRefresh) -> None:
+    """End the record of a refresh that failed as ``failed`` with empty counts; a record that has ended is unchanged.
+
+    Raises:
+        DatabaseError: If the database is missing, busy or not at the expected revision.
+    """
+    if not prepared.save:
+        return
+    with open_database(context) as database:
+        _end_record_failed(SQLiteRefreshRecordRepository(database), prepared)
+
+
+def unstarted_outcome(prepared: PreparedRefresh) -> RefreshOutcome:
+    """Return the outcome of a refresh that a stop removed from the queue: no result, no run, no provider check."""
+    snapshot = prepared.snapshot
+    document = RefreshSummaryDocument(
+        refresh_id=snapshot.refresh_id,
+        watchlist_id=snapshot.watchlist_id,
+        watchlist_name=snapshot.watchlist_name,
+        results=(),
+        counts={},
+        provider_check=None,
+    )
+    text = f"Refresh {snapshot.refresh_id}: stopped before it started."
+    return RefreshOutcome(document=document, failed=False, text_renderer=lambda: text)
+
+
+def queue_refresh_record(context: ApplicationContext, prepared: PreparedRefresh) -> None:
+    """Record that a prepared refresh waits for another one, when the refresh saves its runs.
+
+    Raises:
+        DatabaseError: If the database is missing, busy or not at the expected revision.
+    """
+    if not prepared.save:
+        return
+    with open_database(context) as database:
+        SQLiteRefreshRecordRepository(database).queue(new_record_of(prepared), utc_now())
+
+
+def end_queued_refresh_record(context: ApplicationContext, prepared: PreparedRefresh) -> None:
+    """End the record of a refresh that a stop removed from the queue before it started, as ``stopped``.
+
+    Raises:
+        DatabaseError: If the database is missing, busy or not at the expected revision.
+    """
+    if not prepared.save:
+        return
+    with open_database(context) as database:
+        SQLiteRefreshRecordRepository(database).end(
+            prepared.snapshot.refresh_id,
+            RefreshRecordState.STOPPED,
+            utc_now(),
+            unexpected_problem_count=0,
+            not_started_count=len(prepared.snapshot.entries),
+        )
+
+
+def fail_refresh_record(context: ApplicationContext, prepared: PreparedRefresh) -> None:
+    """Change the record of a refresh that ended to ``failed``, because its job could not report the end.
+
+    Raises:
+        DatabaseError: If the database is missing, busy or not at the expected revision.
+    """
+    if not prepared.save:
+        return
+    with open_database(context) as database:
+        SQLiteRefreshRecordRepository(database).fail(prepared.snapshot.refresh_id)
+
+
+def interrupt_unfinished_refreshes(context: ApplicationContext) -> int:
+    """End every refresh record that is still queued or running as ``interrupted``; return how many.
+
+    The engine calls this when it starts: no refresh of an earlier engine process is still running.
+
+    Raises:
+        DatabaseError: If the database is missing, busy or not at the expected revision.
+    """
+    with open_database(context) as database:
+        return SQLiteRefreshRecordRepository(database).interrupt_unfinished(utc_now())
+
+
 def run_refresh(
     context: ApplicationContext,
     prepared: PreparedRefresh,
@@ -408,6 +537,9 @@ def run_refresh(
             begin.
     """
     with open_database(context) as database:
+        records = SQLiteRefreshRecordRepository(database)
+        if prepared.save:
+            records.start(new_record_of(prepared), utc_now())
         profile_cache = production_instrument_profile_cache(context, database, clock=utc_now)
         stored_links = replace(
             context,
@@ -418,18 +550,32 @@ def run_refresh(
         def executor(ticker: str, selection: AnalysisSelection) -> StrategyRun:
             return _run_job(stored_links, ticker, selection, profile_cache=profile_cache)
 
-        summary = coordinate_refresh(
-            prepared.snapshot,
-            repository=SQLiteAnalysisRunRepository(database),
-            executor=executor,
-            capture_of=_capture_of,
-            run_specs=RUN_SPECS_BY_KEY,
-            describe=_describe_job_failure,
-            policy=RefreshPolicy(workers=prepared.workers),
-            save=prepared.save,
-            cancellation=cancellation,
-            on_progress=on_progress,
-        )
+        try:
+            summary = coordinate_refresh(
+                prepared.snapshot,
+                repository=SQLiteAnalysisRunRepository(database),
+                executor=executor,
+                capture_of=_capture_of,
+                run_specs=RUN_SPECS_BY_KEY,
+                describe=_describe_job_failure,
+                policy=RefreshPolicy(workers=prepared.workers),
+                save=prepared.save,
+                cancellation=cancellation,
+                on_progress=on_progress,
+            )
+        except Exception:
+            if prepared.save:
+                _end_record_failed(records, prepared)
+            raise
+        if prepared.save:
+            not_started = len(prepared.snapshot.entries) - len(summary.results)
+            records.end(
+                prepared.snapshot.refresh_id,
+                RefreshRecordState.STOPPED if not_started else RefreshRecordState.COMPLETED,
+                utc_now(),
+                unexpected_problem_count=_unexpected_problem_count(summary),
+                not_started_count=not_started,
+            )
     findings = provider_check_findings(
         (result.provider_failure for result in summary.results),
         ProviderCheckChoice(build_provider_probe(context), requested=prepared.provider_check),
@@ -452,7 +598,13 @@ __all__ = [
     "RefreshOutcome",
     "RefreshTarget",
     "build_refresh_document",
+    "end_queued_refresh_record",
+    "fail_refresh_record",
+    "interrupt_unfinished_refreshes",
+    "new_record_of",
+    "queue_refresh_record",
     "build_refresh_result_document",
     "prepare_refresh",
     "run_refresh",
+    "unstarted_outcome",
 ]

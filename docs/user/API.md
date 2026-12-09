@@ -152,13 +152,14 @@ The endpoints that read use `GET`; the actions are below.
 | :--- | :--- | :--- |
 | `/v1/info` | none | `schema_version`, `api_versions`, `engine_version`, `sec_identity_configured`, `sec_identity_source` (`stored`, `environment`, `settings_file` or `none`), `workspace` (`user` or `sample`), `locales` and `providers` (each data provider's `id` and `name`, the providers a provider check can name); never the identity itself |
 | `/v1/strategies` | none | `schema_version` and `items`, each with `analysis`, `method` and `label` |
-| `/v1/watchlists` | none | the watchlist list document |
+| `/v1/watchlists` | none | the watchlist list document, each watchlist with its latest refresh |
 | `/v1/watchlists/{watchlist_id}` | none | the watchlist document |
 | `/v1/runs` | `ticker`, `method_id`, `outcome`, `refresh_id`, `limit`, `offset` | the runs list document |
 | `/v1/runs/{analysis_run_id}` | none | the saved run's own strategy document |
 | `/v1/runs/{analysis_run_id}/overview` | none | the run overview document (see [Run overview](#run-overview)) |
 | `/v1/runs/{analysis_run_id}/text` | `mode` (required): `concise`, `details` or `diagnostics` | `schema_version`, `mode` and `text` |
 | `/v1/refreshes` | `watchlist_id`, `limit`, `offset` | the refreshes list document (see [Refreshes list](#refreshes-list)) |
+| `/v1/refreshes/{refresh_id}` | none | one refresh, as the refreshes list shows it (see [Refreshes list](#refreshes-list)) |
 | `/v1/refreshes/{refresh_id}/compare` | none | the runs compare document (see [Runs comparison](#runs-comparison)) |
 | `/v1/strategies/{method_id}/selection` | none | `schema_version`, `schema` and `defaults` (see [Selection forms](#selection-forms)) |
 | `/v1/instrument-profiles/{ticker}` | none | the ticker's stored instrument profile document (see [Instrument profiles](#instrument-profiles)) |
@@ -313,13 +314,27 @@ null `unit` and a null `currency`.
 
 ### Refreshes list
 
-`GET /v1/refreshes` lists past refreshes, most recently completed first (ties by refresh ID, descending). A refresh is the
-saved runs that share a refresh ID, so everything the document says is counted from stored runs: a refresh that was stopped
-shows fewer runs, a refresh run with saving off does not appear, and there is no stopped or complete flag, because storage
-does not record one. The document is `{schema_version, has_more, items}`, paged like `/v1/runs` (`limit` 1 to 100, default 20,
-`offset` default 0, no total). Each item has `refresh_id`, `watchlist_id`, `watchlist_name`, `first_completed_at`,
-`last_completed_at`, `run_count` and `outcome_counts`, which holds one integer for each run outcome (`completed`,
-`unavailable`, `not_applicable` and `failed`).
+`GET /v1/refreshes` lists past refreshes, newest activity first (ties by refresh ID, descending). A refresh's latest
+activity is its end, else its latest saved run, else its start, else the time it was queued. A refresh is listed when it has
+saved runs, a stored record, or both. A refresh that saves its runs leaves a record, whatever happens to it; a refresh run
+with saving off leaves none and does not appear. The document is `{schema_version (2), has_more, items}`, paged like
+`/v1/runs` (`limit` 1 to 100, default 20, `offset` default 0, no total). Each item has `refresh_id`, `watchlist_id`,
+`watchlist_name`, `first_completed_at`, `last_completed_at`, `run_count` and `outcome_counts`, which holds one integer for
+each run outcome (`completed`, `unavailable`, `not_applicable` and `failed`). These are counted from saved runs only: a
+refresh that was stopped shows fewer runs, and a refresh with a record and no saved run has `run_count` 0 and null
+completion times.
+
+An item also carries the facts of the refresh's record: `origin` (`command_line`, `api` or the name a client gave),
+`started_at`, `ended_at`, `end_state`, `entry_count`, `unexpected_problem_count` and `not_started_count`. `end_state` is
+`queued`, `completed`, `stopped`, `failed` or `interrupted`, and `null` while the refresh runs; the vocabulary is open, so
+treat a value you do not know as unfinished. `queued` is not an end: the refresh waits for the one before it. `interrupted`
+means the engine stopped while the refresh was queued or running, which the next start of the engine found; its two counts
+are `null`, because the engine cannot know them. `unexpected_problem_count` is how many entries stopped because of an
+unexpected problem, before they produced an outcome; `not_started_count` is how many entries a stop left not started.
+Every one of these fields is `null` for a refresh without a record: a refresh from before the engine stored records, which
+is listed from its saved runs as before. `GET /v1/refreshes/{refresh_id}` returns one refresh as `{schema_version (1),
+refresh}`, where `refresh` is the same item; an ID with no saved run and no record is 404 `analysis_run_not_found`. The
+`end_state` values name glossary terms, which `GET /v1/help/references` lists.
 
 `watchlist_name` is the name the watchlist had when the refresh ran, not its current name; read `/v1/watchlists/{watchlist_id}`
 for the current one. A refresh of a list of entries, and a refresh whose stored runs name no watchlist, have a null
@@ -331,12 +346,12 @@ watchlist's refreshes keep appearing, with their recorded name. The command line
 ### Runs comparison
 
 `GET /v1/refreshes/{refresh_id}/compare` gives one refresh's saved runs as a table, and the document says which refresh it is.
-Besides `schema_version` (7), `refresh_id`, `strategies` and `rows`, it carries the refresh's summary exactly as the
-refreshes list gives it: `watchlist_id`, `watchlist_name`, `first_completed_at`, `last_completed_at`, `run_count` and
-`outcome_counts`, with the same meaning (see [Refreshes list](#refreshes-list)). The summary and the rows are read together,
+Besides `schema_version` (8), `refresh_id`, `strategies` and `rows`, it carries the refresh's summary exactly as the
+refreshes list gives it: `watchlist_id`, `watchlist_name`, `first_completed_at`, `last_completed_at`, `run_count`,
+`outcome_counts` and the facts of the refresh's record, with the same meaning (see [Refreshes list](#refreshes-list)). The summary and the rows are read together,
 so the counts always agree with the rows, and the watchlist is the one recorded when the refresh ran, whether or not any
-run's record can be read. A refresh with no saved run, an unknown ID and a refresh run with saving off are all 404
-`analysis_run_not_found`. `ian runs compare --json` writes the same document.
+run's record can be read. A refresh with a record and no saved run gives a table with no strategy and no row. An unknown
+ID, and a refresh from before records that ran with saving off, are 404 `analysis_run_not_found`. `ian runs compare --json` writes the same document.
 
 ### Actions
 
@@ -359,7 +374,7 @@ run's record can be read. A refresh with no saved run, an unknown ID and a refre
 | `POST /v1/analyses` | `ticker`, `method_id`, `selection`, `save`, `provider_check` | 200, the analysis document |
 | `POST /v1/instrument-profiles/{ticker}/lookup` | none | 200, the instrument profile document (see [Instrument profiles](#instrument-profiles)) |
 | `POST /v1/company-about/{ticker}/lookup` | none | 200, the company details document (see [Company details](#company-details)) |
-| `POST /v1/refreshes` | `watchlist_id` or `entries`, `workers`, `save`, `provider_check` | 202, the refresh job document, with a `Location` header |
+| `POST /v1/refreshes` | `watchlist_id` or `entries`, `workers`, `save`, `provider_check` | 202, the refresh job document (state `queued` when a refresh runs), with a `Location` header |
 | `POST /v1/refreshes/{refresh_id}/job/stop` | none (query: `after`) | 200, the refresh job document |
 
 `entry_number` is 1-based, as the watchlist document's `index` and the command line's `remove-entry` are. The rename,
@@ -418,24 +433,29 @@ before the 202, and its failure is the response:
 | 404 | `watchlist_not_found` | no watchlist has that ID |
 | 409 | `watchlist_empty` | the watchlist has no entries |
 | 409 | `stored_selection_unreadable` | the watchlist holds an entry this version cannot read |
-| 409 | `refresh_job_running` | a job is already running; a server runs one at a time |
+| 409 | `refresh_job_running` | a job is running and 10 refreshes already wait behind it; wait for one to end, or stop one |
 | 503 | `database_busy` | the database is busy |
 
 The same ticker with the same method under a different as-of date or different options is not a duplicate. The 202 carries the job document, as a
 poll at `after` 0 would give it (the events recorded so far, normally none), and a `Location` header naming the job's URL. `GET /v1/refreshes/{refresh_id}/job` returns the job (404
 `refresh_job_not_found` for an ID the server does not keep), and `GET /v1/refreshes/job` returns the server's latest job,
-or 404 `refresh_job_not_found` when it has started none. The server keeps only the latest job: a job that has ended stays
-until a new one starts, and then its ID is 404.
+or 404 `refresh_job_not_found` when it has started none. The server keeps the job that runs, the jobs that wait, and the
+latest job that ended: when a newer job ends, the ID of the one before it is 404. The latest job is the one started or
+queued last. `GET /v1/refreshes/{refresh_id}` still reads any refresh that left a record.
 
-The job document is `{schema_version, refresh_id, watchlist_id, state, totals, events, next_after, has_more, summary,
-failure}`:
+The job document is `{schema_version (4), refresh_id, watchlist_id, origin, state, totals, events, next_after, has_more,
+summary, failure}`:
 
-- `state` is one of `running`, `stopping`, `completed`, `stopped` and `failed`; the vocabulary is open, so treat a value
-  you do not know as unfinished. `stopping` lasts from a stop request until the job ends. `completed` means every entry
+- `origin` is what started the refresh: `command_line`, `api` or the name a client gave. A refresh started through this
+  endpoint has `api`.
+- `state` is one of `queued`, `running`, `stopping`, `completed`, `stopped` and `failed`; the vocabulary is open, so treat
+  a value you do not know as unfinished. `queued` is the state of a job that waits for the job before it: it has no events,
+  and `totals` shows every entry as `remaining`. `stopping` lasts from a stop request until the job ends. `completed` means every entry
   was started, including a job stopped after its last entry had started. `stopped` means a stop was requested and at
   least one entry was never started. `failed` means a failure after the 202, such as a database that is busy or needs
   attention when the job opens it, an unexpected exception, or an event that could not be built: the job then starts no
-  more entries, the ones running finish and are saved, and the events recorded before the failure are kept.
+  more entries, the ones running finish and are saved, and the events recorded before the failure are kept. A job stopped
+  while it was queued is `stopped` with a summary that has no result.
 - `watchlist_id` is `null` for a refresh over `entries`.
 - `totals` is `{total, admitted, finished, remaining}`: the entries in the refresh (always `admitted` plus `remaining`),
   the jobs started, the jobs finished and the jobs not yet started; `remaining` stays above zero after a stop.
@@ -465,7 +485,8 @@ holds one when one is waiting, however large. `next_after` is the last sequence 
 `has_more` is `true` and after a short wait otherwise, until `state` is `completed`, `stopped` or `failed`.
 
 `POST /v1/refreshes/{refresh_id}/job/stop` asks the job to stop starting entries: the entries already running finish and
-are saved as usual. It is idempotent, takes the same optional `after` as a poll (a rejected `after` stops nothing), and
+are saved as usual. A job that waits in the queue is removed from it and ends `stopped`, with every entry not started.
+It is idempotent, takes the same optional `after` as a poll (a rejected `after` stops nothing), and
 answers as a poll does: the job document with the events after `after`, so a client that passes on each answer's
 `next_after`, the stop answer's included, sees every event exactly once. Its `state` is `stopping`, or the final state
 when the job had already ended. It is 404 `refresh_job_not_found` for an ID the server does not keep. A stop never
@@ -473,8 +494,11 @@ fabricates a result for an entry that never started.
 
 #### One job at a time, and one database
 
-A server runs one job at a time: a job is running until its `state` is `completed`, `stopped` or `failed`, and a new job
-may start from then on. Requests answered at the same time, the entries of a running refresh, a second server and
+A server runs one job at a time. A refresh started while one runs waits in a queue, in order of arrival, and starts by
+itself when the one before it ends; up to 10 refreshes wait, and a start past that is 409 `refresh_job_running`. A job is
+running until its `state` is `completed`, `stopped` or `failed`. A workspace switch and the database care actions that
+change the database are refused while a refresh runs or waits. When the server stops, the refresh that runs is stopped
+and every queued refresh ends `stopped` without starting. Requests answered at the same time, the entries of a running refresh, a second server and
 the command line may all use one database: every write takes the database's write lock when it starts and waits up to
 the busy timeout for it, reads never wait for writes, and a write that waits too long is `database_busy`. Requests
 answered at the same time get the same answers they would get one after another. A running refresh works from the

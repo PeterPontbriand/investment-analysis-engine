@@ -1072,6 +1072,13 @@
         "outcome-unavailable",
         "unavailable-by-design",
         "outcome-failed",
+        "refresh-queued",
+        "refresh-completed",
+        "refresh-stopped",
+        "refresh-failed",
+        "refresh-interrupted",
+        "entry-not-started",
+        "entry-unexpected-problem",
         "status-ok",
         "status-unavailable",
         "status-input-unavailable",
@@ -1455,6 +1462,18 @@
       "definition": "One ticker paired with one selection inside a watchlist. The same method can appear in several entries, for different tickers or for one ticker with different configuration.",
       "group": "local-research-workspace",
       "name": "Entry"
+    },
+    "entry-not-started": {
+      "body": "Run the refresh again to give the entry a result. See [refresh stopped](help:terms/refresh-stopped).",
+      "definition": "An entry of a refresh that never began, because the refresh was stopped first. It has no result and no saved run.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Entry Not Started"
+    },
+    "entry-unexpected-problem": {
+      "body": "The rest of the refresh is not affected. The entry's failure code says what went wrong; see [unexpected failure](help:terms/failure-execution-error).",
+      "definition": "An entry of a refresh that stopped because of a problem this application did not expect, before it produced any outcome.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Entry Stopped on an Unexpected Problem"
     },
     "entry-warning-ticker-not-checked": {
       "body": "The check asks the data sources about each new ticker once. After the data sources could not be reached, asked this application to wait, or the database was not available, the remaining tickers are not asked. Adding the entry again is not needed; a refresh shows whether the ticker works. See [data source unreachable](help:terms/provider-unreachable) and [data source limiting requests](help:terms/provider-rate-limited).",
@@ -2410,11 +2429,41 @@
       "group": "local-research-workspace",
       "name": "Refresh"
     },
+    "refresh-completed": {
+      "body": "An entry that ended [failed](help:terms/outcome-failed) or [unavailable](help:terms/outcome-unavailable) does not stop the refresh from being completed. An entry that stopped because of a problem this application did not expect is counted separately; see [entry stopped on an unexpected problem](help:terms/entry-unexpected-problem).",
+      "definition": "A refresh that ran every one of its entries to an end. Each entry has its own outcome, and the refresh is completed whatever those outcomes are.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Refresh Completed"
+    },
     "refresh-event": {
       "body": "The finished record carries the entry's result. Because a refresh may run several entries at the same time, the start and finish records of different entries can appear in any order.",
       "definition": "A progress record created when an entry in a refresh starts and when it finishes.",
       "group": "local-research-workspace",
       "name": "Refresh Event"
+    },
+    "refresh-failed": {
+      "body": "Results saved before the problem are kept. The failure code of the refresh says what went wrong; see [unexpected failure](help:terms/failure-execution-error).",
+      "definition": "A refresh that ended because of a problem this application could not handle, not because of the result of any one entry.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Refresh Failed"
+    },
+    "refresh-interrupted": {
+      "body": "The application finds this the next time it starts. It cannot say how many entries ran or never began, so the counts of an interrupted refresh are empty. Results saved before the stop are kept.",
+      "definition": "A refresh that was running or waiting when this application stopped, so it never ended in a way that was recorded.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Refresh Interrupted"
+    },
+    "refresh-queued": {
+      "body": "Refreshes run one at a time, in the order they were started, because data sources limit how many requests they accept. A queued refresh starts by itself when the one before it ends. Stopping a queued refresh removes it from the line; see [refresh stopped](help:terms/refresh-stopped).",
+      "definition": "A refresh that is waiting because another refresh is running. It has not started, so none of its entries has run.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Refresh Queued"
+    },
+    "refresh-stopped": {
+      "body": "An entry that was already running finishes and keeps its result. Each entry that never began is an [entry not started](help:terms/entry-not-started) and has no result. A refresh stopped while it was queued never started at all.",
+      "definition": "A refresh that ended before every entry began, because someone asked it to stop or because this application was closing.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Refresh Stopped"
     },
     "reporting-currency": {
       "body": "A method that combines figures with a price needs the filing currency and the [quote currency](help:terms/quote-currency) to agree. A selection can require annual facts in one reporting currency.",

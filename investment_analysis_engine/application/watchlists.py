@@ -17,6 +17,7 @@ from investment_analysis_engine.core.strategy_errors import find, require
 from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from investment_analysis_engine.strategy_wiring import BY_METHOD_ID
+from investment_analysis_engine.workspace.repositories.analysis_runs import SQLiteAnalysisRunRepository
 from investment_analysis_engine.workspace.repositories.watchlists import (
     DeletedWatchlist,
     DuplicateEntryError,
@@ -24,7 +25,7 @@ from investment_analysis_engine.workspace.repositories.watchlists import (
     RenamedWatchlist,
     SQLiteWatchlistRepository,
 )
-from investment_analysis_engine.workspace.runs import Watchlist, WatchlistSummary
+from investment_analysis_engine.workspace.runs import RefreshQuery, Watchlist, WatchlistSummary
 from investment_analysis_engine.workspace.strategy_types import AnalysisSelection
 from investment_analysis_engine.workspace.watchlists import (
     WatchlistNotFoundError,
@@ -70,9 +71,24 @@ def watchlist_repository(database: SQLiteDatabase) -> SQLiteWatchlistRepository:
 
 
 def list_watchlists(context: ApplicationContext) -> tuple[WatchlistSummary, ...]:
-    """Return a summary of every watchlist."""
+    """Return a summary of every watchlist, each with its latest refresh.
+
+    The latest refresh is the one with the latest activity: its end, else its latest stored run, else its start.
+    """
     with open_database(context) as database:
-        return watchlist_repository(database).list()
+        runs = SQLiteAnalysisRunRepository(database)
+        summaries = watchlist_repository(database).list()
+        return tuple(
+            summary.model_copy(
+                update={
+                    "latest_refresh": next(
+                        iter(runs.list_refreshes(RefreshQuery(watchlist_id=summary.watchlist_id, limit=1)).summaries),
+                        None,
+                    )
+                }
+            )
+            for summary in summaries
+        )
 
 
 def get_watchlist_by_name(context: ApplicationContext, name: str) -> Watchlist:

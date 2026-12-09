@@ -65,6 +65,7 @@ from investment_analysis_engine.reporting.documents.strategy_document import str
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.strategy_wiring import BY_ALIAS
 from investment_analysis_engine.workspace.refresh import DEFAULT_WORKERS, MAX_WORKERS, MIN_WORKERS
+from investment_analysis_engine.workspace.refresh_records import RefreshRecord
 from investment_analysis_engine.workspace.repositories.watchlists import DeletedWatchlist, RemovedEntries
 from investment_analysis_engine.workspace.runs import (
     AnalysisRunSummary,
@@ -134,7 +135,11 @@ def _method_id_for_alias(alias: str) -> str:
 
 def _summary_line(summary: WatchlistSummary) -> str:
     plural = "y" if summary.entry_count == 1 else "ies"
-    return f"{summary.display_name} ({summary.watchlist_id}): {summary.entry_count} entr{plural}"
+    line = f"{summary.display_name} ({summary.watchlist_id}): {summary.entry_count} entr{plural}"
+    latest = summary.latest_refresh
+    if latest is None:
+        return line
+    return f"{line}; latest refresh {latest.refresh_id}{_record_text(latest.record)}"
 
 
 def _parse_analysis(value: str) -> str:
@@ -518,14 +523,29 @@ def _parse_run_id(value: str, *, field: str) -> UUID:
         ) from exc
 
 
+def _record_text(record: RefreshRecord | None) -> str:
+    """Return how a refresh's record reads in a line: its state, then the entries that stopped or never started."""
+    if record is None:
+        return ""
+    parts = [record.state.value]
+    if record.unexpected_problem_count:
+        parts.append(f"{record.unexpected_problem_count} stopped on an unexpected problem")
+    if record.not_started_count:
+        parts.append(f"{record.not_started_count} not started")
+    return f"  [{', '.join(parts)}]"
+
+
 def _refresh_summary_line(summary: RefreshSummary) -> str:
     counts = ", ".join(f"{count} {outcome.value}" for outcome, count in summary.outcome_counts.items() if count)
     source = "list of entries" if summary.watchlist_name is None else summary.watchlist_name
     plural = "" if summary.run_count == 1 else "s"
-    return (
-        f"{summary.refresh_id}  {summary.last_completed_at.isoformat()}  {source}: "
-        f"{summary.run_count} run{plural} ({counts})"
-    )
+    record = summary.record
+    when = summary.last_completed_at
+    if when is None:
+        assert record is not None  # a refresh with no stored run has a record
+        when = record.ended_at or record.started_at or record.queued_at
+    detail = f"{summary.run_count} run{plural}" + (f" ({counts})" if counts else "")
+    return f"{summary.refresh_id}  {when.isoformat()}  {source}: {detail}{_record_text(record)}"
 
 
 def _run_summary_line(summary: AnalysisRunSummary) -> str:

@@ -103,6 +103,13 @@ def _document(labels: Sequence[str], rows: dict[str, Sequence[CompareRunDocument
         last_completed_at=_COMPLETED,
         run_count=1,
         outcome_counts=RefreshOutcomeCountsDocument(completed=1, unavailable=0, not_applicable=0, failed=0),
+        origin=None,
+        started_at=None,
+        ended_at=None,
+        end_state=None,
+        entry_count=None,
+        unexpected_problem_count=None,
+        not_started_count=None,
         strategies=tuple(
             CompareStrategyDocument(
                 analysis_id=f"a{index}",

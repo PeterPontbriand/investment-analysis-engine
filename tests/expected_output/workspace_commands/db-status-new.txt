@@ -1,5 +1,5 @@
 exit 0
 --- stdout
-Database: "<database>" State: ready Revision: 0012_remove_telemetry; expected: 0012_remove_telemetry Database is ready.
+Database: "<database>" State: ready Revision: 0013_refresh_records; expected: 0013_refresh_records Database is ready.
 --- stderr
 

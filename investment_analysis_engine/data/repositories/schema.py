@@ -616,10 +616,76 @@ exchange_rates = sa.Table(
         name="ck_exchange_rates_schema_version_range",
     ),
 )
+_REFRESH_RECORD_STATES = "'queued', 'running', 'completed', 'stopped', 'failed', 'interrupted'"
+_REFRESH_RECORD_ENDED = "'completed', 'stopped', 'failed', 'interrupted'"
+
+
+def _refresh_record_utc(column: str) -> str:
+    """Return the check that a refresh record's timestamp column is empty or a fixed-width UTC instant."""
+    return (
+        f"{column} IS NULL OR (length({column}) = 27 AND {column} GLOB "
+        "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]."
+        f"[0-9][0-9][0-9][0-9][0-9][0-9]Z' AND datetime({column}) IS NOT NULL)"
+    )
+
+
+refresh_records = sa.Table(
+    "refresh_records",
+    metadata,
+    sa.Column("refresh_id", sa.TEXT(), nullable=False),
+    sa.Column("watchlist_id", sa.TEXT(), nullable=True),
+    sa.Column("watchlist_name", sa.TEXT(), nullable=True),
+    sa.Column("origin", sa.TEXT(), nullable=False),
+    sa.Column("state", sa.TEXT(), nullable=False),
+    sa.Column("queued_at", sa.TEXT(), nullable=False),
+    sa.Column("started_at", sa.TEXT(), nullable=True),
+    sa.Column("ended_at", sa.TEXT(), nullable=True),
+    sa.Column("entry_count", sa.INTEGER(), nullable=False),
+    sa.Column("unexpected_problem_count", sa.INTEGER(), nullable=True),
+    sa.Column("not_started_count", sa.INTEGER(), nullable=True),
+    sa.Column("schema_version", sa.INTEGER(), nullable=False),
+    sa.PrimaryKeyConstraint("refresh_id", name="pk_refresh_records"),
+    sa.CheckConstraint("length(trim(refresh_id)) > 0", name="ck_refresh_records_refresh_id_nonempty"),
+    sa.CheckConstraint("length(trim(origin)) > 0", name="ck_refresh_records_origin_nonempty"),
+    sa.CheckConstraint(f"state IN ({_REFRESH_RECORD_STATES})", name="ck_refresh_records_state_enum"),
+    sa.CheckConstraint("(watchlist_id IS NULL) = (watchlist_name IS NULL)", name="ck_refresh_records_watchlist_pair"),
+    sa.CheckConstraint(_refresh_record_utc("queued_at"), name="ck_refresh_records_queued_at_utc"),
+    sa.CheckConstraint(_refresh_record_utc("started_at"), name="ck_refresh_records_started_at_utc"),
+    sa.CheckConstraint(_refresh_record_utc("ended_at"), name="ck_refresh_records_ended_at_utc"),
+    sa.CheckConstraint(
+        "typeof(entry_count) = 'integer' AND entry_count >= 1", name="ck_refresh_records_entry_count_range"
+    ),
+    sa.CheckConstraint(
+        f"(ended_at IS NOT NULL) = (state IN ({_REFRESH_RECORD_ENDED}))", name="ck_refresh_records_ended_at_state"
+    ),
+    sa.CheckConstraint(
+        "(state != 'queued' OR started_at IS NULL) AND "
+        "(state NOT IN ('running', 'completed') OR started_at IS NOT NULL)",
+        name="ck_refresh_records_started_at_state",
+    ),
+    sa.CheckConstraint(
+        "(ended_at IS NOT NULL OR (unexpected_problem_count IS NULL AND not_started_count IS NULL)) AND "
+        "(ended_at IS NULL OR state IN ('failed', 'interrupted') OR "
+        "(unexpected_problem_count IS NOT NULL AND not_started_count IS NOT NULL))",
+        name="ck_refresh_records_counts_state",
+    ),
+    sa.CheckConstraint(
+        "(unexpected_problem_count IS NULL OR (typeof(unexpected_problem_count) = 'integer' "
+        "AND unexpected_problem_count BETWEEN 0 AND entry_count)) AND "
+        "(not_started_count IS NULL OR (typeof(not_started_count) = 'integer' "
+        "AND not_started_count BETWEEN 0 AND entry_count))",
+        name="ck_refresh_records_counts_range",
+    ),
+    sa.CheckConstraint(
+        "typeof(schema_version) = 'integer' AND schema_version >= 1", name="ck_refresh_records_schema_version_range"
+    ),
+)
+
 sa.Index("ix_analysis_runs_ticker", analysis_runs.c.ticker)
 sa.Index("ix_analysis_runs_method_id", analysis_runs.c.method_id)
 sa.Index("ix_analysis_runs_outcome", analysis_runs.c.outcome)
 sa.Index("ix_analysis_runs_completed", analysis_runs.c.completed_at, analysis_runs.c.analysis_run_id)
 sa.Index("ix_analysis_runs_refresh", analysis_runs.c.refresh_id, analysis_runs.c.batch_position)
 sa.Index("ix_analysis_runs_watchlist", analysis_runs.c.watchlist_id)
+sa.Index("ix_refresh_records_watchlist", refresh_records.c.watchlist_id)
 sa.Index("ix_instrument_profiles_ticker", instrument_profiles.c.ticker)
