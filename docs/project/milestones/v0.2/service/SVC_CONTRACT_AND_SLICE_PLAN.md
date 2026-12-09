@@ -28,8 +28,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 
 | Slice | Scope | Status | Completed |
 | :--- | :--- | :--- | :--- |
-| SVC.1 | [Refresh records and a refresh queue](#svc1--refresh-records-and-a-refresh-queue) | Complete | 2026-12-09 |
-| SVC.2 | [The service process](#svc2--the-service-process) | Next | |
+| SVC.1 | [Refresh records and a refresh queue](#svc1--refresh-records-and-a-refresh-queue) | Next | |
+| SVC.2 | [The service process](#svc2--the-service-process) | Planned | |
 | SVC.3 | [Users, databases and client tokens](#svc3--users-databases-and-client-tokens) | Planned | |
 | SVC.4 | [Version rules and the workspace for each client](#svc4--version-rules-and-the-workspace-for-each-client) | Planned | |
 | SVC.5 | [Logs, status and the diagnostic report](#svc5--logs-status-and-the-diagnostic-report) | Planned | |
