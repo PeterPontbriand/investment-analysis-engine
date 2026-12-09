@@ -15,7 +15,7 @@ unit of work. An outside contributor who proposes a strategy writes this documen
   covers decisions, not edge cases. The spec that the maintainer writes after approval holds the edge cases, the tests
   and the steps.
 - Do not write code, tests or fixtures before the maintainer approves the list and writes the spec.
-- Follow the writing style rules in [`AGENTS.md` §2](../../AGENTS.md#writing-style): short sentences, the active
+- Follow the writing style rules in [`AGENTS.md` §2](../../AGENTS.md#writing-style): short statements, the active
   voice, one term for one concept.
 - The project owner approves or amends each decision. Approval is recorded in the plan that owns the unit, with the
   decision identifiers you chose.
