@@ -35,6 +35,8 @@ both repositories ([A.21](milestones/v0.2/step-3.5/STEP_3_5_CONTRACT_AND_SLICE_P
 | Spec author | The agent that drafts the decision list and reviews the work (currently Opus; a documentation-only or mechanical unit's review may be done by Sonnet) | Writes the spec (and the slice plan, when the unit needs one); answers the implementer's questions within the approved decisions; approves spec corrections and added allowed files; reviews; escalates to the project owner what the approved decisions do not settle |
 | Implementer | A coding agent (currently Sonnet 5.5 in Claude Code) on the project owner's development machine, started by the spec author through Remote Control in the owner's checkout; the owner's machine stays on while a unit runs | Implements the spec within its allowed files; runs the slice check; reports; opens the unit's pull request after a clean review; escalates by the table in [`AGENTS.md` §11](../../AGENTS.md#escalation-in-a-spec-driven-unit) |
 
+An outside contributor is not one of these roles. An outside contributor who proposes a strategy writes the decision list only, as [Contributing](../../CONTRIBUTING.md#contribute-a-strategy) says. The spec author writes the slice plan and the spec for the approved list, and the implementer role stays as the table defines it. The rule "one implementer runs per repository at a time" ([§3](#3-the-flow), Batching) applies unchanged. A contributor who later wants to write specs or code negotiates that with the project owner at that time. No file gives that right in advance.
+
 ## 3. The flow
 
 1. **Decision list.** The spec author lists the unit's open decisions, each with a recommendation, in one list per
