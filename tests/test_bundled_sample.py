@@ -29,6 +29,7 @@ from investment_analysis_engine.data.repositories.workspaces import (
 )
 from investment_analysis_engine.strategy_wiring import BY_ALIAS
 from investment_analysis_engine.workspace.runs import RefreshQuery, RunQuery
+from scripts.build_sample import yahoo_findings
 
 TARGET_BYTES = 2_000_000
 """The size the file is expected to stay under; the hard limit is :data:`MAX_BUNDLE_BYTES`."""
@@ -86,3 +87,8 @@ def test_the_bundled_sample_opens_with_exactly_the_definitions_entries_and_every
 def test_the_bundled_file_is_a_single_plain_database_file() -> None:
     names = sorted(path.name for path in Path(BUNDLE_DIRECTORY).iterdir() if path.name.startswith("sample.sqlite3"))
     assert names == [BUNDLE_DATABASE_NAME]  # no -wal, -shm or -journal file was committed
+
+
+def test_the_bundled_file_holds_no_yahoo_finance_data() -> None:
+    """The Yahoo terms allow personal use only, so the file every user receives holds none of its data."""
+    assert yahoo_findings(BUNDLE_DIRECTORY / BUNDLE_DATABASE_NAME) == []
