@@ -181,4 +181,10 @@ Nothing in this repository, its documentation, generated output, or related mate
 
 ## License
 
-Distributed under the [Apache License 2.0](LICENSE).
+Distributed under the [Apache License 2.0](LICENSE). The copyright notice is in [NOTICE](NOTICE).
+
+The engine and the desktop application are open source under Apache-2.0. The planned assistant, evaluator and portfolio applications, and any hosted service, may be sold. The [suite direction record](https://github.com/PeterPontbriand/investment-analysis-suite/blob/main/docs/DIRECTION.md#licensing-and-the-openpaid-line-2026-12-09-project-owner) states this rule.
+
+The license covers this project's code. It does not cover data from third-party providers. Each provider's terms apply to its data.
+
+The engine accepts no code pull requests yet. See [CONTRIBUTING.md](CONTRIBUTING.md).

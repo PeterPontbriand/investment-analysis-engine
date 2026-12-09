@@ -2,7 +2,13 @@
 
 Thanks for helping improve Investment Analysis Engine (IAN). Contributions can include documentation, tests, bug fixes, improvements to development tools and workflows, platform compatibility, financial research, or analysis strategy work.
 
+## Contributor terms
+
+The project does not accept code pull requests yet. The project owner will accept them after a contributor license agreement is published. The agreement lets the project owner keep the right to change the license of future versions. Until then, open an issue to report a problem, ask a question or propose a change. Do not send code.
+
 ## A short route to a contribution
+
+This route applies once the project accepts code pull requests.
 
 1. **Choose a focused task.** Start from an issue or describe the problem you want to solve. Check that the proposed change fits the task and the project's current behavior.
 2. **Read the guidance that applies.** For a fresh checkout, follow [Developer Setup](docs/project/DEVELOPER_SETUP.md). Start with the [Contributor Architectural Walkthrough](docs/project/CONTRIBUTOR_WALKTHROUGH.md) for one concrete analysis route, then use the [Project & Technical Documentation Index](docs/project/README.md) to find current technical references, including the [Architecture](docs/project/ARCHITECTURE.md). The [Glossary](docs/user/GLOSSARY.md) explains project terminology.
