@@ -11,7 +11,7 @@ identifiers and finite-value guarantees.
 
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar, Final, Literal
+from typing import Any, ClassVar, Final, Literal, Self
 from uuid import UUID
 
 from pydantic import (
@@ -33,6 +33,7 @@ from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.data.instrument_profile import InstrumentProfile
+from investment_analysis_engine.workspace.refresh_records import RefreshRecord
 from investment_analysis_engine.workspace.strategy_types import AnalysisSelection
 
 RunSchemaVersion = Literal[4]
@@ -217,20 +218,34 @@ class RefreshQuery(_FrozenModel):
 
 
 class RefreshSummary(_FrozenModel):
-    """One refresh as its stored runs show it: when it ran, which watchlist it ran, and how its runs ended.
+    """One refresh as its stored runs and its stored record show it.
 
     The watchlist fields are the id and name recorded when the refresh ran, both ``None`` for a refresh of a list of
-    entries or one whose stored envelopes name no watchlist. ``outcome_counts`` has one count for every outcome and
-    counts stored runs only.
+    entries or one whose stored envelopes and record name no watchlist. ``outcome_counts`` has one count for every
+    outcome and counts stored runs only. A refresh with a record and no stored run has ``run_count`` 0 and no
+    completion times. ``record`` is ``None`` for a refresh from before the engine stored records, and for any refresh
+    that saved its runs under an older engine.
     """
 
     refresh_id: UUID
     watchlist_id: UUID | None = None
     watchlist_name: str | None = None
-    first_completed_at: AwareDatetime
-    last_completed_at: AwareDatetime
-    run_count: int = Field(ge=1)
+    first_completed_at: AwareDatetime | None = None
+    last_completed_at: AwareDatetime | None = None
+    run_count: int = Field(ge=0)
     outcome_counts: Mapping[RunOutcome, int]
+    record: RefreshRecord | None = None
+
+    @model_validator(mode="after")
+    def _has_runs_or_record(self) -> Self:
+        """Require a refresh with no stored run to have a record, and a refresh with runs to say when they ended."""
+        if self.run_count == 0 and self.record is None:
+            raise ValueError("A refresh with no stored run must have a record.")
+        if (self.run_count == 0) != (self.first_completed_at is None) or (self.first_completed_at is None) != (
+            self.last_completed_at is None
+        ):
+            raise ValueError("The completion times are set if and only if the refresh has stored runs.")
+        return self
 
 
 class RefreshPage(_FrozenModel):
@@ -286,13 +301,18 @@ class Watchlist(_FrozenModel):
 
 
 class WatchlistSummary(_FrozenModel):
-    """Lightweight projection of a watchlist with an entry count."""
+    """Lightweight projection of a watchlist with an entry count and its latest refresh.
+
+    ``latest_refresh`` is the watchlist's refresh with the latest activity, or ``None`` when the watchlist has had
+    none. The repository that lists watchlists does not fill it; the application does.
+    """
 
     watchlist_id: UUID
     display_name: str
     entry_count: int = Field(ge=0)
     created_at: AwareDatetime
     updated_at: AwareDatetime | None = None
+    latest_refresh: RefreshSummary | None = None
 
 
 __all__ = [

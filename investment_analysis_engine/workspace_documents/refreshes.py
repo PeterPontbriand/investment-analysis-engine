@@ -1,14 +1,45 @@
-"""The ``runs refreshes --json`` document: one versioned JSON object holding a page of refresh summaries."""
+"""The ``runs refreshes --json`` document: one versioned JSON object holding a page of refresh summaries.
 
-from collections.abc import Sequence
-from typing import Literal
+Version 2 adds the facts of a refresh's stored record (its origin, start, end, end state and counts) to each item, lists
+a refresh that has a record and no stored run, and lets ``first_completed_at`` and ``last_completed_at`` be null for it.
+"""
+
+from collections.abc import Mapping, Sequence
+from types import MappingProxyType
+from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from investment_analysis_engine.analysis.run_models import RunOutcome
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
+from investment_analysis_engine.workspace.refresh_records import RefreshRecord, RefreshRecordState
 from investment_analysis_engine.workspace.runs import RefreshSummary
+
+type RefreshEndState = Literal["queued", "completed", "stopped", "failed", "interrupted"]
+"""Where a refresh is, or how it ended, as its record says; a client treats a value it does not know as unfinished."""
+
+REFRESH_END_STATE_TERMS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "queued": "refresh-queued",
+        "completed": "refresh-completed",
+        "stopped": "refresh-stopped",
+        "failed": "refresh-failed",
+        "interrupted": "refresh-interrupted",
+    }
+)
+"""The glossary term that explains each end state."""
+
+_END_STATES: Final[Mapping[RefreshRecordState, RefreshEndState]] = MappingProxyType(
+    {
+        RefreshRecordState.QUEUED: "queued",
+        RefreshRecordState.COMPLETED: "completed",
+        RefreshRecordState.STOPPED: "stopped",
+        RefreshRecordState.FAILED: "failed",
+        RefreshRecordState.INTERRUPTED: "interrupted",
+    }
+)
+"""The end state each stored state serves as; ``running`` has none, as the refresh has not ended."""
 
 # The descriptions of the summary fields the refreshes list and the runs comparison both carry, defined once.
 WATCHLIST_ID_DESCRIPTION = (
@@ -17,9 +48,9 @@ WATCHLIST_ID_DESCRIPTION = (
 WATCHLIST_NAME_DESCRIPTION = (
     "The watchlist's name when the refresh ran, not its current name; null when watchlist_id is null."
 )
-FIRST_COMPLETED_DESCRIPTION = "When the refresh's earliest stored run completed."
-LAST_COMPLETED_DESCRIPTION = "When the refresh's latest stored run completed."
-RUN_COUNT_DESCRIPTION = "The number of stored runs; a stopped refresh stores fewer."
+FIRST_COMPLETED_DESCRIPTION = "When the refresh's earliest stored run completed; null when it has no stored run."
+LAST_COMPLETED_DESCRIPTION = "When the refresh's latest stored run completed; null when it has no stored run."
+RUN_COUNT_DESCRIPTION = "The number of stored runs; a stopped refresh stores fewer, and a refresh can store none."
 
 
 class RefreshOutcomeCountsDocument(BaseModel):
@@ -33,18 +64,90 @@ class RefreshOutcomeCountsDocument(BaseModel):
     failed: int = Field(ge=0, description="Stored runs that ended failed.")
 
 
+type OriginField = Annotated[
+    str | None,
+    Field(description="What started the refresh: command_line, api or the name a client gave; null without a record."),
+]
+type StartedAtField = Annotated[
+    DocumentTimestamp | None,
+    Field(description="When the refresh's first entry began; null while it is queued, and without a record."),
+]
+type EndedAtField = Annotated[
+    DocumentTimestamp | None,
+    Field(description="When the refresh ended; null while it is queued or running, and without a record."),
+]
+type EndStateField = Annotated[
+    RefreshEndState | None,
+    Field(
+        description=(
+            "queued, completed, stopped, failed or interrupted; null while the refresh runs, and without a record. "
+            "queued is not an end: the refresh waits to start. A client treats a value it does not know as unfinished."
+        )
+    ),
+]
+type EntryCountField = Annotated[
+    int | None, Field(ge=1, description="The number of entries in the refresh; null without a record.")
+]
+type UnexpectedProblemCountField = Annotated[
+    int | None,
+    Field(
+        ge=0,
+        description=(
+            "The number of entries that stopped because of an unexpected problem, before they produced an outcome; "
+            "null until the refresh ends, for an interrupted refresh, and without a record."
+        ),
+    ),
+]
+type NotStartedCountField = Annotated[
+    int | None,
+    Field(
+        ge=0,
+        description=(
+            "The number of entries that a stop left not started; null until the refresh ends, for an interrupted "
+            "refresh, and without a record."
+        ),
+    ),
+]
+
+
+class RefreshRecordFieldsDocument(BaseModel):
+    """The facts of a refresh's stored record, which the refreshes list and the runs comparison both carry.
+
+    Each field is null when the refresh has no record: a refresh from before the engine stored records. A refresh that
+    saved no run has no record either, because it saves nothing. A document that carries these facts declares the same
+    fields with the same types, so that its own ``schema_version`` stays its first key; this class builds their values.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    origin: OriginField
+    started_at: StartedAtField
+    ended_at: EndedAtField
+    end_state: EndStateField
+    entry_count: EntryCountField
+    unexpected_problem_count: UnexpectedProblemCountField
+    not_started_count: NotStartedCountField
+
+
 class RefreshSummaryItemDocument(BaseModel):
-    """One refresh, summarized from its stored runs."""
+    """One refresh, summarized from its stored runs and its stored record."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     refresh_id: UUID
     watchlist_id: UUID | None = Field(description=WATCHLIST_ID_DESCRIPTION)
     watchlist_name: str | None = Field(description=WATCHLIST_NAME_DESCRIPTION)
-    first_completed_at: DocumentTimestamp = Field(description=FIRST_COMPLETED_DESCRIPTION)
-    last_completed_at: DocumentTimestamp = Field(description=LAST_COMPLETED_DESCRIPTION)
-    run_count: int = Field(ge=1, description=RUN_COUNT_DESCRIPTION)
+    first_completed_at: DocumentTimestamp | None = Field(description=FIRST_COMPLETED_DESCRIPTION)
+    last_completed_at: DocumentTimestamp | None = Field(description=LAST_COMPLETED_DESCRIPTION)
+    run_count: int = Field(ge=0, description=RUN_COUNT_DESCRIPTION)
     outcome_counts: RefreshOutcomeCountsDocument
+    origin: OriginField
+    started_at: StartedAtField
+    ended_at: EndedAtField
+    end_state: EndStateField
+    entry_count: EntryCountField
+    unexpected_problem_count: UnexpectedProblemCountField
+    not_started_count: NotStartedCountField
 
 
 class RefreshesListDocument(BaseModel):
@@ -52,7 +155,7 @@ class RefreshesListDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
     has_more: bool = Field(description="True when at least one more refresh follows this page for the same filter.")
     items: tuple[RefreshSummaryItemDocument, ...]
 
@@ -62,34 +165,90 @@ def outcome_counts_document(summary: RefreshSummary) -> RefreshOutcomeCountsDocu
     return RefreshOutcomeCountsDocument(**{outcome.value: summary.outcome_counts[outcome] for outcome in RunOutcome})
 
 
-def build_refreshes_list_document(summaries: Sequence[RefreshSummary], *, has_more: bool) -> RefreshesListDocument:
-    """Build the refreshes-list document from refresh summaries, keeping their order."""
-    return RefreshesListDocument(
-        has_more=has_more,
-        items=tuple(
-            RefreshSummaryItemDocument(
-                refresh_id=item.refresh_id,
-                watchlist_id=item.watchlist_id,
-                watchlist_name=item.watchlist_name,
-                first_completed_at=item.first_completed_at,
-                last_completed_at=item.last_completed_at,
-                run_count=item.run_count,
-                outcome_counts=outcome_counts_document(item),
-            )
-            for item in summaries
-        ),
+def record_fields(record: RefreshRecord | None) -> RefreshRecordFieldsDocument:
+    """Return the record fields of a document for ``record``: every field null when the refresh has no record.
+
+    A refresh that runs has a null ``end_state``, as its record's ``running`` state is not an end state.
+    """
+    if record is None:
+        return RefreshRecordFieldsDocument(
+            origin=None,
+            started_at=None,
+            ended_at=None,
+            end_state=None,
+            entry_count=None,
+            unexpected_problem_count=None,
+            not_started_count=None,
+        )
+    return RefreshRecordFieldsDocument(
+        origin=record.origin,
+        started_at=record.started_at,
+        ended_at=record.ended_at,
+        end_state=_END_STATES.get(record.state),
+        entry_count=record.entry_count,
+        unexpected_problem_count=record.unexpected_problem_count,
+        not_started_count=record.not_started_count,
     )
 
 
+def build_refresh_item_document(item: RefreshSummary) -> RefreshSummaryItemDocument:
+    """Build one refresh's item from its summary, with the facts of its record."""
+    return RefreshSummaryItemDocument(
+        refresh_id=item.refresh_id,
+        watchlist_id=item.watchlist_id,
+        watchlist_name=item.watchlist_name,
+        first_completed_at=item.first_completed_at,
+        last_completed_at=item.last_completed_at,
+        run_count=item.run_count,
+        outcome_counts=outcome_counts_document(item),
+        **record_fields(item.record).model_dump(),
+    )
+
+
+def build_refreshes_list_document(summaries: Sequence[RefreshSummary], *, has_more: bool) -> RefreshesListDocument:
+    """Build the refreshes-list document from refresh summaries, keeping their order."""
+    return RefreshesListDocument(
+        has_more=has_more, items=tuple(build_refresh_item_document(item) for item in summaries)
+    )
+
+
+class StoredRefreshDocument(BaseModel):
+    """One refresh read by its ID: the same item the refreshes list holds, with its own version."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1] = 1
+    refresh: RefreshSummaryItemDocument
+
+
+def build_stored_refresh_document(summary: RefreshSummary) -> StoredRefreshDocument:
+    """Build the document of one refresh from its summary."""
+    return StoredRefreshDocument(refresh=build_refresh_item_document(summary))
+
+
 __all__ = [
+    "REFRESH_END_STATE_TERMS",
+    "EndStateField",
+    "EndedAtField",
+    "EntryCountField",
+    "NotStartedCountField",
+    "OriginField",
+    "RefreshEndState",
+    "StartedAtField",
+    "UnexpectedProblemCountField",
     "FIRST_COMPLETED_DESCRIPTION",
     "LAST_COMPLETED_DESCRIPTION",
     "RUN_COUNT_DESCRIPTION",
     "WATCHLIST_ID_DESCRIPTION",
     "WATCHLIST_NAME_DESCRIPTION",
+    "StoredRefreshDocument",
     "RefreshOutcomeCountsDocument",
+    "RefreshRecordFieldsDocument",
     "RefreshSummaryItemDocument",
     "RefreshesListDocument",
+    "build_stored_refresh_document",
+    "build_refresh_item_document",
     "build_refreshes_list_document",
     "outcome_counts_document",
+    "record_fields",
 ]

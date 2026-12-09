@@ -28,6 +28,7 @@ from investment_analysis_engine.api.app import create_app, refresh_jobs_of
 from investment_analysis_engine.api.origins import normalize_origin
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.database import open_database
+from investment_analysis_engine.application.refresh import interrupt_unfinished_refreshes
 from investment_analysis_engine.cli_database_target import file_backed_settings
 from investment_analysis_engine.cli_support import operator_message, report_failure
 from investment_analysis_engine.core.failure_classification import classify_failure
@@ -228,6 +229,12 @@ def serve(
         try:
             with open_database(context):
                 pass
+            interrupted = interrupt_unfinished_refreshes(context)
+            if interrupted:
+                logger.warning(
+                    "%d refresh(es) of an earlier engine process did not end; they are recorded as interrupted.",
+                    interrupted,
+                )
         except DatabaseError as exc:
             if exc.reason is not DatabaseReason.UPGRADE_REQUIRED:
                 raise

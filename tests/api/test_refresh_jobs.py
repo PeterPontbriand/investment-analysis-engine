@@ -29,6 +29,7 @@ _JOB_KEYS = [
     "schema_version",
     "refresh_id",
     "watchlist_id",
+    "origin",
     "state",
     "totals",
     "events",
@@ -133,7 +134,7 @@ def test_each_strategy_is_refreshed_through_the_endpoints_from_a_list_of_entries
     summary = ended["summary"]
     assert isinstance(summary, dict)
     assert summary["schema_version"] == 5
-    assert ended["schema_version"] == 3
+    assert ended["schema_version"] == 4
     assert (summary["watchlist_id"], summary["watchlist_name"]) == (None, None)
     assert ended["failure"] is None
     assert latest == ended
@@ -174,8 +175,13 @@ def test_workers_and_the_provider_check_default_as_on_the_command_line(isolated_
         )
 
     defaults, given = prepare.call_args_list
-    assert defaults.kwargs == {"workers": 2, "save": True, "provider_check": isolated_cli_settings.provider_check}
-    assert given.kwargs == {"workers": 3, "save": False, "provider_check": False}
+    assert defaults.kwargs == {
+        "workers": 2,
+        "save": True,
+        "provider_check": isolated_cli_settings.provider_check,
+        "origin": "api",
+    }
+    assert given.kwargs == {"workers": 3, "save": False, "provider_check": False, "origin": "api"}
 
 
 @pytest.mark.parametrize(
@@ -325,7 +331,7 @@ def test_a_poll_holds_events_to_the_budget_and_always_returns_one(isolated_cli_s
     assert MAX_REQUEST_BODY_BYTES == 1_048_576
 
 
-def test_an_older_job_is_not_found_once_a_new_one_replaces_it_and_one_runs_at_a_time(
+def test_a_refresh_started_while_one_runs_is_queued_and_an_older_ended_job_is_not_found(
     isolated_cli_settings: ProjectSettings,
 ) -> None:
     gate, entered = threading.Event(), threading.Event()
@@ -334,21 +340,47 @@ def test_an_older_job_is_not_found_once_a_new_one_replaces_it_and_one_runs_at_a_
     with client_for(isolated_cli_settings) as client, fakes(Probe(), runs):
         first = _start(client, body).json()["refresh_id"]
         assert entered.wait(30)
-        refused = _start(client, body)
+        queued = _start(client, body)
+        queued_id = queued.json()["refresh_id"]
+        waiting = _job(client, queued_id).json()
+        latest_while_waiting = client.get("/v1/refreshes/job", headers=AUTH).json()["refresh_id"]
         gate.set()
-        _ended(client, first)
-        second = _start(client, body).json()["refresh_id"]
-        _ended(client, second)
+        _ended(client, queued_id)  # the first job may be forgotten once this one ends
+        third = _start(client, body).json()["refresh_id"]
+        _ended(client, third)
         old = _job(client, first)
         old_stop = client.post(f"/v1/refreshes/{first}/job/stop", headers=AUTH)
-        current = _job(client, second)
+        current = _job(client, third)
 
-    failure = _failure(refused, 409, "refresh_job_running")
-    assert first in str(failure["reason"])
-    assert first != second
+    assert queued.status_code == 202
+    assert queued.json()["state"] == "queued"
+    assert waiting["state"] in {"queued", "running", "completed"}  # it starts as soon as the first ends
+    assert (queued.json()["events"], queued.json()["totals"]["admitted"]) == ([], 0)
+    assert latest_while_waiting == queued_id
+    assert len({first, queued_id, third}) == 3
     _failure(old, 404, "refresh_job_not_found")
     _failure(old_stop, 404, "refresh_job_not_found")
     assert current.status_code == 200
+
+
+def test_stopping_a_queued_refresh_removes_it_from_the_queue(isolated_cli_settings: ProjectSettings) -> None:
+    gate, entered = threading.Event(), threading.Event()
+    runs = FakeRuns(gate=gate, entered=entered)
+    body = {"entries": [_entry(_MOMENTUM, "KO")], "save": False}
+    with client_for(isolated_cli_settings) as client, fakes(Probe(), runs):
+        first = _start(client, body).json()["refresh_id"]
+        assert entered.wait(30)
+        queued = _start(client, body).json()["refresh_id"]
+        stopped = client.post(f"/v1/refreshes/{queued}/job/stop", headers=AUTH)
+        again = client.post(f"/v1/refreshes/{queued}/job/stop", headers=AUTH)
+        gate.set()
+        _ended(client, first)
+
+    assert stopped.status_code == again.status_code == 200
+    assert stopped.json()["state"] == "stopped"
+    assert stopped.json()["summary"]["results"] == []
+    assert stopped.json()["totals"] == {"total": 1, "admitted": 0, "finished": 0, "remaining": 1}
+    assert len(runs.calls) == 1
 
 
 def test_an_unknown_id_and_a_malformed_one_are_refused(isolated_cli_settings: ProjectSettings) -> None:

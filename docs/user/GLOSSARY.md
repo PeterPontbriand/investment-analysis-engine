@@ -1329,6 +1329,48 @@ A run outcome meaning the analysis stopped because an input was invalid or a dat
 
 It is the outcome of a run whose calculation status is [invalid input](#status-invalid-input) or [data source error](#status-provider-error). The run's failure code says which. A data source that answered with nothing does not make a run failed; see [no data from the data source](#provider-no-data).
 
+<a id="refresh-queued"></a>
+### Refresh Queued
+A refresh that is waiting because another refresh is running. It has not started, so none of its entries has run.
+
+Refreshes run one at a time, in the order they were started, because data sources limit how many requests they accept. A queued refresh starts by itself when the one before it ends. Stopping a queued refresh removes it from the line; see [refresh stopped](#refresh-stopped).
+
+<a id="refresh-completed"></a>
+### Refresh Completed
+A refresh that ran every one of its entries to an end. Each entry has its own outcome, and the refresh is completed whatever those outcomes are.
+
+An entry that ended [failed](#outcome-failed) or [unavailable](#outcome-unavailable) does not stop the refresh from being completed. An entry that stopped because of a problem this application did not expect is counted separately; see [entry stopped on an unexpected problem](#entry-unexpected-problem).
+
+<a id="refresh-stopped"></a>
+### Refresh Stopped
+A refresh that ended before every entry began, because someone asked it to stop or because this application was closing.
+
+An entry that was already running finishes and keeps its result. Each entry that never began is an [entry not started](#entry-not-started) and has no result. A refresh stopped while it was queued never started at all.
+
+<a id="refresh-failed"></a>
+### Refresh Failed
+A refresh that ended because of a problem this application could not handle, not because of the result of any one entry.
+
+Results saved before the problem are kept. The failure code of the refresh says what went wrong; see [unexpected failure](#failure-execution-error).
+
+<a id="refresh-interrupted"></a>
+### Refresh Interrupted
+A refresh that was running or waiting when this application stopped, so it never ended in a way that was recorded.
+
+The application finds this the next time it starts. It cannot say how many entries ran or never began, so the counts of an interrupted refresh are empty. Results saved before the stop are kept.
+
+<a id="entry-not-started"></a>
+### Entry Not Started
+An entry of a refresh that never began, because the refresh was stopped first. It has no result and no saved run.
+
+Run the refresh again to give the entry a result. See [refresh stopped](#refresh-stopped).
+
+<a id="entry-unexpected-problem"></a>
+### Entry Stopped on an Unexpected Problem
+An entry of a refresh that stopped because of a problem this application did not expect, before it produced any outcome.
+
+The rest of the refresh is not affected. The entry's failure code says what went wrong; see [unexpected failure](#failure-execution-error).
+
 <a id="status-ok"></a>
 ### OK Status
 The calculation finished: every required input was found and the value could be calculated.

@@ -1037,6 +1037,30 @@
         "title": "DiagnosticPart",
         "type": "object"
       },
+      "EndStateField": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/RefreshEndState"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "queued, completed, stopped, failed or interrupted; null while the refresh runs, and without a record. queued is not an end: the refresh waits to start. A client treats a value it does not know as unfinished."
+      },
+      "EndedAtField": {
+        "anyOf": [
+          {
+            "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "When the refresh ended; null while it is queued or running, and without a record."
+      },
       "EntriesAddedDocument": {
         "additionalProperties": false,
         "description": "The outcome of ``watchlist add-selection --json`` and of adding entries through the API.\n\nEvery entry is added whatever the warnings; a warning only says that a ticker could not be confirmed or is not in\nSEC EDGAR's ticker list.",
@@ -1065,6 +1089,18 @@
         ],
         "title": "EntriesAddedDocument",
         "type": "object"
+      },
+      "EntryCountField": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "The number of entries in the refresh; null without a record."
       },
       "EntryWarningCode": {
         "description": "Why a ticker added to a watchlist could not be confirmed; a value is never renamed or removed.",
@@ -4861,6 +4897,29 @@
         "title": "MomentumSourcePart",
         "type": "object"
       },
+      "NotStartedCountField": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "The number of entries that a stop left not started; null until the refresh ends, for an interrupted refresh, and without a record."
+      },
+      "OriginField": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "What started the refresh: command_line, api or the name a client gave; null without a record."
+      },
       "PeriodKind": {
         "description": "Classification of the reporting period behind a financial fact.",
         "enum": [
@@ -5775,6 +5834,16 @@
         "title": "ReasonCode",
         "type": "string"
       },
+      "RefreshEndState": {
+        "enum": [
+          "queued",
+          "completed",
+          "stopped",
+          "failed",
+          "interrupted"
+        ],
+        "type": "string"
+      },
       "RefreshEntryRequest": {
         "additionalProperties": false,
         "description": "One entry of a refresh over a list of entries: a ticker and one strategy's selection.",
@@ -5874,7 +5943,7 @@
       },
       "RefreshJobDocument": {
         "additionalProperties": false,
-        "description": "A refresh job as it is now, with the events recorded after the sequence the poll named.\n\n``state`` is an open vocabulary: ``running``, ``stopping``, ``completed``, ``stopped`` and ``failed``. ``summary``\nis set for ``completed`` and ``stopped``, ``failure`` for ``failed``; the events already recorded are kept in\neither case.",
+        "description": "A refresh job as it is now, with the events recorded after the sequence the poll named.\n\n``state`` is an open vocabulary: ``queued``, ``running``, ``stopping``, ``completed``, ``stopped`` and ``failed``.\n``summary`` is set for ``completed`` and ``stopped``, ``failure`` for ``failed``; the events already recorded are\nkept in either case. A job stopped while it was queued has a summary with no result. Version 4 adds ``origin`` and\nthe state ``queued``.",
         "properties": {
           "events": {
             "description": "The events after the requested sequence, up to 1,048,576 bytes; at least one when one is waiting.",
@@ -5905,6 +5974,11 @@
             "title": "Next After",
             "type": "integer"
           },
+          "origin": {
+            "description": "What started the refresh: command_line, api or the name a client gave.",
+            "title": "Origin",
+            "type": "string"
+          },
           "refresh_id": {
             "description": "The refresh's ID, which is the job's and the ID of every run it saves.",
             "format": "uuid",
@@ -5912,13 +5986,13 @@
             "type": "string"
           },
           "schema_version": {
-            "const": 3,
-            "default": 3,
+            "const": 4,
+            "default": 4,
             "title": "Schema Version",
             "type": "integer"
           },
           "state": {
-            "description": "running, stopping, completed, stopped or failed; treat any other value as running.",
+            "description": "queued, running, stopping, completed, stopped or failed; treat any other value as running. A queued job waits for the job before it and has no events yet.",
             "title": "State",
             "type": "string"
           },
@@ -5953,6 +6027,7 @@
         "required": [
           "refresh_id",
           "watchlist_id",
+          "origin",
           "state",
           "totals",
           "events",
@@ -6224,19 +6299,50 @@
       },
       "RefreshSummaryItemDocument": {
         "additionalProperties": false,
-        "description": "One refresh, summarized from its stored runs.",
+        "description": "One refresh, summarized from its stored runs and its stored record.",
         "properties": {
+          "end_state": {
+            "$ref": "#/components/schemas/EndStateField"
+          },
+          "ended_at": {
+            "$ref": "#/components/schemas/EndedAtField"
+          },
+          "entry_count": {
+            "$ref": "#/components/schemas/EntryCountField"
+          },
           "first_completed_at": {
-            "description": "When the refresh's earliest stored run completed.",
-            "format": "date-time",
-            "title": "First Completed At",
-            "type": "string"
+            "anyOf": [
+              {
+                "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the refresh's earliest stored run completed; null when it has no stored run.",
+            "title": "First Completed At"
           },
           "last_completed_at": {
-            "description": "When the refresh's latest stored run completed.",
-            "format": "date-time",
-            "title": "Last Completed At",
-            "type": "string"
+            "anyOf": [
+              {
+                "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the refresh's latest stored run completed; null when it has no stored run.",
+            "title": "Last Completed At"
+          },
+          "not_started_count": {
+            "$ref": "#/components/schemas/NotStartedCountField"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/OriginField"
           },
           "outcome_counts": {
             "$ref": "#/components/schemas/RefreshOutcomeCountsDocument"
@@ -6247,10 +6353,16 @@
             "type": "string"
           },
           "run_count": {
-            "description": "The number of stored runs; a stopped refresh stores fewer.",
-            "minimum": 1,
+            "description": "The number of stored runs; a stopped refresh stores fewer, and a refresh can store none.",
+            "minimum": 0,
             "title": "Run Count",
             "type": "integer"
+          },
+          "started_at": {
+            "$ref": "#/components/schemas/StartedAtField"
+          },
+          "unexpected_problem_count": {
+            "$ref": "#/components/schemas/UnexpectedProblemCountField"
           },
           "watchlist_id": {
             "anyOf": [
@@ -6285,7 +6397,14 @@
           "first_completed_at",
           "last_completed_at",
           "run_count",
-          "outcome_counts"
+          "outcome_counts",
+          "origin",
+          "started_at",
+          "ended_at",
+          "end_state",
+          "entry_count",
+          "unexpected_problem_count",
+          "not_started_count"
         ],
         "title": "RefreshSummaryItemDocument",
         "type": "object"
@@ -6345,8 +6464,8 @@
             "type": "array"
           },
           "schema_version": {
-            "const": 1,
-            "default": 1,
+            "const": 2,
+            "default": 2,
             "title": "Schema Version",
             "type": "integer"
           }
@@ -6838,17 +6957,48 @@
         "additionalProperties": false,
         "description": "The whole ``runs compare --json`` output.\n\n``schema_version`` is this document's own lineage and is independent of every other document's.",
         "properties": {
+          "end_state": {
+            "$ref": "#/components/schemas/EndStateField"
+          },
+          "ended_at": {
+            "$ref": "#/components/schemas/EndedAtField"
+          },
+          "entry_count": {
+            "$ref": "#/components/schemas/EntryCountField"
+          },
           "first_completed_at": {
-            "description": "When the refresh's earliest stored run completed.",
-            "format": "date-time",
-            "title": "First Completed At",
-            "type": "string"
+            "anyOf": [
+              {
+                "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the refresh's earliest stored run completed; null when it has no stored run.",
+            "title": "First Completed At"
           },
           "last_completed_at": {
-            "description": "When the refresh's latest stored run completed.",
-            "format": "date-time",
-            "title": "Last Completed At",
-            "type": "string"
+            "anyOf": [
+              {
+                "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the refresh's latest stored run completed; null when it has no stored run.",
+            "title": "Last Completed At"
+          },
+          "not_started_count": {
+            "$ref": "#/components/schemas/NotStartedCountField"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/OriginField"
           },
           "outcome_counts": {
             "$ref": "#/components/schemas/RefreshOutcomeCountsDocument"
@@ -6867,16 +7017,19 @@
             "type": "array"
           },
           "run_count": {
-            "description": "The number of stored runs; a stopped refresh stores fewer.",
-            "minimum": 1,
+            "description": "The number of stored runs; a stopped refresh stores fewer, and a refresh can store none.",
+            "minimum": 0,
             "title": "Run Count",
             "type": "integer"
           },
           "schema_version": {
-            "const": 7,
-            "default": 7,
+            "const": 8,
+            "default": 8,
             "title": "Schema Version",
             "type": "integer"
+          },
+          "started_at": {
+            "$ref": "#/components/schemas/StartedAtField"
           },
           "strategies": {
             "description": "The columns, in order.",
@@ -6885,6 +7038,9 @@
             },
             "title": "Strategies",
             "type": "array"
+          },
+          "unexpected_problem_count": {
+            "$ref": "#/components/schemas/UnexpectedProblemCountField"
           },
           "watchlist_id": {
             "anyOf": [
@@ -6920,6 +7076,13 @@
           "last_completed_at",
           "run_count",
           "outcome_counts",
+          "origin",
+          "started_at",
+          "ended_at",
+          "end_state",
+          "entry_count",
+          "unexpected_problem_count",
+          "not_started_count",
           "strategies",
           "rows"
         ],
@@ -7351,6 +7514,39 @@
         "title": "SourceKind",
         "type": "string"
       },
+      "StartedAtField": {
+        "anyOf": [
+          {
+            "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "When the refresh's first entry began; null while it is queued, and without a record."
+      },
+      "StoredRefreshDocument": {
+        "additionalProperties": false,
+        "description": "One refresh read by its ID: the same item the refreshes list holds, with its own version.",
+        "properties": {
+          "refresh": {
+            "$ref": "#/components/schemas/RefreshSummaryItemDocument"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "refresh"
+        ],
+        "title": "StoredRefreshDocument",
+        "type": "object"
+      },
       "StrategiesDocument": {
         "additionalProperties": false,
         "description": "The strategies this engine supports, in the order they are declared.",
@@ -7448,6 +7644,18 @@
         ],
         "title": "TrendStatus",
         "type": "string"
+      },
+      "UnexpectedProblemCountField": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "The number of entries that stopped because of an unexpected problem, before they produced an outcome; null until the refresh ends, for an interrupted refresh, and without a record."
       },
       "UnreadableEntryDocument": {
         "additionalProperties": false,
@@ -7647,7 +7855,7 @@
       },
       "WatchlistListDocument": {
         "additionalProperties": false,
-        "description": "The whole ``watchlist list --json`` output: every watchlist's summary, in the order listed. It is not paged.",
+        "description": "The whole ``watchlist list --json`` output: every watchlist's summary, in the order listed. It is not paged.\n\nVersion 2 adds ``latest_refresh`` to each item.",
         "properties": {
           "items": {
             "items": {
@@ -7657,8 +7865,8 @@
             "type": "array"
           },
           "schema_version": {
-            "const": 1,
-            "default": 1,
+            "const": 2,
+            "default": 2,
             "title": "Schema Version",
             "type": "integer"
           }
@@ -7789,6 +7997,17 @@
             "title": "Entry Count",
             "type": "integer"
           },
+          "latest_refresh": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefreshSummaryItemDocument"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The watchlist's refresh with the latest activity, as the refreshes list shows it; null when the watchlist has had no refresh."
+          },
           "updated_at": {
             "anyOf": [
               {
@@ -7814,7 +8033,8 @@
           "display_name",
           "entry_count",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "latest_refresh"
         ],
         "title": "WatchlistSummaryDocument",
         "type": "object"
@@ -12842,7 +13062,7 @@
             }
           }
         },
-        "summary": "Start a refresh job over a watchlist or a list of entries; one runs at a time. Answers 202 at once."
+        "summary": "Start a refresh job over a watchlist or a list of entries. One runs at a time; a refresh started while one runs waits in the queue. Answers 202 at once."
       }
     },
     "/v1/refreshes/job": {
@@ -13085,6 +13305,284 @@
           }
         },
         "summary": "Show this server's latest refresh job, with its events after the sequence given."
+      }
+    },
+    "/v1/refreshes/{refresh_id}": {
+      "get": {
+        "operationId": "get_refresh",
+        "parameters": [
+          {
+            "description": "The refresh's ID.",
+            "in": "path",
+            "name": "refresh_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredRefreshDocument"
+                }
+              }
+            },
+            "description": "The document.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "A rejected parameter, or a Host or Origin the server does not allow.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No valid bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "The challenge: Bearer.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No such resource, or, for a request that asks a data provider, no data provider has data for it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The endpoint does not accept this method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The database is busy.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Show one refresh by its ID, as the refreshes list shows it: from its stored record and its stored runs."
       }
     },
     "/v1/refreshes/{refresh_id}/compare": {
@@ -13866,7 +14364,7 @@
             }
           }
         },
-        "summary": "Stop a refresh job from starting more jobs, and show it as a poll does; the ones running finish. Idempotent."
+        "summary": "Stop a refresh job from starting more jobs, and show it as a poll does; the ones running finish. A refresh that waits in the queue is removed from it. Idempotent."
       }
     },
     "/v1/runs": {

@@ -106,6 +106,7 @@ def test_a_refresh_stopped_partway_counts_the_runs_it_stored(isolated_cli_settin
 
     assert (document.run_count, len(document.rows)) == (2, 2)
     assert document.outcome_counts.failed == 1
+    assert document.last_completed_at is not None
     assert document.last_completed_at.minute == 2
 
 

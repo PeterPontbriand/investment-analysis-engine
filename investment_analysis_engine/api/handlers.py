@@ -109,6 +109,7 @@ from investment_analysis_engine.application.runs import (
     build_run_query,
     compare_refresh_runs,
     declared_method_id,
+    get_refresh_summary,
     get_run_overview,
     list_refreshes,
     list_runs,
@@ -153,9 +154,13 @@ from investment_analysis_engine.reporting.documents.instrument_profile import bu
 from investment_analysis_engine.reporting.failure_envelope import failure_envelope
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
+from investment_analysis_engine.workspace.refresh_records import ORIGIN_API
 from investment_analysis_engine.workspace.strategy_types import SelectionMember
 from investment_analysis_engine.workspace.watchlists import WatchlistId
-from investment_analysis_engine.workspace_documents.refreshes import build_refreshes_list_document
+from investment_analysis_engine.workspace_documents.refreshes import (
+    build_refreshes_list_document,
+    build_stored_refresh_document,
+)
 from investment_analysis_engine.workspace_documents.runs import build_runs_list_document
 from investment_analysis_engine.workspace_documents.watchlist import (
     build_delete_document,
@@ -427,6 +432,12 @@ def _instrument_profile_lookup(context: ApplicationContext, parameters: RequestP
     return build_instrument_profile_document(lookup_instrument_profile(context, parameters.path["ticker"]))
 
 
+def _get_refresh(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    return build_stored_refresh_document(
+        get_refresh_summary(context, parse_refresh_id(parameters.path["refresh_id"], name="refresh_id"))
+    )
+
+
 def _compare(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
     return compare_refresh_runs(context, parse_refresh_id(parameters.path["refresh_id"], name="refresh_id"))
 
@@ -592,6 +603,7 @@ def _start_refresh(jobs: RefreshJobsOfServer, gate: threading.Lock) -> Operation
                 workers=body.workers,
                 save=body.save,
                 provider_check=context.settings.provider_check if body.provider_check is None else body.provider_check,
+                origin=ORIGIN_API,
             )
             job = jobs.start(context, prepared)
         return _job_document(job.view(DEFAULT_AFTER, MAX_REQUEST_BODY_BYTES))
@@ -628,9 +640,10 @@ def _get_latest_refresh_job(jobs: RefreshJobsOfServer) -> Operation:
 
 def _stop_refresh_job(jobs: RefreshJobsOfServer) -> Operation:
     def operation(_context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
-        job = jobs.get(_uuid(parameters, "refresh_id", "refresh"))
+        refresh_id = _uuid(parameters, "refresh_id", "refresh")
+        jobs.get(refresh_id)  # an unknown job is refused before the request's other parameters are read
         after = _after(parameters)  # checked before the job is stopped: a rejected request changes nothing
-        job.stop()
+        job = jobs.stop(refresh_id)
         return _job_document(job.view(after, MAX_REQUEST_BODY_BYTES))
 
     return operation
@@ -717,6 +730,7 @@ def operations(refresh_jobs: RefreshJobsOfServer) -> Mapping[str, Operation]:
         "get_watchlist": _watchlist,
         "list_runs": _runs,
         "list_refreshes": _refreshes,
+        "get_refresh": _get_refresh,
         "get_run": _run,
         "get_run_overview": _run_overview,
         "get_run_text": _run_text,

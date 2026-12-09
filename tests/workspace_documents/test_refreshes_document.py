@@ -17,4 +17,4 @@ def test_the_command_and_its_schema_file_are_listed() -> None:
 
     assert listed["refreshes-list.schema.json"] == ("runs refreshes",)
     schema = json.loads((REPOSITORY_ROOT / "schemas" / "refreshes-list.schema.json").read_text(encoding="utf-8"))
-    assert schema["properties"]["schema_version"]["const"] == 1
+    assert schema["properties"]["schema_version"]["const"] == 2

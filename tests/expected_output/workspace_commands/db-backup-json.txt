@@ -1,5 +1,5 @@
 exit 0
 --- stdout
-{"schema_version": 1, "id": "<backup>", "created_at": "<time>", "kind": "manual", "engine_version": "<version>", "revision": "0012_remove_telemetry", "size_bytes": <size>}
+{"schema_version": 1, "id": "<backup>", "created_at": "<time>", "kind": "manual", "engine_version": "<version>", "revision": "0013_refresh_records", "size_bytes": <size>}
 --- stderr
 

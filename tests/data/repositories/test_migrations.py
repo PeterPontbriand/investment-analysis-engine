@@ -5,6 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import pytest
 from alembic import command, context, op
@@ -17,7 +18,10 @@ from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.data.repositories import migrations, readiness
 from investment_analysis_engine.data.repositories.readiness import ReadinessOutcome, ensure_database_ready
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
+from investment_analysis_engine.workspace.repositories.analysis_runs import SQLiteAnalysisRunRepository
+from investment_analysis_engine.workspace.runs import RefreshQuery
 from scripts.repository_root import REPOSITORY_ROOT
+from tests._refresh_runs import CORE_ID, at, refresh_run
 
 
 def migration_config(path: Path) -> Config:
@@ -63,11 +67,12 @@ def test_cli_schema_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
                         "sec_identity",
                         "listing_links",
                         "exchange_rates",
+                        "refresh_records",
                     }
                 )
                 assert set(tables) == expected
                 versions = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars().all()
-                assert versions == ([] if operation == "downgrade" else ["0012_remove_telemetry"])
+                assert versions == ([] if operation == "downgrade" else ["0013_refresh_records"])
         finally:
             database.close()
     assert not unused.exists()
@@ -100,7 +105,7 @@ def test_workspace_revision_downgrade_retains_predecessor_data(tmp_path: Path) -
         command.upgrade(config, "head")
         with database.read() as connection:
             assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == (
-                "0012_remove_telemetry"
+                "0013_refresh_records"
             )
     finally:
         database.close()
@@ -226,7 +231,7 @@ def test_borrowed_transaction_is_not_committed_or_closed(tmp_path: Path) -> None
             assert not connection.closed
             assert connection.in_transaction()
             revision = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-            assert revision == "0012_remove_telemetry"
+            assert revision == "0013_refresh_records"
             raise RuntimeError("outer rollback")
 
     try:
@@ -562,7 +567,7 @@ def test_telemetry_revision_drops_the_events_of_an_engine_0_2_0a7_database(tmp_p
                 "INSERT INTO watchlists VALUES ('watchlist-1','core','Core','2026-09-15T12:00:00.000000Z',NULL)"
             )
 
-        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0012_remove_telemetry")
+        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0013_refresh_records")
         assert ensure_database_ready(database) is ReadinessOutcome.READY
         with database.read() as connection:
             tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
@@ -601,5 +606,40 @@ def test_telemetry_revision_downgrade_creates_the_empty_table_again(tmp_path: Pa
         with database.read() as connection:
             tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
             assert "trajectory_events" not in tables
+    finally:
+        database.close()
+
+
+def test_refresh_records_revision_keeps_stored_runs_and_adds_an_empty_table(tmp_path: Path) -> None:
+    path = tmp_path / "refresh-records.sqlite3"
+    config = migration_config(path)
+    command.upgrade(config, "0012_remove_telemetry")
+    database = SQLiteDatabase(ProjectSettings(database_url=f"sqlite:///{path.as_posix()}"))
+    refresh_id = UUID("dddddddd-0000-4000-8000-000000000001")
+    try:
+        runs = SQLiteAnalysisRunRepository(database)
+        runs.insert(refresh_run(refresh_id, 0, at(1), watchlist=(CORE_ID, "Core")))
+        with database.read() as connection:
+            tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
+        assert "refresh_records" not in tables
+
+        command.upgrade(config, "head")
+
+        with database.read() as connection:
+            assert connection.exec_driver_sql("SELECT count(*) FROM refresh_records").scalar_one() == 0
+            assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == (
+                "0013_refresh_records"
+            )
+        listed = runs.list_refreshes(RefreshQuery()).summaries
+        assert [(item.refresh_id, item.run_count, item.record) for item in listed] == [(refresh_id, 1, None)]
+
+        command.downgrade(config, "0012_remove_telemetry")
+
+        with database.read() as connection:
+            tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
+            indexes = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='index'").scalars())
+            assert connection.exec_driver_sql("SELECT count(*) FROM analysis_runs").scalar_one() == 1
+        assert "refresh_records" not in tables
+        assert "ix_refresh_records_watchlist" not in indexes
     finally:
         database.close()
