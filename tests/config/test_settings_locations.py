@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -215,8 +216,9 @@ def test_a_removed_telemetry_setting_is_named_as_removed(
     with pytest.raises(SettingsEnvironmentError) as error:
         ProjectSettings()
 
+    reported = name.upper() if sys.platform == "win32" else name  # Windows reports every variable name in upper case
     assert str(error.value) == (
-        f"Environment variable {name} set the run telemetry setting, which the engine no longer has; remove the "
+        f"Environment variable {reported} set the run telemetry setting, which the engine no longer has; remove the "
         "variable from the environment or from .env in the settings folder."
     )
     assert not any(field.startswith("telemetry") for field in ProjectSettings.model_fields)
