@@ -114,6 +114,8 @@ Financial facts and market observations come from sources with different roles. 
 
 This application uses a software component called `yfinance` to access Yahoo Finance historical prices and certain current share prices. `yfinance` is a third-party open-source library; it is not affiliated with, endorsed by, or vetted by Yahoo.
 
+The default price source is Yahoo Finance. Its terms allow personal use only. Use it for your own analysis. If you need to share or sell results, use a price source whose license allows it. Company facts from the SEC are free to use and share. The SEC asks you to cite it as the source. The Bank of Canada exchange rates are free to use and share. Name the Bank of Canada as the source and say if you changed a rate.
+
 Some analyses also accept user-provided overrides—values supplied for a particular run rather than confirmed by a data service. Each strategy guide describes its specific sources.
 
 A **fiscal period** is the period a reported figure describes. The date that period ended is not necessarily when investors could first know the figure: a company may file its report weeks or months later. For a historical analysis, using a fact before its public release would use information that arrived later, an error called [look-ahead bias](GLOSSARY.md#look-ahead-bias). The [`as_of`](GLOSSARY.md#as-of-date) date is a cutoff: where the source supports it, the analysis only uses information available by that date. A current-only quote does not become a historical quote just because an analysis has an earlier `as_of` date. See [filing and publication dates](GLOSSARY.md#availability-date) for more detail.

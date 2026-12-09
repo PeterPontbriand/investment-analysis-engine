@@ -42,6 +42,7 @@ history. Update the owner instead of copying status into indexes or other guides
 - [Contributor Onboarding Initiative Plan](CONTRIBUTOR_ONBOARDING_PLAN.md) — initiative goals and links to its work-package issues.
 - [Spec Workflow](SPEC_WORKFLOW.md) — how a unit of work is handed off through a spec and the template used to write it.
 - [Decision List Template](DECISION_LIST_TEMPLATE.md) — the shape and depth of a decision list, with an annotated example; an outside contributor writes this document first.
+- [Data-Provider Terms](PROVIDER_TERMS.md) — what each data provider's terms allow, the four kinds of use, and the request limits.
 - [Provider Debugging Runbook](PROVIDER_DEBUGGING.md) — running live provider checks, reading results, and interpreting failures.
 - [Discovery Workbook](DISCOVERY_WORKBOOK.md) — rationale, alternatives, decisions, and product/engineering context.
 - [Evaluations & Golden Suite](../EVALUATIONS.md) — benchmark purpose, execution modes, scoring boundaries, fixtures, and maintenance rules.
