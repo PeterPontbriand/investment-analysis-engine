@@ -200,7 +200,7 @@ def _database_with_envelope(tmp_path: Path, document: object) -> Path:
     connection = sqlite3.connect(path)
     try:
         connection.execute("CREATE TABLE runs (envelope_json TEXT, note TEXT)")
-        connection.execute("INSERT INTO runs VALUES (?, 'plain')", (json.dumps(document),))
+        connection.execute("INSERT INTO runs VALUES (?, 'plain')", (json.dumps(document, ensure_ascii=False),))
         connection.commit()
     finally:
         connection.close()
@@ -287,7 +287,7 @@ def test_check_only_fails_on_a_file_that_holds_yahoo_data(
     try:
         connection.execute(
             "UPDATE analysis_runs SET envelope_json = ?",
-            (json.dumps({"price": {"provider_id": "yfinance", "value": 1.5}}),),
+            (json.dumps({"price": {"provider_id": "yfinance", "value": 1.5}}, ensure_ascii=False),),
         )
         connection.commit()
     finally:
