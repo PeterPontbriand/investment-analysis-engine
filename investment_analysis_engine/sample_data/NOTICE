@@ -1,11 +1,13 @@
 The sample workspace
 ====================
 
-sample.sqlite3 is a snapshot prepared once, from public company filings and market data, on the date recorded in
+sample.sqlite3 is a snapshot prepared once, from public company filings, on the date recorded in
 sample.json (built_on). It ships unchanged with the engine, so it opens with no network connection. Its figures are a
 record of that day and are not today's. The engine never opens the file in place: opening the sample workspace makes a
 fresh working copy, and leaving the sample discards that copy.
 
 The file holds the analyses the sample definition lists. Each saved analysis keeps the evidence it was computed from,
-including the name of the data source of each input. It holds no cached price history. It is refreshed by a
+including the name of the data source of each input. It holds no price, no price history and no other value from
+Yahoo Finance, whose terms allow personal use only. A run that would use such a value records that the source gave no
+answer, so the report leaves that part out. It is refreshed by a
 maintainer with `python -m scripts.build_sample`; see CONTRIBUTING.md for the procedure.

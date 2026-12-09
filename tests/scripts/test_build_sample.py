@@ -190,3 +190,104 @@ def test_entry_reports_say_missing_for_an_entry_with_no_run(
 
     assert [r.outcome for r in reports] == ["completed", "missing", "completed"]
     assert "no matching run" in reports[1].line()
+
+
+def _database_with_envelope(tmp_path: Path, document: object) -> Path:
+    path = tmp_path / "findings.sqlite3"
+    connection = sqlite3.connect(path)
+    try:
+        connection.execute("CREATE TABLE runs (envelope_json TEXT, note TEXT)")
+        connection.execute("INSERT INTO runs VALUES (?, 'plain')", (json.dumps(document),))
+        connection.commit()
+    finally:
+        connection.close()
+    return path
+
+
+def test_yahoo_findings_flag_a_value_a_kind_and_a_resolved_note(tmp_path: Path) -> None:
+    database = _database_with_envelope(
+        tmp_path,
+        {
+            "price": {"provider_id": "yfinance", "field_name": "current_price", "value": 1.5},
+            "kind": {"provider_id": "yfinance", "kind": "equity", "provider_value": "EQUITY"},
+            "note": {
+                "capability": "instrument_kind",
+                "message": "m",
+                "provider_failure": None,
+                "provider_id": "yfinance",
+                "status": "resolved",
+            },
+            "other": {"provider_id": "sec_edgar", "value": 2},
+        },
+    )
+
+    findings = build_sample.yahoo_findings(database)
+
+    assert [finding.split(": ")[1] for finding in findings] == ["price", "kind", "note"]
+
+
+def test_yahoo_findings_accept_a_note_that_yahoo_gave_no_answer(tmp_path: Path) -> None:
+    database = _database_with_envelope(
+        tmp_path,
+        {
+            "diagnostics": [
+                {
+                    "capability": "instrument_kind",
+                    "message": "Provider 'yfinance' could not resolve instrument-kind metadata.",
+                    "provider_failure": {
+                        "kind": "no_data",
+                        "provider_id": "yfinance",
+                        "input": None,
+                        "own_message": None,
+                        "ticker_unlisted": False,
+                    },
+                    "provider_id": "yfinance",
+                    "status": "provider_error",
+                }
+            ]
+        },
+    )
+
+    assert build_sample.yahoo_findings(database) == []
+
+
+def test_yahoo_findings_flag_plain_text_that_names_yahoo(tmp_path: Path) -> None:
+    database = _database_with_envelope(tmp_path, {})
+    connection = sqlite3.connect(database)
+    try:
+        connection.execute("UPDATE runs SET note = 'yfinance'")
+        connection.commit()
+    finally:
+        connection.close()
+
+    assert build_sample.yahoo_findings(database) == ["runs row 1 column 1: text names yfinance"]
+
+
+def test_a_switched_off_yahoo_client_answers_no_data_without_a_request() -> None:
+    client = build_sample.YFinanceClient()
+    with build_sample.yahoo_switched_off(), pytest.raises(build_sample.DataFetchError) as caught:
+        client.fetch_current_quote("KO")
+
+    assert caught.value.provider_id == "yfinance"
+    assert caught.value.kind is build_sample.ProviderFailureKind.NO_DATA
+
+
+def test_check_only_fails_on_a_file_that_holds_yahoo_data(
+    isolated_cli_settings: ProjectSettings, tmp_path: Path
+) -> None:
+    out = tmp_path / "bundle"
+
+    with _fake_providers():
+        prepare(isolated_cli_settings, out, built_on=BUILT_ON, print_line=lambda _line: None)
+    database = out / BUNDLE_DATABASE_NAME
+    connection = sqlite3.connect(database)
+    try:
+        connection.execute(
+            "UPDATE analysis_runs SET envelope_json = ?",
+            (json.dumps({"price": {"provider_id": "yfinance", "value": 1.5}}),),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    assert build_sample.main(["--check-only", "--output-dir", str(out)]) == 1
