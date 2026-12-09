@@ -18,6 +18,11 @@ engine's own cache tables are emptied before the file is written, so the file ho
 watchlist and the retained evidence, and no cached price history. ``--check-only`` skips the build and prints the audit
 of the committed file; it writes nothing.
 
+The file holds no Yahoo Finance value. The build switches the Yahoo client off, so a run that would use a Yahoo value
+records that the source gave no answer. After the build, and for ``--check-only``, :func:`yahoo_findings` fails the
+script when the file holds anything from Yahoo Finance other than a note that it gave no answer. The Yahoo terms allow
+personal use only, and a file that every user receives is redistribution.
+
 The script needs a network connection, and runs outside the cloud; nothing in the engine calls it.
 """
 
@@ -31,11 +36,13 @@ import os
 import sqlite3
 import sys
 import tempfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Final
+from unittest.mock import patch
 
 from investment_analysis_engine.application.analysis import analyze
 from investment_analysis_engine.application.context import ApplicationContext
@@ -52,7 +59,10 @@ from investment_analysis_engine.application.selections import build_selection
 from investment_analysis_engine.application.watchlists import add_watchlist_entries, create_watchlist
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.config import settings as engine_settings
+from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
+from investment_analysis_engine.data.base_client import DataFetchError
 from investment_analysis_engine.data.repositories import workspaces as bundle_files
+from investment_analysis_engine.data.yfinance.client import YFINANCE_PROVIDER_ID, YFinanceClient
 from investment_analysis_engine.strategy_wiring import BY_ALIAS
 from investment_analysis_engine.workspace.refresh import DEFAULT_WORKERS
 from investment_analysis_engine.workspace.watchlists import WatchlistId
@@ -69,6 +79,37 @@ CACHE_TABLES: Final = (
 """The tables that only cache provider answers; they are emptied before the file is written."""
 
 NOT_COMPLETED_MESSAGE: Final = "no sample was written"
+
+YAHOO_REQUEST_METHODS: Final = (
+    "fetch_current_quote",
+    "fetch_data",
+    "fetch_data_with_context",
+    "fetch_split_adjusted_history",
+    "read_company_about",
+    "_fetch_metadata_snapshot",
+)
+"""The Yahoo client's methods that ask Yahoo for data. The build replaces each one."""
+
+YAHOO_OFF_MESSAGE: Final = "Yahoo Finance data is not part of the sample."
+"""The reason a run records when it asks the switched-off Yahoo client for data."""
+
+NO_ANSWER_STATUSES: Final = frozenset({"unavailable", "provider_error", "unsupported"})
+"""The ``status`` values of a profile note that says a source gave no value."""
+
+NO_ANSWER_FIELDS: Final = frozenset(
+    {
+        "provider_id",
+        "capability",
+        "status",
+        "message",
+        "provider_failure",
+        "kind",
+        "input",
+        "own_message",
+        "ticker_unlisted",
+    }
+)
+"""The only fields a Yahoo note may hold. Any other field, such as a value, a field name or a time, is Yahoo data."""
 
 
 @dataclass(frozen=True)
@@ -110,6 +151,20 @@ class SampleBuildError(Exception):
     """The sample could not be prepared; the message is the one line shown to the maintainer."""
 
 
+def _yahoo_off(*_arguments: object, **_keywords: object) -> object:
+    """Stand in for a Yahoo request: answer that Yahoo has no data, with no network call."""
+    raise DataFetchError(YAHOO_OFF_MESSAGE, kind=ProviderFailureKind.NO_DATA, provider_id=YFINANCE_PROVIDER_ID)
+
+
+@contextmanager
+def yahoo_switched_off() -> Iterator[None]:
+    """Replace every Yahoo request with an answer of "no data", so the build stores no Yahoo value."""
+    with ExitStack() as stack:
+        for name in YAHOO_REQUEST_METHODS:
+            stack.enter_context(patch.object(YFinanceClient, name, _yahoo_off))
+        yield
+
+
 def _entries() -> tuple[tuple[SampleEntry, bool], ...]:
     """Return every entry the build covers, and whether it belongs to the refreshed watchlist."""
     return (*((entry, True) for entry in SAMPLE_ENTRIES), (SAMPLE_DIRECT_ANALYSIS, False))
@@ -120,6 +175,11 @@ def fill_database(context: ApplicationContext) -> None:
 
     Every entry is attempted. A failed entry does not stop the others; :func:`entry_reports` says which failed.
     """
+    with yahoo_switched_off():
+        _fill_database(context)
+
+
+def _fill_database(context: ApplicationContext) -> None:
     watchlist = create_watchlist(context, SAMPLE_WATCHLIST_NAME)
     selections = [
         (entry.ticker, build_selection(context, BY_ALIAS[entry.alias].method_id, entry.selection_fields()))
@@ -226,7 +286,67 @@ def audit_lines(database: Path) -> list[str]:
             lines.append(f"    [{provider}] {path} {name}{shown}")
     lines.append("AUDIT: retained inputs by data source")
     lines.extend(f"  {provider}: {count}" for provider, count in sorted(by_provider.items()))
+    findings = yahoo_findings(database)
+    lines.append(f"AUDIT: places that hold Yahoo Finance data: {len(findings)}")
+    lines.extend(f"  {finding}" for finding in findings)
     return lines
+
+
+def _is_yahoo_data(node: Mapping[str, object]) -> bool:
+    """Return whether a node that names Yahoo holds more than a note that Yahoo gave no answer."""
+    if not set(node) <= NO_ANSWER_FIELDS:
+        return True
+    status = node.get("status")
+    if status is not None:
+        return status not in NO_ANSWER_STATUSES
+    return node.get("kind") not in {kind.value for kind in ProviderFailureKind}
+
+
+def _yahoo_in_value(node: object, path: str, found: list[str]) -> None:
+    if isinstance(node, dict):
+        if node.get("provider_id") == YFINANCE_PROVIDER_ID and _is_yahoo_data(node):
+            found.append(path or "$")
+        for key, child in node.items():
+            if key != "provider_id":  # the node check above judged the name
+                _yahoo_in_value(child, f"{path}.{key}" if path else str(key), found)
+    elif isinstance(node, list):
+        for index, child in enumerate(node):
+            _yahoo_in_value(child, f"{path}[{index}]", found)
+    elif isinstance(node, str) and node == YFINANCE_PROVIDER_ID:
+        found.append(path or "$")
+
+
+def yahoo_findings(database: Path) -> list[str]:
+    """Return one line for each place where ``database`` holds Yahoo Finance data; empty when it holds none.
+
+    The check reads every text cell of every table. A cell that is JSON is read node by node: a node that names
+    Yahoo passes only when it is a note that Yahoo gave no answer, with no other field. A cell that is not JSON fails
+    when it holds the Yahoo provider identifier as text.
+    """
+    connection = _connect_read_only(database)
+    found: list[str] = []
+    try:
+        tables = [
+            str(row[0])
+            for row in connection.execute("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
+            if not str(row[0]).startswith("sqlite_")
+        ]
+        for table in tables:
+            for row in connection.execute(f'SELECT rowid, * FROM "{table}"').fetchall():
+                for column, cell in enumerate(row[1:]):
+                    if not isinstance(cell, str) or YFINANCE_PROVIDER_ID not in cell:
+                        continue
+                    try:
+                        document = json.loads(cell)
+                    except ValueError:
+                        found.append(f"{table} row {row[0]} column {column}: text names {YFINANCE_PROVIDER_ID}")
+                        continue
+                    places: list[str] = []
+                    _yahoo_in_value(document, "", places)
+                    found.extend(f"{table} row {row[0]} column {column}: {place}" for place in places)
+    finally:
+        connection.close()
+    return found
 
 
 def finish_database(database: Path, definition_version: int) -> None:
@@ -304,6 +424,8 @@ def prepare(
         finish_database(built, SAMPLE_DEFINITION_VERSION)
         for line in audit_lines(built):
             print_line(line)
+        if yahoo_findings(built):
+            raise SampleBuildError("the built file holds Yahoo Finance data; its terms allow personal use only")
         write_bundle(
             built,
             directory,
@@ -325,16 +447,23 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _check_committed_file(path: Path) -> int:
+    """Print the audit of the file at ``path``; return 1 when it is missing or holds Yahoo Finance data."""
+    if not path.is_file():
+        print(f"build_sample: {path} does not exist", file=sys.stderr)
+        return 1
+    print("\n".join(audit_lines(path)))
+    if yahoo_findings(path):
+        print("build_sample: the file holds Yahoo Finance data; rebuild it.", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the script; return the exit code: 0 when the bundle was written, 1 otherwise."""
     arguments = build_parser().parse_args(argv)
     if arguments.check_only:
-        path = arguments.output_dir / bundle_files.BUNDLE_DATABASE_NAME
-        if not path.is_file():
-            print(f"build_sample: {path} does not exist", file=sys.stderr)
-            return 1
-        print("\n".join(audit_lines(path)))
-        return 0
+        return _check_committed_file(arguments.output_dir / bundle_files.BUNDLE_DATABASE_NAME)
     identity = arguments.sec_identity or effective_sec_identity(ApplicationContext(settings=engine_settings))
     if identity is None or not identity.strip():
         print(
@@ -344,7 +473,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return 1
     settings = engine_settings.model_copy(update={"sec_user_agent": identity.strip()})
-    reports = prepare(settings, arguments.output_dir, built_on=date.today())
+    try:
+        reports = prepare(settings, arguments.output_dir, built_on=date.today())
+    except SampleBuildError as error:
+        print(f"build_sample: {error}; {NOT_COMPLETED_MESSAGE}.", file=sys.stderr)
+        return 1
     if not all(report.completed for report in reports):
         print(
             f"build_sample: {sum(not r.completed for r in reports)} entries did not complete; {NOT_COMPLETED_MESSAGE}."

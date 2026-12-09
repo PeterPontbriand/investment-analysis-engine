@@ -37,7 +37,10 @@ emails the owner), and as a step of the release checklist before a tag is pushed
    definition (and its version) only with the project owner's approval, then run it again.
 3. Read the `AUDIT:` lines it prints: the tables the file holds, and each saved input with the data source it came from. The
    project owner decides whether the remaining data from each source may ship; `--check-only` prints the audit of the
-   committed file again.
+   committed file again. The build switches the Yahoo Finance client off, because the Yahoo terms allow personal use only
+   and every user receives this file. The script fails, and writes nothing, when the built file holds anything from Yahoo
+   Finance other than a note that it gave no answer. `--check-only` fails on the committed file in the same case, and
+   `tests/test_bundled_sample.py` runs the same check.
 4. Commit `sample.sqlite3` and `sample.json` together. `uv run python -m scripts.check_sample --max-age-days 180` and
    `uv run pytest tests/test_bundled_sample.py` must pass.
 
