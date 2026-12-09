@@ -1,0 +1,471 @@
+# SVC — The Engine as a Shared Service: Contract and Slice Plan
+
+Makes the engine a long-lived service that several applications use at once, on the same computer first and from other
+computers later, and that runs scheduled refreshes while no application is open.
+
+Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#sequence-and-status). Related issues:
+[#268](https://github.com/PeterPontbriand/investment-analysis-engine/issues/268) (a second refresh),
+[#339](https://github.com/PeterPontbriand/investment-analysis-engine/issues/339) (a registry of databases) and
+[#379](https://github.com/PeterPontbriand/investment-analysis-engine/issues/379) (serving a database that is not ready).
+
+## 1. At a glance
+
+- **What this work package does:** one long-lived engine for each computer user, which every application on that
+  computer connects to. Each application gets its own token with scopes. Refreshes are recorded and queued, and the
+  engine runs schedules itself. The model holds several users from the start, limited to one user while a data
+  provider whose terms allow personal use only is configured.
+- **What it is not:** a hosted engine for the open internet, a change to any calculation, a paid service, or an
+  installer for several applications. The desktop application's own changes are planned in its repository.
+- **Rules every slice follows:** the applications reach the engine only through the versioned local HTTP API; every API
+  function is also a command-line function, except the service process itself; until `v0.2.0` an incompatible change
+  to a document is allowed when it is recorded and the document's `schema_version` is raised; the engine sends nothing
+  from the computer except its requests to data providers.
+- **Where the history lives:** why this work package exists is in [Background](#6-background); the approved decisions
+  are in [Appendix A](#appendix-a-shared-service-decisions) (SS1 to SS31) and
+  [Appendix B](#appendix-b-refresh-record-decisions) (RR1 to RR8).
+
+## 2. Sequence and status
+
+| Slice | Scope | Status | Completed |
+| :--- | :--- | :--- | :--- |
+| SVC.1 | [Refresh records and a refresh queue](#svc1--refresh-records-and-a-refresh-queue) | Next | |
+| SVC.2 | [The service process](#svc2--the-service-process) | Planned | |
+| SVC.3 | [Users, databases and client tokens](#svc3--users-databases-and-client-tokens) | Planned | |
+| SVC.4 | [Version rules and the workspace for each client](#svc4--version-rules-and-the-workspace-for-each-client) | Planned | |
+| SVC.5 | [Logs, status and the diagnostic report](#svc5--logs-status-and-the-diagnostic-report) | Planned | |
+| SVC.6 | [One request limiter for each provider](#svc6--one-request-limiter-for-each-provider) | Planned | |
+| SVC.7 | [Schedules](#svc7--schedules) | Planned | |
+| SVC.8 | [Engine pre-release](#svc8--engine-pre-release) | Planned | |
+| SVC.9 | [Remote access](#svc9--remote-access) | Deferred | |
+| SVC.10 | [Several databases for one user](#svc10--several-databases-for-one-user) | Deferred | |
+| SVC.11 | [Several users](#svc11--several-users) | Deferred | |
+
+Stages SVC.1 to SVC.8 match stages 1 to 3 of [SS2](#ss2-stages). After SVC.8, the desktop application connects to the
+service (stage 4) in its own unit, and then builds its Overview screen
+([SS27](#ss27-the-paused-overview)). The assistant's MCP adapter (stage 5) and remote access (stage 6) wait for
+decisions SS20 to SS23, which are not yet made. SVC.10 and SVC.11 are stages 7 and 8.
+
+Each slice is one pull request, branched from `main`, and ends with the slice check. A slice that changes a stored
+shape or a document lists the change for the release notes of SVC.8.
+
+## 3. The slices
+
+### SVC.1 — Refresh records and a refresh queue
+
+- **Problem:** the engine keeps no record of a refresh, so an entry that saved no run leaves no trace. A server runs
+  one refresh at a time and refuses a second one with `refresh_job_running` (#268).
+- **Decision:** a stored record of each refresh, with its origin and its end state
+  ([SS17](#ss17-refresh-records-paused-api31), [RR1 to RR8](#appendix-b-refresh-record-decisions)). A refresh started
+  while one runs is queued (state `queued`) and runs after it, one at a time for each user database
+  ([SS15](#ss15-refresh-queue-closes-ian-268)). Any recorded refresh is read by its ID.
+- **Scope:** a migration that adds the refresh records; the refresh job and the refresh documents with new schema
+  versions; `GET /v1/watchlists` with `latest_refresh`; the command line's `runs refreshes` and `watchlist list`; the
+  end states as a code set with help terms. Closes #268.
+- **Branch:** `feat/svc-1-refresh-records`.
+- **Detail:** ⚠ no slice plan yet. The approved decisions are enough for a spec.
+
+### SVC.2 — The service process
+
+- **Problem:** the engine runs only as a child of the desktop application and stops when it closes. Schedules and a
+  second application need an engine that outlives every application.
+- **Decision:** `ian service run` runs the engine as a long-lived service, one for each computer user
+  ([SS1](#ss1-one-engine-per-computer-user), [SS4](#ss4-how-the-engine-runs)). `ian service enable` and `disable`
+  set the start at login through the operating system's own per-user mechanism ([SS5](#ss5-start-at-login)). A
+  service file lets a client find the service ([SS6](#ss6-discovery-on-the-same-computer)). The service starts in
+  every database state (#379, [SS19](#ss19-unreadable-database-at-start-ian-379)). `ian serve` stays as it is.
+- **Scope:** the service commands and `POST /v1/service/stop`; the service file and `service_already_running`; the
+  login start on Windows, macOS and Linux; serving a database that is not ready. Closes #379. Adds a check for the
+  login start on unsigned macOS builds to the desktop's pending Mac checks.
+- **Branch:** `feat/svc-2-service-process`.
+- **Detail:** ⚠ no slice plan yet.
+
+### SVC.3 — Users, databases and client tokens
+
+- **Problem:** the per-launch token serves one client. Several clients need their own tokens, with scopes, and a model
+  that can hold several users later without a change to any stored shape.
+- **Decision:** a service store in the settings folder holds the users, the database registry (#339, one entry for
+  now) and the client registrations ([SS10](#ss10-how-a-local-client-gets-its-token),
+  [SS11](#ss11-where-secrets-live), [SS29](#ss29-users-designed-for-several-from-the-start-revised-2026-12-09)). Each
+  token belongs to one user and has scopes `read`, `analyze`, `edit`, `admin` and `engine_admin`
+  ([SS9](#ss9-scopes)). The SEC identity is the name and email of the user who owns the database. The engine holds
+  one user while a provider whose terms allow personal use only is configured, and marks each database that has
+  stored such data. A request names its database with `IAN-Database` ([SS12](#ss12-which-user-database-a-request-uses)).
+- **Scope:** `POST /v1/clients`, `ian client list` and `ian client remove`; `/v1/users/me` and `ian user`, which
+  replace `/v1/sec-identity` and `ian sec-identity`; a migration that moves a stored SEC identity to the first user
+  and drops the `sec_identity` table; `scope_not_granted`; the personal-use mark and the one-user check.
+- **Branch:** `feat/svc-3-users-and-clients`.
+- **Detail:** ⚠ no slice plan yet.
+
+### SVC.4 — Version rules and the workspace for each client
+
+- **Problem:** applications released on their own schedules will meet engines of other versions. The workspace is
+  stored in the database, so opening the sample in one application switches every client.
+- **Decision:** the compatibility rules of [SS14](#ss14-version-rules-for-apps-released-on-their-own-schedules-survey-item-1):
+  `features` on `GET /v1/info`, `GET /v1/openapi.json`, the `IAN-Client` header, and only additive changes to `/v1`
+  from `v0.2.0`. The active workspace becomes a setting of each client ([SS13](#ss13-the-sample-workspace-for-each-client)).
+- **Scope:** the API documents and `docs/user/USAGE.md`'s rules for what may change; the workspace document with a new
+  schema version; schedules never run on the sample.
+- **Branch:** `feat/svc-4-version-rules`.
+- **Detail:** ⚠ no slice plan yet.
+
+### SVC.5 — Logs, status and the diagnostic report
+
+- **Problem:** a long-lived engine without a console cannot be diagnosed today.
+- **Decision:** a log line for each request with a request ID, `IAN-Request-Id` on every response and `request_id`
+  on each failure document ([SS24](#ss24-logs-and-request-identifiers)); `GET /v1/service`
+  ([SS25](#ss25-health-and-status)); a diagnostic report made on request and never sent
+  ([SS26](#ss26-diagnostic-report)).
+- **Scope:** the log format, the status document, `ian service diagnostics` and `GET /v1/service/diagnostics`.
+- **Branch:** `feat/svc-5-observability`.
+- **Detail:** ⚠ no slice plan yet.
+
+### SVC.6 — One request limiter for each provider
+
+- **Problem:** the SEC counts all requests of one person together. Several engine processes on one computer would each
+  keep their own limit.
+- **Decision:** each provider's limiter keeps its state in the engine's data folder and is shared by every engine
+  process on the computer. Each engine uses at most 5 SEC requests a second ([SS30](#ss30-one-request-limiter-for-each-provider-pt9)).
+- **Scope:** the shared limiter state and the SEC share. The provider-terms documentation unit records the limits of
+  each provider; this slice does not change them.
+- **Branch:** `feat/svc-6-shared-limiter`.
+- **Detail:** ⚠ no slice plan yet.
+
+### SVC.7 — Schedules
+
+- **Problem:** a refresh runs only when a person starts it, so nothing is refreshed while the desktop application is
+  closed.
+- **Decision:** the engine's own scheduler runs inside the service. A schedule belongs to a watchlist and is stored in
+  its user database. A missed run runs once at the next start when it is less than 24 hours late. A scheduled refresh
+  goes into the queue with origin `schedule` ([SS18](#ss18-schedules)).
+- **Scope:** the schedule table and its migration; the schedule endpoints and commands (scope `edit`); at most one run a
+  day for each watchlist.
+- **Branch:** `feat/svc-7-schedules`.
+- **Detail:** ⚠ no slice plan yet.
+
+### SVC.8 — Engine pre-release
+
+- **Problem:** the desktop application pins a released engine.
+- **Decision:** one pre-release after SVC.7, as the engine's other pre-releases are made.
+- **Scope:** the version, `schemas/openapi.json` and release notes that list every migration and every incompatible
+  change of SVC.1 to SVC.7.
+- **Branch:** `chore/svc-8-release`.
+- **Detail:** ⚠ no slice plan yet.
+
+### SVC.9 — Remote access
+
+- **Problem:** an application on another computer of the same user cannot reach the engine.
+- **Decision:** not yet made. Decisions SS20 to SS23 (listening address, encryption without a paid certificate,
+  pairing, and the assistant's MCP adapter) are decided before this slice starts.
+- **Scope:** to be set by those decisions.
+- **Branch:** to be set.
+- **Detail:** ⚠ no slice plan yet.
+
+### SVC.10 — Several databases for one user
+
+- **Problem:** a user may want more than one database (the 2026-12-01 direction).
+- **Decision:** the registry and the `IAN-Database` header of SVC.3 already allow it. This slice adds creating,
+  naming and removing databases, each with its own sample.
+- **Scope:** to be set when it is needed.
+- **Branch:** to be set.
+- **Detail:** ⚠ no slice plan yet.
+
+### SVC.11 — Several users
+
+- **Problem:** a version for several people needs a way to add and manage users.
+- **Decision:** it waits for a price source whose terms allow more than personal use. The rules for removing the last
+  personal-use-only provider are in [SS29](#ss29-users-designed-for-several-from-the-start-revised-2026-12-09).
+- **Scope:** to be set when it is needed.
+- **Branch:** to be set.
+- **Detail:** ⚠ no slice plan yet.
+
+## 4. Scope limits
+
+- No change to any calculation, strategy or financial formula.
+- No paid service, no paid certificate and no new dependency without the project owner's approval.
+- No hosting on the open internet. Remote access is for a home network or a private network the owner runs.
+- No password, sign-in or role beyond the five scopes.
+- No tray icon. The engine has no window.
+- No installer for several applications. That is a later unit.
+- Nothing is sent from the computer by the engine except its requests to data providers.
+
+## 5. Acceptance criteria
+
+- With the service running, the desktop application and a second client use the engine at the same time, each with its
+  own token, and a request outside a token's scopes is refused.
+- A second refresh started while one runs is queued, and every refresh leaves a record with its end state.
+- A scheduled refresh runs while no application is open, and a run missed while the computer was off runs once.
+- The service starts at login on Windows, macOS and Linux, and starts whatever the state of its database.
+- An application reads the engine's features and description from the API and works with any engine that has them.
+- A request's ID appears in its response and in the log, and the diagnostic report contains no token, name or email.
+
+## 6. Background
+
+The desktop application starts `ian serve` as its own child process, and the engine stops when the application closes.
+On 2026-12-08 the project owner made "the engine as a shared service" the next foundational work: a standalone
+engine, local and remote connections for the desktop application and the future assistant, authentication, several
+clients, MCP access and scheduled refreshes. The desktop's Overview screen and the refresh records were paused for it,
+because the Overview has little value until refreshes run while the desktop application is closed. A survey of
+foundational work for the application suite put the API compatibility rules, the ownership of the engine install and
+its data, client scopes and secrets, and observability in this work package. The project owner approved decisions SS1
+to SS31 on 2026-12-08, as amended, with the user limit set to one user who may own several databases. Decisions SS20
+to SS23 stay open. The data-provider terms that bind this work package (a single owner for personal-use-only data,
+the SEC request limit, and data sent to language models) were approved the same day in their own decision list.
+
+## Appendix A. Shared-service decisions
+
+Approved by the project owner on 2026-12-08, as amended: the user limit of SS29 is one user, who may own several
+databases. The text below is the approved list as it stood then, from its section A on. Only two things changed: the
+headings moved down two levels, and the links to other planning files now point to Appendix B or say that the second
+list is not yet decided. "PT" items are the data-provider terms decisions, approved the same day. "D" items are the
+desktop application's decisions. "SS2" stage numbers are the stages that [section 2](#2-sequence-and-status) maps to
+slices.
+
+### A. Shape and stages
+
+#### SS1. One engine per computer user
+
+- **Recommended:** at most one long-lived engine runs for each user account on a computer. It is started for that user, not as a system-wide service, so it needs no administrator rights and sees only that user's data. Every app on the computer connects to it. A second engine on the same data is refused (SS6).
+
+#### SS2. Stages
+
+- **Recommended:** build in this order. The connection model is designed in full now and built in stage 2.
+  1. **Refresh records and a refresh queue** (engine). The paused API.31, widened (SS17).
+  2. **Service mode** (engine): long-lived process, discovery, client tokens and scopes, version handshake, logs and health (SS3 to SS16).
+  3. **Schedules** (engine) (SS18), then an engine pre-release.
+  4. **Desktop on the shared engine**: connect to the service, an Engine section in Settings, schedule controls, then the Overview screen (SS27).
+  5. **MCP adapter** for the assistant (SS23).
+  6. **Remote access**, engine and desktop (SS20 to SS22). It waits for the provider-terms list (SS28).
+  7. **Several databases for one user**, when needed. The registry exists from stage 2 (SS29).
+  8. **Several users**: a screen to manage users. It waits for a price source whose terms allow it (SS29).
+
+#### SS3. Where the plans live
+
+- **Recommended:** the engine gets a new work package **SVC "Shared service"** with its own slice plan under `docs/project/milestones/v0.2/service/`. API.31 moves into it as SVC.1. The desktop gets a new unit **GUI.7 "Shared engine"** in its v0.1 plan when stage 4 starts. The suite-wide rulings (SS1, SS7, SS9, SS13, SS23) go into the suite's `DIRECTION.md`. On approval, this thread writes the engine slice plan and the suite ruling: two pull requests. The desktop and assistant plans change in their own first unit of the stage that needs them, and link to the suite ruling.
+
+### B. Lifecycle
+
+#### SS4. How the engine runs
+
+- **Recommended:** a new command `ian service run` runs the engine as a long-lived service. `ian serve` stays as it is (a child process with a token printed on each launch) for developers, tests and `IAD_IAN_PATH`. The service does not stop when a client disconnects. It stops on `ian service stop`, on `POST /v1/service/stop` (scope `admin`), or at logout.
+
+#### SS5. Start at login
+
+- **Recommended:** the engine starts at login through the operating system's own per-user mechanism, set up by `ian service enable` and removed by `ian service disable`: a Task Scheduler logon task on Windows, a LaunchAgent in the user's Library on macOS, and a systemd user unit on Linux. On by default when the desktop sets up the engine. The desktop shows the setting and can turn it off.
+- If the service is not running when a client starts, the client starts it with `ian service start`, as the desktop starts `ian serve` today.
+- **Risk:** on unsigned macOS builds, the system lists the engine as an unnamed background item and may warn the person. The thread adds a check to the pending Mac checks (IAD #85). If the warning is not acceptable, macOS starts the engine only when an app starts (no login start).
+
+#### SS6. Discovery on the same computer
+
+- **Recommended:** when the service listens, it writes a service file in the engine's settings folder, readable only by the user: port, process ID, engine version, API versions and start time. It holds no secret. A client reads the file, then confirms with `GET /v1/info`. A file whose engine does not answer is stale, and the next start replaces it. A second `ian service run` that finds a live service exits with a new code `service_already_running`.
+
+#### SS7. Who installs and updates the engine
+
+- **Recommended:** the engine runtime moves out of the desktop's folder into an engine folder of its own, under the user's local application data, with one subfolder per version. Any app can install it with the same pinned, hash-checked procedure the desktop uses today. An app installs or updates the engine only when the installed one is older than the app's minimum (SS14). It never installs an older one.
+- An update waits until no refresh runs or is queued. Otherwise it is refused with `operation_in_progress`, and the app asks the person to try later. The app stops the service, installs the new version beside the old one, starts it, and removes the old one after a successful start. The one-time database upgrade with a backup first (API.25) is unchanged.
+
+#### SS8. Uninstall and "Remove all my data"
+
+- **Recommended:** a data ownership table goes into the suite ruling:
+
+  | What | Owner | Where |
+  | :--- | :--- | :--- |
+  | User databases, backups, sample copies, schedules | Engine | Engine data folder |
+  | Users, database registry, client registrations, service file, encryption certificate | Engine | Engine settings folder |
+  | Engine log | Engine | Engine log folder |
+  | Each app's preferences and own store (for example the assistant's Answer Records) | That app | That app's folder |
+
+- Uninstalling an app never removes the engine or the engine's data. `ian service uninstall` removes the login start, the runtime and the client registrations, and keeps the data. "Remove all my data" in an app erases the engine's current user database (as today, backups kept by default) and that app's own store. It never deletes another app's store. The screen text says this in investor words.
+
+### C. Clients, scopes and secrets (survey item 6)
+
+#### SS9. Scopes
+
+- **Recommended:** five scopes. Each client token has a set of them.
+  - `read`: every `GET`.
+  - `analyze`: analyses and refreshes, which use data providers and save runs.
+  - `edit`: watchlists, schedules and the user's own name and email (SS29).
+  - `admin`: care of the user's own databases (backup, restore, erase) and the user's own client registrations.
+  - `engine_admin`: users, remote access, service stop and updates, and the diagnostic report. Only the administrator's clients can hold it.
+- The desktop on the engine's computer gets all five for the administrator. The MCP adapter gets `read` by default. The person can add `analyze` and `edit` to it in the desktop's client list. It can never get `admin` or `engine_admin`. A request outside the token's scopes gets 403 with a new code `scope_not_granted`.
+
+#### SS10. How a local client gets its token
+
+- **Recommended:** the service keeps an administrator credential in a file in its settings folder, readable only by the user. A local app uses it once, to register itself with `POST /v1/clients` (its name and the scopes it asks for). The engine answers with the client's own token, once. It keeps only a hash of it. The app stores its token in the operating system's secret store (Windows Credential Manager, macOS Keychain, Linux Secret Service). Each registration belongs to the administrator, the only local user (SS29). The person sees and removes clients in the desktop's Settings and with `ian client list` and `ian client remove`.
+
+#### SS11. Where secrets live
+
+- **Recommended:** client tokens are kept only as hashes, in a small engine-owned service store in the settings folder (SS8). The users, with their names and emails, and the database registry live in the service store too (SS29). They are a declaration, not a secret. No provider needs a key today, so no secret store for keys is built now. A future key goes in the operating system's secret store, decided when the first keyed provider comes. No new dependency in stage 2: the secret store is the app's, not the engine's.
+
+#### SS29. Users, designed for several from the start (revised 2026-12-09)
+
+This is the one design home for users and owners. Provider-terms items PT7 and PT12 set the policy: data with personal-use-only terms is served only to the person who fetched it, on any of that person's devices. The project owner asked on 2026-12-09 for a design for several users from the start, limited to one while a personal-use-only provider is configured.
+
+- **Recommended: the model.**
+  - The engine keeps a **user** table in its service store (SS11): an ID, a name and an email address. The desktop's first-run screen creates the first user in place of today's SEC identity question. The first user is the engine's administrator.
+  - Each user database belongs to exactly one user, recorded in the engine's database registry (IAN #339), which moves into stage 2 with one entry. A user's data is divided from another user's by database, so the tables inside a database get no user column. The cached market data is inside each database, so nothing leaks between users.
+  - Every client token belongs to one user (SS10, SS22). A request reaches only that user's databases (SS12).
+  - **The SEC identity is the user's name and email.** A request to SEC for a database uses the name and email of the user who owns it. So the SEC identity is still a property of each database, as the 2026-12-01 direction says, but it is set once for each person. `/v1/sec-identity` and `ian sec-identity` are replaced by `/v1/users/me` and `ian user` (scope `edit`), an incompatible change recorded before `v0.2.0`. A migration copies a stored identity into the first user, then drops the `sec_identity` table. The `SEC_USER_AGENT` environment variable stays as an override for the command line only, for developers' scripts and tests.
+  - No password and no sign-in. A token is the credential; pairing gives one to a named user (SS22).
+- **Recommended: the limit.** While any configured provider is marked personal use only, the engine holds at most **one user**. That user may own several databases, because the terms test is who receives the data, and one person receives nothing new from a second database. The default price source is personal use only, so every new engine starts with the limit on.
+  - Alternative (your wording read literally): at most one user and one database. This also blocks one person from keeping several databases, which the terms do not require.
+- **Recommended: when the last personal-use-only provider is removed.** The limit on new users lifts. The data does not change hands:
+  - A database that ever stored personal-use-only data gets a permanent mark, set when such data is first stored and never cleared. A marked database and its backups stay reachable only by their owner. A future feature that shares a database between users refuses a marked one.
+  - Configuring a personal-use-only provider again is refused while the engine has more than one user.
+  - Nothing of this is built before a price source other than the default exists. Stage 2 builds the mark and the one-user check, because both are cheap and fix the rule in code.
+- **Why this shape:** the user ID is on every token, database and request from the first release. A version for several users later adds a screen to manage users and lifts the limit. It changes no stored shape.
+
+#### SS12. Which user database a request uses
+
+- **Recommended:** a request may name its database with a header `IAN-Database`. Without it, the request uses the default database of the token's user. A token never reaches another user's database. Every response echoes the database it used, as it does `IAN-Workspace` today. Until several databases exist (stage 7), any value other than `default` is refused. A token can later be limited to some databases. The assistant stores the database name with each Answer Record.
+
+#### SS13. The sample workspace for each client
+
+- **Recommended:** the active workspace (own data or sample) becomes a setting of each client, not of the database. When the desktop opens the sample, the assistant and the schedules still use the person's own data. Schedules never run on the sample. The command line keeps its own setting. This is an incompatible change to `GET /v1/workspace`, recorded and allowed before `v0.2.0`.
+
+### D. Several clients at once
+
+#### SS14. Version rules for apps released on their own schedules (survey item 1)
+
+- **Recommended:**
+  - `api_versions` lists major versions only (`["v1"]`). From `v0.2.0`, `/v1` takes only additive changes. A change that is not additive goes into a new endpoint or `/v2`, and the engine serves `/v1` beside it for at least two feature releases and six months, whichever is longer. A field that is to go away is marked deprecated in `openapi.json` for the same period.
+  - `GET /v1/info` gains `features`, a list of named capabilities (for example `refresh_records`, `schedules`, `service`). An app checks features, not exact versions.
+  - Each app states its minimum engine version in its own plan. The desktop's exact-version check for its managed engine (D388) becomes a minimum-version check.
+  - The engine serves its own description at `GET /v1/openapi.json` (scope `read`).
+  - Each client sends `IAN-Client: <name>/<version>`. The engine logs it and refuses nothing on it.
+- Until `v0.2.0`, the current rule stands: an incompatible change is allowed when recorded with a `schema_version` bump. Stages 1 to 3 make several such changes, so the release notes list them.
+
+#### SS15. Refresh queue (closes IAN #268)
+
+- **Recommended:** a refresh started while one runs is queued, not refused. The 202 answer has the new state `queued`. Refreshes run one at a time, in order of arrival, for each user database, because the data providers limit the request rate. Any recorded refresh can be read by its ID, not only the latest. The job document gets a new `schema_version`. A stop request on a queued refresh removes it from the queue.
+
+#### SS16. Edits from two clients at once
+
+- **Recommended:** keep last-write-wins for watchlists in stage 2. One person uses the clients, and SQLite already serializes the writes (API.30). Add a revision check (`If-Match`) only when a second person can edit the same data.
+- Progress stays polling. A pushed event stream is additive and waits until a client needs it (survey: "can wait").
+
+### E. Refresh records and schedules
+
+#### SS17. Refresh records (paused API.31)
+
+- **Recommended:** approve RR1 to RR8 of the [refresh-record list](#appendix-b-refresh-record-decisions), with three changes:
+  - RR1: the unit is SVC.1, not API.31, and the pre-release follows stage 3, not stage 1.
+  - RR2: each record also holds its origin: the client name that started it, or the schedule.
+  - RR2: the end states gain `queued` (before a start) and `interrupted` (the engine stopped during the refresh, found at the next start). RR3's "no end recorded" becomes `interrupted`.
+
+#### SS18. Schedules
+
+- **Recommended:**
+  - The engine's own scheduler runs inside the service. It works the same on all three systems and shows through the API. The operating system's scheduler is not used.
+  - A schedule belongs to a watchlist and is stored in its user database: days of the week, a local time and a named time zone. At most one run a day for each watchlist (SS28).
+  - The API and the command line create, change and remove schedules (scope `edit`).
+  - A run missed because the computer was off or asleep runs once at the next start, when it is less than 24 hours late. It never runs twice.
+  - A scheduled refresh goes into the same queue (SS15) and gets a refresh record with origin `schedule`.
+  - Schedules run only while the service runs. This is why SS5 starts it at login.
+
+#### SS19. Unreadable database at start (IAN #379)
+
+- **Recommended:** bring #379 into stage 2. A service that starts at login must not fail because of its database. It starts in every database state. Requests other than `GET /v1/info` and the database operations answer 503 with the database's code. The scheduler skips a database that is not ready and logs it.
+
+#### SS30. One request limiter for each provider (PT9)
+
+- **Recommended:** the limiter of each data provider is shared by every engine process on the computer: the service, `ian serve` and the command line. Its state lives in the engine's data folder, so a command-line refresh beside the service does not double the rate. The service's queue (SS15) already keeps scheduled and manual refreshes from running side by side.
+- The SEC counts all of one person's computers together (10 requests a second). An engine cannot see another computer's engine. So each engine uses at most half of the SEC limit (5 a second), and two engines of one person stay within it. The documents say: run one engine and connect your other devices to it (SS22). Provider-terms unit 2 checks the limits the code applies today; this item only sets the shared state and the SEC share.
+
+#### SS31. Personal-use data and language models (engine side of PT6)
+
+- **Recommended:** the engine does not withhold personal-use-only data from any of a user's own clients. It serves the license class of each input (PT4), and the program that passes data to a model enforces PT6: the assistant, and the MCP adapter (SS23). The adapter starts in "local models only" mode, because any MCP host can start it, including a host that sends data to a cloud model.
+- **Why not in the engine:** withholding would change every analysis document, because each value would need a "withheld" form. It would also rest only on what a client declares about itself, which the engine cannot check. The adapter and the assistant know where their data goes; the engine does not.
+- Alternative: a fifth scope, `personal_use_data`, that the adapter's token lacks by default, with the engine replacing such values by a reason code. Stronger at the engine, but large, and still a declaration.
+
+### F and G. Remote access and the MCP adapter
+
+SS20 to SS23 are in a second list, which is not yet decided. Approve them before stage 5. They are designed now so that stage 2 builds nothing that remote access or the adapter must undo.
+
+### H. Observability (survey item 7)
+
+#### SS24. Logs and request identifiers
+
+- **Recommended:** the existing rotating log stays. In service mode the engine writes one line for each request: a request ID, the client name, the method, the path pattern (not the values), the status and the time taken. Each response carries `IAN-Request-Id`, which becomes a contract header, and each failure document gains `request_id`. Tokens, users' names and emails and the administrator credential are never logged. Each line names the user ID.
+
+#### SS25. Health and status
+
+- **Recommended:** `GET /v1/service` (scope `read`) answers: start time, engine version, the refresh running and the queue, the next scheduled run, and the latest error with its time and request ID. The desktop's Settings shows it.
+
+#### SS26. Diagnostic report
+
+- **Recommended:** `ian service diagnostics` and `GET /v1/service/diagnostics` (scope `admin`) make one file: versions, database states, the service status and the last 1,000 log lines, with tokens and users' names and emails removed. The person attaches it to a report by hand. Nothing is ever sent from the computer by the engine.
+
+### I. Order with other work
+
+#### SS27. The paused Overview
+
+- **Recommended:** the Overview (GUI.5j, OV1 to OV13 with the RR changes) comes last in stage 4, after the desktop shows schedules. It then shows scheduled refreshes that ran while the desktop was closed, which is its purpose.
+
+#### SS28. Dependencies on the three parallel lists
+
+- **Data-provider terms:** approved 2026-12-09 (PT1 to PT12). Its rules are folded in: PT7 and PT12 in SS29 and SS22, the shared limiter of PT9 in SS30, and the engine side of PT6 in SS31. Remote access no longer waits for it. The once-a-day schedule limit in SS18 stays.
+- **Saved-run durability:** scheduled refreshes create the run history that the evaluator will rely on. The scheduler and the queue never delete runs. Retention and stable run references follow that list. No dependency blocks stages 1 to 3.
+- **Licensing:** no stage depends on it.
+- **IAN #291 (PostgreSQL):** not needed. Remote clients go through the API, and one engine process owns the SQLite file.
+
+### Scope limits
+
+- No code until this list is approved. No paid service. No change to any calculation. The installer for several apps is a later unit.
+- No tray icon: the engine has no window. Its status shows in the desktop and in the system's list of background items.
+- Several users are designed in, but limited to one until a price source allows more (SS29). No hosting on the open internet.
+
+## Appendix B. Refresh-record decisions
+
+Drafted on 2026-12-08 as engine unit API.31 and approved by the project owner on 2026-12-08 through
+[SS17](#ss17-refresh-records-paused-api31), with SS17's three changes. The text below is RR1 to RR8 as drafted. Read
+"API.31" as SVC.1 and "v0.2.0a10" as the pre-release of SVC.8; v0.2.0a10 was used by another release first.
+
+#### RR1. Unit, issue and order
+
+- **Recommended:** engine unit **API.31 "A stored record of each refresh"** in the engine's API plan, branch `feat/api-31-refresh-records`, one pull request. It comes first. Then an engine pre-release (v0.2.0a10). Then the desktop Overview unit (GUI.5j) pins that release and uses the new fields.
+- The thread gives you a prefilled link for a new engine issue, so the pull request can say "Closes #N". The desktop pull request still closes IAD #45.
+- This thread does both units, one after the other, because the desktop unit depends on every detail of this one.
+
+#### RR2. What a refresh record holds
+
+- **Recommended:** one row per refresh in a new table, with:
+  - the refresh id, and the watchlist id and name when it started (both empty for a refresh of entries that belong to no watchlist);
+  - `started_at` and `ended_at` (empty until it ends);
+  - how it ended: `completed`, `stopped` or `failed`, the end states that the refresh job already reports;
+  - the number of entries in the refresh;
+  - the number of entries that stopped because of an unexpected problem, and the number that a stop left not started.
+- The run outcomes stay where they are, in the saved runs.
+- Alternative: also one row per entry that saved no run, with its ticker, strategy and failure code. The comparison screen could then name those entries. It is more to store and to show, and no screen asks for it yet.
+
+#### RR3. When the engine writes it
+
+- **Recommended:** the engine writes the record when a refresh starts and completes it when the refresh ends. The command line and the API both use the same refresh operation, so both write it. A refresh that does not save its runs (`save` false) writes no record, as it saves nothing today.
+- If the engine process ends during a refresh, the record keeps no end. The API serves that as "no end recorded". It does not guess.
+
+#### RR4. Refreshes from before the record existed
+
+- **Recommended:** no backfill. The database migration adds the empty table. A refresh from before it is still listed from its runs, and its record fields are empty (`null`). The engine cannot know afterwards how many entries an old refresh had.
+- The shipped sample gets the table when its working copy is brought to the current schema, as for every migration. Its refreshes have empty record fields. The sample file is not rebuilt.
+
+#### RR5. Changes to the API documents
+
+- **Recommended:**
+  - Each item of `GET /v1/refreshes` gains `started_at`, `ended_at`, `end_state`, `entry_count`, `unexpected_problem_count` and `not_started_count`. Each is `null` when the refresh has no record. `end_state` is also `null` while the refresh runs.
+  - A refresh with a record and no saved run is listed. So `run_count` can be 0, and `first_completed_at` and `last_completed_at` can be `null`. The list stays ordered by the latest activity: the end, else the latest run, else the start.
+  - The refresh comparison (`GET /v1/refreshes/{refresh_id}/compare`) gains the same fields. It serves a refresh with no saved run, with no rows.
+  - `GET /v1/watchlists` gains `latest_refresh` on each watchlist: the same item as in the refreshes list, or `null`. The Overview then needs two requests in all, whatever the number of watchlists.
+  - Each changed document bumps its `schema_version`, because a client of version 1 could misread `run_count` 0 or a `null` date.
+- The command line's `runs refreshes` and `watchlist list` show the same new facts (one front door rule).
+
+#### RR6. Help and glossary
+
+- **Recommended:** the end states are a code set with a help term per value, served by `GET /v1/help/references`. The engine reuses a glossary entry where one already says the same thing, and adds an investor entry where none does, for example "Refresh Stopped" and "Entry Not Started". Each count field names the term that explains it. The thread checks the glossary for each term before it adds one, and the pull request lists the new entries. No acronym.
+
+#### RR7. Tests
+
+- **Recommended:** repository tests (write at start, complete at end, stop, an unexpected problem, a refresh with no saved run), a migration test from revision 0012 with existing runs, API document and contract tests, command-line output tests, and the regenerated `schemas/openapi.json`.
+
+#### RR8. Release notes
+
+- **Recommended:** the v0.2.0a10 notes say: migration 0013 adds the refresh records; the refreshes list, the comparison and the watchlist list have new schema versions and fields; older refreshes show no record. They also carry the items already owed to the next pre-release (the telemetry removal and the help wording changes).
+
