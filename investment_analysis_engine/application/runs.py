@@ -29,6 +29,7 @@ from investment_analysis_engine.workspace.runs import (
     AnalysisRunNotFoundError,
     RefreshPage,
     RefreshQuery,
+    RefreshSummary,
     RunPage,
     RunQuery,
 )
@@ -236,6 +237,19 @@ def list_refreshes(context: ApplicationContext, query: RefreshQuery) -> RefreshP
         return SQLiteAnalysisRunRepository(database).list_refreshes(query)
 
 
+def get_refresh_summary(context: ApplicationContext, refresh_id: UUID) -> RefreshSummary:
+    """Return one refresh's summary by its ID: what its stored runs and its stored record show.
+
+    Raises:
+        AnalysisRunNotFoundError: If the refresh has no stored run and no record.
+    """
+    with open_database(context) as database:
+        stored = SQLiteAnalysisRunRepository(database).get_refresh(refresh_id)
+    if stored is None:
+        raise AnalysisRunNotFoundError(no_runs_message(refresh_id))
+    return stored.summary
+
+
 def replay_run_text(context: ApplicationContext, run_id: UUID, mode: TextPresentationMode) -> str:
     """Replay one stored run as text in ``mode``, using only its own captured evidence.
 
@@ -304,6 +318,7 @@ __all__ = [
     "build_run_query",
     "compare_refresh_runs",
     "declared_method_id",
+    "get_refresh_summary",
     "get_run_overview",
     "list_refreshes",
     "list_runs",

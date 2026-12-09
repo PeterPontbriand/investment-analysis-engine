@@ -121,7 +121,7 @@ def test_an_empty_store_lists_empty_documents(isolated_cli_settings: ProjectSett
         watchlists = client.get("/v1/watchlists", headers=AUTH)
         runs = client.get("/v1/runs", headers=AUTH)
 
-    assert watchlists.json() == {"schema_version": 1, "items": []}
+    assert watchlists.json() == {"schema_version": 2, "items": []}
     assert runs.json() == {"schema_version": 2, "has_more": False, "items": []}
 
 
@@ -246,7 +246,7 @@ def test_the_compare_endpoint_serves_the_refreshs_document(isolated_cli_settings
     assert response.status_code == 200
     assert response.json() == expected.model_dump(mode="json")
     body = response.json()
-    assert body["schema_version"] == 7
+    assert body["schema_version"] == 8
     assert (body["run_count"], body["outcome_counts"]) == (
         1,
         {"completed": 1, "unavailable": 0, "not_applicable": 0, "failed": 0},
@@ -299,7 +299,7 @@ def test_the_refreshes_list_groups_filters_and_pages_like_the_command(isolated_c
     }
     assert [item["watchlist_name"] for item in document["items"]] == [None, "Value", "Core"]
     assert [item["refresh_id"] for item in core.json()["items"]] == [str(older)]
-    assert deleted.json() == {"schema_version": 1, "has_more": False, "items": []}
+    assert deleted.json() == {"schema_version": 2, "has_more": False, "items": []}
     assert [item["refresh_id"] for item in page.json()["items"]] == [str(newer)]
     assert page.json()["has_more"] is True
     for response, name in ((malformed, "watchlist_id"), (bad_limit, "limit"), (bad_offset, "offset")):
@@ -312,4 +312,4 @@ def test_an_empty_store_lists_no_refreshes(isolated_cli_settings: ProjectSetting
     with client_for(isolated_cli_settings) as client:
         response = client.get("/v1/refreshes", headers=AUTH)
 
-    assert response.json() == {"schema_version": 1, "has_more": False, "items": []}
+    assert response.json() == {"schema_version": 2, "has_more": False, "items": []}

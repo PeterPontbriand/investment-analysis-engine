@@ -311,6 +311,13 @@ def test_the_side_by_side_table_shows_the_score_and_completeness_cells() -> None
         last_completed_at=_COMPLETED,
         run_count=1,
         outcome_counts=RefreshOutcomeCountsDocument(completed=1, unavailable=0, not_applicable=0, failed=0),
+        origin=None,
+        started_at=None,
+        ended_at=None,
+        end_state=None,
+        entry_count=None,
+        unexpected_problem_count=None,
+        not_started_count=None,
         strategies=(
             CompareStrategyDocument(
                 analysis_id="piotroski",

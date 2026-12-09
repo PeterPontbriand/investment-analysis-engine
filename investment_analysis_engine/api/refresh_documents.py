@@ -87,17 +87,24 @@ class RefreshTotalsDocument(BaseModel):
 class RefreshJobDocument(BaseModel):
     """A refresh job as it is now, with the events recorded after the sequence the poll named.
 
-    ``state`` is an open vocabulary: ``running``, ``stopping``, ``completed``, ``stopped`` and ``failed``. ``summary``
-    is set for ``completed`` and ``stopped``, ``failure`` for ``failed``; the events already recorded are kept in
-    either case.
+    ``state`` is an open vocabulary: ``queued``, ``running``, ``stopping``, ``completed``, ``stopped`` and ``failed``.
+    ``summary`` is set for ``completed`` and ``stopped``, ``failure`` for ``failed``; the events already recorded are
+    kept in either case. A job stopped while it was queued has a summary with no result. Version 4 adds ``origin`` and
+    the state ``queued``.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[3] = 3
+    schema_version: Literal[4] = 4
     refresh_id: UUID = Field(description="The refresh's ID, which is the job's and the ID of every run it saves.")
     watchlist_id: UUID | None = Field(description="The watchlist refreshed; null for a refresh of a list of entries.")
-    state: str = Field(description="running, stopping, completed, stopped or failed; treat any other value as running.")
+    origin: str = Field(description="What started the refresh: command_line, api or the name a client gave.")
+    state: str = Field(
+        description=(
+            "queued, running, stopping, completed, stopped or failed; treat any other value as running. A queued job "
+            "waits for the job before it and has no events yet."
+        )
+    )
     totals: RefreshTotalsDocument
     events: tuple[RefreshEventDocument, ...] = Field(
         description="The events after the requested sequence, up to 1,048,576 bytes; at least one when one is waiting."
@@ -174,6 +181,7 @@ def build_job_document(
     return RefreshJobDocument(
         refresh_id=view.refresh_id,
         watchlist_id=view.watchlist_id,
+        origin=view.origin,
         state=view.state.value,
         totals=RefreshTotalsDocument(
             total=view.totals.admitted + view.totals.remaining,

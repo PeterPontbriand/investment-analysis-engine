@@ -46,7 +46,7 @@ from investment_analysis_engine.workspace_documents.database_care import (
     DatabaseStatusDocument,
     DatabaseUpgradeDocument,
 )
-from investment_analysis_engine.workspace_documents.refreshes import RefreshesListDocument
+from investment_analysis_engine.workspace_documents.refreshes import RefreshesListDocument, StoredRefreshDocument
 from investment_analysis_engine.workspace_documents.run_overview import RunOverviewDocument
 from investment_analysis_engine.workspace_documents.runs import RunsListDocument
 from investment_analysis_engine.workspace_documents.runs_compare import RunsCompareDocument
@@ -450,7 +450,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "POST",
         "/v1/refreshes",
         "start_refresh",
-        "Start a refresh job over a watchlist or a list of entries; one runs at a time. Answers 202 at once.",
+        "Start a refresh job over a watchlist or a list of entries. One runs at a time; a refresh started while "
+        "one runs waits in the queue. Answers 202 at once.",
         (),
         _responses((RefreshJobDocument,), lookup=True, database=True, status=202, conflict=True),
         RefreshRequest,
@@ -463,6 +464,14 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "Show this server's latest refresh job, with its events after the sequence given.",
         (_after(f"The last event sequence already seen, from 0; {DEFAULT_AFTER} when absent."),),
         _responses((RefreshJobDocument,), lookup=True, database=False),
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/refreshes/{refresh_id}",
+        "get_refresh",
+        "Show one refresh by its ID, as the refreshes list shows it: from its stored record and its stored runs.",
+        (_uuid_path("refresh_id", "The refresh's ID."),),
+        _responses((StoredRefreshDocument,), lookup=True, database=True),
     ),
     RouteSpec(
         "GET",
@@ -479,7 +488,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "POST",
         "/v1/refreshes/{refresh_id}/job/stop",
         "stop_refresh_job",
-        "Stop a refresh job from starting more jobs, and show it as a poll does; the ones running finish. Idempotent.",
+        "Stop a refresh job from starting more jobs, and show it as a poll does; the ones running finish. A refresh "
+        "that waits in the queue is removed from it. Idempotent.",
         (
             _uuid_path("refresh_id", "The refresh's ID."),
             _after(f"The last event sequence already seen, from 0; {DEFAULT_AFTER} when absent."),

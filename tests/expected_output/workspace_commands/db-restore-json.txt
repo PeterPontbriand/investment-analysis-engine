@@ -1,5 +1,5 @@
 exit 0
 --- stdout
-{"schema_version": 1, "state": "ready", "current_revision": "0012_remove_telemetry", "expected_revision": "0012_remove_telemetry", "upgrade_needed": false, "backups": 4}
+{"schema_version": 1, "state": "ready", "current_revision": "0013_refresh_records", "expected_revision": "0013_refresh_records", "upgrade_needed": false, "backups": 4}
 --- stderr
 

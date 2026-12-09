@@ -35,6 +35,10 @@ from investment_analysis_engine.workspace.repositories.watchlists import (
 from investment_analysis_engine.workspace.runs import Watchlist, WatchlistSummary
 from investment_analysis_engine.workspace.strategy_types import AnalysisSelection, SelectionMember
 from investment_analysis_engine.workspace.watchlists import StoredSelectionError
+from investment_analysis_engine.workspace_documents.refreshes import (
+    RefreshSummaryItemDocument,
+    build_refresh_item_document,
+)
 
 
 class WatchlistEntryDocument(BaseModel):
@@ -237,14 +241,23 @@ class WatchlistSummaryDocument(BaseModel):
     entry_count: int
     created_at: DocumentTimestamp
     updated_at: DocumentTimestamp | None = Field(description="Null until the watchlist is first changed.")
+    latest_refresh: RefreshSummaryItemDocument | None = Field(
+        description=(
+            "The watchlist's refresh with the latest activity, as the refreshes list shows it; null when the watchlist "
+            "has had no refresh."
+        )
+    )
 
 
 class WatchlistListDocument(BaseModel):
-    """The whole ``watchlist list --json`` output: every watchlist's summary, in the order listed. It is not paged."""
+    """The whole ``watchlist list --json`` output: every watchlist's summary, in the order listed. It is not paged.
+
+    Version 2 adds ``latest_refresh`` to each item.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
     items: tuple[WatchlistSummaryDocument, ...]
 
 
@@ -329,6 +342,9 @@ def build_watchlist_list_document(summaries: Sequence[WatchlistSummary]) -> Watc
                 entry_count=item.entry_count,
                 created_at=item.created_at,
                 updated_at=item.updated_at,
+                latest_refresh=None
+                if item.latest_refresh is None
+                else build_refresh_item_document(item.latest_refresh),
             )
             for item in summaries
         )

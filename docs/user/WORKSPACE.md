@@ -81,13 +81,13 @@ ian watchlist list
 ian watchlist list --json
 ```
 
-`watchlist list --json` prints one JSON object, described by `schemas/watchlist-list.schema.json`. Its keys are `schema_version` (currently `1`) and `items`, one entry per watchlist; the list is not paged. Each `created_at` and `updated_at` is written with its UTC offset, as `+00:00` (`updated_at` is `null` until the watchlist is first changed).
+`watchlist list --json` prints one JSON object, described by `schemas/watchlist-list.schema.json`. Its keys are `schema_version` (currently `2`) and `items`, one entry per watchlist; the list is not paged. Each entry ends with `latest_refresh`: the most recent refresh of that watchlist, as `runs refreshes --json` states it, or `null` when the watchlist has none. The text list shows the same refresh as one more line. Each `created_at` and `updated_at` is written with its UTC offset, as `+00:00` (`updated_at` is `null` until the watchlist is first changed).
 
 ```json
-{"schema_version": 1, "items": [{"watchlist_id": "5d0c...", "display_name": "Core Holdings", "entry_count": 4, "created_at": "2026-09-19T14:00:02+00:00", "updated_at": null}]}
+{"schema_version": 2, "items": [{"watchlist_id": "5d0c...", "display_name": "Core Holdings", "entry_count": 4, "created_at": "2026-09-19T14:00:02+00:00", "updated_at": null, "latest_refresh": null}]}
 ```
 
-An empty store prints `{"schema_version": 1, "items": []}`. Before this object existed the command printed the bare array of items, so a program that read the array reads `items` instead.
+An empty store prints `{"schema_version": 2, "items": []}`. Before this object existed the command printed the bare array of items, so a program that read the array reads `items` instead.
 
 ### Adding, removing, and comparing entries
 
@@ -368,7 +368,7 @@ ian runs refreshes --json
 7c1a...  2026-09-19T14:02:12+00:00  Core Holdings: 4 runs (3 completed, 1 unavailable)
 ```
 
-`--watchlist` takes a watchlist's current name or its full ID, as `watchlist list` shows them, and keeps only the refreshes of that watchlist. A value that is a full ID is used as the ID, which also finds the refreshes of a deleted watchlist; any other value is read as a current name. A name or ID that matches nothing prints `No matching refreshes.` The name shown is the one the watchlist had when the refresh ran. Counts come from the saved runs only: a refresh that was stopped shows fewer runs, a refresh run with `--no-save` does not appear, and nothing says whether a refresh was stopped. `--limit` (1 to 100, default 20) and `--offset` page the list. `--json` prints one object described by `schemas/refreshes-list.schema.json`, with `schema_version` (currently `1`), `has_more` and `items`, the same document the [local API](API.md#refreshes-list) serves. Pass a refresh ID from here to `runs list --refresh-id` or `runs compare`.
+`--watchlist` takes a watchlist's current name or its full ID, as `watchlist list` shows them, and keeps only the refreshes of that watchlist. A value that is a full ID is used as the ID, which also finds the refreshes of a deleted watchlist; any other value is read as a current name. A name or ID that matches nothing prints `No matching refreshes.` The name shown is the one the watchlist had when the refresh ran. Run counts come from the saved runs only: a refresh that was stopped shows fewer runs, and a refresh run with `--no-save` leaves no record and does not appear. A refresh that saves its runs leaves a record, which states its origin, its start and end, its `end_state` (`queued`, `completed`, `stopped`, `failed` or `interrupted`, `null` while it runs), its entry count and its counts of unexpected problems and of entries not started. A refresh from before records has `null` for each of these. A refresh with a record and no saved run is listed with no runs. `--limit` (1 to 100, default 20) and `--offset` page the list. `--json` prints one object described by `schemas/refreshes-list.schema.json`, with `schema_version` (currently `2`), `has_more` and `items`, the same document the [local API](API.md#refreshes-list) serves. Pass a refresh ID from here to `runs list --refresh-id` or `runs compare`.
 
 ### Comparing a refresh side by side
 
@@ -434,6 +434,6 @@ A refresh ID the command cannot find is reported as `analysis_run_not_found` (ex
 
 A run saved by an older version of the application, or for a strategy this version no longer declares, still has its row. Its outcome is read from the stored record, its cells read `—`, and a line under the table lists its ID; `--json` states why its headline is missing. `runs show` refuses such a run with `unsupported_run_version`. Runs are never converted: a new version of a stored shape leaves older runs in the database, and they are refused by version rather than misread. A run whose stored evidence is invalid refuses the whole table, as it refuses `runs show`, with `invalid_stored_run` and the run's ID.
 
-`runs compare --json` prints one document, described by `schemas/runs-compare.schema.json`, whose first key is `schema_version` (7). Besides the table it states which refresh it is, as `ian runs refreshes --json` does for one refresh: `watchlist_id`, `watchlist_name`, `first_completed_at`, `last_completed_at`, `run_count` and `outcome_counts`; the text heading shows the watchlist, when there is one, and the last completion. A number cell states its `unit` (`percent`, `points`, `multiple` or `per_share`) and, for a per-share amount, its `currency`, which is null when none was recorded. Version 4 wrote the unit as text such as `USD per share`.
+`runs compare --json` prints one document, described by `schemas/runs-compare.schema.json`, whose first key is `schema_version` (8). Besides the table it states which refresh it is, as `ian runs refreshes --json` does for one refresh: `watchlist_id`, `watchlist_name`, `first_completed_at`, `last_completed_at`, `run_count`, `outcome_counts` and the facts of its record (`origin`, `started_at`, `ended_at`, `end_state` and the counts). A refresh with a record and no saved run gives a table with no row, and null completion times; the text heading shows the watchlist, when there is one, and the last completion. A number cell states its `unit` (`percent`, `points`, `multiple` or `per_share`) and, for a per-share amount, its `currency`, which is null when none was recorded. Version 4 wrote the unit as text such as `USD per share`.
 
 `runs show` exits `0` even for a saved run whose own financial outcome was unavailable or failed. You asked to *see* a record, and it exists. The outcome in the record tells you what happened when it ran.

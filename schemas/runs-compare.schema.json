@@ -362,6 +362,42 @@
       "title": "CompareStrategyDocument",
       "type": "object"
     },
+    "EndStateField": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RefreshEndState"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "queued, completed, stopped, failed or interrupted; null while the refresh runs, and without a record. queued is not an end: the refresh waits to start. A client treats a value it does not know as unfinished."
+    },
+    "EndedAtField": {
+      "anyOf": [
+        {
+          "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When the refresh ended; null while it is queued or running, and without a record."
+    },
+    "EntryCountField": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The number of entries in the refresh; null without a record."
+    },
     "HeadlineUnavailable": {
       "enum": [
         "unsupported_version",
@@ -369,6 +405,29 @@
         "no_result_stored"
       ],
       "type": "string"
+    },
+    "NotStartedCountField": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The number of entries that a stop left not started; null until the refresh ends, for an interrupted refresh, and without a record."
+    },
+    "OriginField": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What started the refresh: command_line, api or the name a client gave; null without a record."
     },
     "ReasonCode": {
       "description": "Machine-readable reasons shared by deterministic metric results.",
@@ -408,6 +467,16 @@
         "override_only"
       ],
       "title": "ReasonCode",
+      "type": "string"
+    },
+    "RefreshEndState": {
+      "enum": [
+        "queued",
+        "completed",
+        "stopped",
+        "failed",
+        "interrupted"
+      ],
       "type": "string"
     },
     "RefreshOutcomeCountsDocument": {
@@ -458,22 +527,78 @@
       ],
       "title": "RunOutcome",
       "type": "string"
+    },
+    "StartedAtField": {
+      "anyOf": [
+        {
+          "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When the refresh's first entry began; null while it is queued, and without a record."
+    },
+    "UnexpectedProblemCountField": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The number of entries that stopped because of an unexpected problem, before they produced an outcome; null until the refresh ends, for an interrupted refresh, and without a record."
     }
   },
   "additionalProperties": false,
   "description": "The whole ``runs compare --json`` output.\n\n``schema_version`` is this document's own lineage and is independent of every other document's.",
   "properties": {
+    "end_state": {
+      "$ref": "#/$defs/EndStateField"
+    },
+    "ended_at": {
+      "$ref": "#/$defs/EndedAtField"
+    },
+    "entry_count": {
+      "$ref": "#/$defs/EntryCountField"
+    },
     "first_completed_at": {
-      "description": "When the refresh's earliest stored run completed.",
-      "format": "date-time",
-      "title": "First Completed At",
-      "type": "string"
+      "anyOf": [
+        {
+          "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When the refresh's earliest stored run completed; null when it has no stored run.",
+      "title": "First Completed At"
     },
     "last_completed_at": {
-      "description": "When the refresh's latest stored run completed.",
-      "format": "date-time",
-      "title": "Last Completed At",
-      "type": "string"
+      "anyOf": [
+        {
+          "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When the refresh's latest stored run completed; null when it has no stored run.",
+      "title": "Last Completed At"
+    },
+    "not_started_count": {
+      "$ref": "#/$defs/NotStartedCountField"
+    },
+    "origin": {
+      "$ref": "#/$defs/OriginField"
     },
     "outcome_counts": {
       "$ref": "#/$defs/RefreshOutcomeCountsDocument"
@@ -492,16 +617,19 @@
       "type": "array"
     },
     "run_count": {
-      "description": "The number of stored runs; a stopped refresh stores fewer.",
-      "minimum": 1,
+      "description": "The number of stored runs; a stopped refresh stores fewer, and a refresh can store none.",
+      "minimum": 0,
       "title": "Run Count",
       "type": "integer"
     },
     "schema_version": {
-      "const": 7,
-      "default": 7,
+      "const": 8,
+      "default": 8,
       "title": "Schema Version",
       "type": "integer"
+    },
+    "started_at": {
+      "$ref": "#/$defs/StartedAtField"
     },
     "strategies": {
       "description": "The columns, in order.",
@@ -510,6 +638,9 @@
       },
       "title": "Strategies",
       "type": "array"
+    },
+    "unexpected_problem_count": {
+      "$ref": "#/$defs/UnexpectedProblemCountField"
     },
     "watchlist_id": {
       "anyOf": [
@@ -545,6 +676,13 @@
     "last_completed_at",
     "run_count",
     "outcome_counts",
+    "origin",
+    "started_at",
+    "ended_at",
+    "end_state",
+    "entry_count",
+    "unexpected_problem_count",
+    "not_started_count",
     "strategies",
     "rows"
   ],

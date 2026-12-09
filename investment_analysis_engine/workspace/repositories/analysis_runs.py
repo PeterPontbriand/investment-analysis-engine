@@ -17,14 +17,15 @@ from typing import Any, ClassVar, cast
 from uuid import UUID
 
 from pydantic import TypeAdapter
-from sqlalchemy import Connection, RowMapping, Select, and_, case, func, select, true
+from sqlalchemy import ColumnElement, Connection, RowMapping, Select, and_, case, func, or_, select, true, union
 from sqlalchemy.exc import IntegrityError
 
 from investment_analysis_engine.analysis.run_models import RunOutcome
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
-from investment_analysis_engine.data.repositories.schema import analysis_runs
+from investment_analysis_engine.data.repositories.schema import analysis_runs, refresh_records
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from investment_analysis_engine.workspace.codecs import UnsupportedRunVersionError
+from investment_analysis_engine.workspace.repositories.refresh_records import record_of
 from investment_analysis_engine.workspace.runs import (
     RUN_SCHEMA_VERSION,
     AnalysisRun,
@@ -126,16 +127,67 @@ def _refresh_summary_select() -> Select[Any]:
     )
 
 
+_RECORD_COLUMNS: tuple[str, ...] = (
+    "refresh_id",
+    "watchlist_id",
+    "watchlist_name",
+    "origin",
+    "state",
+    "queued_at",
+    "started_at",
+    "ended_at",
+    "entry_count",
+    "unexpected_problem_count",
+    "not_started_count",
+)
+"""The record columns a refresh summary reads; each is selected as ``rec_<name>``."""
+
+
+def _joined_refresh_select() -> tuple[Select[Any], ColumnElement[Any], ColumnElement[Any]]:
+    """Return the select that summarizes every refresh from its stored runs and its record, with no order or paging.
+
+    A refresh is listed when it has a stored run or a record. Returns the select, its refresh ID column and the
+    column that orders it: the end, else the latest run, else the start, else the time the refresh was queued.
+    """
+    runs = _refresh_summary_select().subquery("runs")
+    ids = union(
+        select(analysis_runs.c.refresh_id.label("refresh_id")).where(analysis_runs.c.refresh_id.is_not(None)),
+        select(refresh_records.c.refresh_id.label("refresh_id")),
+    ).subquery("ids")
+    record = refresh_records
+    statement = select(
+        ids.c.refresh_id,
+        func.coalesce(runs.c.watchlist_id, record.c.watchlist_id).label("watchlist_id"),
+        func.coalesce(runs.c.watchlist_name, record.c.watchlist_name).label("watchlist_name"),
+        runs.c.first_completed_at,
+        runs.c.last_completed_at,
+        func.coalesce(runs.c.run_count, 0).label("run_count"),
+        *(func.coalesce(runs.c[outcome.value], 0).label(outcome.value) for outcome in RunOutcome),
+        *(record.c[name].label(f"rec_{name}") for name in _RECORD_COLUMNS),
+    ).select_from(
+        ids.outerjoin(runs, runs.c.refresh_id == ids.c.refresh_id).outerjoin(
+            record, record.c.refresh_id == ids.c.refresh_id
+        )
+    )
+    activity = func.coalesce(record.c.ended_at, runs.c.last_completed_at, record.c.started_at, record.c.queued_at)
+    return statement, ids.c.refresh_id, activity
+
+
 def _refresh_summary(row: RowMapping) -> RefreshSummary:
-    """Decode one row of the summary select."""
+    """Decode one row of the joined summary select."""
     return RefreshSummary(
         refresh_id=UUID(row["refresh_id"]),
         watchlist_id=None if row["watchlist_id"] is None else UUID(row["watchlist_id"]),
         watchlist_name=row["watchlist_name"],
-        first_completed_at=datetime.fromisoformat(row["first_completed_at"]),
-        last_completed_at=datetime.fromisoformat(row["last_completed_at"]),
+        first_completed_at=None
+        if row["first_completed_at"] is None
+        else datetime.fromisoformat(row["first_completed_at"]),
+        last_completed_at=None
+        if row["last_completed_at"] is None
+        else datetime.fromisoformat(row["last_completed_at"]),
         run_count=row["run_count"],
         outcome_counts={outcome: row[outcome.value] for outcome in RunOutcome},
+        record=None if row["rec_refresh_id"] is None else record_of(row, "rec_"),
     )
 
 
@@ -292,24 +344,24 @@ class SQLiteAnalysisRunRepository:
     def list_refreshes(self, query: RefreshQuery) -> RefreshPage:
         """Return a bounded page of refresh summaries, newest first, and whether more follow it.
 
-        A refresh is the stored runs that share a ``refresh_id``; the rows are grouped in SQL and only indexed summary
-        columns are read, so no envelope is decoded. Results order by the latest completion descending then refresh
-        ID descending. A watchlist filter keeps the refreshes whose recorded watchlist ID matches, so a refresh of a
-        list of entries appears only when there is no filter, and a filter that matches nothing returns an empty
-        page. The filter selects refreshes by the watchlist index, then every stored run of a selected refresh is
-        counted, including one whose own watchlist columns are empty. Counts are of stored runs only.
+        A refresh is the stored runs that share a ``refresh_id``, or its record, or both; the rows are grouped in SQL
+        and only indexed summary columns are read, so no envelope is decoded. Results order by the latest activity
+        descending, then refresh ID descending: the end of the refresh, else its latest stored run, else its start,
+        else the time it was queued. A watchlist filter keeps the refreshes whose recorded watchlist ID matches, in
+        their runs or in their record, so a refresh of a list of entries appears only when there is no filter, and a
+        filter that matches nothing returns an empty page. The filter selects refreshes by the watchlist index, then
+        every stored run of a selected refresh is counted, including one whose own watchlist columns are empty. Counts
+        are of stored runs only.
         """
-        statement = (
-            _refresh_summary_select()
-            .order_by(func.max(analysis_runs.c.completed_at).desc(), analysis_runs.c.refresh_id.desc())
-            .limit(query.limit + 1)
-            .offset(query.offset)
-        )
+        statement, refresh_id, activity = _joined_refresh_select()
+        statement = statement.order_by(activity.desc(), refresh_id.desc()).limit(query.limit + 1).offset(query.offset)
         if query.watchlist_id is not None:
             matching = analysis_runs.alias("matching")
+            wanted = str(query.watchlist_id)
             statement = statement.where(
-                analysis_runs.c.refresh_id.in_(
-                    select(matching.c.refresh_id).where(matching.c.watchlist_id == str(query.watchlist_id))
+                or_(
+                    refresh_id.in_(select(matching.c.refresh_id).where(matching.c.watchlist_id == wanted)),
+                    refresh_records.c.watchlist_id == wanted,
                 )
             )
         with self._database.read() as connection:
@@ -318,18 +370,16 @@ class SQLiteAnalysisRunRepository:
         return RefreshPage(summaries=summaries, has_more=len(rows) > query.limit)
 
     def get_refresh(self, refresh_id: UUID) -> StoredRefresh | None:
-        """Return one refresh's summary and all of its runs, from one read, or None when it has no stored run.
+        """Return one refresh's summary and all of its runs, from one read, or None when it has no run and no record.
 
         The summary is the one ``list_refreshes`` gives, and the runs are all that refresh's runs in batch order, with
         no row limit, so a refresh can hold more than the 100-row bound of ``list``. The counts and the runs always
-        agree. An unknown ID and a refresh run with ``--no-save`` both return None; storage cannot tell them apart.
+        agree. A refresh with a record and no stored run returns its summary and no runs. An unknown ID, and a refresh
+        from before records that ran with ``--no-save``, return None; storage cannot tell them apart.
         """
+        statement, id_column, _ = _joined_refresh_select()
         with self._database.read() as connection:
-            row = (
-                connection.execute(_refresh_summary_select().where(analysis_runs.c.refresh_id == str(refresh_id)))
-                .mappings()
-                .one_or_none()
-            )
+            row = connection.execute(statement.where(id_column == str(refresh_id))).mappings().one_or_none()
             if row is None:
                 return None
             runs = self._refresh_runs(connection, refresh_id)

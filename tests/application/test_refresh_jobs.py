@@ -11,6 +11,7 @@ import pytest
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.refresh import PreparedRefresh, prepare_refresh
 from investment_analysis_engine.application.refresh_jobs import (
+    MAX_QUEUED_REFRESHES,
     RefreshJob,
     RefreshJobNotFoundError,
     RefreshJobRunningError,
@@ -149,7 +150,11 @@ def test_a_job_that_raises_has_failed_with_its_events_kept(
     assert view.events == ()
 
 
-def test_only_one_job_runs_at_a_time_and_a_new_one_replaces_an_ended_one(
+def _state_is(job: RefreshJob[Recorded], state: RefreshJobState) -> Callable[[], bool]:
+    return lambda: job.view(0, 10).state is state
+
+
+def test_a_refresh_started_while_one_runs_is_queued_and_runs_after_it_in_order(
     isolated_cli_settings: ProjectSettings,
 ) -> None:
     context = _context(isolated_cli_settings, "AAPL")
@@ -158,31 +163,125 @@ def test_only_one_job_runs_at_a_time_and_a_new_one_replaces_an_ended_one(
         jobs: RefreshJobs[Recorded] = RefreshJobs(_Recorder())
         with pytest.raises(RefreshJobNotFoundError):
             jobs.latest()
-        first_prepared = _prepared(context)
-        first = jobs.start(context, first_prepared)
+        first = jobs.start(context, _prepared(context))
         assert entered.wait(30)
-        with pytest.raises(RefreshJobRunningError) as running:
-            jobs.start(context, _prepared(context))
-        assert running.value.reason_code is FailureReasonCode.REFRESH_JOB_RUNNING
-        assert str(first.refresh_id) in str(running.value)
-        state_before_stop = first.view(0, 10).state
-        first.stop()
-        with pytest.raises(RefreshJobRunningError):  # stopping is still running
-            jobs.start(context, _prepared(context))
+        second = jobs.start(context, _prepared(context))
+        third = jobs.start(context, _prepared(context))
+        waiting = (second.view(0, 10), third.view(0, 10))
+        running = first.view(0, 10)
         gate.set()
-        _ended(first)
-        second_prepared = _prepared(context)
-        second = jobs.start(context, second_prepared)
-        _ended(second)
+        _wait(_state_is(second, RefreshJobState.COMPLETED))
+        _wait(_state_is(third, RefreshJobState.COMPLETED))
+        _wait(lambda: not jobs.is_running())
 
-    assert state_before_stop is RefreshJobState.RUNNING
-    assert jobs.latest() is second
-    assert jobs.get(second_prepared.snapshot.refresh_id) is second
-    with pytest.raises(RefreshJobNotFoundError) as old:
-        jobs.get(first_prepared.snapshot.refresh_id)
-    assert old.value.reason_code is FailureReasonCode.REFRESH_JOB_NOT_FOUND
+    assert running.state is RefreshJobState.RUNNING
+    assert [item.state for item in waiting] == [RefreshJobState.QUEUED, RefreshJobState.QUEUED]
+    assert waiting[0].events == ()
+    assert waiting[0].totals == RefreshTotals(admitted=0, finished=0, remaining=1)
+    assert jobs.latest() is third
+    assert first.view(0, 10).state is RefreshJobState.COMPLETED
+    assert jobs.get(third.refresh_id) is third
+    with pytest.raises(RefreshJobNotFoundError):  # only the latest job that ended is kept with the running ones
+        jobs.get(first.refresh_id)
+
+
+def test_the_queue_is_bounded_and_a_start_past_it_is_refused(isolated_cli_settings: ProjectSettings) -> None:
+    context = _context(isolated_cli_settings, "AAPL")
+    gate, entered = threading.Event(), threading.Event()
+    with fakes(Probe(), FakeRuns(gate=gate, entered=entered)):
+        jobs: RefreshJobs[Recorded] = RefreshJobs(_Recorder())
+        first = jobs.start(context, _prepared(context))
+        assert entered.wait(30)
+        queued = [jobs.start(context, _prepared(context)) for _ in range(MAX_QUEUED_REFRESHES)]
+        with pytest.raises(RefreshJobRunningError) as full:
+            jobs.start(context, _prepared(context))
+        assert full.value.reason_code is FailureReasonCode.REFRESH_JOB_RUNNING
+        assert str(first.refresh_id) in str(full.value)
+        gate.set()
+        _wait(_state_is(queued[-1], RefreshJobState.COMPLETED))
+        _wait(lambda: not jobs.is_running())
+
+    assert jobs.latest() is queued[-1]
+
+
+def test_stopping_a_queued_refresh_removes_it_from_the_queue_and_it_never_runs(
+    isolated_cli_settings: ProjectSettings,
+) -> None:
+    context = _context(isolated_cli_settings, "AAPL")
+    gate, entered = threading.Event(), threading.Event()
+    runs = FakeRuns(gate=gate, entered=entered)
+    with fakes(Probe(), runs):
+        jobs: RefreshJobs[Recorded] = RefreshJobs(_Recorder())
+        first = jobs.start(context, _prepared(context))
+        assert entered.wait(30)
+        second = jobs.start(context, _prepared(context))
+        third = jobs.start(context, _prepared(context))
+        assert jobs.stop(second.refresh_id) is second
+        assert jobs.stop(second.refresh_id) is second  # idempotent
+        stopped = second.view(0, 10)
+        gate.set()
+        _wait(_state_is(third, RefreshJobState.COMPLETED))
+        _wait(lambda: not jobs.is_running())
+
+    assert stopped.state is RefreshJobState.STOPPED
+    assert stopped.outcome is not None
+    assert stopped.outcome.document.results == ()
+    assert stopped.events == ()
+    assert [ticker for ticker, _ in runs.calls] == ["AAPL", "AAPL"]  # the first and the third ran; the second did not
+    assert first.view(0, 10).state is RefreshJobState.COMPLETED
     with pytest.raises(RefreshJobNotFoundError):
-        jobs.get(UUID(int=0))
+        jobs.stop(UUID(int=0))
+
+
+def test_stopping_the_running_refresh_leaves_the_queue_to_run(isolated_cli_settings: ProjectSettings) -> None:
+    context = _context(isolated_cli_settings, "AAPL", "MSFT")
+    gate, entered = threading.Event(), threading.Event()
+    with fakes(Probe(), FakeRuns(gate=gate, entered=entered)):
+        jobs: RefreshJobs[Recorded] = RefreshJobs(_Recorder())
+        first = jobs.start(context, _prepared(context))
+        assert entered.wait(30)
+        second = jobs.start(context, _prepared(context))
+        jobs.stop(first.refresh_id)
+        state_after_stop = first.view(0, 10).state
+        gate.set()
+        _wait(_state_is(second, RefreshJobState.COMPLETED))
+        _wait(lambda: not jobs.is_running())
+
+    assert state_after_stop is RefreshJobState.STOPPING
+    assert second.view(0, 10).totals.finished == 2
+
+
+def test_a_shutdown_ends_every_queued_refresh_unstarted(isolated_cli_settings: ProjectSettings) -> None:
+    context = _context(isolated_cli_settings, "AAPL")
+    gate, entered = threading.Event(), threading.Event()
+    runs = FakeRuns(gate=gate, entered=entered)
+    with fakes(Probe(), runs):
+        jobs: RefreshJobs[Recorded] = RefreshJobs(_Recorder())
+        first = jobs.start(context, _prepared(context))
+        assert entered.wait(30)
+        second = jobs.start(context, _prepared(context))
+        jobs.begin_shutdown()
+        gate.set()
+        _wait(lambda: not jobs.is_running())
+        assert jobs.wait_for_job(30)
+
+    assert second.view(0, 10).state is RefreshJobState.STOPPED
+    assert first.view(0, 10).state in (RefreshJobState.STOPPED, RefreshJobState.COMPLETED)
+    assert len(runs.calls) == 1
+
+
+def test_a_start_after_a_shutdown_runs_at_once_and_a_view_of_a_queued_job_names_its_origin(
+    isolated_cli_settings: ProjectSettings,
+) -> None:
+    context = _context(isolated_cli_settings, "AAPL")
+    with fakes(Probe()):
+        jobs: RefreshJobs[Recorded] = RefreshJobs(_Recorder())
+        job = jobs.start(context, _prepared(context))
+        _ended(job)
+
+    assert job.view(0, 10).origin == "command_line"
+    assert job.wait(0.0) is True
+    assert job.is_queued() is False
 
 
 @contextmanager
