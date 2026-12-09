@@ -361,8 +361,18 @@ The generator writes the form with no configuration. When the strategy gets a pa
 2. Add the `config` parameter to `run_analysis`, after `context`: `run_analysis(self, ticker, context, config)`.
 3. Add `<Name>Config` (`FCFEarningsGrowthConfig` in `models.py`) and `to_<name>_config()` on the selection (`to_fcf_config()` in `selection.py`), and the parameter itself as a field of the selection.
 4. Pass the config through every caller: the tool handler builds it from the validated arguments (`tool.py`), `execute_<name>` takes it as a parameter, and the direct command builds it from its options. `run` builds it from the selection with `stored_configuration(selection.to_<name>_config)`, for a refresh job as for a direct analysis.
-5. Bump `CONFIG_SCHEMA_VERSION` in `vocabulary.py`, because the persisted selection changed shape: runs stored under the older version are refused when read, with no migration, and the pull request lists the change among its user-visible changes ([`AGENTS.md`](../../AGENTS.md) §4).
+5. Bump `CONFIG_SCHEMA_VERSION` in `vocabulary.py`, because the persisted selection changed shape: runs stored under the older version are refused when read, with no migration, until `v0.2.0`. From `v0.2.0`, the strategy keeps a reader for the older shape, as the next section says. The pull request lists the change among its user-visible changes ([`AGENTS.md`](../../AGENTS.md) §4).
 6. Add the option as an `Annotated` alias in `cli.py` that both the direct command and `add_selection` use, a row for it in `SELECTION_OPTIONS`, and the argument to the tool arguments model; give the field a description and a `title` in the selection, capitalizing only its first word and proper names (the title is the field's label in the form the API serves, and a field name shared with another strategy uses that strategy's title, which the selection-options conformance check enforces); then regenerate the schemas and the stored outputs as in steps 4 and 5 of the workflow. A selection field that offers a closed set of options names a different glossary term for each option in the strategy's `CODE_TERMS`, one table for each set shared by both of its component names, and no option names the field's own `x-term` (`tests/test_term_references.py` enforces this; other code sets may still share one entry among values that differ only in detail). A selection field that the strategy's settings supply is also named in the descriptor's `selection_settings_fields`.
+
+### Versions and the runs already stored
+
+A saved run records the versions of its configuration, method, result schema and evidence codec, and the reader accepts a run only when each one matches the strategy's current value. A change to any of them can therefore make that strategy's old runs unreadable. The assistant and the evaluator keep references to old runs, so from `v0.2.0` the rule is:
+
+- **A change to the stored shape** of the configuration, the result or the evidence keeps a reader for the old shape. The reader maps the old shape to the current one when it reads, and no stored run is rewritten. A test stores a run in the old shape and reads it.
+- **A change to the calculation** (the method version) keeps old runs as they were computed. The run shows the method version that made it. It is never recomputed.
+- **A change that cannot keep an old reader** (for example, the old evidence lacks something the new presentation needs) says so in its decision list and names what the user loses. The old run stays readable through the run record call that [SVC.3a](milestones/v0.2/service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc3a--durable-saved-runs-and-stable-references) adds.
+
+Until `v0.2.0`, an older run may be refused by version, as step 5 above says.
 
 ## Testing and quality expectations
 

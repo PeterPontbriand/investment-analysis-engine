@@ -180,6 +180,17 @@ an item in `/v1/strategies` (for example `sma_crossover`). The document says whe
 A run's outcome (`completed`, `unavailable`, `not_applicable` or `failed`) is called `outcome` everywhere: the `outcome` query
 parameter filters by it and each item of the runs list carries it. The name `status` is not accepted by `/v1/runs`.
 
+### Saved runs: what a client may rely on
+
+These rules are for a program that keeps a reference to a saved run, such as an assistant or an evaluator.
+
+- **The ID does not change.** A saved run's `analysis_run_id` is never changed and never used again. An upgrade, a backup and a restore keep it. A refresh's `refresh_id` follows the same rule.
+- **The engine does not delete runs.** It never deletes a saved run on its own, and it has no call that deletes one run. Deleting a watchlist keeps its runs. Only `erase` removes runs, and `restore` replaces them with the runs of the backup, after a backup of the data it replaces. After either, a request for a removed run is `404` `analysis_run_not_found`. Keep your own copy of the figures that you quote.
+- **Old runs stay readable from `v0.2.0`.** From the first release that is not a pre-release, a change to the stored shape of a run keeps reading every shape released since then, and a run is never rewritten. Until then, a run saved by an earlier pre-release can be refused with `unsupported_run_version`.
+- **Live observation or reconstruction.** A run with no `requested_as_of` is a live observation: the engine ran it at its `completed_at` with the data it then had. A run with a `requested_as_of` is a reconstruction, even when that date is recent, because the providers do not serve data as it was on a past day. The age of each input is in the run's own evidence.
+
+The plan for the record call, the database ID and the stored-shape change that these rules lead to is in the [service plan](../project/milestones/v0.2/service/SVC_CONTRACT_AND_SLICE_PLAN.md#appendix-c-saved-run-durability-decisions).
+
 ### Run overview
 
 `GET /v1/runs/{analysis_run_id}/overview` gives one saved run's headline for a client that lays out its own display. The
