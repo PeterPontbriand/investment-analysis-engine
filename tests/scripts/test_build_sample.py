@@ -18,11 +18,14 @@ from investment_analysis_engine.application.sample_definition import (
     SampleEntry,
 )
 from investment_analysis_engine.config import ProjectSettings
+from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
+from investment_analysis_engine.data.base_client import DataFetchError
 from investment_analysis_engine.data.repositories.workspaces import (
     BUNDLE_DATABASE_NAME,
     BUNDLE_DESCRIPTION_NAME,
     bundled_sample,
 )
+from investment_analysis_engine.data.yfinance.client import YFinanceClient
 from scripts import build_sample
 from scripts.build_sample import audit_lines, entry_reports, finish_database, prepare
 from tests.application._refresh_fakes import FakeRuns, Probe, fakes
@@ -264,12 +267,12 @@ def test_yahoo_findings_flag_plain_text_that_names_yahoo(tmp_path: Path) -> None
 
 
 def test_a_switched_off_yahoo_client_answers_no_data_without_a_request() -> None:
-    client = build_sample.YFinanceClient()
-    with build_sample.yahoo_switched_off(), pytest.raises(build_sample.DataFetchError) as caught:
+    client = YFinanceClient()
+    with build_sample.yahoo_switched_off(), pytest.raises(DataFetchError) as caught:
         client.fetch_current_quote("KO")
 
     assert caught.value.provider_id == "yfinance"
-    assert caught.value.kind is build_sample.ProviderFailureKind.NO_DATA
+    assert caught.value.kind is ProviderFailureKind.NO_DATA
 
 
 def test_check_only_fails_on_a_file_that_holds_yahoo_data(
