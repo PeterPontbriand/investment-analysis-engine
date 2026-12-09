@@ -21,8 +21,9 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   to a document is allowed when it is recorded and the document's `schema_version` is raised; the engine sends nothing
   from the computer except its requests to data providers.
 - **Where the history lives:** why this work package exists is in [Background](#6-background); the approved decisions
-  are in [Appendix A](#appendix-a-shared-service-decisions) (SS1 to SS31) and
-  [Appendix B](#appendix-b-refresh-record-decisions) (RR1 to RR8).
+  are in [Appendix A](#appendix-a-shared-service-decisions) (SS1 to SS31),
+  [Appendix B](#appendix-b-refresh-record-decisions) (RR1 to RR8) and
+  [Appendix C](#appendix-c-saved-run-durability-decisions) (RD1 to RD10).
 
 ## 2. Sequence and status
 
@@ -31,6 +32,7 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | SVC.1 | [Refresh records and a refresh queue](#svc1--refresh-records-and-a-refresh-queue) | Complete | 2026-12-09 |
 | SVC.2 | [The service process](#svc2--the-service-process) | Next | |
 | SVC.3 | [Users, databases and client tokens](#svc3--users-databases-and-client-tokens) | Planned | |
+| SVC.3a | [Durable saved runs and stable references](#svc3a--durable-saved-runs-and-stable-references) | Planned | |
 | SVC.4 | [Version rules and the workspace for each client](#svc4--version-rules-and-the-workspace-for-each-client) | Planned | |
 | SVC.5 | [Logs, status and the diagnostic report](#svc5--logs-status-and-the-diagnostic-report) | Planned | |
 | SVC.6 | [One request limiter for each provider](#svc6--one-request-limiter-for-each-provider) | Planned | |
@@ -38,12 +40,15 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | SVC.8 | [Engine pre-release](#svc8--engine-pre-release) | Planned | |
 | SVC.9 | [Remote access](#svc9--remote-access) | Deferred | |
 | SVC.10 | [Several databases for one user](#svc10--several-databases-for-one-user) | Deferred | |
+| SVC.10a | [Start a new period](#svc10a--start-a-new-period) | Deferred | |
 | SVC.11 | [Several users](#svc11--several-users) | Deferred | |
 
 Stages SVC.1 to SVC.8 match stages 1 to 3 of [SS2](#ss2-stages). After SVC.8, the desktop application connects to the
 service (stage 4) in its own unit, and then builds its Overview screen
 ([SS27](#ss27-the-paused-overview)). The assistant's MCP adapter (stage 5) and remote access (stage 6) wait for
-decisions SS20 to SS23, which are not yet made. SVC.10 and SVC.11 are stages 7 and 8.
+decisions SS20 to SS23, which are not yet made. SVC.10 and SVC.11 are stages 7 and 8. SVC.3a and SVC.10a come from
+[Appendix C](#appendix-c-saved-run-durability-decisions): SVC.3a follows the slice that adds the registry and lands
+before SVC.8, and SVC.10a follows SVC.10.
 
 Each slice is one pull request, branched from `main`, and ends with the slice check. A slice that changes a stored
 shape or a document lists the change for the release notes of SVC.8.
@@ -96,6 +101,25 @@ shape or a document lists the change for the release notes of SVC.8.
 - **Branch:** `feat/svc-3-users-and-clients`.
 - **Detail:** ⚠ no slice plan yet.
 
+### SVC.3a — Durable saved runs and stable references
+
+- **Problem:** the engine refuses a saved run unless every stored version equals the current one, and nothing names a
+  run in a way that survives an erase, a restore or a second database. The assistant's Answer Records and the future
+  evaluator need a run that stays readable and keeps its ID. Scheduled refreshes will create the only honest history
+  of data the providers do not keep point in time.
+- **Decision:** [RD1 to RD10](#appendix-c-saved-run-durability-decisions). From `v0.2.0` the engine keeps reading every
+  shape of a saved run released since then (RD1, RD10). Run IDs never change and the engine never deletes a run on its
+  own (RD3, RD5). A reference to a run is the database ID with the run ID (RD4).
+- **Scope:** `GET /v1/runs/{id}/record`, which returns the stored record of any run, and the versions in the
+  `unsupported_run_version` failure (RD2, RD8); a `database_id`, which is the registry entry's ID and is also stored in
+  the database file, shown by `GET /v1/database` and `GET /v1/info` (RD4; a migration adds one row); the number of saved
+  runs and the database size in `GET /v1/database` (RD6); one change of the stored run shape, from `run_schema_version` 4
+  to 5, that drops `telemetry_run_id` (#382) and the three envelope fields no code writes, and compresses the stored
+  record only if a measurement on a real database shows a saving of at least half (RD9); a reader that still reads
+  version 4 runs; a test that upgrades a database that holds runs and checks every ID is unchanged (RD3). Closes #382.
+- **Branch:** `feat/svc-3a-durable-runs`.
+- **Detail:** ⚠ no slice plan yet. The approved decisions are enough for a spec.
+
 ### SVC.4 — Version rules and the workspace for each client
 
 - **Problem:** applications released on their own schedules will meet engines of other versions. The workspace is
@@ -147,7 +171,7 @@ shape or a document lists the change for the release notes of SVC.8.
 - **Problem:** the desktop application pins a released engine.
 - **Decision:** one pre-release after SVC.7, as the engine's other pre-releases are made.
 - **Scope:** the version, `schemas/openapi.json` and release notes that list every migration and every incompatible
-  change of SVC.1 to SVC.7.
+  change of SVC.1 to SVC.7, and the stored run shape change of SVC.3a.
 - **Branch:** `chore/svc-8-release`.
 - **Detail:** ⚠ no slice plan yet.
 
@@ -167,6 +191,20 @@ shape or a document lists the change for the release notes of SVC.8.
   naming and removing databases, each with its own sample.
 - **Scope:** to be set when it is needed.
 - **Branch:** to be set.
+- **Detail:** ⚠ no slice plan yet.
+
+### SVC.10a — Start a new period
+
+- **Problem:** with scheduled refreshes the saved runs grow by gigabytes a year, and every backup copies them.
+- **Decision:** the user, never the engine on its own, starts a new period, for example each year
+  ([RD6](#appendix-c-saved-run-durability-decisions)). The old database is archived and read-only. Each database stores
+  the ID of the archive that came before it, so a client combines runs from sequential periods by following the links.
+- **Scope:** the action and its command (scope `admin`); the new database in the user's registry, with the watchlists
+  and the settings of the old one and no runs; `previous_database_id` and the period dates in `GET /v1/database`;
+  `GET /v1/databases`, which lists the user's chain in order; an archived database that refuses a refresh, a new run
+  and an edit; one backup for an archived database; an archive that the user erased is reported as erased. The desktop
+  application says that a new period starts with no runs.
+- **Branch:** `feat/svc-10a-new-period`.
 - **Detail:** ⚠ no slice plan yet.
 
 ### SVC.11 — Several users
@@ -197,6 +235,8 @@ shape or a document lists the change for the release notes of SVC.8.
 - The service starts at login on Windows, macOS and Linux, and starts whatever the state of its database.
 - An application reads the engine's features and description from the API and works with any engine that has them.
 - A request's ID appears in its response and in the log, and the diagnostic report contains no token, name or email.
+- A saved run keeps its ID through an upgrade, and `GET /v1/runs/{id}/record` returns the stored record of a run the
+  engine can no longer present.
 
 ## 6. Background
 
@@ -469,3 +509,104 @@ Drafted on 2026-12-08 as engine unit API.31 and approved by the project owner on
 
 - **Recommended:** the v0.2.0a10 notes say: migration 0013 adds the refresh records; the refreshes list, the comparison and the watchlist list have new schema versions and fields; older refreshes show no record. They also carry the items already owed to the next pre-release (the telemetry removal and the help wording changes).
 
+## Appendix C. Saved-run durability decisions
+
+Approved by the project owner on 2026-12-09 (RD1 to RD10, with RD6 as amended in that discussion). Two changes were made
+later the same day: RD7 was corrected, because the first draft said that `source_retrieval_at` gives the age of the
+data and the code never writes it; and RD9 drops the three envelope fields that no code writes. The text below is
+the approved list with those two changes. SVC.3a is the unit that builds RD1 to RD5, RD8 and RD9 and the size display of
+RD6. SVC.10a builds the new-period action of RD6.
+
+### What the engine did on 2026-12-09
+
+The planning thread read the engine on `main` (commit a88618a). Each point is checked in the code.
+
+- **Format.** A saved run is one row in `analysis_runs`. The row holds a JSON envelope and a column `run_schema_version`, now 4. The run ID is a random UUID (`uuid4`) and the primary key.
+- **Reading.** A reader accepts only an exact match. The envelope version, the replay projection version, and each strategy's four versions (configuration, method, result, evidence codec) must all equal the current code's values. Any other run is refused with `unsupported_run_version`. The engine never converts or recomputes it.
+- **What stays readable.** An unreadable run keeps its row. It shows in the runs list. Its overview is built from the stored row columns, with `strategy_not_declared` or `no_result_stored` as the reason. The strategy document (`GET /v1/runs/{id}`) is not available for it.
+- **No deletion.** The run repository has no update and no delete. Deleting a watchlist keeps its runs. Nothing prunes runs.
+- **The only ways to lose runs.** `ian db erase` deletes all data but keeps backups by default (API.29). `ian db restore` replaces the database with a backup, after making a backup of the data it replaces. Automatic backups are pruned to the newest five. A backup you make by hand is kept until you delete it.
+- **Backups and upgrades.** The database upgrade (`ian db upgrade`) makes a backup first. Migrations 0002, 0005 and 0006 touched `analysis_runs`; none rewrote a run's envelope.
+- **Open follow-up.** `telemetry_run_id` in the envelope is always empty. It goes at the next format change (IAN #382, ARCHITECTURE section on the run record).
+- **Size.** The five runs in the shipped sample database average about 40 KB each (largest 87 KB). Assume a refresh of 20 tickers with 5 strategies, once a day: about 100 runs and 4 MB a day, or 1.5 GB a year. Every backup copies all of it. This estimate rests on five sample runs; real runs may differ.
+
+### Decisions
+
+#### RD1. How long the engine promises to read an old run
+
+- **Problem.** An engine upgrade can make older runs unreadable. One desktop user can accept that. A record in another app that points at the run cannot.
+- **Option A. Recommended.** Before v0.2.0 stable, no promise: alpha runs may be refused, as today. From v0.2.0 stable, a change to the stored run shape must keep reading every shape released since v0.2.0. The reader accepts the older shape and maps it to the current one when it reads. No stored row is rewritten.
+- **Option B.** Rewrite every old run to the new shape during the database upgrade. This changes stored data and makes old shapes impossible to audit.
+- **Option C.** Keep today's rule (refuse old runs) and rely on RD2 only. Cheapest, but an Answer Record can then point at a run nobody can open.
+- **Reason for A.** Runs stay exactly as written, and the cost lands on the one change that causes it.
+
+#### RD2. An unreadable run stays inspectable
+
+- **Problem.** For a refused run, a client learns almost nothing: the error says only "Unsupported Analysis Run method or version".
+- **Option A. Recommended.** Add `GET /v1/runs/{id}/record`. It returns the stored envelope unchanged with its version numbers, for any run, readable or not. The `unsupported_run_version` error also names the run's stored versions and the versions this engine reads. Nothing is recomputed.
+- **Option B.** Only add the versions to the error. A client still cannot see the stored numbers.
+- **Reason for A.** An app can then always show what a run said, even when the engine can no longer present it.
+
+#### RD3. The run ID promise
+
+- **Decision.** A saved run's `analysis_run_id` never changes and is never reused. An upgrade, a backup or a restore keeps it. A `refresh_id` follows the same rule.
+- **Option A. Recommended.** Write the promise in API.md and test it: a test upgrades a database that holds runs and checks every ID is unchanged. The code already behaves this way.
+- **Option B.** Leave it unwritten. A client then guesses.
+
+#### RD4. The format of an outside reference to a run
+
+- **Problem.** A UUID alone is ambiguous when an app may use more than one database (D460) or an engine on another computer. After "erase", a reference to a lost run looks the same as a typing error.
+- **Option A. Recommended.** The engine creates a random `database_id` when it creates a database. `GET /v1/database` and `GET /v1/info` show it. A reference is the pair (`database_id`, `analysis_run_id`). A restore keeps the `database_id`, because the backup is of the same database. An erase makes a new database with a new `database_id`. A client can then tell "this run was erased" from "this run never existed". This needs one small migration (a one-row table) and no change to the run shape. The `database_id` is the ID of the database registry entry (IAN #339, stage 2 in the shared-service list, SS29). It is also stored inside the database file, so a moved or restored file keeps it, and the registry can find the entry again. A reference carries no user: each database belongs to exactly one user, so the database implies the user. A token reaches only its own user's databases. A request for a database of another user therefore answers the same as one for an unknown database (`404`). That keeps a client from learning that another user's database exists. After an erase, the registry entry keeps its place and gets the new `database_id`.
+- **Option B.** The reference is the bare UUID. Smallest, but it fails in the cases above.
+- **Option C.** A reference also holds a hash of the run. Runs are immutable, so the hash adds little. Not recommended.
+
+#### RD5. Retention
+
+- **Option A. Recommended.** State the rule: the engine never deletes a saved run on its own, and it has no endpoint to delete one run. Only `erase` removes runs (and `restore`, which replaces them with the backup's runs after a safety backup). A client treats `404 analysis_run_not_found` as "the run is gone" and keeps its own copy of what it needs (see RD8).
+- **Option B.** Add a per-run delete now. No user has asked. It would also create runs that Answer Records point at but cannot find.
+- **Reason for A.** It matches today's behavior. It keeps the archive honest.
+
+#### RD6. Growth of the run archive
+
+- **Problem.** With scheduled refreshes, the archive grows by gigabytes a year (see "Size"), and each backup copies it.
+- **Option A. Recommended.** Do not prune. Let the user start a fresh database for a new period, for example each year, and keep the old one. The project owner proposed this on 2026-12-09. It fits the design for several databases per user (SS29, IAN #339).
+  - **Start a new period.** One action, always chosen by the user and never automatic, makes a new database in the same registry entry group of that user. It copies the watchlists (names and tickers) and the user's settings. It copies no runs and no cached market data. Scheduled refreshes and new analyses go to the new, active database.
+  - **The old database becomes archived.** It stays registered under the same user and keeps its `database_id` (RD4), so every outside reference still works. The engine opens it read-only: no refresh, no new run, no edit. A reader can still list and open its runs and use `/record` (RD2). The engine still upgrades it when the engine upgrades, and RD1 applies to it.
+  - **Backups shrink.** An archived database needs one backup, not a rotating set of five, because it no longer changes.
+  - **Link to the previous database.** Each database stores the `database_id` of the archive that came just before it, as `previous_database_id` (empty for the first). It is written once when the new period starts and never changed. It is stored inside the database file, so a moved or restored file keeps it. `GET /v1/database` shows it, with the period start and end dates. A client reads the newest database and follows the links back, one database at a time, to combine runs from sequential periods. `GET /v1/databases` (the registry list for the token's user) shows the whole chain in order. If the user erased an archive, the link still names its ID, and the engine reports that archive as erased, so a client skips it and knows why. No link points forward: an archive does not change when a new period starts.
+  - **Cost.** A question that spans periods (for example, one ticker across three years) needs one read for each database. The evaluator and the assistant must do that. The links above tell a client which ones to read. A later engine feature could merge reads across a user's databases. The list does not recommend it now.
+  - **Erase.** Erase works on one database. The user may erase an archived database without touching the others.
+  - **Order.** This needs the registry to hold several databases for one user, which SS29 plans after stage 2. Until then, the engine only shows the run count and database size in `GET /v1/database`, and compresses the envelope in the combined bump (RD9) if the saving is at least half.
+- **Option B.** Add opt-in thinning (for example, keep one run a week for data older than a year). It deletes records that cannot be rebuilt. Not recommended.
+- **Option C.** Do nothing. Size is then a surprise for the first user of scheduled refresh.
+- **Decision for you.** Whether to approve A. A new period starts a database with no runs, so a user's "latest run" views start empty until the first refresh. The desktop needs to say so.
+
+#### RD7. Live observation or reconstruction
+
+- **Problem.** The evaluator must tell a run made on its day from a run made later "as of" a past date. The second kind uses provider data that was not point-in-time.
+- **Option A. Recommended.** Add no field. Document the rule on `requested_as_of`: a run with none is a live observation, made at its `completed_at`. A run with a `requested_as_of` is a reconstruction, even when that date is recent. The age of each input is in the run's own evidence, not in the envelope. **Correction of 2026-12-09:** the first draft wrote that `source_retrieval_at` gives the age of the data. The code never writes `source_retrieval_at`, `source_observation_dates` or `effective_boundary`; every stored run has them empty. The project owner decided on 2026-12-09 that the format bump (RD9) drops the three fields.
+- **Option B.** Add an explicit `observation_kind` field. It is clearer, but it duplicates what the fields say and needs a format change.
+
+#### RD8. Export of one run
+
+- **Option A. Recommended.** The `/record` endpoint of RD2 is the export. It returns a self-contained JSON document: the stored envelope, the version numbers, the `database_id` and the engine version. An app may keep that document beside its own record. The engine offers no import: an imported run would claim a history the engine did not make.
+- **Option B.** No export. An app that wants a lasting copy must scrape the strategy document.
+
+#### RD9. One combined format bump
+
+- **Decision.** Change the stored run shape once, not several times. The bump moves `run_schema_version` from 4 to 5.
+- **Option A. Recommended.** The bump has these parts. It drops `telemetry_run_id` (IAN #382) and the three envelope fields that no code writes (`source_retrieval_at`, `source_observation_dates`, `effective_boundary`; decided 2026-12-09). It adds no provider or license tag: the approved provider-terms list keeps the run shape unchanged, because each resolved input already stores `provider_id` and the license class is derived on read. It compresses the envelope, only if RD6 confirms the saving. It lands before v0.2.0 stable, so that RD1's promise starts from the final shape. The reader keeps reading version 4 runs and ignores their empty `telemetry_run_id`. This is the first use of RD1 and protects alpha testers' runs.
+- **Option B.** Bump once for each part as each unit finishes. Every bump leaves more old shapes to read.
+- **Provider terms.** The project owner approved the provider-terms list on 2026-12-09. It adds no run-shape change, so nothing in this item waits on it.
+
+#### RD10. Version changes inside one strategy
+
+- **Problem.** A strategy's own versions (configuration, method, result, evidence codec) are also compared exactly. A strategy change can therefore orphan that strategy's old runs, even when the envelope is unchanged.
+- **Option A. Recommended.** From v0.2.0 stable, a change to a strategy's stored evidence shape keeps a reader for the old shape (as in RD1). A change to its method (the calculation itself) keeps old runs as they were computed, shown with the method version that made them. If keeping the old reader costs too much, the change must say so in its decision list, and the old runs stay readable through RD2.
+- **Option B.** Leave strategy versions out of the promise. Simpler, but one strategy fix can orphan a year of history.
+
+### Work after approval
+
+- One engine unit (SVC.3a), planned after the shared-service list settles `database_id`. It covers RD2, RD3, RD4, RD5 (documentation), the size display and compression of RD6, RD8 and the RD9 bump. The new-period action of RD6 is SVC.10a, which follows the registry's support for several databases.
+- RD1, RD7 and RD10 are rules. They go into `API.md`, `ARCHITECTURE.md` section 2 and `STRATEGY_DEVELOPMENT.md`.
+- The assistant and suite repositories gain one line each: a reference is (`database_id`, `analysis_run_id`), and an app keeps its own copy of what it quotes.
