@@ -64,4 +64,6 @@ These are the limits that each provider's terms state. The engine stays at or un
 | Bank of Canada | No numeric limit. The engine fetches each daily rate once and keeps it. |
 | Yahoo Finance | No stated limit. |
 
-This record has not checked which limits the code applies today. The change that adds license classes checks this and closes any gap.
+The engine spaces its SEC requests at 5 a second for one computer, which is half of SEC's limit, so two computers of one user stay within it. Run one engine and connect your other devices to it. No other provider has a limiter in the engine yet.
+
+This record has not checked which limits the code applies to the other providers. The change that adds license classes checks this and closes any gap.

@@ -26,8 +26,9 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   [Appendix C](#appendix-c-saved-run-durability-decisions) (RD1 to RD10) and
   [Appendix D](#appendix-d-service-process-decisions) (SV1 to SV13),
   [Appendix E](#appendix-e-users-and-client-token-decisions) (SC1 to SC16) and
-  [Appendix F](#appendix-f-version-rules-and-workspace-decisions) (VW1 to VW9) and
-  [Appendix G](#appendix-g-logs-status-and-diagnostic-report-decisions) (OB1 to OB8).
+  [Appendix F](#appendix-f-version-rules-and-workspace-decisions) (VW1 to VW9),
+  [Appendix G](#appendix-g-logs-status-and-diagnostic-report-decisions) (OB1 to OB8) and
+  [Appendix H](#appendix-h-request-limiter-decisions) (RL1 to RL8).
 
 ## 2. Sequence and status
 
@@ -39,8 +40,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | SVC.3a | [Durable saved runs and stable references](#svc3a--durable-saved-runs-and-stable-references) | Complete | 2026-12-10 |
 | SVC.4 | [Version rules and workspaces](#svc4--version-rules-and-workspaces) | Complete | 2026-12-10 |
 | SVC.5 | [Logs, status and the diagnostic report](#svc5--logs-status-and-the-diagnostic-report) | Complete | 2026-12-10 |
-| SVC.6 | [One request limiter for each provider](#svc6--one-request-limiter-for-each-provider) | Next | |
-| SVC.7 | [Schedules](#svc7--schedules) | Planned | |
+| SVC.6 | [One request limiter for each provider](#svc6--one-request-limiter-for-each-provider) | Complete | 2026-12-10 |
+| SVC.7 | [Schedules](#svc7--schedules) | Next | |
 | SVC.8 | [Engine pre-release](#svc8--engine-pre-release) | Planned | |
 | SVC.9 | [Remote access](#svc9--remote-access) | Deferred | |
 | SVC.10 | [Several workspaces for one user](#svc10--several-workspaces-for-one-user) | Deferred | |
@@ -206,7 +207,10 @@ shape or a document lists the change for the release notes of SVC.8.
 - **Scope:** the shared limiter state and the SEC share. The provider-terms documentation unit records the limits of
   each provider; this slice does not change them.
 - **Branch:** `feat/svc-6-shared-limiter`.
-- **Detail:** ⚠ no slice plan yet.
+- **Detail:** [RL1 to RL8](#appendix-h-request-limiter-decisions).
+- **For the SVC.8 release notes:** the engine now spaces its SEC requests at 5 a second for the whole computer, and
+  the first requests of a run may wait for a slot. The state is in the `limiters` folder of the data folder. Nothing
+  is added to the API, the documents or the settings.
 
 ### SVC.7 — Schedules
 
@@ -856,3 +860,32 @@ not `admin`).
 - **OB8. Scope of other work.** The report lists the workspaces and the state of the user's own database only. The
   state of a sample workspace's copy and of older periods of a workspace comes with SVC.10. The desktop shows the
   status and offers the report in its own unit.
+
+## Appendix H. Request limiter decisions
+
+The points that SVC.6 settled on 2026-12-10 where [SS30](#ss30-one-request-limiter-for-each-provider-pt9) left a
+choice. Before this slice the engine had no request limiter, so this slice adds the first one.
+
+- **RL1. The mechanism.** One limiter class, `RequestLimiter` in `data/request_limiter.py`, works for any provider. A
+  caller reserves the next start time and then waits for it. A request is never refused: the caller waits.
+- **RL2. The shared state.** One file for each provider, `limiters/<provider>.state` in the data folder, holds the
+  earliest time at which the next request may start, in seconds since the epoch. A second file, `<provider>.state.lock`,
+  holds the operating-system lock that guards the read and the write. The lock is held only while the time is read and
+  written, never while a caller waits. The service, `ian serve` and the command line of one computer user share the
+  files, because they share the data folder.
+- **RL3. Even spacing.** Requests start at equal intervals (0.2 seconds at 5 a second), not in bursts. Idle time does
+  not build up a credit, so a run never starts with a burst.
+- **RL4. A bad state.** A file that is missing, empty or not a number starts again. A reserved time more than 60
+  seconds ahead is a clock that moved back, so it starts again.
+- **RL5. A state that cannot be used.** If the folder cannot be written or the lock is busy for 5 seconds, the limiter
+  logs one warning and spaces only the requests of its own process. An analysis never fails because of the limiter.
+- **RL6. The SEC share.** 5 requests a second, a constant named `SEC_EDGAR_REQUESTS_PER_SECOND` in
+  `data/sec_edgar/request_rate.py`. It is not a setting: a value above 10 would break SEC's terms, and one value
+  is all that is allowed ([AGENTS.md §9](../../../../../AGENTS.md)).
+- **RL7. Where it applies.** The SEC adapter takes an optional limiter and makes every one of its five fetchers
+  (JSON, filing, filing header, cover page and instance document) wait for it, so a fetcher that a test injects is
+  limited the same way. The provider check's SEC transport waits for the same limiter. The composition root builds the
+  limiter from the data folder. The adapter has no limiter when none is given, so a test does not wait.
+- **RL8. Other providers.** OpenFIGI, the Bank of Canada and Yahoo Finance get no limiter in this slice. The limit of
+  OpenFIGI (25 mapping requests a minute without a key) is a gap that the provider-terms unit that checks the code
+  against each provider's limits closes. It needs only a new constant and a call to the same class.

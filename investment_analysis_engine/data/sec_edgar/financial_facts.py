@@ -54,6 +54,7 @@ from investment_analysis_engine.data.listing_link import (
     venue_request,
 )
 from investment_analysis_engine.data.provider_failure import failure_record
+from investment_analysis_engine.data.request_limiter import RequestLimiter, limited
 from investment_analysis_engine.data.sec_edgar.annual_series import annual_concepts, select_annual_period_facts
 from investment_analysis_engine.data.sec_edgar.cover_listing import (
     CoverFetcher,
@@ -464,6 +465,7 @@ class SecEdgarFinancialFactsAdapter:
         ticker_overrides: Mapping[str, str] | None = None,
         listing_source: ListingSource | None = None,
         listing_links: ListingLinkStore | None = None,
+        request_limiter: RequestLimiter | None = None,
     ) -> None:
         """Initialize the adapter with injectable transport, clock, and SEC identity.
 
@@ -474,8 +476,16 @@ class SecEdgarFinancialFactsAdapter:
         ``listing_source`` reads the US listing of a Canadian-listed ticker's share class; with it, a ticker on a
         Canadian venue that neither an override nor SEC's ticker file names is read as the SEC filer of that US
         listing, when SEC's ticker file lists the US ticker under one CIK. ``listing_links`` keeps each answer, and is
-        held in memory when not given.
+        held in memory when not given. With ``request_limiter``, every SEC request, whichever fetcher makes it, first
+        waits for a slot of that limiter; the composition root gives the limiter that every engine process of the
+        computer shares.
         """
+        if request_limiter is not None:
+            json_fetcher = limited(json_fetcher, request_limiter)
+            filing_fetcher = limited(filing_fetcher, request_limiter)
+            header_fetcher = limited(header_fetcher, request_limiter)
+            cover_fetcher = limited(cover_fetcher, request_limiter)
+            instance_fetcher = limited(instance_fetcher, request_limiter)
         resolved_user_agent = _resolve_sec_user_agent(user_agent)
         self._fetch_json = json_fetcher
         self._filing_fetcher = filing_fetcher
