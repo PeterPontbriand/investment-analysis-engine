@@ -64,7 +64,7 @@ def test_cli_schema_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
                         "instrument_profiles",
                         "company_about",
                         "workspace_state",
-                        "sec_identity",
+                        "personal_use_data",
                         "listing_links",
                         "exchange_rates",
                         "refresh_records",
@@ -72,7 +72,7 @@ def test_cli_schema_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
                 )
                 assert set(tables) == expected
                 versions = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars().all()
-                assert versions == ([] if operation == "downgrade" else ["0013_refresh_records"])
+                assert versions == ([] if operation == "downgrade" else ["0014_users"])
         finally:
             database.close()
     assert not unused.exists()
@@ -104,9 +104,7 @@ def test_workspace_revision_downgrade_retains_predecessor_data(tmp_path: Path) -
             )
         command.upgrade(config, "head")
         with database.read() as connection:
-            assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == (
-                "0013_refresh_records"
-            )
+            assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0014_users"
     finally:
         database.close()
 
@@ -231,7 +229,7 @@ def test_borrowed_transaction_is_not_committed_or_closed(tmp_path: Path) -> None
             assert not connection.closed
             assert connection.in_transaction()
             revision = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-            assert revision == "0013_refresh_records"
+            assert revision == "0014_users"
             raise RuntimeError("outer rollback")
 
     try:
@@ -479,7 +477,7 @@ def test_watchlist_columns_revision_backfills_from_envelopes_and_downgrades(tmp_
 def test_sec_identity_revision_downgrade_drops_only_its_table(tmp_path: Path) -> None:
     path = tmp_path / "sec-identity-downgrade.sqlite3"
     config = migration_config(path)
-    command.upgrade(config, "head")
+    command.upgrade(config, "0013_refresh_records")
     database = SQLiteDatabase(ProjectSettings(database_url=f"sqlite:///{path.as_posix()}"))
     try:
         with database.transaction() as connection:
@@ -490,7 +488,7 @@ def test_sec_identity_revision_downgrade_drops_only_its_table(tmp_path: Path) ->
             tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
             assert "sec_identity" not in tables
             assert connection.exec_driver_sql("SELECT active FROM workspace_state").scalar_one() == "user"
-        command.upgrade(config, "head")
+        command.upgrade(config, "0013_refresh_records")
         with database.read() as connection:
             assert connection.exec_driver_sql("SELECT count(*) FROM sec_identity").scalar_one() == 0
     finally:
@@ -500,7 +498,7 @@ def test_sec_identity_revision_downgrade_drops_only_its_table(tmp_path: Path) ->
 def test_listing_links_revision_downgrade_drops_only_its_table(tmp_path: Path) -> None:
     path = tmp_path / "listing-links-downgrade.sqlite3"
     config = migration_config(path)
-    command.upgrade(config, "head")
+    command.upgrade(config, "0013_refresh_records")
     database = SQLiteDatabase(ProjectSettings(database_url=f"sqlite:///{path.as_posix()}"))
     try:
         with database.transaction() as connection:
@@ -510,7 +508,7 @@ def test_listing_links_revision_downgrade_drops_only_its_table(tmp_path: Path) -
             tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
             assert "listing_links" not in tables
             assert connection.exec_driver_sql("SELECT count(*) FROM sec_identity").scalar_one() == 1
-        command.upgrade(config, "head")
+        command.upgrade(config, "0013_refresh_records")
         with database.read() as connection:
             assert connection.exec_driver_sql("SELECT count(*) FROM listing_links").scalar_one() == 0
     finally:
@@ -520,7 +518,7 @@ def test_listing_links_revision_downgrade_drops_only_its_table(tmp_path: Path) -
 def test_exchange_rates_revision_downgrade_drops_only_its_table(tmp_path: Path) -> None:
     path = tmp_path / "exchange-rates-downgrade.sqlite3"
     config = migration_config(path)
-    command.upgrade(config, "head")
+    command.upgrade(config, "0013_refresh_records")
     database = SQLiteDatabase(ProjectSettings(database_url=f"sqlite:///{path.as_posix()}"))
     try:
         with database.transaction() as connection:
@@ -531,7 +529,7 @@ def test_exchange_rates_revision_downgrade_drops_only_its_table(tmp_path: Path) 
             assert "exchange_rates" not in tables
             assert "listing_links" in tables
             assert connection.exec_driver_sql("SELECT count(*) FROM sec_identity").scalar_one() == 1
-        command.upgrade(config, "head")
+        command.upgrade(config, "0013_refresh_records")
         with database.read() as connection:
             assert connection.exec_driver_sql("SELECT count(*) FROM exchange_rates").scalar_one() == 0
     finally:
@@ -567,16 +565,16 @@ def test_telemetry_revision_drops_the_events_of_an_engine_0_2_0a7_database(tmp_p
                 "INSERT INTO watchlists VALUES ('watchlist-1','core','Core','2026-09-15T12:00:00.000000Z',NULL)"
             )
 
-        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0013_refresh_records")
+        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0014_users")
         assert ensure_database_ready(database) is ReadinessOutcome.READY
         with database.read() as connection:
             tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
             indexes = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='index'").scalars())
             assert "trajectory_events" not in tables
             assert "ix_trajectory_events_1" not in indexes
-            assert connection.exec_driver_sql("SELECT identity FROM sec_identity").scalar_one() == (
-                "Someone someone@example.com"
-            )
+            # The identity moves to the user before the upgrade; the database keeps no copy of it.
+            assert "sec_identity" not in tables
+            assert connection.exec_driver_sql("SELECT count(*) FROM personal_use_data").scalar_one() == 0
             assert connection.exec_driver_sql("SELECT display_name FROM watchlists").scalar_one() == "Core"
     finally:
         database.close()
@@ -585,7 +583,7 @@ def test_telemetry_revision_drops_the_events_of_an_engine_0_2_0a7_database(tmp_p
 def test_telemetry_revision_downgrade_creates_the_empty_table_again(tmp_path: Path) -> None:
     path = tmp_path / "telemetry-downgrade.sqlite3"
     config = migration_config(path)
-    command.upgrade(config, "head")
+    command.upgrade(config, "0013_refresh_records")
     database = SQLiteDatabase(ProjectSettings(database_url=f"sqlite:///{path.as_posix()}"))
     try:
         with database.transaction() as connection:
@@ -602,7 +600,7 @@ def test_telemetry_revision_downgrade_creates_the_empty_table_again(tmp_path: Pa
                 "component, schema_version, mode, span_id) VALUES ('event-1', 'run-1', 'session-1', 1, "
                 "'2026-12-01T12:00:00.000000Z', 'prompt_sent', 'test', 1, 'full', 'span-1')"
             )
-        command.upgrade(config, "head")
+        command.upgrade(config, "0013_refresh_records")
         with database.read() as connection:
             tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
             assert "trajectory_events" not in tables
@@ -613,17 +611,20 @@ def test_telemetry_revision_downgrade_creates_the_empty_table_again(tmp_path: Pa
 def test_refresh_records_revision_keeps_stored_runs_and_adds_an_empty_table(tmp_path: Path) -> None:
     path = tmp_path / "refresh-records.sqlite3"
     config = migration_config(path)
-    command.upgrade(config, "0012_remove_telemetry")
+    command.upgrade(config, "head")
     database = SQLiteDatabase(ProjectSettings(database_url=f"sqlite:///{path.as_posix()}"))
     refresh_id = UUID("dddddddd-0000-4000-8000-000000000001")
     try:
         runs = SQLiteAnalysisRunRepository(database)
+        # The repository writes to tables of later revisions too, so the run is stored at head and kept by the
+        # downgrade to the predecessor revision.
         runs.insert(refresh_run(refresh_id, 0, at(1), watchlist=(CORE_ID, "Core")))
+        command.downgrade(config, "0012_remove_telemetry")
         with database.read() as connection:
             tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
         assert "refresh_records" not in tables
 
-        command.upgrade(config, "head")
+        command.upgrade(config, "0013_refresh_records")
 
         with database.read() as connection:
             assert connection.exec_driver_sql("SELECT count(*) FROM refresh_records").scalar_one() == 0

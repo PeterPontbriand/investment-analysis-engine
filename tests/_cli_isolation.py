@@ -37,10 +37,11 @@ from tests._migrated_database import migrated_database_url
 def isolated_cli_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ProjectSettings:
     """Migrate a disposable database to head and point CLI storage at it, returning the isolated settings.
 
-    A test module that needs this isolation for every test lists the fixture in a ``pytestmark``; a test that uses
-    the settings takes the fixture as an argument.
+    The settings folder is the test's own too, so the service store, with its user and clients, starts empty. A test
+    module that needs this isolation for every test lists the fixture in a ``pytestmark``; a test that uses the
+    settings takes the fixture as an argument.
     """
-    isolated = ProjectSettings(database_url=migrated_database_url(tmp_path))
+    isolated = ProjectSettings(database_url=migrated_database_url(tmp_path), config_dir=tmp_path / "config")
     monkeypatch.setattr("investment_analysis_engine.cli_support.settings", isolated)
     monkeypatch.setattr("investment_analysis_engine.cli_workspace.settings", isolated)
     return isolated

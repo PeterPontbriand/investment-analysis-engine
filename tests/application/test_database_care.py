@@ -3,12 +3,17 @@
 from pathlib import Path
 
 import pytest
+from sqlalchemy import text
 
 from investment_analysis_engine.application import database_care
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.service_store import load_store
+from investment_analysis_engine.application.users import set_name_and_email
 from investment_analysis_engine.config import ProjectSettings
+from investment_analysis_engine.data.repositories import migrations
 from investment_analysis_engine.data.repositories.backups import BackupFailedError, BackupKind, BackupNotFoundError
 from investment_analysis_engine.data.repositories.readiness import DatabaseState, ReadinessOutcome
+from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from tests._migrated_database import migrated_database_url
 from tests._older_database import OLDER_REVISION, older_database_settings
 
@@ -126,3 +131,55 @@ def test_the_documents_name_no_path(tmp_path: Path) -> None:
 
     assert str(tmp_path) not in text + status_text
     assert record.id in text
+
+
+def _database_with_identity(folder: Path, identity: str) -> ProjectSettings:
+    """Return settings naming a database at the revision before users, which stores ``identity``."""
+    settings = ProjectSettings(
+        database_url=f"sqlite:///{(folder / 'identity.sqlite3').as_posix()}", config_dir=folder / "config"
+    )
+    database = SQLiteDatabase(settings)
+    try:
+        with database.transaction() as connection:
+            migrations.upgrade_database_revision(connection, migrations.migration_resources(), "0013_refresh_records")
+            connection.execute(
+                text("INSERT INTO sec_identity VALUES (1, :identity, '2026-12-01T12:00:00.000000Z')"),
+                {"identity": identity},
+            )
+    finally:
+        database.close()
+    return settings
+
+
+def test_an_upgrade_moves_the_stored_identity_to_the_user_and_the_backup_keeps_it(tmp_path: Path) -> None:
+    settings = _database_with_identity(tmp_path, "Jane Q. Doe jane@example.com")
+    context = ApplicationContext(settings=settings)
+
+    result = database_care.upgrade(context)
+
+    user = load_store(settings.config_dir).administrator()
+    assert (user.name, user.email) == ("Jane Q. Doe", "jane@example.com")
+    assert result.backup is not None
+    assert result.backup.revision == "0013_refresh_records"
+    assert database_care.database_status(context).personal_use_data_stored is False
+
+
+@pytest.mark.parametrize("identity", ["Jane Doe", "jane@example.com"], ids=["no email", "no name"])
+def test_an_identity_that_does_not_split_is_left_out(tmp_path: Path, identity: str) -> None:
+    settings = _database_with_identity(tmp_path, identity)
+
+    database_care.upgrade(ApplicationContext(settings=settings))
+
+    user = load_store(settings.config_dir).administrator()
+    assert (user.name, user.email) == (None, None)
+
+
+def test_a_user_with_a_name_keeps_it_when_an_older_database_is_upgraded(tmp_path: Path) -> None:
+    settings = _database_with_identity(tmp_path, "Jane Doe jane@example.com")
+    folder = settings.config_dir
+    set_name_and_email(folder, load_store(folder).administrator().user_id, "John Roe", "john@example.com")
+
+    database_care.upgrade(ApplicationContext(settings=settings))
+
+    user = load_store(folder).administrator()
+    assert (user.name, user.email) == ("John Roe", "john@example.com")

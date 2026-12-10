@@ -152,9 +152,9 @@ Configuration tells Investment Analysis Engine how to identify itself to certain
 
 Analysis strategies that use company filings can obtain public financial facts from the U.S. [SEC](GLOSSARY.md#sec) [EDGAR](GLOSSARY.md#edgar) system.
 
-The SEC asks automated software to identify itself in the HTTP `User-Agent` header. Investment Analysis Engine therefore requires an SEC identity before requesting SEC data: one stored with the application, or the `SEC_USER_AGENT` setting.
+The SEC asks automated software to identify itself in the HTTP `User-Agent` header. Investment Analysis Engine therefore requires an SEC identity before requesting SEC data: your name and email address, set once with the application, or the `SEC_USER_AGENT` setting.
 
-Use a real, reachable identity such as:
+Use your real name and an email address you can receive mail at. The application sends them to the SEC as one line, such as:
 
 ```text
 Your Name your-email@example.com
@@ -164,16 +164,20 @@ This is **not** a financial assumption, brokerage identity, SEC account, or anal
 
 See the SEC's [Accessing EDGAR Data](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) and [Developer Resources](https://www.sec.gov/about/developer-resources).
 
-#### Store it with the application
+#### Set your name and email with the application
+
+Replace the example name and email address with your own before you run the command:
 
 ```bash
-ian sec-identity set "Your Name your-email@example.com"
-ian sec-identity show
+ian user set --name "Your Name" --email your-email@example.com
+ian user show
 ```
 
-The identity is kept in your own database, not in the settings folder, and the next request to the SEC uses it; a running `ian serve` needs no restart. The desktop application and the local HTTP API set the same stored identity. `ian sec-identity clear` removes it.
+The name and email are kept in the settings folder (see [Where the application keeps its files](#where-the-application-keeps-its-files)), and the next request to the SEC uses them; a running `ian serve` or engine service needs no restart. The desktop application and the local HTTP API set the same name and email.
 
-When several are present, the application reads them in this order: the stored identity, then `SEC_USER_AGENT` set in the terminal, then `SEC_USER_AGENT` in the `.env` file below. `ian sec-identity show` says which one is in use and never prints one that comes from the terminal or the `.env` file. Run `ian db upgrade` first if the application reports that the database needs an upgrade.
+On the command line, `SEC_USER_AGENT` comes first when it is set, in the terminal or in the `.env` file below; then your name and email. The local HTTP API and the desktop application never read `SEC_USER_AGENT`: they use only your name and email.
+
+If you stored an SEC identity with an earlier version, `ian db upgrade` gives it to you as your name and email when you have not set them yet. Run `ian db upgrade` first if the application reports that the database needs an upgrade.
 
 #### Alternative: create a `.env` configuration file
 
@@ -219,7 +223,8 @@ On Linux the `XDG_*` variables usually are not set, and the folders are then `~/
 
 Inside them:
 
-- `.env` in the settings folder holds your settings and the SEC identity (see below);
+- `.env` in the settings folder holds your settings, and may hold `SEC_USER_AGENT` for the command line (see below);
+- `service-store.json` in the settings folder holds your name and email, your database and the applications registered to use the engine service, with a hash of each one's key and never the key. It is readable only by you. `service-store.lock` and `service-origins.lock` hold nothing; they keep two changes to the store, or to the origins file, from running at once;
 - `strategies/<name>.toml` in the settings folder holds your own values for an analysis method (see [Strategy settings files](#strategy-settings-files));
 - `providers/sec_edgar.toml` in the settings folder holds your reviewed ticker-to-registrant overrides for SEC data (see [Provider settings files](#provider-settings-files));
 - `investment-analysis-engine.sqlite3` in the data folder is the database (see [Local Database Operations](DATABASE.md));
@@ -230,7 +235,7 @@ Three variables move a folder, and each must be a full (absolute) path: `IAN_CON
 
 A relative path in any of these is refused, with a message that names the variable. On Windows, a path Git Bash writes as `/e/Data` is refused too, because Windows would place it under the root of the current drive; write `E:/Data`.
 
-The application only reads the settings folder and never writes to it, except for the engine service's own files listed above.
+The application only reads the settings folder and never writes to it, except for the service store and the engine service's own files listed above.
 
 ### Engine settings
 

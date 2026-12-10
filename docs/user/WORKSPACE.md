@@ -282,7 +282,7 @@ ian workspace show
 
 `workspace show` reports which workspace is active and whether the sample is available, with the date it was prepared. It is unavailable only when your installation lacks it; reinstall the engine. A refresh running at the time blocks a switch. Add `--json` to `workspace show` and `workspace use` for the document the [local API](API.md#workspaces-and-the-sample) uses.
 
-The sample has no Momentum entry, so you can add one yourself and refresh the watchlist to see a result appear. Adding an entry or refreshing it in the sample asks the data sources for real data, so it needs a network connection and your [SEC identity](API.md#the-sec-identity); the sample itself does not.
+The sample has no Momentum entry, so you can add one yourself and refresh the watchlist to see a result appear. Adding an entry or refreshing it in the sample asks the data sources for real data, so it needs a network connection and your [SEC identity](GLOSSARY.md#sec-identity); the sample itself does not.
 
 ## Saving vs. caching (they're not the same thing)
 

@@ -13,6 +13,7 @@ import logging
 import os
 import secrets
 import sys
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
@@ -36,6 +37,9 @@ LOCK_FILE_NAME: Final = "service.lock"
 ORIGINS_FILE_NAME: Final = "service-origins.json"
 """The origins whose pages may call the service, in the settings folder."""
 
+ORIGINS_LOCK_FILE_NAME: Final = "service-origins.lock"
+"""The file whose lock a change of the allowed origins holds, in the settings folder."""
+
 CREDENTIAL_FILE_NAME: Final = "service-credential"
 """The administrator credential every request to the service presents, in the settings folder."""
 
@@ -44,6 +48,12 @@ PRIVATE_FILE_MODE: Final = 0o600
 
 PROBE_TIMEOUT_SECONDS: Final = 5.0
 """How long a check of a running service waits for its answer."""
+
+FILE_LOCK_ATTEMPTS: Final = 200
+"""How many times :func:`file_lock` tries a lock that another process holds."""
+
+FILE_LOCK_PAUSE_SECONDS: Final = 0.05
+"""The pause between two attempts of :func:`file_lock`: ten seconds in all."""
 
 _LOOPBACK_ADDRESS: Final = "127.0.0.1"
 
@@ -99,6 +109,31 @@ def service_lock(folder: Path) -> Iterator[None]:
             _lock(handle)
         except OSError:
             raise ServiceAlreadyRunningError(ALREADY_RUNNING_MESSAGE) from None
+        try:
+            yield
+        finally:
+            _unlock(handle)
+
+
+@contextmanager
+def file_lock(path: Path, *, attempts: int = FILE_LOCK_ATTEMPTS) -> Iterator[None]:
+    """Hold the exclusive lock of ``path`` for the block, waiting for another holder to release it.
+
+    The lock is tried ``attempts`` times, :data:`FILE_LOCK_PAUSE_SECONDS` apart.
+
+    Raises:
+        TimeoutError: If another process still holds the lock after the last attempt.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a+b") as handle:
+        for attempt in range(attempts):
+            try:
+                _lock(handle)
+                break
+            except OSError:
+                if attempt == attempts - 1:
+                    raise TimeoutError(f"The lock {path.name} is still held by another process.") from None
+                time.sleep(FILE_LOCK_PAUSE_SECONDS)
         try:
             yield
         finally:
@@ -202,13 +237,15 @@ def _write_origins(folder: Path, origins: tuple[str, ...]) -> ServiceOriginsDocu
 
 def add_allowed_origins(folder: Path, origins: tuple[str, ...]) -> ServiceOriginsDocument:
     """Add normalized ``origins`` to the allowed origins of ``folder``; an origin already there stays once."""
-    return _write_origins(folder, tuple(dict.fromkeys((*allowed_origins_of(folder), *origins))))
+    with file_lock(folder / ORIGINS_LOCK_FILE_NAME):
+        return _write_origins(folder, tuple(dict.fromkeys((*allowed_origins_of(folder), *origins))))
 
 
 def remove_allowed_origins(folder: Path, origins: tuple[str, ...]) -> ServiceOriginsDocument:
     """Remove normalized ``origins`` from the allowed origins of ``folder``; one that is not there is not an error."""
     removed = set(origins)
-    return _write_origins(folder, tuple(item for item in allowed_origins_of(folder) if item not in removed))
+    with file_lock(folder / ORIGINS_LOCK_FILE_NAME):
+        return _write_origins(folder, tuple(item for item in allowed_origins_of(folder) if item not in removed))
 
 
 def service_url(document: ServiceFileDocument, path: str) -> str:
@@ -264,8 +301,11 @@ def ask_service_to_stop(folder: Path, document: ServiceFileDocument) -> bool:
 __all__ = [
     "ALREADY_RUNNING_MESSAGE",
     "CREDENTIAL_FILE_NAME",
+    "FILE_LOCK_ATTEMPTS",
+    "FILE_LOCK_PAUSE_SECONDS",
     "LOCK_FILE_NAME",
     "ORIGINS_FILE_NAME",
+    "ORIGINS_LOCK_FILE_NAME",
     "PRIVATE_FILE_MODE",
     "PROBE_TIMEOUT_SECONDS",
     "SERVICE_FILE_NAME",
@@ -274,6 +314,7 @@ __all__ = [
     "administrator_credential",
     "allowed_origins_of",
     "ask_service_to_stop",
+    "file_lock",
     "lock_is_held",
     "read_credential",
     "read_service_file",

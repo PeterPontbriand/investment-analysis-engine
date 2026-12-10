@@ -131,7 +131,11 @@ def test_migration_up_and_down_from_0006_keeps_earlier_data(tmp_path: Path) -> N
 
         command.upgrade(config, "0007_company_about")
         assert "company_about" in _tables(database)
-        SQLiteCompanyAboutRepository(database).put("KO", provider_id="yfinance", about=FULL, refreshed_at=NOW)
+        # A row as revision 0007 stores it; the repository itself writes to tables of later revisions too.
+        with database.transaction() as connection:
+            connection.exec_driver_sql(
+                "INSERT INTO company_about VALUES ('KO', '2026-09-15T12:00:00.000000Z', 'yfinance', 1, '{}')"
+            )
         with database.read() as connection:
             assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == (
                 "0007_company_about"
@@ -159,7 +163,12 @@ def test_a_fresh_database_is_created_with_the_table(tmp_path: Path) -> None:
         ensure_database_ready(database)
         assert "company_about" in _tables(database)
         repository = SQLiteCompanyAboutRepository(database)
+        repository.put("PEP", provider_id="sec_edgar", about=FULL, refreshed_at=NOW)
+        with database.read() as connection:
+            assert connection.exec_driver_sql("SELECT count(*) FROM personal_use_data").scalar_one() == 0
         repository.put("KO", provider_id="yfinance", about=FULL, refreshed_at=NOW)
         assert repository.get("KO") is not None
+        with database.read() as connection:
+            assert connection.exec_driver_sql("SELECT count(*) FROM personal_use_data").scalar_one() == 1
     finally:
         database.close()

@@ -25,6 +25,7 @@ from investment_analysis_engine.data.market_data import (
     SplitEvent,
     historical_index_kind,
 )
+from investment_analysis_engine.data.repositories.personal_use_mark import mark_personal_use_data
 from investment_analysis_engine.data.repositories.schema import (
     market_data_cache_entries,
     market_price_observations,
@@ -416,6 +417,10 @@ class SQLiteMarketDataRepository:
             )
             connection.execute(
                 market_price_observations.insert().values(volume=bindparam("volume", type_=volume_type)), rows
+            )
+            mark_personal_use_data(
+                connection,
+                (value for value in (parent["request_provider_id"], parent["context_provider_id"]) if value),
             )
 
     def list_keys(self, *, limit: int, offset: int = 0) -> tuple[MarketDataCacheKey, ...]:

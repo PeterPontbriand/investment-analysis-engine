@@ -831,7 +831,9 @@
         "sample-workspace",
         "own-workspace",
         "sec-identity",
-        "sec-identity-source",
+        "user",
+        "client",
+        "scope",
         "database-state",
         "backup",
         "database-upgrade",
@@ -1115,6 +1117,8 @@
         "failure-service-already-running",
         "failure-service-start-failed",
         "failure-login-start-unavailable",
+        "failure-scope-not-granted",
+        "failure-user-limit-reached",
         "failure-category-error",
         "reason-insufficient-history",
         "reason-missing-input",
@@ -1327,6 +1331,12 @@
       "definition": "The growth screen is decided by the growth of the company's total free cash flow. This is the default.",
       "group": "free-cash-flow--earnings-growth-strategy-terms",
       "name": "Total FCF Basis"
+    },
+    "client": {
+      "body": "You can see the connected applications, change their permissions and remove one. A removed application cannot work with your data until it connects again. See [permission](help:terms/scope).",
+      "definition": "An application that works with your saved data on your behalf, such as the desktop application or an assistant. Each one has its own key and its own permissions.",
+      "group": "local-research-workspace",
+      "name": "Connected Application"
     },
     "common-shareholders-equity": {
       "body": "",
@@ -1594,7 +1604,7 @@
     },
     "failure-not-found": {
       "body": "Check the identifier. A refresh job exists only while the server that started it runs.",
-      "definition": "The watchlist, entry, saved run, refresh job, help term, help document or address that was asked for does not exist.",
+      "definition": "The watchlist, entry, saved run, refresh job, help item, connected application, database or address asked for does not exist.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Not Found"
     },
@@ -1628,6 +1638,12 @@
       "group": "outcomes-statuses-and-reasons",
       "name": "Sample Workspace Unavailable"
     },
+    "failure-scope-not-granted": {
+      "body": "Give the application that permission in the list of connected applications, or use an application that has it. See [permission](help:terms/scope).",
+      "definition": "The application that made the request lacks the permission this action needs, so nothing was done.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Permission Not Granted"
+    },
     "failure-service-already-running": {
       "body": "Use the one that runs, or stop it first.",
       "definition": "This application could not start its background part, because it already runs for you on this computer. One runs for each person, and every application uses it.",
@@ -1651,6 +1667,12 @@
       "definition": "A saved run was stored under an older version of its format or method than this version of the application reads.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Unsupported Run Version"
+    },
+    "failure-user-limit-reached": {
+      "body": "The default price source allows personal use only, so its data is for one person. See [user](help:terms/user).",
+      "definition": "This application already has its one user, so a second person cannot be added.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "User Limit Reached"
     },
     "failure-watchlist-empty": {
       "body": "Add an entry first. See [watchlist](help:terms/watchlist) and [refresh](help:terms/refresh).",
@@ -2528,6 +2550,12 @@
       "group": "local-research-workspace",
       "name": "Sample Workspace"
     },
+    "scope": {
+      "body": "Each connected application has only the permissions it was given. A request for anything else is refused, and nothing changes. Only the user can give a permission, and only one the user holds. See [connected application](help:terms/client).",
+      "definition": "What a connected application may do: read your data, run analyses and refreshes, change watchlists and your name and email, care for your saved data, or care for this application itself.",
+      "group": "local-research-workspace",
+      "name": "Permission"
+    },
     "score-complete": {
       "body": "See [Complete Score / Partial Score](help:terms/complete-and-partial-score) for the whole set of values.",
       "definition": "A score that rests on all nine tests.",
@@ -2547,16 +2575,10 @@
       "name": "SEC"
     },
     "sec-identity": {
-      "body": "You enter it once. It is kept with your own workspace and sent only to the SEC, with each request for filing data. Nothing that reads filings works until one is set. A real name and a working email address are what the SEC expects.\n\nRelated terms: [SEC identity source](help:terms/sec-identity-source), [own workspace](help:terms/own-workspace).",
-      "definition": "A name and an email address that tell the SEC who is asking for its company filings. The SEC asks everyone who downloads filings automatically to declare one.",
+      "body": "You enter them once, as your name and email. They are sent only to the SEC, with each request for filing data. Nothing that reads filings works until both are set. A real name and a working email address are what the SEC expects.\n\nRelated terms: [user](help:terms/user), [own workspace](help:terms/own-workspace).",
+      "definition": "Your name and email address, which tell the SEC who is asking for its company filings. The SEC asks everyone who downloads filings automatically to declare them.",
       "group": "local-research-workspace",
       "name": "SEC Identity"
-    },
-    "sec-identity-source": {
-      "body": "An identity set up outside the application is never shown here. Removing the one you entered makes the one set up outside apply again, if there is one. See [SEC identity](help:terms/sec-identity).",
-      "definition": "Where the SEC identity in use comes from: entered in this application, set up outside it before it started, or none. One entered here always takes precedence over one set up outside.",
-      "group": "local-research-workspace",
-      "name": "SEC Identity Source"
     },
     "sec-ticker-list": {
       "body": "A company listed on an exchange outside the United States appears only under its US symbol, if it has one. Nutrien is NTR on the New York Stock Exchange, and NTR.TO on the Toronto Stock Exchange is not in the list under that symbol. This application can still link such a ticker to the company's US listing, as [linked listing](help:terms/listing-link) explains. A company that does not file with the SEC is not in the list at all, and an analysis that reads a company's financial statements from SEC filings is unavailable for it. A company that files only in Canada is not supported for that reason; a strategy that needs only prices, such as Momentum, still works for its ticker. See [EDGAR](help:terms/edgar) and [listing venue](help:terms/listing-venue).",
@@ -2761,6 +2783,12 @@
       "definition": "US Generally Accepted Accounting Principles: the accounting rules that companies in the United States follow when they prepare their financial statements.",
       "group": "market-data-and-timing",
       "name": "US GAAP"
+    },
+    "user": {
+      "body": "The name and the email are the [SEC identity](help:terms/sec-identity) of the user's saved data. This application holds one user only, because the terms of the default price source allow personal use only: its data is for the person who fetched it, on that person's own devices.\n\nRelated terms: [connected application](help:terms/client), [permission](help:terms/scope).",
+      "definition": "The person this application works for, with a name and an email address. The user owns the saved data and every connected application.",
+      "group": "local-research-workspace",
+      "name": "User"
     },
     "utc": {
       "body": "",

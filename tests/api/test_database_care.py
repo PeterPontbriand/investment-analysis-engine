@@ -34,7 +34,8 @@ def test_the_status_of_a_ready_database(isolated_cli_settings: ProjectSettings) 
     assert response.status_code == 200
     assert (document["state"], document["upgrade_needed"], document["backups"]) == ("ready", False, 0)
     assert document["current_revision"] == document["expected_revision"]
-    assert document["schema_version"] == 1
+    assert document["schema_version"] == 2
+    assert document["personal_use_data_stored"] is False
 
 
 def test_a_backup_is_made_listed_and_deleted_without_naming_a_path(isolated_cli_settings: ProjectSettings) -> None:

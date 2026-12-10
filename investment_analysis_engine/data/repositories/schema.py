@@ -506,15 +506,21 @@ workspace_state = sa.Table(
     sa.CheckConstraint("active IN ('user', 'sample')", name="ck_workspace_state_active_known"),
 )
 
-sec_identity = sa.Table(
-    "sec_identity",
+personal_use_data = sa.Table(
+    "personal_use_data",
     metadata,
     sa.Column("singleton", sa.INTEGER(), nullable=False),
-    sa.Column("identity", sa.TEXT(), nullable=False),
-    sa.Column("set_at", sa.TEXT(), nullable=False),
-    sa.PrimaryKeyConstraint("singleton", name="pk_sec_identity"),
-    sa.CheckConstraint("singleton = 1", name="ck_sec_identity_singleton_one"),
-    sa.CheckConstraint("length(identity) > 0", name="ck_sec_identity_not_empty"),
+    sa.Column("marked_at", sa.TEXT(), nullable=False),
+    sa.PrimaryKeyConstraint("singleton", name="pk_personal_use_data"),
+    sa.CheckConstraint("singleton = 1", name="ck_personal_use_data_singleton_one"),
+    sa.CheckConstraint(
+        (
+            "length(marked_at) = 27 AND marked_at GLOB "
+            "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-"
+            "9][0-9][0-9][0-9][0-9][0-9]Z' AND datetime(marked_at) IS NOT NULL"
+        ),
+        name="ck_personal_use_data_marked_at_utc",
+    ),
 )
 
 sa.Index(

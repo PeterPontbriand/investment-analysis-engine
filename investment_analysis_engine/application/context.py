@@ -19,11 +19,15 @@ class ApplicationContext:
             open; ``None`` leaves each SEC adapter to keep its own in memory.
         exchange_rates: Where the exchange rates a currency conversion has read are kept, set the same way; ``None``
             leaves each run to keep them in memory.
+        environment_sec_identity: Whether ``SEC_USER_AGENT``, from the environment or the settings folder's ``.env``
+            file, comes before the name and email of the user who owns the database. True for the command line, for
+            developers' scripts and tests; a server sets it false and uses the user's values only.
     """
 
     settings: ProjectSettings
     listing_links: ListingLinkStore | None = None
     exchange_rates: RateStore | None = None
+    environment_sec_identity: bool = True
 
 
 __all__ = ["ApplicationContext"]

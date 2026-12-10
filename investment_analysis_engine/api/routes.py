@@ -4,7 +4,7 @@ The application and the OpenAPI generator both read this table, and a test check
 the routes it lists. A response model is a document type; a status with several models is any one of them.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final, Literal
 
 from pydantic import BaseModel
@@ -26,17 +26,20 @@ from investment_analysis_engine.api.refresh_documents import RefreshJobDocument
 from investment_analysis_engine.api.request_bodies import (
     AddEntriesRequest,
     AnalysisRequest,
+    ClientRegistrationRequest,
+    ClientScopesRequest,
     EraseRequest,
     RefreshRequest,
     RemoveMethodRequest,
     RemoveTickersRequest,
     RequestBody,
     RestoreRequest,
-    SecIdentityRequest,
+    UserRequest,
     WatchlistNameRequest,
     WorkspaceRequest,
 )
 from investment_analysis_engine.api.selection_forms import SelectionFormDocument
+from investment_analysis_engine.core.scopes import Scope
 from investment_analysis_engine.reporting.documents.company_about import CompanyAboutDocument
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.instrument_profile import InstrumentProfileDocument
@@ -52,7 +55,12 @@ from investment_analysis_engine.workspace_documents.run_overview import RunOverv
 from investment_analysis_engine.workspace_documents.runs import RunsListDocument
 from investment_analysis_engine.workspace_documents.runs_compare import RunsCompareDocument
 from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceDocument
-from investment_analysis_engine.workspace_documents.sec_identity import SecIdentityDocument
+from investment_analysis_engine.workspace_documents.users import (
+    ClientDocument,
+    ClientListDocument,
+    ClientRegisteredDocument,
+    UserDocument,
+)
 from investment_analysis_engine.workspace_documents.watchlist import (
     EntriesAddedDocument,
     WatchlistDeleteDocument,
@@ -110,6 +118,8 @@ class RouteSpec:
     request_optional: bool = False
     """True when the body may be left out, which is the same as an empty object."""
     location: str | None = None
+    scope: Scope = field(kw_only=True)
+    """The scope a caller must hold to use the endpoint."""
 
     def location_of(self, document: BaseModel) -> str | None:
         """Return the ``Location`` header of the success response, or ``None`` for a route that has none.
@@ -154,7 +164,6 @@ def _query(name: str, description: str, *schema: tuple[str, Any], required: bool
 def _responses(  # noqa: PLR0913
     success: tuple[type[BaseModel], ...],
     *,
-    lookup: bool,
     database: bool,
     status: int = 200,
     conflict: bool = False,
@@ -162,16 +171,20 @@ def _responses(  # noqa: PLR0913
 ) -> tuple[tuple[int, tuple[type[BaseModel], ...]], ...]:
     """Return the responses of an endpoint by status: its success document and each failure status it can give.
 
-    Every endpoint can answer 400 (the Host and Origin checks, or a rejected parameter), 401, 405 and 500; ``lookup``
-    adds 404 for a missing resource, ``conflict`` adds 409 for a change the stored data refuses, ``database`` adds
-    503 for a database that is busy or not ready and ``provider`` adds 404, 429 and 502 for a request that asks a data
-    provider and fails with its failure (no data, a request limit, no usable answer). ``status`` is the success
-    status.
+    Every endpoint can answer 400 (the Host and Origin checks, or a rejected parameter), 401, 403 (a scope the caller
+    lacks), 404 (a database the IAN-Database header names that does not exist, or a missing resource), 405 and 500.
+    ``conflict`` adds 409 for a change the stored data refuses, ``database`` adds 503 for a database that is busy or
+    not ready and ``provider`` adds 429 and 502 for a request that asks a data provider and fails with its failure (a
+    request limit, no usable answer). ``status`` is the success status.
     """
     failure = (FailureEnvelope,)
-    statuses: list[tuple[int, tuple[type[BaseModel], ...]]] = [(status, success), (400, failure), (401, failure)]
-    if lookup or provider:
-        statuses.append((404, failure))
+    statuses: list[tuple[int, tuple[type[BaseModel], ...]]] = [
+        (status, success),
+        (400, failure),
+        (401, failure),
+        (403, failure),
+        (404, failure),
+    ]
     if conflict:
         statuses.append((409, failure))
     if provider:
@@ -200,7 +213,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "get_info",
         "Describe the engine this server runs.",
         (),
-        _responses((InfoDocument,), lookup=False, database=False),
+        _responses((InfoDocument,), database=False),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -208,7 +222,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "list_strategies",
         "List the strategies this engine supports.",
         (),
-        _responses((StrategiesDocument,), lookup=False, database=False),
+        _responses((StrategiesDocument,), database=False),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -216,7 +231,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "list_watchlists",
         "List every watchlist.",
         (),
-        _responses((WatchlistListDocument,), lookup=False, database=True),
+        _responses((WatchlistListDocument,), database=True),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -224,7 +240,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "get_watchlist",
         "Show one watchlist.",
         (_uuid_path("watchlist_id", "The watchlist's ID."),),
-        _responses((WatchlistDocument,), lookup=True, database=True, conflict=True),
+        _responses((WatchlistDocument,), database=True, conflict=True),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -243,7 +260,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
             ),
             _query("offset", f"Rows to skip; {DEFAULT_RUNS_OFFSET} when absent.", ("pattern", "^-?[0-9]+$")),
         ),
-        _responses((RunsListDocument,), lookup=False, database=True),
+        _responses((RunsListDocument,), database=True),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -251,7 +269,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "get_run",
         "Show one saved run as its strategy's document.",
         (_uuid_path("analysis_run_id", "The run's ID."),),
-        _responses(tuple(item.json_envelope for item in STRATEGIES), lookup=True, database=True),
+        _responses(tuple(item.json_envelope for item in STRATEGIES), database=True),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -259,7 +278,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "get_run_overview",
         "Show one saved run's headline: its outcome and the cells its strategy offers for a table.",
         (_uuid_path("analysis_run_id", "The run's ID."),),
-        _responses((RunOverviewDocument,), lookup=True, database=True),
+        _responses((RunOverviewDocument,), database=True),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -270,7 +290,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
             _uuid_path("analysis_run_id", "The run's ID."),
             _query("mode", "The presentation mode.", ("enum", list(TEXT_MODES)), required=True),
         ),
-        _responses((ReplayTextDocument,), lookup=True, database=True),
+        _responses((ReplayTextDocument,), database=True),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -286,7 +307,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
             ),
             _query("offset", f"Rows to skip; {DEFAULT_RUNS_OFFSET} when absent.", ("pattern", "^-?[0-9]+$")),
         ),
-        _responses((RefreshesListDocument,), lookup=False, database=True),
+        _responses((RefreshesListDocument,), database=True),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -294,7 +316,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "compare_refresh",
         "Compare the runs of one refresh: one row per ticker, one column group per strategy.",
         (_uuid_path("refresh_id", "The refresh's ID."),),
-        _responses((RunsCompareDocument,), lookup=True, database=True),
+        _responses((RunsCompareDocument,), database=True),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -302,7 +325,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "get_selection_form",
         "Describe the selection fields of one strategy, with their configured values.",
         (_method_path("The strategy's method identifier."),),
-        _responses((SelectionFormDocument,), lookup=False, database=False),
+        _responses((SelectionFormDocument,), database=False),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -310,7 +334,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "get_instrument_profile",
         "Show the stored instrument profile of a ticker, however old, without contacting a data provider.",
         (_ticker_path(),),
-        _responses((InstrumentProfileDocument,), lookup=True, database=True),
+        _responses((InstrumentProfileDocument,), database=True),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -318,7 +343,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "get_company_about",
         "Show the stored company details of a ticker, however old, without contacting a data source.",
         (_ticker_path(),),
-        _responses((CompanyAboutDocument,), lookup=True, database=True),
+        _responses((CompanyAboutDocument,), database=True),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -326,7 +352,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "get_help_index",
         "List the help terms by group and the help documents.",
         (),
-        _responses((HelpIndexDocument,), lookup=False, database=False),
+        _responses((HelpIndexDocument,), database=False),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -334,7 +361,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "get_help_term",
         "Show one help term with its full entry.",
         (_help_path("term_id", "The term's ID."),),
-        _responses((HelpTermDocument,), lookup=True, database=False),
+        _responses((HelpTermDocument,), database=False),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -342,7 +370,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "get_help_document",
         "Show one help document with its sections.",
         (_help_path("document_id", "The document's ID."),),
-        _responses((HelpDocumentDocument,), lookup=True, database=False),
+        _responses((HelpDocumentDocument,), database=False),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -350,7 +379,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "get_help_references",
         "Show the help term that explains each value of each code set the API returns.",
         (),
-        _responses((HelpReferencesDocument,), lookup=False, database=False),
+        _responses((HelpReferencesDocument,), database=False),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "POST",
@@ -358,8 +388,9 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "create_watchlist",
         "Create an empty watchlist.",
         (),
-        _responses((WatchlistDocument,), lookup=False, database=True, status=201, conflict=True),
+        _responses((WatchlistDocument,), database=True, status=201, conflict=True),
         WatchlistNameRequest,
+        scope=Scope.EDIT,
     ),
     RouteSpec(
         "PATCH",
@@ -367,8 +398,9 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "rename_watchlist",
         "Rename a watchlist. Saved runs keep the name it had when they ran.",
         (_uuid_path("watchlist_id", "The watchlist's ID."),),
-        _responses((WatchlistRenameDocument,), lookup=True, database=True, conflict=True),
+        _responses((WatchlistRenameDocument,), database=True, conflict=True),
         WatchlistNameRequest,
+        scope=Scope.EDIT,
     ),
     RouteSpec(
         "DELETE",
@@ -376,7 +408,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "delete_watchlist",
         "Delete a watchlist and its entries. Saved runs are kept.",
         (_uuid_path("watchlist_id", "The watchlist's ID."),),
-        _responses((WatchlistDeleteDocument,), lookup=True, database=True),
+        _responses((WatchlistDeleteDocument,), database=True),
+        scope=Scope.EDIT,
     ),
     RouteSpec(
         "POST",
@@ -384,8 +417,9 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "add_watchlist_entries",
         "Add one entry per ticker for one strategy's selection, and warn of each ticker no data provider confirms.",
         (_uuid_path("watchlist_id", "The watchlist's ID."),),
-        _responses((EntriesAddedDocument,), lookup=True, database=True, conflict=True),
+        _responses((EntriesAddedDocument,), database=True, conflict=True),
         AddEntriesRequest,
+        scope=Scope.EDIT,
     ),
     RouteSpec(
         "DELETE",
@@ -402,7 +436,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
                 (("type", "string"), ("pattern", "^-?[0-9]+$")),
             ),
         ),
-        _responses((WatchlistRemovalDocument,), lookup=True, database=True),
+        _responses((WatchlistRemovalDocument,), database=True),
+        scope=Scope.EDIT,
     ),
     RouteSpec(
         "POST",
@@ -410,8 +445,9 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "remove_watchlist_tickers",
         "Remove every entry for the given tickers.",
         (_uuid_path("watchlist_id", "The watchlist's ID."),),
-        _responses((WatchlistRemovalDocument,), lookup=True, database=True),
+        _responses((WatchlistRemovalDocument,), database=True),
         RemoveTickersRequest,
+        scope=Scope.EDIT,
     ),
     RouteSpec(
         "POST",
@@ -419,8 +455,9 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "remove_watchlist_method",
         "Remove every entry of one strategy.",
         (_uuid_path("watchlist_id", "The watchlist's ID."),),
-        _responses((WatchlistRemovalDocument,), lookup=True, database=True),
+        _responses((WatchlistRemovalDocument,), database=True),
         RemoveMethodRequest,
+        scope=Scope.EDIT,
     ),
     RouteSpec(
         "POST",
@@ -428,8 +465,9 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "analyze",
         "Analyze one ticker under one selection, and keep the result when asked.",
         (),
-        _responses((AnalysisDocument,), lookup=False, database=True),
+        _responses((AnalysisDocument,), database=True),
         AnalysisRequest,
+        scope=Scope.ANALYZE,
     ),
     RouteSpec(
         "POST",
@@ -438,7 +476,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "Look up the instrument profile of a ticker as an analysis does: the stored one while it is fresh, else a "
         "live lookup.",
         (_ticker_path(),),
-        _responses((InstrumentProfileDocument,), lookup=False, database=True, provider=True),
+        _responses((InstrumentProfileDocument,), database=True, provider=True),
+        scope=Scope.ANALYZE,
     ),
     RouteSpec(
         "POST",
@@ -446,7 +485,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "look_up_company_about",
         "Look up the company details of a ticker: the stored ones while they are fresh, else a live lookup.",
         (_ticker_path(),),
-        _responses((CompanyAboutDocument,), lookup=False, database=True, provider=True),
+        _responses((CompanyAboutDocument,), database=True, provider=True),
+        scope=Scope.ANALYZE,
     ),
     RouteSpec(
         "POST",
@@ -455,9 +495,10 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "Start a refresh job over a watchlist or a list of entries. One runs at a time; a refresh started while "
         "one runs waits in the queue. Answers 202 at once.",
         (),
-        _responses((RefreshJobDocument,), lookup=True, database=True, status=202, conflict=True),
+        _responses((RefreshJobDocument,), database=True, status=202, conflict=True),
         RefreshRequest,
         location="/v1/refreshes/{refresh_id}/job",
+        scope=Scope.ANALYZE,
     ),
     RouteSpec(
         "GET",
@@ -465,7 +506,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "get_latest_refresh_job",
         "Show this server's latest refresh job, with its events after the sequence given.",
         (_after(f"The last event sequence already seen, from 0; {DEFAULT_AFTER} when absent."),),
-        _responses((RefreshJobDocument,), lookup=True, database=False),
+        _responses((RefreshJobDocument,), database=False),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -473,7 +515,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "get_refresh",
         "Show one refresh by its ID, as the refreshes list shows it: from its stored record and its stored runs.",
         (_uuid_path("refresh_id", "The refresh's ID."),),
-        _responses((StoredRefreshDocument,), lookup=True, database=True),
+        _responses((StoredRefreshDocument,), database=True),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -484,7 +527,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
             _uuid_path("refresh_id", "The refresh's ID."),
             _after(f"The last event sequence already seen, from 0; {DEFAULT_AFTER} when absent."),
         ),
-        _responses((RefreshJobDocument,), lookup=True, database=False),
+        _responses((RefreshJobDocument,), database=False),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "POST",
@@ -496,34 +540,27 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
             _uuid_path("refresh_id", "The refresh's ID."),
             _after(f"The last event sequence already seen, from 0; {DEFAULT_AFTER} when absent."),
         ),
-        _responses((RefreshJobDocument,), lookup=True, database=False),
+        _responses((RefreshJobDocument,), database=False),
+        scope=Scope.ANALYZE,
     ),
     RouteSpec(
         "GET",
-        "/v1/sec-identity",
-        "get_sec_identity",
-        "Show whether an SEC identity is set, where it comes from, and the value stored through the engine.",
+        "/v1/users/me",
+        "get_user",
+        "Show the user the token acts for: the name and email that are the SEC identity of the user's databases.",
         (),
-        _responses((SecIdentityDocument,), lookup=False, database=True),
+        _responses((UserDocument,), database=False),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "PUT",
-        "/v1/sec-identity",
-        "set_sec_identity",
-        "Store the SEC identity. The next request to SEC uses it, with no restart; it comes before the environment "
-        "variable and the settings file.",
+        "/v1/users/me",
+        "set_user",
+        "Set the name and email of the user the token acts for. The next request to SEC uses them, with no restart.",
         (),
-        _responses((SecIdentityDocument,), lookup=False, database=True),
-        SecIdentityRequest,
-    ),
-    RouteSpec(
-        "DELETE",
-        "/v1/sec-identity",
-        "clear_sec_identity",
-        "Remove the stored SEC identity, so the environment variable and the settings file apply again. Nothing "
-        "stored is not an error.",
-        (),
-        _responses((SecIdentityDocument,), lookup=False, database=True),
+        _responses((UserDocument,), database=False),
+        UserRequest,
+        scope=Scope.EDIT,
     ),
     RouteSpec(
         "GET",
@@ -531,7 +568,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "get_workspace",
         "Show the workspace the engine works on, and whether the sample this engine ships can be opened.",
         (),
-        _responses((WorkspaceDocument,), lookup=False, database=False),
+        _responses((WorkspaceDocument,), database=False),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "POST",
@@ -540,8 +578,9 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "Switch to the sample workspace, a fresh copy of the sample this engine ships, or back to the user's own, "
         "which discards the sample's copy and every change made in it. Refused while a refresh runs.",
         (),
-        _responses((WorkspaceDocument,), lookup=False, database=True, conflict=True),
+        _responses((WorkspaceDocument,), database=True, conflict=True),
         WorkspaceRequest,
+        scope=Scope.EDIT,
     ),
     RouteSpec(
         "GET",
@@ -550,7 +589,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "Show the state of the user's database, whether it needs its one-time upgrade, and how many backups it has. "
         "Answers also when the database needs an upgrade.",
         (),
-        _responses((DatabaseStatusDocument,), lookup=False, database=True),
+        _responses((DatabaseStatusDocument,), database=True),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",
@@ -558,7 +598,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "list_backups",
         "List the backups of the user's database, newest first.",
         (),
-        _responses((BackupListDocument,), lookup=False, database=True),
+        _responses((BackupListDocument,), database=True),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "POST",
@@ -566,7 +607,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "create_backup",
         "Make a verified backup of the user's database while the engine runs. It is kept until it is deleted.",
         (),
-        _responses((BackupDocument,), lookup=False, database=True, status=201),
+        _responses((BackupDocument,), database=True, status=201),
+        scope=Scope.ADMIN,
     ),
     RouteSpec(
         "DELETE",
@@ -574,7 +616,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "delete_backup",
         "Delete one backup, and answer the backups that remain.",
         (_help_path("backup_id", "The backup's identifier, as the list gives it."),),
-        _responses((BackupListDocument,), lookup=True, database=True),
+        _responses((BackupListDocument,), database=True),
+        scope=Scope.ADMIN,
     ),
     RouteSpec(
         "POST",
@@ -583,7 +626,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "Bring the user's database up to date after a verified backup of its data. A new database is created with no "
         "backup. Refused while a refresh runs.",
         (),
-        _responses((DatabaseUpgradeDocument,), lookup=False, database=True, conflict=True),
+        _responses((DatabaseUpgradeDocument,), database=True, conflict=True),
+        scope=Scope.ADMIN,
     ),
     RouteSpec(
         "POST",
@@ -592,8 +636,9 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "Replace the user's database with a backup of it, after a backup of the data being replaced. Refused while a "
         "refresh runs.",
         (),
-        _responses((DatabaseStatusDocument,), lookup=True, database=True, conflict=True),
+        _responses((DatabaseStatusDocument,), database=True, conflict=True),
         RestoreRequest,
+        scope=Scope.ADMIN,
     ),
     RouteSpec(
         "POST",
@@ -602,9 +647,49 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "Delete all the user's data and the sample workspace's files. It cannot be undone. The backups are kept "
         "unless the body asks for them to be deleted too. Refused while a refresh runs.",
         (),
-        _responses((DatabaseStatusDocument,), lookup=False, database=True, conflict=True),
+        _responses((DatabaseStatusDocument,), database=True, conflict=True),
         EraseRequest,
         request_optional=True,
+        scope=Scope.ADMIN,
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/clients",
+        "register_client",
+        "Register an application to use the engine service, and answer its token once. The engine keeps only a hash "
+        "of the token. A client of the user the caller acts for gets only scopes the caller holds.",
+        (),
+        _responses((ClientRegisteredDocument,), database=False, status=201),
+        ClientRegistrationRequest,
+        scope=Scope.ADMIN,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/clients",
+        "list_clients",
+        "List the applications registered for the user the token acts for, oldest first.",
+        (),
+        _responses((ClientListDocument,), database=False),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "PATCH",
+        "/v1/clients/{client_id}",
+        "change_client_scopes",
+        "Replace the scopes of one client of the user. The caller can grant only scopes it holds.",
+        (_uuid_path("client_id", "The client's ID."),),
+        _responses((ClientDocument,), database=False),
+        ClientScopesRequest,
+        scope=Scope.ADMIN,
+    ),
+    RouteSpec(
+        "DELETE",
+        "/v1/clients/{client_id}",
+        "remove_client",
+        "Remove one client of the user, so its token stops working at once, and answer the client removed.",
+        (_uuid_path("client_id", "The client's ID."),),
+        _responses((ClientDocument,), database=False),
+        scope=Scope.ADMIN,
     ),
     RouteSpec(
         "POST",
@@ -613,7 +698,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "Stop the engine process that answers. Requests in flight and a running refresh get five seconds to finish. "
         "A refresh that has not ended then, and every queued refresh, is recorded as interrupted at the next start.",
         (),
-        _responses((ServiceStopDocument,), lookup=False, database=False, status=202),
+        _responses((ServiceStopDocument,), database=False, status=202),
+        scope=Scope.ENGINE_ADMIN,
     ),
 )
 """Every endpoint, in the order the documentation lists them."""

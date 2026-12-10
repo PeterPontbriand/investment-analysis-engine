@@ -59,8 +59,9 @@ def build_sec_edgar_adapter(context: ApplicationContext) -> SecEdgarFinancialFac
     if user_agent is None:
         raise AnalysisConfigurationError(
             "SEC EDGAR access is not configured. "
-            "Set your SEC identity in the application, or run `ian sec-identity set` with a declared identity such as "
-            '"Your Name your-email@example.com" (the SEC_USER_AGENT environment variable also works), then retry.'
+            "Set your name and email in the application, or run `ian user set` with them, such as "
+            '--name "Your Name" --email your-email@example.com (on the command line, the SEC_USER_AGENT environment '
+            "variable also works), then retry."
         )
     overrides = {ticker: str(cik) for ticker, cik in sec_edgar_settings(context).ticker_overrides.items()}
     return SecEdgarFinancialFactsAdapter(

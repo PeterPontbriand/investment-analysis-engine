@@ -32,13 +32,14 @@ def test_every_route_declares_its_success_document_and_each_failure_status() -> 
     for route in ROUTES:
         statuses = [status for status, _models in route.responses]
         assert statuses == sorted(statuses)
-        assert {400, 401, 405, 500} <= set(statuses)
+        assert {400, 401, 403, 404, 405, 500} <= set(statuses)
         assert sum(status < 300 for status in statuses) == 1  # exactly one success status
         assert route.success_status == {
             "create_watchlist": 201,
             "create_backup": 201,
             "start_refresh": 202,
             "stop_service": 202,
+            "register_client": 201,
         }.get(route.operation_id, 200)
         assert dict(route.responses)[400][0].__name__ == "FailureEnvelope"
 
@@ -46,7 +47,7 @@ def test_every_route_declares_its_success_document_and_each_failure_status() -> 
 def test_the_lookup_declares_the_statuses_of_a_provider_failure() -> None:
     lookup = next(route for route in ROUTES if route.operation_id == "look_up_instrument_profile")
 
-    assert {status for status, _models in lookup.responses} == {200, 400, 401, 404, 405, 429, 500, 502, 503}
+    assert {status for status, _models in lookup.responses} == {200, 400, 401, 403, 404, 405, 429, 500, 502, 503}
 
 
 def test_the_description_is_openapi_3_1_with_every_route_and_response_by_status() -> None:
@@ -76,7 +77,7 @@ def test_every_response_of_every_operation_describes_the_headers_every_response_
         for operation in methods.values():
             for status, response in operation["responses"].items():
                 headers = response["headers"]
-                assert {"Content-Language", "Vary", "Cache-Control", "IAN-Workspace"} <= set(headers), (
+                assert {"Content-Language", "Vary", "Cache-Control", "IAN-Workspace", "IAN-Database"} <= set(headers), (
                     operation["operationId"],
                     status,
                 )

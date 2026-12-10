@@ -38,6 +38,7 @@ from investment_analysis_engine.application.service import (
     service_lock,
     write_service_file,
 )
+from investment_analysis_engine.application.service_store import load_store
 from investment_analysis_engine.cli_database_target import file_backed_settings
 from investment_analysis_engine.cli_serve import allowed_origins, bind_loopback, prepare_database, run_server
 from investment_analysis_engine.cli_support import application_context, document_json, workspace_failures
@@ -122,6 +123,7 @@ def service_run(
             stack.enter_context(service_lock(folder))
             prepare_database(context)
             credential = administrator_credential(folder)
+            load_store(folder)
             listener = bind_loopback(port)
         bound_port = int(listener.getsockname()[1])
         pid = os.getpid()
@@ -141,6 +143,7 @@ def service_run(
             on_started=lambda: write_service_file(folder, document),
             on_stopped=lambda: remove_service_file(folder, pid),
             stop_on_stdin_end=False,
+            clients=True,
         )
         logger.info("The engine service has stopped.")
 

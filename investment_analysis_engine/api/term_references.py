@@ -22,6 +22,7 @@ from investment_analysis_engine.core.failure_codes import FAILURE_REASON_CODE_TE
 from investment_analysis_engine.core.metric_result import METRIC_STATUS_TERMS, REASON_CODE_TERMS
 from investment_analysis_engine.core.provider_check_element import PROVIDER_CHECK_VERDICT_TERMS
 from investment_analysis_engine.core.provider_failure_kind import PROVIDER_FAILURE_KIND_TERMS
+from investment_analysis_engine.core.scopes import SCOPE_TERMS
 from investment_analysis_engine.data.financial.provenance import (
     ACCOUNTING_SCOPE_TERMS,
     CAPITAL_EXPENDITURE_SIGN_TERMS,
@@ -40,7 +41,6 @@ from investment_analysis_engine.workspace_documents.database_care import (
 from investment_analysis_engine.workspace_documents.refreshes import REFRESH_END_STATE_TERMS
 from investment_analysis_engine.workspace_documents.runs_compare import HEADLINE_UNAVAILABLE_TERMS
 from investment_analysis_engine.workspace_documents.sample_workspace import WORKSPACE_TERMS
-from investment_analysis_engine.workspace_documents.sec_identity import SEC_IDENTITY_SOURCE_TERMS
 
 SHARED_CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = {
     "AccountingScope": ACCOUNTING_SCOPE_TERMS,
@@ -67,7 +67,7 @@ SHARED_CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = {
     "RefreshEndState": REFRESH_END_STATE_TERMS,
     "RefreshEventKind": REFRESH_EVENT_KIND_TERMS,
     "RunOutcome": RUN_OUTCOME_TERMS,
-    "SecIdentitySourceName": SEC_IDENTITY_SOURCE_TERMS,
+    "Scope": SCOPE_TERMS,
     "ShareCountBasis": SHARE_COUNT_BASIS_TERMS,
     "SourceKind": SOURCE_KIND_TERMS,
     "TrendStatus": TREND_STATUS_TERMS,

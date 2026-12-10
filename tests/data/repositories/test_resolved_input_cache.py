@@ -575,3 +575,16 @@ def test_series_read_rejects_corruption_without_partial_results(
     )
     with pytest.raises(ValueError, match="validation error|encoding version"):
         cache.get_series(query)
+
+
+def test_an_input_from_a_personal_use_provider_sets_the_mark(
+    migrated_database: SQLiteDatabase, key: ResolvedInputCacheKey, fact: ResolvedInput
+) -> None:
+    cache = SQLiteResolvedInputCache(migrated_database, clock=lambda: NOW)
+    cache.put(key, fact)
+    with migrated_database.read() as connection:
+        assert connection.exec_driver_sql("SELECT count(*) FROM personal_use_data").scalar_one() == 0
+
+    cache.put(replace(key, provider_id="yfinance"), replace(fact, provider_id="yfinance"))
+    with migrated_database.read() as connection:
+        assert connection.exec_driver_sql("SELECT count(*) FROM personal_use_data").scalar_one() == 1

@@ -8,12 +8,13 @@ a plain ``InvalidParameterError``: it comes from the shape of the request, not f
 import json
 import math
 from collections.abc import Mapping
-from typing import NoReturn
+from typing import Annotated, NoReturn
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, Strict, ValidationError
 from starlette.requests import Request
 
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
+from investment_analysis_engine.core.scopes import Scope
 from investment_analysis_engine.workspace.refresh import DEFAULT_WORKERS, MAX_WORKERS, MIN_WORKERS
 from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceName
 
@@ -68,14 +69,49 @@ class EraseRequest(RequestBody):
     )
 
 
-class SecIdentityRequest(RequestBody):
-    """The body that stores the SEC identity."""
+class UserRequest(RequestBody):
+    """The body that sets the user's name and email, which are the SEC identity of the user's databases."""
 
-    identity: str = Field(
+    name: str = Field(
         description=(
-            "The identity to send SEC with every request, such as a name and an email address. It is trimmed, must "
-            "not be empty, may have up to 200 characters and no line breaks or other control characters."
+            "The user's name. It is trimmed, must not be empty, may have up to 100 characters and no line breaks or "
+            "other control characters."
         )
+    )
+    email: str = Field(
+        description=(
+            "The user's email address, such as name@example.com. It is trimmed, may have up to 100 characters, and "
+            "must have one @, a dot in the part after it, and no spaces."
+        )
+    )
+
+
+class ClientRegistrationRequest(RequestBody):
+    """The body that registers a client of the engine service."""
+
+    name: str = Field(
+        description=(
+            "The application's name, as the person sees it in the list of clients; up to 100 characters, no control "
+            "characters. Names need not be unique."
+        )
+    )
+    scopes: list[Annotated[Scope, Strict(False)]] = Field(
+        description="The scopes the client asks for; at least one, each held by the caller. Repeats count once."
+    )
+    origin: str | None = Field(
+        default=None,
+        description=(
+            "The origin of the client's pages, exactly scheme://host or scheme://host:port, for a client that is a "
+            "web page. It joins the origins the service allows, and leaves them with the last client that has it."
+        ),
+    )
+
+
+class ClientScopesRequest(RequestBody):
+    """The body that replaces the scopes of a client."""
+
+    scopes: list[Annotated[Scope, Strict(False)]] = Field(
+        description="The client's new scopes; at least one, each held by the caller. Repeats count once."
     )
 
 
@@ -274,11 +310,14 @@ __all__ = [
     "MAX_REQUEST_BODY_BYTES",
     "AddEntriesRequest",
     "AnalysisRequest",
+    "ClientRegistrationRequest",
+    "ClientScopesRequest",
     "RefreshEntryRequest",
     "RefreshRequest",
     "RemoveMethodRequest",
     "RemoveTickersRequest",
     "RequestBody",
+    "UserRequest",
     "WatchlistNameRequest",
     "WorkspaceRequest",
     "read_body",

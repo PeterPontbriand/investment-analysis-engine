@@ -21,6 +21,7 @@ from sqlalchemy import select, update
 from sqlalchemy.engine import Connection, RowMapping
 
 from investment_analysis_engine.core.clock import utc_now
+from investment_analysis_engine.data.repositories.personal_use_mark import mark_personal_use_data, provider_ids_in
 from investment_analysis_engine.data.repositories.schema import instrument_profiles
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from investment_analysis_engine.data.security_identity import _normalized_required
@@ -135,6 +136,7 @@ class SQLiteInstrumentProfileRepository:
         payload = _json(evidence)
         now = self._now()
         with self._database.transaction() as connection:
+            mark_personal_use_data(connection, provider_ids_in(evidence))
             current = self._current_row(connection, normalized_ticker)
             if current is None:
                 return self._insert(connection, normalized_ticker, normalized_anchor, payload, now)

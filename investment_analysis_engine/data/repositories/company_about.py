@@ -17,6 +17,7 @@ from investment_analysis_engine.data.company_about import (
     company_about_from_payload,
     company_about_payload,
 )
+from investment_analysis_engine.data.repositories.personal_use_mark import mark_personal_use_data
 from investment_analysis_engine.data.repositories.schema import company_about
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from investment_analysis_engine.data.security_identity import _normalized_required
@@ -89,6 +90,7 @@ class SQLiteCompanyAboutRepository:
         statement = sqlite_insert(company_about).values(ticker=normalized, **values)
         with self._database.transaction() as connection:
             connection.execute(statement.on_conflict_do_update(index_elements=["ticker"], set_=values))
+            mark_personal_use_data(connection, (provider,))
         return CompanyAboutRecord(normalized, datetime.fromisoformat(_utc(refreshed_at)), provider, about)
 
 

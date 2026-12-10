@@ -12,7 +12,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "The state of the user's database and how many backups it has.",
+  "description": "The state of the user's database, how many backups it has and whether it holds personal-use data.",
   "properties": {
     "backups": {
       "description": "How many backups of the database there are.",
@@ -36,9 +36,14 @@
       "title": "Expected Revision",
       "type": "string"
     },
+    "personal_use_data_stored": {
+      "description": "Whether the database has ever stored data from a source whose terms allow personal use only. Once true it stays true; a backup taken afterwards carries it too.",
+      "title": "Personal Use Data Stored",
+      "type": "boolean"
+    },
     "schema_version": {
-      "const": 1,
-      "default": 1,
+      "const": 2,
+      "default": 2,
       "title": "Schema Version",
       "type": "integer"
     },
@@ -57,7 +62,8 @@
     "current_revision",
     "expected_revision",
     "upgrade_needed",
-    "backups"
+    "backups",
+    "personal_use_data_stored"
   ],
   "title": "DatabaseStatusDocument",
   "type": "object"

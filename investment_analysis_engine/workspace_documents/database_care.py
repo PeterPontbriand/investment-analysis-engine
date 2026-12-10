@@ -44,11 +44,11 @@ UPGRADE_OUTCOME_TERMS: Final[Mapping[str, str]] = MappingProxyType(
 
 
 class DatabaseStatusDocument(BaseModel):
-    """The state of the user's database and how many backups it has."""
+    """The state of the user's database, how many backups it has and whether it holds personal-use data."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
     state: DatabaseStateName = Field(
         description=(
             "ready: usable. missing: no database yet; the first use creates it. fresh: an empty database that the "
@@ -63,6 +63,12 @@ class DatabaseStatusDocument(BaseModel):
         description="Whether the database needs its one-time upgrade: state is upgrade_required."
     )
     backups: int = Field(description="How many backups of the database there are.")
+    personal_use_data_stored: bool = Field(
+        description=(
+            "Whether the database has ever stored data from a source whose terms allow personal use only. Once true it "
+            "stays true; a backup taken afterwards carries it too."
+        )
+    )
 
 
 class BackupDocument(BaseModel):

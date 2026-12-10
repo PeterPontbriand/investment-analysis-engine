@@ -545,3 +545,23 @@ def test_object_index_that_is_not_purely_python_dates_is_not_stored(
     with pytest.raises(UnsupportedHistoricalDataError):
         repository.put(key, HistoricalMarketData(frame, MarketDataContext()))
     assert repository.get(key) is None
+
+
+def _marked(database: SQLiteDatabase) -> int:
+    with database.read() as connection:
+        count = connection.exec_driver_sql("SELECT count(*) FROM personal_use_data").scalar_one()
+    assert isinstance(count, int)
+    return count
+
+
+def test_prices_from_a_personal_use_provider_set_the_mark_once(
+    migrated_database: SQLiteDatabase, key: MarketDataCacheKey, data: HistoricalMarketData
+) -> None:
+    repository = SQLiteMarketDataRepository(migrated_database, clock=lambda: NOW)
+    repository.put(key, data, fetch_completed_at=NOW)
+    assert _marked(migrated_database) == 0
+
+    personal = replace(key, request_provider_id="yfinance")
+    repository.put(personal, data, fetch_completed_at=NOW)
+    repository.put(replace(personal, request_variant="1d:other"), data, fetch_completed_at=NOW)
+    assert _marked(migrated_database) == 1

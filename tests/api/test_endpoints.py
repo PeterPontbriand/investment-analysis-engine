@@ -14,6 +14,8 @@ from investment_analysis_engine.api.documents import API_VERSIONS
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.database import open_database
 from investment_analysis_engine.application.runs import compare_refresh_runs, replay_run_document, replay_run_text
+from investment_analysis_engine.application.service_store import load_store
+from investment_analysis_engine.application.users import set_name_and_email
 from investment_analysis_engine.application.watchlists import get_watchlist_by_name, watchlist_repository
 from investment_analysis_engine.cli import app
 from investment_analysis_engine.config import ProjectSettings
@@ -46,36 +48,37 @@ _MODES: tuple[tuple[str, TextPresentationMode, list[str]], ...] = (
 
 
 def test_info_names_the_served_versions_and_never_the_sec_identity(isolated_cli_settings: ProjectSettings) -> None:
-    configured = ProjectSettings(
+    # A server never reads the command line's SEC_USER_AGENT; only the user's own name and email count.
+    environment_only = ProjectSettings(
         **(isolated_cli_settings.model_dump() | {"sec_user_agent": "Someone someone@example.com"})
     )
-    unset = ProjectSettings(**(isolated_cli_settings.model_dump() | {"sec_user_agent": None}))
-    with client_for(configured) as client:
-        response = client.get("/v1/info", headers=AUTH)
-    with client_for(unset) as client:
+    with client_for(environment_only) as client:
         absent = client.get("/v1/info", headers=AUTH)
+    folder = isolated_cli_settings.config_dir
+    set_name_and_email(folder, load_store(folder).administrator().user_id, "Jane Doe", "jane@example.com")
+    with client_for(isolated_cli_settings) as client:
+        response = client.get("/v1/info", headers=AUTH)
 
     assert response.status_code == 200
     assert response.json() == {
-        "schema_version": 5,
+        "schema_version": 6,
         "api_versions": list(API_VERSIONS),
         "engine_version": version("investment-analysis-engine"),
         "sec_identity_configured": True,
-        "sec_identity_source": "settings_file",
         "workspace": "user",
         "locales": [{"tag": item.tag, "name": item.name} for item in LOCALES],
         "providers": [
             {"id": entry.provider_id, "name": PROVIDER_DISPLAY_NAMES[entry.provider_id]} for entry in PROVIDER_CHECKS
         ],
     }
-    assert "someone@example.com" not in response.text
+    assert "jane@example.com" not in response.text
     assert absent.json()["sec_identity_configured"] is False
+    assert "someone@example.com" not in absent.text
     assert list(response.json()) == [
         "schema_version",
         "api_versions",
         "engine_version",
         "sec_identity_configured",
-        "sec_identity_source",
         "workspace",
         "locales",
         "providers",

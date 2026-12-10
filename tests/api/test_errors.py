@@ -52,6 +52,10 @@ _STATUS = {
     "backup_not_found": 404,
     "backup_incompatible": 409,
     "operation_in_progress": 409,
+    "scope_not_granted": 403,
+    "client_not_found": 404,
+    "database_not_found": 404,
+    "user_limit_reached": 409,
 }
 _PROVIDER_KIND = {code: kind for kind, code in PROVIDER_CODE_BY_KIND.items()}
 

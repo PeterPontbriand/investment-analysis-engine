@@ -13,16 +13,17 @@ import typer
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.providers import load_all_component_settings
 from investment_analysis_engine.cli_about import register as register_about_command
+from investment_analysis_engine.cli_client import register as register_client_commands
 from investment_analysis_engine.cli_database import app as database_app
 from investment_analysis_engine.cli_health import register as register_health_command
 from investment_analysis_engine.cli_instrument import register as register_instrument_commands
 from investment_analysis_engine.cli_sample_workspace import print_sample_notice
 from investment_analysis_engine.cli_sample_workspace import register as register_sample_workspace_commands
-from investment_analysis_engine.cli_sec_identity import register as register_sec_identity_commands
 from investment_analysis_engine.cli_serve import register as register_serve_command
 from investment_analysis_engine.cli_service import register as register_service_commands
 from investment_analysis_engine.cli_strategy_wiring import add_strategy_commands
 from investment_analysis_engine.cli_support import parameter_failures
+from investment_analysis_engine.cli_user import register as register_user_commands
 from investment_analysis_engine.cli_workspace import register as register_workspace_commands
 from investment_analysis_engine.config import paths, settings
 from investment_analysis_engine.core.clock import utc_now
@@ -44,12 +45,13 @@ app = typer.Typer(
 app.add_typer(database_app, name="db", hidden=True)
 register_workspace_commands(app)
 register_sample_workspace_commands(app)
-register_sec_identity_commands(app)
+register_user_commands(app)
 register_instrument_commands(app)
 register_about_command(app)
 register_health_command(app)
 register_serve_command(app)
 register_service_commands(app)
+register_client_commands(app)
 add_strategy_commands(app)
 
 
