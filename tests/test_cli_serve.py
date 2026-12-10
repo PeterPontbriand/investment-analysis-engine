@@ -4,8 +4,10 @@ import json
 import os
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
@@ -17,7 +19,7 @@ import pytest
 from typer.testing import CliRunner
 
 from investment_analysis_engine.cli import app
-from investment_analysis_engine.cli_serve import _allowed_origins
+from investment_analysis_engine.cli_serve import allowed_origins
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
@@ -26,7 +28,6 @@ from investment_analysis_engine.workspace.repositories.refresh_records import SQ
 from scripts.repository_root import REPOSITORY_ROOT
 from tests._migrated_database import migrated_database_url
 from tests._older_database import older_database_settings
-from tests.application._unready_database import unready_database_url
 
 runner = CliRunner()
 
@@ -70,29 +71,20 @@ def test_a_good_origin_followed_by_a_bad_one_still_fails(tmp_path: Path) -> None
     assert document["parameters"] == ["--allow-origin"]
 
 
-def test_allowed_origins_are_normalized_and_deduplicated() -> None:
-    assert _allowed_origins(["TAURI://Localhost", "tauri://localhost", "http://tauri.localhost", "http://h:81"]) == (
+def testallowed_origins_are_normalized_and_deduplicated() -> None:
+    assert allowed_origins(["TAURI://Localhost", "tauri://localhost", "http://tauri.localhost", "http://h:81"]) == (
         "tauri://localhost",
         "http://tauri.localhost",
         "http://h:81",
     )
     with pytest.raises(InvalidParameterError) as caught:
-        _allowed_origins(["null"])
+        allowed_origins(["null"])
     assert caught.value.parameters == ("--allow-origin",)
 
 
 def test_a_private_memory_database_url_is_an_invalid_parameter() -> None:
     document = _failure(["--database-url", "sqlite:///:memory:"])
     assert (document["reason_code"], document["parameters"]) == ("invalid_parameter", ["--database-url"])
-
-
-def test_a_database_that_is_not_ready_fails_the_launch_with_its_database_code(tmp_path: Path) -> None:
-    document = _failure(["--database-url", unready_database_url(tmp_path)])
-    assert str(document["reason_code"]).startswith("database_")
-    assert document["parameters"] is None
-    database = document["database"]
-    assert isinstance(database, dict)
-    assert str(database["database_path"]).endswith("not-a-database.sqlite3")
 
 
 def test_a_port_that_is_in_use_is_port_unavailable(tmp_path: Path) -> None:
@@ -205,3 +197,52 @@ def test_a_server_ends_the_refreshes_an_earlier_process_left_unfinished_as_inter
     )
     assert refresh["started_at"] is not None
     assert refresh["ended_at"] is not None
+
+
+def _get(port: int, token: str, path: str) -> tuple[int, dict[str, object]]:
+    request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers={"Authorization": f"Bearer {token}"})
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:  # noqa: S310 - a loopback URL
+            return response.status, json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        with error:
+            return error.code, json.loads(error.read())
+
+
+@pytest.mark.parametrize(
+    ("content", "reason_code", "database_answers"),
+    [
+        ("incompatible", "database_incompatible_schema", True),
+        ("not a database", "database_invalid_file", False),
+    ],
+)
+def test_a_server_starts_over_a_database_that_is_not_ready_and_answers_with_its_code(
+    tmp_path: Path, content: str, reason_code: str, *, database_answers: bool
+) -> None:
+    data = tmp_path / "data"
+    data.mkdir()
+    database_file = data / "investment-analysis-engine.sqlite3"
+    if content == "incompatible":
+        with closing(sqlite3.connect(database_file)) as connection:
+            connection.execute("CREATE TABLE private_records(value TEXT)")
+            connection.commit()
+    else:
+        database_file.write_bytes(b"this is not a SQLite database file" * 8)
+
+    with _serving(tmp_path) as process:
+        assert process.stdout is not None
+        assert process.stdin is not None
+        ready = json.loads(process.stdout.readline())
+        info = _get(ready["port"], ready["token"], "/v1/info")
+        database = _get(ready["port"], ready["token"], "/v1/database")
+        watchlists = _get(ready["port"], ready["token"], "/v1/watchlists")
+        process.stdin.close()
+        assert process.wait(timeout=30) == 0
+
+    assert info[0] == 200
+    assert info[1]["workspace"] == "user"
+    if database_answers:
+        assert (database[0], database[1]["state"]) == (200, "incompatible")
+    else:
+        assert (database[0], database[1]["reason_code"]) == (503, reason_code)
+    assert (watchlists[0], watchlists[1]["reason_code"]) == (503, reason_code)

@@ -1,7 +1,7 @@
 """The checks every request passes before routing: Host, Origin, the preflight answer and the bearer token."""
 
 import secrets
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from typing import Final
 
 from starlette.datastructures import Headers, MutableHeaders
@@ -36,12 +36,16 @@ class RequestChecks:
     token. A request that fails none of them is passed on.
     """
 
-    def __init__(self, app: ASGIApp, *, token: str, port: int, allowed_origins: Collection[str]) -> None:
-        """Keep the token, the exact ``Host`` values of the loopback binding and the normalized allowed origins."""
+    def __init__(self, app: ASGIApp, *, token: str, port: int, allowed_origins: Callable[[], Collection[str]]) -> None:
+        """Keep the token, the exact ``Host`` values of the loopback binding and the source of the allowed origins.
+
+        ``allowed_origins`` returns the normalized origins; it is called for each request that carries an ``Origin``,
+        so a service picks up a change to its list without a restart.
+        """
         self._app = app
         self._token = token.encode("utf-8")
         self._hosts = frozenset({f"127.0.0.1:{port}", f"localhost:{port}"})
-        self._origins = frozenset(allowed_origins)
+        self._origins = allowed_origins
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Check an HTTP request and pass it on, or answer it with a failure."""
@@ -62,7 +66,7 @@ class RequestChecks:
         origin = headers.get("origin")
         if origin is not None:
             canonical = normalize_origin(origin)
-            if canonical is None or canonical not in self._origins:
+            if canonical is None or canonical not in self._origins():
                 response = failure_of(
                     FailureReasonCode.ORIGIN_NOT_ALLOWED, "Requests from this origin are not allowed."
                 )

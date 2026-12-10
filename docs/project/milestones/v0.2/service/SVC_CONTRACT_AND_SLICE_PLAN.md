@@ -22,16 +22,17 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   from the computer except its requests to data providers.
 - **Where the history lives:** why this work package exists is in [Background](#6-background); the approved decisions
   are in [Appendix A](#appendix-a-shared-service-decisions) (SS1 to SS31),
-  [Appendix B](#appendix-b-refresh-record-decisions) (RR1 to RR8) and
-  [Appendix C](#appendix-c-saved-run-durability-decisions) (RD1 to RD10).
+  [Appendix B](#appendix-b-refresh-record-decisions) (RR1 to RR8),
+  [Appendix C](#appendix-c-saved-run-durability-decisions) (RD1 to RD10) and
+  [Appendix D](#appendix-d-service-process-decisions) (SV1 to SV13).
 
 ## 2. Sequence and status
 
 | Slice | Scope | Status | Completed |
 | :--- | :--- | :--- | :--- |
 | SVC.1 | [Refresh records and a refresh queue](#svc1--refresh-records-and-a-refresh-queue) | Complete | 2026-12-09 |
-| SVC.2 | [The service process](#svc2--the-service-process) | Next | |
-| SVC.3 | [Users, databases and client tokens](#svc3--users-databases-and-client-tokens) | Planned | |
+| SVC.2 | [The service process](#svc2--the-service-process) | Complete | 2026-12-10 |
+| SVC.3 | [Users, databases and client tokens](#svc3--users-databases-and-client-tokens) | Next | |
 | SVC.3a | [Durable saved runs and stable references](#svc3a--durable-saved-runs-and-stable-references) | Planned | |
 | SVC.4 | [Version rules and the workspace for each client](#svc4--version-rules-and-the-workspace-for-each-client) | Planned | |
 | SVC.5 | [Logs, status and the diagnostic report](#svc5--logs-status-and-the-diagnostic-report) | Planned | |
@@ -82,7 +83,14 @@ shape or a document lists the change for the release notes of SVC.8.
   login start on Windows, macOS and Linux; serving a database that is not ready. Closes #379. Adds a check for the
   login start on unsigned macOS builds to the desktop's pending Mac checks.
 - **Branch:** `feat/svc-2-service-process`.
-- **Detail:** ⚠ no slice plan yet.
+- **Detail:** the decisions the plan left open are [SV1 to SV13](#appendix-d-service-process-decisions). The behavior
+  is described in [The engine service](../../../../user/API.md#the-engine-service).
+- **For the SVC.8 release notes:** the `ian service` commands (`run`, `start`, `stop`, `status`, `enable`, `disable`
+  and `origins`); `POST /v1/service/stop` and its document; the documents `service-status`, `service-file` and
+  `service-origins`; the codes `service_already_running`, `service_start_failed` and `login_start_unavailable`; every
+  `database_*` code except `database_backup_failed` now answers 503, not 500; `ian serve` and the service start in every
+  database state, so `ian serve` no longer fails its launch with a `database_*` code (#379); `GET /v1/info` answers in
+  every database state; the engine now writes the service's own files in the settings folder.
 
 ### SVC.3 — Users, databases and client tokens
 
@@ -610,3 +618,42 @@ The planning thread read the engine on `main` (commit a88618a). Each point is ch
 - One engine unit (SVC.3a), planned after the shared-service list settles `database_id`. It covers RD2, RD3, RD4, RD5 (documentation), the size display and compression of RD6, RD8 and the RD9 bump. The new-period action of RD6 is SVC.10a, which follows the registry's support for several databases.
 - RD1, RD7 and RD10 are rules. They go into `API.md`, `ARCHITECTURE.md` section 2 and `STRATEGY_DEVELOPMENT.md`.
 - The assistant and suite repositories gain one line each: a reference is (`database_id`, `analysis_run_id`), and an app keeps its own copy of what it quotes.
+
+## Appendix D. Service process decisions
+
+Approved by the project owner on 2026-12-10, SV8 as revised the same evening. The text below summarizes the approved
+list; it states what SVC.2 built where the plan above did not decide it.
+
+- **SV1. Commands.** `ian service run`, `start`, `stop`, `status`, `enable`, `disable` and `origins add`, `remove` and
+  `list`. `start` and `stop` with nothing to do are not failures. `ian service uninstall` (SS8) waits until SS7 moves the
+  runtime.
+- **SV2. Port.** The system chooses a free port at each start; the service file records it. `--port` sets a fixed one.
+- **SV3. Token before client tokens.** The administrator credential of SS10 exists from SVC.2: a random token in
+  `service-credential` in the settings folder, readable only by the user, kept across restarts. Until SVC.3 every
+  request presents it.
+- **SV4. Service file.** `service.json` in the settings folder: `schema_version` 1, `port`, `pid`, `engine_version`,
+  `api_versions` and `started_at`. Written in one replace once the service listens, deleted at a normal stop, with a
+  published schema.
+- **SV5. Second service.** The service holds an exclusive lock on `service.lock` for its life (standard library only).
+  A second `ian service run` exits 1 with `service_already_running`.
+- **SV6. Start at login (changes SS5 on Windows).** Windows uses a value in the user's `Run` registry key, not a Task
+  Scheduler logon task, because a logon task made with `schtasks /SC ONLOGON` needs administrator rights. macOS uses a
+  LaunchAgent, Linux a systemd user unit. `enable` replaces an existing start.
+- **SV7. What the start runs.** The engine's own interpreter (`pythonw.exe` on Windows) with the module
+  `investment_analysis_engine.cli_service_entry`, which sets `IAN_CONFIG_DIR`, `IAN_DATA_DIR` and `IAN_LOG_DIR` when they
+  were set for `enable`, then runs `service run`.
+- **SV8. Browser origins (revised).** The allowed origins are in `service-origins.json` in the settings folder, read for
+  each request that names an origin, and changed with `ian service origins`. In SVC.3 a client's registration can carry
+  its origin into the same list. `ian serve` keeps `--allow-origin`.
+- **SV9. Stop.** `POST /v1/service/stop` answers 202 `{"schema_version": 1, "state": "stopping"}` and stops the process
+  with the five-second grace of `ian serve`; it serves under both commands. It needs scope `admin` from SVC.3.
+- **SV10. Every database state (SS19, #379).** `ian serve` and the service start in every state. `GET /v1/info` and the
+  database operations answer; every `database_*` code except `database_backup_failed` answers 503. Unfinished
+  refreshes are marked `interrupted` only when the database is ready.
+- **SV11. Codes.** `service_already_running`, `service_start_failed` and `login_start_unavailable`, each with a help term.
+- **SV12. Tests and checks.** Unit tests use a fake registry, LaunchAgents folder and `systemctl`, so no test changes
+  the login items of the computer that runs it. Integration tests run the service in a subprocess with temporary
+  folders. A check on the project owner's Windows PC confirms the start at login; the macOS check joins the desktop's
+  pending Mac checks.
+- **SV13. Documents.** `docs/user/API.md` and `docs/user/INSTALLATION.md` describe the service; the release-note items
+  are listed in the SVC.2 section.

@@ -1579,6 +1579,24 @@ The local interface could not start, because the network port it was asked to us
 
 Choose another port, or stop whatever is using this one.
 
+<a id="failure-service-already-running"></a>
+### Already Running
+This application could not start its background part, because it already runs for you on this computer. One runs for each person, and every application uses it.
+
+Use the one that runs, or stop it first.
+
+<a id="failure-service-start-failed"></a>
+### Did Not Start
+This application started its background part, but it did not answer in time.
+
+The application's log says why. Try again, or restart the computer.
+
+<a id="failure-login-start-unavailable"></a>
+### Start at Login Unavailable
+This application could not change whether it starts when you log in. The computer's own way to start programs at login is missing or refused the change.
+
+Start the application yourself when you need it, or check the computer's settings for programs that start at login.
+
 <a id="failure-category-error"></a>
 ### Error Category
 The category of a failure that is not about unusable data. The failure code says what went wrong.

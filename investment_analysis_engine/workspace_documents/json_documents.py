@@ -31,6 +31,11 @@ from investment_analysis_engine.workspace_documents.runs import RunsListDocument
 from investment_analysis_engine.workspace_documents.runs_compare import RunsCompareDocument
 from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceDocument
 from investment_analysis_engine.workspace_documents.sec_identity import SecIdentityDocument
+from investment_analysis_engine.workspace_documents.service import (
+    ServiceFileDocument,
+    ServiceOriginsDocument,
+    ServiceStatusDocument,
+)
 from investment_analysis_engine.workspace_documents.watchlist import (
     EntriesAddedDocument,
     WatchlistDeleteDocument,
@@ -86,6 +91,17 @@ DOCUMENTS: Final = (
     JsonDocument("database-status.schema.json", DatabaseStatusDocument, ("db restore", "db erase")),
     JsonDocument("backup.schema.json", BackupDocument, ("db backup",)),
     JsonDocument("backup-list.schema.json", BackupListDocument, ("db backups", "db backup-delete")),
+    JsonDocument(
+        "service-status.schema.json",
+        ServiceStatusDocument,
+        ("service start", "service stop", "service status", "service enable", "service disable"),
+    ),
+    JsonDocument("service-file.schema.json", ServiceFileDocument, ()),
+    JsonDocument(
+        "service-origins.schema.json",
+        ServiceOriginsDocument,
+        ("service origins list", "service origins add", "service origins remove"),
+    ),
 )
 """Every document this module lists, in the order the schemas are published."""
 

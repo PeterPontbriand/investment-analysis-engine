@@ -67,8 +67,8 @@ def _running(settings: ProjectSettings) -> Iterator[tuple[RefreshJobs[None], thr
 
 
 def test_create_app_makes_one_set_of_jobs_per_server() -> None:
-    first = refresh_jobs_of(create_app(context=_CONTEXT, token="t", port=1))
-    second = refresh_jobs_of(create_app(context=_CONTEXT, token="t", port=1))
+    first = refresh_jobs_of(create_app(context=_CONTEXT, token="t", port=1, stop_server=lambda: None))
+    second = refresh_jobs_of(create_app(context=_CONTEXT, token="t", port=1, stop_server=lambda: None))
 
     assert first is not second
 
@@ -142,7 +142,9 @@ def test_a_job_that_ends_within_the_grace_is_waited_for_and_the_process_is_not_e
 
 
 def test_with_no_job_the_process_is_not_ended() -> None:
-    jobs: RefreshJobsOfServer = refresh_jobs_of(create_app(context=_CONTEXT, token="t", port=1))
+    jobs: RefreshJobsOfServer = refresh_jobs_of(
+        create_app(context=_CONTEXT, token="t", port=1, stop_server=lambda: None)
+    )
     exits: list[int] = []
 
     finish_refresh_job(jobs, _ShutdownClock(jobs), exit_process=exits.append)

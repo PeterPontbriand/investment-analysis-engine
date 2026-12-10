@@ -1,6 +1,6 @@
 # Local HTTP API
 
-`ian serve` runs a local HTTP interface that returns the documents the command line writes with `--json`, so another
+`ian serve` and `ian service run` run a local HTTP interface that returns the documents the command line writes with `--json`, so another
 program on the same computer can read and change watchlists, analyze a ticker, refresh a watchlist, and read saved runs and run comparisons without parsing terminal output. This
 page is for the authors of such a program, called a client here. It is not reachable from another computer.
 
@@ -11,6 +11,10 @@ release that is not a pre-release (`v0.2.0`); until then a change may be incompa
 every endpoint and response is [`schemas/openapi.json`](../../schemas/openapi.json); the server does not serve it.
 
 ## Starting the server
+
+There are two ways to run the server. `ian serve`, described here, runs a server for one client: the client starts it,
+reads its port and token, and stops it. `ian service run` runs one long-lived service for each computer user, which every
+application on the computer uses; see [The engine service](#the-engine-service). Both serve the same endpoints.
 
 ```bash
 ian serve
@@ -50,8 +54,60 @@ A launch that fails writes one [failure document](#errors) to standard output an
 | `--port` outside 0 to 65535 | `invalid_parameter` | `["--port"]` |
 | `--allow-origin` that is not `scheme://host[:port]` | `invalid_parameter` | `["--allow-origin"]` |
 | `--database-url` rejected, or naming private memory | `invalid_parameter` | `["--database-url"]` |
-| The database is not ready, other than needing its one-time upgrade (see [Database care](#database-care)) | its `database_*` code | `null` |
 | The port is in use, or not permitted | `port_unavailable` | `null` |
+
+## The engine service
+
+`ian service run` runs the engine as one long-lived service for the computer user. Every application on the computer
+uses it, and it keeps running when they close. It needs no administrator rights and sees only that user's data. It
+starts in every database state, as `ian serve` does.
+
+| Command | Does |
+| :--- | :--- |
+| `ian service run` | runs the service in the foreground until it is asked to stop. `--port` sets a fixed port; by default the system chooses one at each start |
+| `ian service start` | starts `ian service run` in the background when no service runs, and waits up to 30 seconds until it answers |
+| `ian service stop` | asks the running service to stop through `POST /v1/service/stop`, and waits until its process has ended |
+| `ian service status` | says whether the service runs, where it listens, and whether it starts at login |
+| `ian service enable` and `disable` | set or remove the start at login (see below). They do not start or stop the service |
+| `ian service origins list`, `add` and `remove` | show or change the origins whose pages may call the service |
+
+Each command except `run` takes `--json` and then writes one document: the
+[service status](../../schemas/service-status.schema.json) (`running`, `service` and `login_start`), or for `origins`
+the [service origins](../../schemas/service-origins.schema.json). `ian service stop` and `ian service status` with no
+service running are not failures.
+
+**Finding the service.** The service uses three files in the engine's settings folder, each readable only by the user:
+
+| File | Holds |
+| :--- | :--- |
+| `service.json` | the [service file](../../schemas/service-file.schema.json): `schema_version` (1), `port`, `pid`, `engine_version`, `api_versions` and `started_at` (UTC). It holds no secret. The service writes it once it listens, and deletes it when it stops normally |
+| `service-credential` | the token every request presents as `Authorization: Bearer <token>`. It is created at the first start and kept across restarts. Deleting it makes the next start create a new one |
+| `service-origins.json` | the origins whose pages may call the service: `schema_version` (1) and `origins`. The service reads it for each request that carries an `Origin` header, so a change applies with no restart |
+
+A client reads `service.json` and the credential, then confirms with `GET /v1/info`. A file whose service does not
+answer is left over from a process that ended without cleanup: the client starts the service with `ian service start`,
+which replaces it. The service holds a lock on `service.lock` in the same folder for its whole life, and the system
+releases the lock when the process ends. A second `ian service run` for the same user exits with code 1 and
+`service_already_running`. `ian service start` that gets no answer in time fails with `service_start_failed`.
+
+A page in a browser or a webview needs its origin in `service-origins.json`, added with `ian service origins add`. A
+program that calls the service from outside a browser needs no origin.
+
+**Stopping.** The service stops on `ian service stop`, on `POST /v1/service/stop`, on Ctrl+C or a termination signal,
+and when the user logs out. The stop request answers 202 with `{"schema_version": 1, "state": "stopping"}` before the
+process ends. Requests in flight and a running refresh get five seconds to finish, as for `ian serve`. A refresh that
+has not ended then, and every queued refresh, is recorded as `interrupted` at the next start. `ian serve` accepts the
+same request and stops in the same way.
+
+**Start at login.** `ian service enable` makes the operating system start the service when the user logs in, through
+its own per-user mechanism: a value named `Investment Analysis Engine` in the user's `Run` registry key on Windows
+(listed in Task Manager under "Startup apps"), a LaunchAgent `io.github.peterpontbriand.investment-analysis-engine` in
+the user's `Library/LaunchAgents` on macOS, and a systemd user unit `investment-analysis-engine.service` on Linux. The
+start runs the Python interpreter of the engine that ran `enable` (on Windows `pythonw.exe`, so no console window
+opens), and carries `IAN_CONFIG_DIR`, `IAN_DATA_DIR` and `IAN_LOG_DIR` when they were set. After the engine moves or is
+updated, run `enable` again; it replaces the earlier start. A system whose mechanism is missing or refuses the change
+gives `login_start_unavailable`. On macOS, a build without a signature may show the start as an unnamed background
+item.
 
 ## Authentication
 
@@ -71,7 +127,7 @@ The checks run in this order, before the request is routed:
 
 1. **Host.** The `Host` header must be exactly `127.0.0.1:<port>` or `localhost:<port>`. Anything else is `host_not_allowed`.
 2. **Origin.** A request with no `Origin` header passes. A request with one must name an origin given to
-   `--allow-origin`; otherwise it is `origin_not_allowed`. Comparison is exact after lower-casing the scheme and the host.
+   `--allow-origin`, or for the service an origin in `service-origins.json`; otherwise it is `origin_not_allowed`. Comparison is exact after lower-casing the scheme and the host.
    `*` and `null` are never accepted, so a page must be loaded from an origin other than `null`, for example a custom
    scheme or `localhost`.
 3. **Preflight.** An `OPTIONS` request from an allowed origin that carries `Access-Control-Request-Method` is a
@@ -104,7 +160,7 @@ Every response that is not 2xx has a [failure document](../../schemas/failure.sc
 on `reason_code`; the HTTP status is coarse and `reason` is a message for people. `parameters` names the offending query
 or path parameter, or the body field by its path (see [Request bodies](#request-bodies)). The codes only the API and `ian serve` use are `not_authenticated`, `host_not_allowed`,
 `origin_not_allowed`, `endpoint_not_found`, `refresh_job_not_found`, `refresh_job_running`, `help_term_not_found`,
-`help_document_not_found`, `port_unavailable`, `sample_unavailable`, `workspace_switch_refused`, `backup_not_found`, `backup_incompatible`, `database_backup_failed` and `operation_in_progress`.
+`help_document_not_found`, `port_unavailable`, `service_already_running`, `service_start_failed`, `login_start_unavailable`, `sample_unavailable`, `workspace_switch_refused`, `backup_not_found`, `backup_incompatible`, `database_backup_failed` and `operation_in_progress`.
 
 | HTTP status | `reason_code` |
 | :--- | :--- |
@@ -115,17 +171,17 @@ or path parameter, or the body field by its path (see [Request bodies](#request-
 | 429 | `provider_rate_limited` |
 | 405 | `endpoint_not_found` (a method the endpoint does not declare, `HEAD` included), with an `Allow` header naming the declared method |
 | 502 | `provider_unreachable`, `provider_unexpected_response`, `provider_error` |
-| 503 | `database_busy`, `database_upgrade_required` |
-| 500 | every other code, including every other `database_*` code (`database_backup_failed` too) and `execution_error` |
+| 503 | every `database_*` code other than `database_backup_failed`: the database is busy or not ready |
+| 500 | every other code, including `database_backup_failed` and `execution_error` |
 
 The provider codes and `configuration_error` have statuses of their own, so a client can tell a data provider's problem from a fault of the engine: `provider_no_data` is 404, `provider_rate_limited` 429 and `provider_unreachable`, `provider_unexpected_response` and `provider_error` 502. Only `POST /v1/instrument-profiles/{ticker}/lookup` answers them today, since an analysis or a refresh reports a provider failure inside its own document. A client still branches on `reason_code`.
 
 A storage error while an endpoint reads or writes the database, after the engine has checked that the database is ready, is
 reported under its own `database_*` code, with the `database` element, as a readiness failure is: a lock held past the busy
-wait is `database_busy` with 503, and the other storage codes are 500. In a refresh, the failed entry carries the code.
+wait is `database_busy`, and every storage code answers 503. In a refresh, the failed entry carries the code.
 
 An unexpected failure, whether in an endpoint or in the checks before it, is `execution_error` with a fixed message and
-status 500; its detail goes to the log. `port_unavailable` occurs only
+status 500; its detail goes to the log. `port_unavailable` and `service_already_running` occur only
 at launch.
 
 When a rule rejected a value (a field of a selection, a blank name), `invalid_parameter` also carries `errors`, one
@@ -150,7 +206,7 @@ The endpoints that read use `GET`; the actions are below.
 
 | Path | Query parameters | Response |
 | :--- | :--- | :--- |
-| `/v1/info` | none | `schema_version`, `api_versions`, `engine_version`, `sec_identity_configured`, `sec_identity_source` (`stored`, `environment`, `settings_file` or `none`), `workspace` (`user` or `sample`), `locales` and `providers` (each data provider's `id` and `name`, the providers a provider check can name); never the identity itself |
+| `/v1/info` | none | `schema_version`, `api_versions`, `engine_version`, `sec_identity_configured`, `sec_identity_source` (`stored`, `environment`, `settings_file` or `none`), `workspace` (`user` or `sample`), `locales` and `providers` (each data provider's `id` and `name`, the providers a provider check can name); never the identity itself. It answers in every database state: when the database cannot be read, `sec_identity_source` leaves out a stored identity and `workspace` is `user` |
 | `/v1/strategies` | none | `schema_version` and `items`, each with `analysis`, `method` and `label` |
 | `/v1/watchlists` | none | the watchlist list document, each watchlist with its latest refresh |
 | `/v1/watchlists/{watchlist_id}` | none | the watchlist document |
@@ -576,12 +632,13 @@ needs the identity while none is set fails with `configuration_error`, as before
 ### Database care
 
 The server keeps the user's data in one database. After the engine is updated, that database may come from an older
-version and need a one-time upgrade. In that case `ian serve` still starts and serves the endpoints below. An endpoint
-that needs the stored data answers `database_upgrade_required` with status 503; one that never reads the database,
-such as `GET /v1/info`, the strategies, the help and the workspace document, answers as usual. After an upgrade or a
-restore makes the database ready the next request works, with no restart. A database in any other
-state that is not ready (a corrupt file, one a newer version made, one that is busy) still stops the launch with its own
-`database_*` code. The endpoints act on the user's own database whichever workspace is active, and a client never needs
+version and need a one-time upgrade, or it may not be ready in another way (a corrupt file, one a newer version made,
+one that is busy). The server starts in every database state and serves the endpoints below. An endpoint that needs
+the stored data answers the database's own `database_*` code with status 503, such as `database_upgrade_required` or
+`database_incompatible_schema`; one that never reads the database, such as `GET /v1/info`, the strategies and the
+help, answers as usual. `GET /v1/database` answers too, except for a file that is not a readable database at all,
+where it answers `database_invalid_file`. After an upgrade or a restore makes the database ready the next request
+works, with no restart. The endpoints act on the user's own database whichever workspace is active, and a client never needs
 a path: a backup is named by an identifier and a time.
 
 | Method and path | Does |
@@ -608,6 +665,7 @@ losing the disk. Treat an unknown `state` as not ready and an unknown `kind` as 
 | 500 | `database_backup_failed` | a backup could not be made or verified; nothing was changed |
 | 503 | `database_busy` | another process uses the database file |
 | 503 | `database_upgrade_required` | any other endpoint while the database needs its upgrade |
+| 503 | `database_incompatible_schema` and the other `database_*` codes | any other endpoint while the database is not ready for that reason |
 
 ### Request bodies
 
