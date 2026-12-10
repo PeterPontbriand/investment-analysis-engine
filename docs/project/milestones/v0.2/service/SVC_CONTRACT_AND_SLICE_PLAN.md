@@ -234,6 +234,10 @@ shape or a document lists the change for the release notes of SVC.8.
 - **Problem:** a user may want more than one workspace of their own (the 2026-12-01 direction).
 - **Decision:** workspaces, their kinds and the `IAN-Workspace` header of SVC.4 already allow it. This slice adds
   creating, naming and removing workspaces of kind `user`.
+- **Must decide here:** which database a care operation (backup, restore, erase, upgrade) acts on. SVC.4 keeps the
+  old rule: the user's own database, whichever workspace the request names. With several workspaces and period
+  chains, the project owner requires that a client can name exactly which database is the target of any care
+  operation. This slice decides how it names it, for every database the user has, archived ones included.
 - **Scope:** to be set when it is needed.
 - **Branch:** to be set.
 - **Detail:** ⚠ no slice plan yet.
