@@ -1,71 +1,78 @@
-"""The headers that state which workspace and which database answered: ``IAN-Workspace`` and ``IAN-Database``.
+"""The headers that name the workspace a request uses: ``IAN-Workspace`` and ``IAN-Workspace-Kind``.
 
-``IAN-Workspace`` is ``user`` or ``sample``. ``IAN-Database`` names the registry entry of the database the request used;
-it is ``default`` until several databases exist. Every response carries both, a failure and a rejected request
-included, so a client can check which workspace it is looking at without a second request. A response without the
-workspace header comes from an engine that has no sample workspace. The workspace is read when the response starts,
-after the handler has run, so the answer to a switch already states the workspace it switched to.
+A request names its workspace with ``IAN-Workspace``; a request without it uses the user's workspace ``default``. Every
+response carries both headers, a failure and a rejected request included, so a client can check which workspace it
+is looking at without a second request. ``IAN-Workspace`` is the workspace's name and ``IAN-Workspace-Kind`` is
+``user`` or ``sample``. The engine keeps no current workspace: the answer to a request states the workspace that
+request named, and a request rejected before its workspace is known states ``default``.
 """
 
-from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from investment_analysis_engine.application.service_store import DEFAULT_DATABASE_NAME
-from investment_analysis_engine.config import ProjectSettings
-from investment_analysis_engine.data.repositories.database_errors import DatabaseError
-from investment_analysis_engine.data.repositories.workspaces import WorkspaceKind, active_workspace
+from investment_analysis_engine.application.service_store import DEFAULT_WORKSPACE_NAME
+from investment_analysis_engine.data.repositories.workspaces import WorkspaceKind
 
 WORKSPACE_HEADER = "IAN-Workspace"
-"""The name of the header that states the workspace."""
+"""The name of the header that names the workspace, in a request and in every response."""
 
-DATABASE_HEADER = "IAN-Database"
-"""The name of the header that names the database, in a request and in every response."""
+WORKSPACE_KIND_HEADER = "IAN-Workspace-Kind"
+"""The name of the response header that states the kind of the workspace a request used."""
 
-
-def _stated_workspace(settings: ProjectSettings) -> str:
-    """Return the active workspace's name; when the database cannot be read at all, the user's own.
-
-    A response whose database cannot be read is itself a database failure, so nothing was read or written in either
-    workspace; the header must still be present.
-    """
-    try:
-        return active_workspace(settings).value
-    except DatabaseError:
-        return WorkspaceKind.USER.value
+WORKSPACE_STATE_KEY = "ian_workspace"
+"""The request state key under which the request's handler records the workspace it used."""
 
 
-def add_workspace_header(headers: MutableHeaders, settings: ProjectSettings) -> None:
-    """State the active workspace and the database on a response's headers."""
-    headers[WORKSPACE_HEADER] = _stated_workspace(settings)
-    headers[DATABASE_HEADER] = DEFAULT_DATABASE_NAME
+def record_workspace(scope: Scope, name: str, kind: WorkspaceKind) -> None:
+    """Record the workspace a request used, for the middleware that states it on the response."""
+    scope.setdefault("state", {})[WORKSPACE_STATE_KEY] = (name, kind.value)
+
+
+def stated_workspace(scope: Scope) -> tuple[str, str]:
+    """Return the name and the kind of the workspace a request used; ``default`` when none was recorded."""
+    recorded = scope.get("state", {}).get(WORKSPACE_STATE_KEY)
+    if isinstance(recorded, tuple) and len(recorded) == 2:  # noqa: PLR2004 - a name and a kind
+        return recorded
+    return DEFAULT_WORKSPACE_NAME, WorkspaceKind.USER.value
+
+
+def add_workspace_headers(headers: MutableHeaders, scope: Scope) -> None:
+    """State the workspace a request used on a response's headers."""
+    name, kind = stated_workspace(scope)
+    headers[WORKSPACE_HEADER] = name
+    headers[WORKSPACE_KIND_HEADER] = kind
 
 
 class WorkspaceHeader:
-    """ASGI middleware that states the active workspace and the database on every response.
+    """ASGI middleware that states the workspace a request used on every response.
 
-    It runs outside the locale negotiation and the request checks, so a request they reject carries the header too.
+    It runs outside the locale negotiation and the request checks, so a request they reject carries the headers too.
     """
 
-    def __init__(self, app: ASGIApp, *, settings: ProjectSettings) -> None:
-        """Keep the application the middleware wraps and the settings that locate the database."""
+    def __init__(self, app: ASGIApp) -> None:
+        """Keep the application the middleware wraps."""
         self._app = app
-        self._settings = settings
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        """Add the header to the response start of an HTTP request."""
+        """Add the headers to the response start of an HTTP request."""
         if scope["type"] != "http":
             await self._app(scope, receive, send)
             return
 
         async def stating(message: Message) -> None:
             if message["type"] == "http.response.start":
-                headers = MutableHeaders(scope=message)
-                headers[WORKSPACE_HEADER] = await run_in_threadpool(_stated_workspace, self._settings)
-                headers[DATABASE_HEADER] = DEFAULT_DATABASE_NAME
+                add_workspace_headers(MutableHeaders(scope=message), scope)
             await send(message)
 
         await self._app(scope, receive, stating)
 
 
-__all__ = ["DATABASE_HEADER", "WORKSPACE_HEADER", "WorkspaceHeader", "add_workspace_header"]
+__all__ = [
+    "WORKSPACE_HEADER",
+    "WORKSPACE_KIND_HEADER",
+    "WORKSPACE_STATE_KEY",
+    "WorkspaceHeader",
+    "add_workspace_headers",
+    "record_workspace",
+    "stated_workspace",
+]

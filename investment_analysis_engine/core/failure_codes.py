@@ -72,7 +72,8 @@ class FailureReasonCode(StrEnum):
     LOGIN_START_UNAVAILABLE = "login_start_unavailable"
     SCOPE_NOT_GRANTED = "scope_not_granted"
     CLIENT_NOT_FOUND = "client_not_found"
-    DATABASE_NOT_FOUND = "database_not_found"
+    WORKSPACE_NOT_FOUND = "workspace_not_found"
+    WORKSPACE_NAME_CONFLICT = "workspace_name_conflict"
     USER_LIMIT_REACHED = "user_limit_reached"
 
 
@@ -170,7 +171,8 @@ FAILURE_REASON_CODE_TERMS: Final[Mapping[str, str]] = MappingProxyType(
         FailureReasonCode.LOGIN_START_UNAVAILABLE.value: "failure-login-start-unavailable",
         FailureReasonCode.SCOPE_NOT_GRANTED.value: "failure-scope-not-granted",
         FailureReasonCode.CLIENT_NOT_FOUND.value: "failure-not-found",
-        FailureReasonCode.DATABASE_NOT_FOUND.value: "failure-not-found",
+        FailureReasonCode.WORKSPACE_NOT_FOUND.value: "failure-not-found",
+        FailureReasonCode.WORKSPACE_NAME_CONFLICT.value: "failure-name-conflict",
         FailureReasonCode.USER_LIMIT_REACHED.value: "failure-user-limit-reached",
     }
 )

@@ -240,7 +240,6 @@ def run_scenario() -> list[Step]:
         settings = _migrated_settings(root)
         for module in (
             "investment_analysis_engine.cli_support",
-            "investment_analysis_engine.cli_workspace",
             "investment_analysis_engine.cli_database_target",
         ):
             stack.enter_context(patch(f"{module}.settings", settings))

@@ -1,49 +1,6 @@
 {
   "$defs": {
-    "SampleStatusDocument": {
-      "additionalProperties": false,
-      "description": "The sample this engine ships.",
-      "properties": {
-        "available": {
-          "description": "Whether the sample can be opened; false only when this installation lacks it or it is damaged.",
-          "title": "Available",
-          "type": "boolean"
-        },
-        "built_on": {
-          "anyOf": [
-            {
-              "format": "date",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The date the sample was prepared; null when not available.",
-          "title": "Built On"
-        },
-        "definition_version": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The version of the sample definition the sample was prepared from; null when not available.",
-          "title": "Definition Version"
-        }
-      },
-      "required": [
-        "available",
-        "definition_version",
-        "built_on"
-      ],
-      "title": "SampleStatusDocument",
-      "type": "object"
-    },
-    "WorkspaceName": {
+    "WorkspaceKindName": {
       "enum": [
         "user",
         "sample"
@@ -52,25 +9,27 @@
     }
   },
   "additionalProperties": false,
-  "description": "The active workspace and the shipped sample's status.",
+  "description": "One workspace: its name and its kind.",
   "properties": {
-    "active": {
-      "$ref": "#/$defs/WorkspaceName",
-      "description": "The workspace every operation works on: user or sample."
+    "kind": {
+      "$ref": "#/$defs/WorkspaceKindName",
+      "description": "user for a workspace of the user's own data, sample for a sample copy."
     },
-    "sample": {
-      "$ref": "#/$defs/SampleStatusDocument"
+    "name": {
+      "description": "The workspace's name, which a request names in the IAN-Workspace header; default is your own.",
+      "title": "Name",
+      "type": "string"
     },
     "schema_version": {
-      "const": 2,
-      "default": 2,
+      "const": 1,
+      "default": 1,
       "title": "Schema Version",
       "type": "integer"
     }
   },
   "required": [
-    "active",
-    "sample"
+    "name",
+    "kind"
   ],
   "title": "WorkspaceDocument",
   "type": "object"

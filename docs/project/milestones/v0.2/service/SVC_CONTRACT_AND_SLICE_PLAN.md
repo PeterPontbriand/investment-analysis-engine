@@ -24,7 +24,9 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   are in [Appendix A](#appendix-a-shared-service-decisions) (SS1 to SS31),
   [Appendix B](#appendix-b-refresh-record-decisions) (RR1 to RR8),
   [Appendix C](#appendix-c-saved-run-durability-decisions) (RD1 to RD10) and
-  [Appendix D](#appendix-d-service-process-decisions) (SV1 to SV13).
+  [Appendix D](#appendix-d-service-process-decisions) (SV1 to SV13),
+  [Appendix E](#appendix-e-users-and-client-token-decisions) (SC1 to SC16) and
+  [Appendix F](#appendix-f-version-rules-and-workspace-decisions) (VW1 to VW9).
 
 ## 2. Sequence and status
 
@@ -34,13 +36,13 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | SVC.2 | [The service process](#svc2--the-service-process) | Complete | 2026-12-10 |
 | SVC.3 | [Users, databases and client tokens](#svc3--users-databases-and-client-tokens) | Complete | 2026-12-10 |
 | SVC.3a | [Durable saved runs and stable references](#svc3a--durable-saved-runs-and-stable-references) | Complete | 2026-12-10 |
-| SVC.4 | [Version rules and the workspace for each client](#svc4--version-rules-and-the-workspace-for-each-client) | Next | |
-| SVC.5 | [Logs, status and the diagnostic report](#svc5--logs-status-and-the-diagnostic-report) | Planned | |
+| SVC.4 | [Version rules and workspaces](#svc4--version-rules-and-workspaces) | Complete | 2026-12-10 |
+| SVC.5 | [Logs, status and the diagnostic report](#svc5--logs-status-and-the-diagnostic-report) | Next | |
 | SVC.6 | [One request limiter for each provider](#svc6--one-request-limiter-for-each-provider) | Planned | |
 | SVC.7 | [Schedules](#svc7--schedules) | Planned | |
 | SVC.8 | [Engine pre-release](#svc8--engine-pre-release) | Planned | |
 | SVC.9 | [Remote access](#svc9--remote-access) | Deferred | |
-| SVC.10 | [Several databases for one user](#svc10--several-databases-for-one-user) | Deferred | |
+| SVC.10 | [Several workspaces for one user](#svc10--several-workspaces-for-one-user) | Deferred | |
 | SVC.10a | [Start a new period](#svc10a--start-a-new-period) | Deferred | |
 | SVC.11 | [Several users](#svc11--several-users) | Deferred | |
 
@@ -148,17 +150,32 @@ shape or a document lists the change for the release notes of SVC.8.
   - The runs of the sample workspace have no lasting references, because that workspace is discarded when the user switches back.
   - The next pre-release notes cover: run shape 5 (the four fields dropped, the envelope compressed, shape 4 still read), migration `0015_database_identity`, `GET /v1/runs/{analysis_run_id}/record`, `database_id`, `saved_runs` and `size_bytes` in the database status (document version 3), `database_id` in the description (document version 7), and the versions in the `unsupported_run_version` message.
 
-### SVC.4 — Version rules and the workspace for each client
+### SVC.4 — Version rules and workspaces
 
-- **Problem:** applications released on their own schedules will meet engines of other versions. The workspace is
-  stored in the database, so opening the sample in one application switches every client.
-- **Decision:** the compatibility rules of [SS14](#ss14-version-rules-for-apps-released-on-their-own-schedules-survey-item-1):
-  `features` on `GET /v1/info`, `GET /v1/openapi.json`, the `IAN-Client` header, and only additive changes to `/v1`
-  from `v0.2.0`. The active workspace becomes a setting of each client ([SS13](#ss13-the-sample-workspace-for-each-client)).
-- **Scope:** the API documents and `docs/user/USAGE.md`'s rules for what may change; the workspace document with a new
-  schema version; schedules never run on the sample.
-- **Branch:** `feat/svc-4-version-rules`.
-- **Detail:** ⚠ no slice plan yet.
+- **Problem:** applications released on their own schedules will meet engines of other versions. The sample is a
+  switch inside the user's database, so opening it in one application switches every client.
+- **Decision:** the compatibility rules of [SS14](#ss14-version-rules-for-apps-released-on-their-own-schedules-survey-item-1)
+  and a **workspace** that the user names and sees, with databases that the engine keeps
+  ([VW1 to VW4](#appendix-f-version-rules-and-workspace-decisions), which amend SS12, SS13 and the wording of RD6). A
+  request names its workspace with `IAN-Workspace`; the engine keeps no current workspace. Sample workspaces are
+  workspaces of kind `sample`: a user may have several, and no workspace is "the" sample.
+- **Scope:** the workspaces in the service store (version 2 of the store); `GET` and `POST /v1/workspaces` and
+  `DELETE /v1/workspaces/{name}`; `IAN-Workspace` as a request header and `IAN-Workspace` with `IAN-Workspace-Kind`
+  as response headers, which replace `IAN-Database`; `ian --workspace` and `ian workspace list`, `create` and
+  `delete`; `features` on `GET /v1/info`; `GET /v1/openapi.json`; the `IAN-Client` header; a `deprecated` mark in the
+  route table; the rules in the API and usage documents.
+- **Branch:** `feat/svc-4`.
+- **Detail:** [VW1 to VW9](#appendix-f-version-rules-and-workspace-decisions). The behavior is described in
+  [Workspaces](../../../../user/API.md#workspaces) and [Version rules](../../../../user/API.md#version-rules).
+- **For the SVC.8 release notes:** `GET` and `POST /v1/workspace` are removed, with `ian workspace show` and
+  `ian workspace use` and the `workspace` and `sample` fields of the old documents, an incompatible change; the new
+  endpoints and the documents `workspaces` and `workspace` (version 1); the `IAN-Database` request and response header
+  is removed; `IAN-Workspace` now names the workspace and `IAN-Workspace-Kind` states its kind; the code
+  `database_not_found` is now `workspace_not_found`, and `workspace_name_conflict` is new; the info document is
+  version 8 with `features` and without `workspace`; `GET /v1/openapi.json`; the `IAN-Client` header; the
+  `--workspace` option and the `IAN_WORKSPACE` variable; the service store has version 2; the `workspace_state` table
+  stays in the database file and nothing reads it; the working copies of sample workspaces are named by workspace
+  ID; the glossary entries for the sample workspace and the own workspace are reworded.
 
 ### SVC.5 — Logs, status and the diagnostic report
 
@@ -212,11 +229,15 @@ shape or a document lists the change for the release notes of SVC.8.
 - **Branch:** to be set.
 - **Detail:** ⚠ no slice plan yet.
 
-### SVC.10 — Several databases for one user
+### SVC.10 — Several workspaces for one user
 
-- **Problem:** a user may want more than one database (the 2026-12-01 direction).
-- **Decision:** the registry and the `IAN-Database` header of SVC.3 already allow it. This slice adds creating,
-  naming and removing databases, each with its own sample.
+- **Problem:** a user may want more than one workspace of their own (the 2026-12-01 direction).
+- **Decision:** workspaces, their kinds and the `IAN-Workspace` header of SVC.4 already allow it. This slice adds
+  creating, naming and removing workspaces of kind `user`.
+- **Must decide here:** which database a care operation (backup, restore, erase, upgrade) acts on. SVC.4 keeps the
+  old rule: the user's own database, whichever workspace the request names. With several workspaces and period
+  chains, the project owner requires that a client can name exactly which database is the target of any care
+  operation. This slice decides how it names it, for every database the user has, archived ones included.
 - **Scope:** to be set when it is needed.
 - **Branch:** to be set.
 - **Detail:** ⚠ no slice plan yet.
@@ -227,8 +248,8 @@ shape or a document lists the change for the release notes of SVC.8.
 - **Decision:** the user, never the engine on its own, starts a new period, for example each year
   ([RD6](#appendix-c-saved-run-durability-decisions)). The old database is archived and read-only. Each database stores
   the ID of the archive that came before it, so a client combines runs from sequential periods by following the links.
-- **Scope:** the action and its command (scope `admin`); the new database in the user's registry, with the watchlists
-  and the settings of the old one and no runs; `previous_database_id` and the period dates in `GET /v1/database`;
+- **Scope:** the action and its command (scope `admin`); the new database as the current database of the workspace,
+  with the watchlists and the settings of the old one and no runs; `previous_database_id` and the period dates in `GET /v1/database`;
   `GET /v1/databases`, which lists the user's chain in order; an archived database that refuses a refresh, a new run
   and an edit; one backup for an archived database; an archive that the user erased is reported as erased. The desktop
   application says that a new period starts with no runs.
@@ -736,3 +757,55 @@ where the plan above did not decide it.
   pre-release. Tests cover each scope rule and route scope, token hashing and once-only display, the store's lock and
   reload, the migration's split rule, the mark on each write path and in the migration, and a service that serves two
   clients with different scopes and refuses one.
+
+## Appendix F. Version rules and workspace decisions
+
+The decisions that SVC.4 settled on 2026-12-10, after the project owner's design. They amend three earlier records,
+which stay as written above: SS12 (a request names a **workspace** and not a database), SS13 (the active sample is no
+longer a setting of each client or of the database: no workspace is current, and each request names its own) and
+the wording of RD6 (the user starts a new period of a workspace, whose databases form the chain; the user sees one
+workspace).
+
+- **VW1. The workspace.** A workspace is the user-facing container, owned by one user. It has a name, a kind (`user` or
+  `sample`) and one or more databases, one of them current. Only the workspace is named by a client or shown to a
+  user. A database is internal and keeps its predecessor link (RD6). The service store (version 2) holds the
+  workspaces. A version 1 store reads with one workspace, `default`, whose ID is the ID of the `default` registry
+  entry. SVC.4 builds one database for each workspace; the chain, new periods and several workspaces of kind `user`
+  stay in SVC.10 and SVC.10a.
+- **VW2. Sample workspaces.** No workspace is "the" sample. Any workspace of kind `sample` is one, and a user may have
+  several, each with a name the client gives. Creating one makes a fresh copy of the sample the engine ships, named by
+  the workspace's ID beside the user's database. Deleting one discards its copy and every change made in it. An
+  erase deletes every sample workspace. Each client decides whether to create, use or offer sample workspaces, and
+  how many.
+- **VW3. Naming a workspace.** `IAN-Workspace: <name>` on a request picks the workspace. A request without it uses
+  `default`, which the engine finds without reading the store. A name the user does not have is refused with 404
+  `workspace_not_found`. The engine keeps no current workspace, so a client that shows a sample workspace remembers its
+  name, and an unattended client (the assistant, the MCP adapter, a schedule) never follows another client's choice.
+  Scheduled refreshes use `default`. Every response states the workspace it used with `IAN-Workspace` and its kind with
+  `IAN-Workspace-Kind`. `IAN-Database` no longer selects or states anything.
+- **VW4. Endpoints and commands.** `GET /v1/workspaces`, `POST /v1/workspaces` (`name` and `kind`; only `sample` can be
+  created in this version) and `DELETE /v1/workspaces/{name}` (not `default`); a name has 1 to 64 letters, digits, dots,
+  hyphens or underscores and starts with a letter or a digit. `POST` and `DELETE` need scope `edit`. A deletion is
+  refused with `workspace_switch_refused` while any refresh runs; this is broader than "a refresh of that workspace",
+  because a refresh job does not yet name its workspace. `GET` and `POST /v1/workspace` are removed without an alias:
+  with no engine-side switch, a header-less request of the old desktop could not follow it. The command line acts for
+  the administrator, works in `--workspace NAME` or `IAN_WORKSPACE` and otherwise in `default`, and has
+  `ian workspace list`, `create NAME` and `delete NAME`. The `db` commands and the database care endpoints work on the
+  user's own database, as they did before.
+- **VW5. Features.** `GET /v1/info` has `features`, a sorted list of names in a closed tuple in code, pinned by a
+  test: `client_tokens`, `durable_runs`, `openapi`, `refresh_queue`, `refresh_records`, `run_record`, `service`, `users`
+  and `workspaces`. A later slice adds its name (`schedules`, `diagnostics`). The info document is version 8; it no
+  longer has `workspace`.
+- **VW6. The description.** `GET /v1/openapi.json` has scope `read` and serves the description that
+  `schemas/openapi.json` holds, built by the engine from the route table. The builder moved into the package for this.
+  A test checks that the served description equals the committed file.
+- **VW7. `IAN-Client`.** Optional, `<name>/<version>`. A missing or malformed value is ignored and nothing is
+  refused. A valid value is written to the debug log. SVC.5 logs it with each request. The header joins the request
+  headers a browser page may send.
+- **VW8. Deprecation and the additive rule.** The route table has an optional `deprecated` mark, which the description
+  shows. No route is deprecated now. The API and usage documents state the rules of SS14. An automatic check for
+  additive changes needs the `v0.2.0` description as its baseline, so the `v0.2.0` release adds it.
+- **VW9. Desktop.** No desktop change in this slice. The desktop moves to `IAN-Workspace`, the workspace endpoints and
+  `/v1/users/me` before it pins the next pre-release, and its exact-version check for its managed engine becomes a
+  minimum-version check (SS14). The new code `workspace_not_found` replaces `database_not_found`; the plan's SVC.3
+  notes above name the old one as they were written.

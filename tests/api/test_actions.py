@@ -722,7 +722,8 @@ def test_a_preflight_for_each_declared_method_allows_it_with_the_content_type_he
     assert response.status_code == 204
     assert method in response.headers["access-control-allow-methods"].split(", ")
     assert (
-        response.headers["access-control-allow-headers"] == "Authorization, Content-Type, Accept-Language, IAN-Database"
+        response.headers["access-control-allow-headers"]
+        == "Authorization, Content-Type, Accept-Language, IAN-Workspace, IAN-Client"
     )
 
 

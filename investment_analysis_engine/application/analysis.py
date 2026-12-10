@@ -88,7 +88,7 @@ def _run_and_save(  # noqa: PLR0913
     a durable instrument-profile cache over that same database.
     """
     request = AnalysisRequest(ticker=ticker, selection=selection)
-    database = SQLiteDatabase(workspace_settings(context.settings))
+    database = SQLiteDatabase(workspace_settings(context.settings, context.sample_workspace))
     try:
         ensure_database_ready(database)
         repository = SQLiteAnalysisRunRepository(database)

@@ -12,6 +12,7 @@ import typer
 
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.providers import load_all_component_settings
+from investment_analysis_engine.application.service_store import WorkspaceNotFoundError
 from investment_analysis_engine.cli_about import register as register_about_command
 from investment_analysis_engine.cli_client import register as register_client_commands
 from investment_analysis_engine.cli_database import app as database_app
@@ -22,7 +23,7 @@ from investment_analysis_engine.cli_sample_workspace import register as register
 from investment_analysis_engine.cli_serve import register as register_serve_command
 from investment_analysis_engine.cli_service import register as register_service_commands
 from investment_analysis_engine.cli_strategy_wiring import add_strategy_commands
-from investment_analysis_engine.cli_support import parameter_failures
+from investment_analysis_engine.cli_support import parameter_failures, select_workspace
 from investment_analysis_engine.cli_user import register as register_user_commands
 from investment_analysis_engine.cli_workspace import register as register_workspace_commands
 from investment_analysis_engine.config import paths, settings
@@ -61,11 +62,27 @@ so they print no notice about it."""
 
 
 @app.callback()
-def main_entry_point(ctx: typer.Context) -> None:
-    """Note an active sample workspace."""
-    if ctx.invoked_subcommand not in SAMPLE_WORKSPACE_GROUPS and not any(
-        argument == "--database-url" or argument.startswith("--database-url=") for argument in sys.argv[1:]
-    ):
+def main_entry_point(
+    ctx: typer.Context,
+    workspace: Annotated[
+        str | None,
+        typer.Option(
+            "--workspace",
+            envvar="IAN_WORKSPACE",
+            help="The workspace to work in; your own workspace, default, when you name none. "
+            "`ian workspace list` shows them.",
+        ),
+    ] = None,
+) -> None:
+    """Choose the workspace to work in, and note a sample workspace."""
+    if ctx.invoked_subcommand in SAMPLE_WORKSPACE_GROUPS:
+        return
+    with parameter_failures(json_output=False):
+        try:
+            select_workspace(workspace)
+        except WorkspaceNotFoundError as exc:
+            raise InvalidParameterError(str(exc), parameters=("--workspace",)) from exc
+    if not any(argument == "--database-url" or argument.startswith("--database-url=") for argument in sys.argv[1:]):
         print_sample_notice()
 
 

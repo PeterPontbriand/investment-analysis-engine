@@ -1,27 +1,32 @@
-"""The sample workspace operations: open and leave the shipped sample, with a stand-in bundle and no network."""
+"""The workspace operations: create and delete sample workspaces, with a stand-in bundle and no network."""
 
 import sqlite3
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from alembic import command
 
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.sample_definition import SAMPLE_DEFINITION_VERSION
+from investment_analysis_engine.application.service_store import WorkspaceNameConflictError, WorkspaceNotFoundError
 from investment_analysis_engine.application.watchlists import create_watchlist, list_watchlists
 from investment_analysis_engine.application.workspaces import (
+    command_line_user_id,
+    create_workspace,
+    delete_workspace,
+    resolve_workspace,
     sample_status,
-    use_own_workspace,
-    use_sample,
     workspace_status,
 )
 from investment_analysis_engine.config import ProjectSettings
+from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.data.repositories.workspaces import (
     BUNDLE_DATABASE_NAME,
     SampleUnavailableError,
     WorkspaceKind,
-    active_workspace,
-    sample_files,
+    database_file,
+    working_copies,
 )
 from scripts.build_sample import write_bundle
 from tests._migrated_database import alembic_config
@@ -57,15 +62,20 @@ def _tables(path: Path) -> dict[str, list[tuple[object, ...]]]:
 
 
 def _own_database(context: ApplicationContext) -> Path:
-    files = sample_files(context.settings)
-    assert files is not None
-    return files.directory / f"{files.stem}.sqlite3"
+    path = database_file(context.settings)
+    assert path is not None
+    return path
+
+
+def _in(context: ApplicationContext, name: str) -> ApplicationContext:
+    """Return the context that works in the workspace ``name`` of the command line's user."""
+    return resolve_workspace(context, command_line_user_id(context), name)[0]
 
 
 @pytest.mark.usefixtures("shipped")
-def test_a_new_users_workspace_is_their_own_and_the_shipped_sample_is_available(context: ApplicationContext) -> None:
-    status = workspace_status(context)
-    assert status.active is WorkspaceKind.USER
+def test_a_new_users_only_workspace_is_default_and_the_shipped_sample_is_available(context: ApplicationContext) -> None:
+    status = workspace_status(context, command_line_user_id(context))
+    assert [(item.name, item.kind) for item in status.workspaces] == [("default", WorkspaceKind.USER)]
     assert (status.sample.available, status.sample.definition_version, status.sample.built_on) == (
         True,
         SAMPLE_DEFINITION_VERSION,
@@ -80,57 +90,101 @@ def test_a_missing_bundle_is_reported_as_not_available(bundled_sample_directory:
 
 
 @pytest.mark.usefixtures("shipped")
-def test_opening_the_sample_works_on_a_copy_and_leaving_leaves_the_users_workspace_unchanged(
+def test_a_sample_workspace_works_on_a_copy_and_deleting_it_leaves_the_users_workspace_unchanged(
     context: ApplicationContext,
 ) -> None:
+    user = command_line_user_id(context)
     create_watchlist(context, "Mine")
     before = _tables(_own_database(context))
 
-    use_sample(context)
-    assert active_workspace(context.settings) is WorkspaceKind.SAMPLE
-    create_watchlist(context, "Added in the sample")
-    assert sorted(item.display_name for item in list_watchlists(context)) == sorted(
+    create_workspace(context, user, "try", WorkspaceKind.SAMPLE)
+    sample = _in(context, "try")
+    create_watchlist(sample, "Added in the sample")
+    assert sorted(item.display_name for item in list_watchlists(sample)) == sorted(
         [SAMPLE_WATCHLIST, "Added in the sample"]
     )
+    assert [item.display_name for item in list_watchlists(context)] == ["Mine"]
 
-    use_own_workspace(context)
-    assert active_workspace(context.settings) is WorkspaceKind.USER
+    delete_workspace(context, user, "try")
     assert [item.display_name for item in list_watchlists(context)] == ["Mine"]
     assert _tables(_own_database(context)) == before
+    assert working_copies(context.settings) == ()
 
 
 @pytest.mark.usefixtures("shipped")
-def test_opening_twice_in_a_row_starts_from_the_same_sample_each_time(context: ApplicationContext) -> None:
-    use_sample(context)
-    create_watchlist(context, "Added in the sample")
-    use_sample(context)  # already active: a reset
-    assert [item.display_name for item in list_watchlists(context)] == [SAMPLE_WATCHLIST]
-    use_own_workspace(context)
-    use_sample(context)
-    assert [item.display_name for item in list_watchlists(context)] == [SAMPLE_WATCHLIST]
+def test_several_sample_workspaces_start_from_the_same_sample_and_stay_apart(context: ApplicationContext) -> None:
+    user = command_line_user_id(context)
+    create_workspace(context, user, "first", WorkspaceKind.SAMPLE)
+    create_workspace(context, user, "second", WorkspaceKind.SAMPLE)
+    create_watchlist(_in(context, "first"), "Added in the first")
+
+    assert sorted(item.display_name for item in list_watchlists(_in(context, "first"))) == sorted(
+        [SAMPLE_WATCHLIST, "Added in the first"]
+    )
+    assert [item.display_name for item in list_watchlists(_in(context, "second"))] == [SAMPLE_WATCHLIST]
+    assert len(working_copies(context.settings)) == 2
+    assert [item.name for item in workspace_status(context, user).workspaces] == ["default", "first", "second"]
 
 
-def test_the_shipped_sample_is_never_changed_by_working_in_the_sample(
+def test_the_shipped_sample_is_never_changed_by_working_in_a_sample_workspace(
     context: ApplicationContext, shipped: Path
 ) -> None:
     before = (shipped / BUNDLE_DATABASE_NAME).read_bytes()
-    use_sample(context)
-    create_watchlist(context, "Added in the sample")
-    use_own_workspace(context)
+    user = command_line_user_id(context)
+    create_workspace(context, user, "try", WorkspaceKind.SAMPLE)
+    create_watchlist(_in(context, "try"), "Added in the sample")
+    delete_workspace(context, user, "try")
     assert (shipped / BUNDLE_DATABASE_NAME).read_bytes() == before
 
 
-def test_opening_the_sample_with_no_bundle_is_refused_and_changes_nothing(
+def test_creating_a_sample_workspace_with_no_bundle_is_refused_and_changes_nothing(
     context: ApplicationContext,
     bundled_sample_directory: Path,
 ) -> None:
     assert bundled_sample_directory.is_dir()
     create_watchlist(context, "Mine")
     before = _tables(_own_database(context))
+    user = command_line_user_id(context)
     with pytest.raises(SampleUnavailableError, match="Reinstall the engine"):
-        use_sample(context)
-    assert active_workspace(context.settings) is WorkspaceKind.USER
+        create_workspace(context, user, "try", WorkspaceKind.SAMPLE)
+    assert [item.name for item in workspace_status(context, user).workspaces] == ["default"]
     assert _tables(_own_database(context)) == before
+    assert working_copies(context.settings) == ()
+
+
+@pytest.mark.usefixtures("shipped")
+def test_a_name_is_checked_and_a_name_in_use_is_refused_without_leaving_a_copy(context: ApplicationContext) -> None:
+    user = command_line_user_id(context)
+    create_workspace(context, user, "try", WorkspaceKind.SAMPLE)
+    with pytest.raises(WorkspaceNameConflictError):
+        create_workspace(context, user, "try", WorkspaceKind.SAMPLE)
+    with pytest.raises(WorkspaceNameConflictError):
+        create_workspace(context, user, "default", WorkspaceKind.SAMPLE)
+    for bad in ("", " x", "has space", "-x", "x" * 65, "a/b"):
+        with pytest.raises(InvalidParameterError):
+            create_workspace(context, user, bad, WorkspaceKind.SAMPLE)
+    with pytest.raises(InvalidParameterError):
+        create_workspace(context, user, "other", WorkspaceKind.USER)
+    assert len(working_copies(context.settings)) == 1
+
+
+@pytest.mark.usefixtures("shipped")
+def test_the_default_workspace_cannot_be_deleted_and_an_unknown_one_is_not_found(context: ApplicationContext) -> None:
+    user = command_line_user_id(context)
+    with pytest.raises(InvalidParameterError):
+        delete_workspace(context, user, "default")
+    with pytest.raises(WorkspaceNotFoundError):
+        delete_workspace(context, user, "nowhere")
+    with pytest.raises(WorkspaceNotFoundError):
+        resolve_workspace(context, user, "nowhere")
+    assert resolve_workspace(context, user, None)[1].name == "default"
+
+
+@pytest.mark.usefixtures("shipped")
+def test_a_workspace_of_another_user_is_not_reachable(context: ApplicationContext) -> None:
+    create_workspace(context, command_line_user_id(context), "try", WorkspaceKind.SAMPLE)
+    with pytest.raises(WorkspaceNotFoundError):
+        resolve_workspace(context, uuid4(), "try")
 
 
 def test_an_older_schema_in_the_bundled_sample_is_upgraded_in_the_working_copy(
@@ -146,5 +200,5 @@ def test_an_older_schema_in_the_bundled_sample_is_upgraded_in_the_working_copy(
         engine_version="0.2.0a4",
     )
 
-    use_sample(context)  # the copy is upgraded to the current schema, so every operation works on it
-    assert [item.display_name for item in list_watchlists(context)] == [SAMPLE_WATCHLIST]
+    create_workspace(context, command_line_user_id(context), "try", WorkspaceKind.SAMPLE)  # the copy is upgraded
+    assert [item.display_name for item in list_watchlists(_in(context, "try"))] == [SAMPLE_WATCHLIST]

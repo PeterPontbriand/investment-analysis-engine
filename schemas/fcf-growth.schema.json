@@ -1004,7 +1004,8 @@
         "login_start_unavailable",
         "scope_not_granted",
         "client_not_found",
-        "database_not_found",
+        "workspace_not_found",
+        "workspace_name_conflict",
         "user_limit_reached"
       ],
       "title": "FailureReasonCode",

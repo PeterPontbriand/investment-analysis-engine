@@ -18,7 +18,6 @@ from investment_analysis_engine.application.sample_definition import (
     SAMPLE_WATCHLIST_NAME,
 )
 from investment_analysis_engine.application.watchlists import get_watchlist_by_id, list_watchlists
-from investment_analysis_engine.application.workspaces import use_own_workspace, use_sample
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.data.repositories.workspaces import (
     BUNDLE_DATABASE_NAME,
@@ -30,6 +29,7 @@ from investment_analysis_engine.data.repositories.workspaces import (
 from investment_analysis_engine.strategy_wiring import BY_ALIAS
 from investment_analysis_engine.workspace.runs import RefreshQuery, RunQuery
 from scripts.build_sample import yahoo_findings
+from tests._sample_bundle import discard_sample_workspace, open_sample_workspace
 
 TARGET_BYTES = 2_000_000
 """The size the file is expected to stay under; the hard limit is :data:`MAX_BUNDLE_BYTES`."""
@@ -56,8 +56,8 @@ def test_the_bundled_sample_is_small() -> None:
 def test_the_bundled_sample_opens_with_exactly_the_definitions_entries_and_every_run_reads(
     isolated_cli_settings: ProjectSettings,
 ) -> None:
-    context = ApplicationContext(settings=isolated_cli_settings)
-    use_sample(context)  # a copy, migrated to the current schema
+    base = ApplicationContext(settings=isolated_cli_settings)
+    context = open_sample_workspace(base)  # a copy, migrated to the current schema
     try:
         summaries = list_watchlists(context)
         assert [item.display_name for item in summaries] == [SAMPLE_WATCHLIST_NAME]
@@ -81,7 +81,7 @@ def test_the_bundled_sample_opens_with_exactly_the_definitions_entries_and_every
         for run in runs:
             assert _stored_run(context, run.analysis_run_id).analysis_run_id == run.analysis_run_id
     finally:
-        use_own_workspace(context)
+        discard_sample_workspace(base)
 
 
 def test_the_bundled_file_is_a_single_plain_database_file() -> None:

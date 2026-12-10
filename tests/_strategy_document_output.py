@@ -415,7 +415,6 @@ def _migrated(directory: Path) -> ProjectSettings:
 def _replay(settings: ProjectSettings, run_id: str) -> CommandOutput:
     """Replay one stored run as JSON."""
     with ExitStack() as stack:
-        stack.enter_context(patch("investment_analysis_engine.cli_workspace.settings", settings))
         stack.enter_context(patch("investment_analysis_engine.cli_support.settings", settings))
         result = CliRunner().invoke(app, ["runs", "show", run_id, "--json"])
     return CommandOutput(result.exit_code, normalize(result.stdout_bytes), result.stderr_bytes)

@@ -48,6 +48,7 @@ from investment_analysis_engine.application.watchlists import (
 )
 from investment_analysis_engine.cli_strategy_wiring import add_selection_commands
 from investment_analysis_engine.cli_support import (
+    application_context,
     document_json,
     fail_with,
     parameter_failures,
@@ -57,7 +58,6 @@ from investment_analysis_engine.cli_support import (
     watchlist_text,
     workspace_failures,
 )
-from investment_analysis_engine.config import settings
 from investment_analysis_engine.config.paths import is_windows
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.core.strategy_errors import require
@@ -162,7 +162,7 @@ def watchlist_create(
     Add entries to it with 'ian watchlist add-selection METHOD NAME TICKER...'.
     """
     with watchlist_action("watchlist create", _CREATE_PARAMETERS, json_output=json_output):
-        watchlist = create_watchlist(ApplicationContext(settings=settings), name)
+        watchlist = create_watchlist(application_context(), name)
     typer.echo(watchlist_json(watchlist) if json_output else watchlist_text(watchlist))
 
 
@@ -208,7 +208,7 @@ def watchlist_remove_entry(
 ) -> None:
     """Remove exactly one entry by its displayed 1-based index."""
     with watchlist_action("watchlist remove-entry", _REMOVE_ENTRY_PARAMETERS, json_output=json_output):
-        removed = remove_watchlist_entry(ApplicationContext(settings=settings), WatchlistName(name), index)
+        removed = remove_watchlist_entry(application_context(), WatchlistName(name), index)
     _report_removal(removed, _removal_confirmation(removed.removed, name, None), json_output=json_output)
 
 
@@ -221,7 +221,7 @@ def watchlist_remove_ticker(
 ) -> None:
     """Remove every entry for the given ticker(s), across every method (bulk, idempotent)."""
     with watchlist_action("watchlist remove-ticker", _REMOVE_TICKER_PARAMETERS, json_output=json_output):
-        removed = remove_watchlist_tickers(ApplicationContext(settings=settings), WatchlistName(name), tickers)
+        removed = remove_watchlist_tickers(application_context(), WatchlistName(name), tickers)
     _report_removal(removed, _removal_confirmation(removed.removed, name, ", ".join(tickers)), json_output=json_output)
 
 
@@ -238,9 +238,7 @@ def watchlist_remove_method(
     with parameter_failures(json_output=json_output):
         method = _parse_analysis(analysis)
     with workspace_failures("watchlist remove-method", json_output=json_output):
-        removed = remove_watchlist_method(
-            ApplicationContext(settings=settings), WatchlistName(name), _method_id_for_alias(method)
-        )
+        removed = remove_watchlist_method(application_context(), WatchlistName(name), _method_id_for_alias(method))
     _report_removal(removed, _removal_confirmation(removed.removed, name, method), json_output=json_output)
 
 
@@ -282,7 +280,7 @@ def watchlist_delete(
         if not yes and not _stdin_is_interactive():
             raise InvalidParameterError("--yes is required when input is not interactive.", parameters=("--yes",))
     deleted: DeletedWatchlist | None = None
-    context = ApplicationContext(settings=settings)
+    context = application_context()
     with workspace_failures("watchlist delete", json_output=json_output):
         try:
             ref: WatchlistRef = WatchlistName(name)
@@ -330,7 +328,7 @@ def watchlist_rename(
 ) -> None:
     """Rename a watchlist. Saved Analysis Runs keep the name it had when they ran."""
     with watchlist_action("watchlist rename", _RENAME_PARAMETERS, json_output=json_output):
-        renamed = rename_watchlist(ApplicationContext(settings=settings), WatchlistName(name), new_name)
+        renamed = rename_watchlist(application_context(), WatchlistName(name), new_name)
     confirmation = f"Renamed watchlist {name!r} to {new_name.strip()!r}."
     if json_output:
         if renamed.unreadable is not None:
@@ -355,7 +353,7 @@ def watchlist_list(
 ) -> None:
     """List every watchlist with its entry count."""
     with workspace_failures("watchlist list", json_output=json_output):
-        summaries = list_watchlists(ApplicationContext(settings=settings))
+        summaries = list_watchlists(application_context())
     if json_output:
         typer.echo(document_json(build_watchlist_list_document(summaries)))
         return
@@ -381,7 +379,7 @@ def watchlist_show(
         if normalized_group_by not in ("ticker", "method"):
             raise InvalidParameterError("--group-by must be 'ticker' or 'method'.", parameters=("--group-by",))
     with workspace_failures("watchlist show", json_output=json_output):
-        watchlist = get_watchlist_by_name(ApplicationContext(settings=settings), name)
+        watchlist = get_watchlist_by_name(application_context(), name)
     typer.echo(watchlist_json(watchlist) if json_output else watchlist_text(watchlist, group_by=normalized_group_by))
 
 
@@ -416,7 +414,7 @@ def runs_list(  # noqa: PLR0913
             offset=offset,
         )
     with workspace_failures("runs list", json_output=json_output):
-        page = list_runs(ApplicationContext(settings=settings), query)
+        page = list_runs(application_context(), query)
     summaries = page.summaries
     if json_output:
         typer.echo(document_json(build_runs_list_document(summaries, has_more=page.has_more)))
@@ -448,7 +446,7 @@ def runs_refreshes(
     with parameter_failures(json_output=json_output):
         query = build_refresh_query(names=_REFRESH_QUERY_NAMES, watchlist_id=None, limit=limit, offset=offset)
     with workspace_failures("runs refreshes", json_output=json_output):
-        context = ApplicationContext(settings=settings)
+        context = application_context()
         page = _refreshes_of(context, query, watchlist)
     summaries = page.summaries
     if json_output:
@@ -490,7 +488,7 @@ def runs_show(
     with parameter_failures(json_output=json_output):
         mode = presentation_mode(details=details, diagnostics=diagnostics, json_output=json_output)
         parsed_id = _parse_run_id(run_id, field="RUN_ID")
-    context = ApplicationContext(settings=settings)
+    context = application_context()
     with workspace_failures("runs show", json_output=json_output):
         if mode is PresentationMode.JSON:
             rendered = strategy_document_json(replay_run_document(context, parsed_id))
@@ -508,7 +506,7 @@ def runs_compare(
     with parameter_failures(json_output=json_output):
         parsed_id = parse_refresh_id(refresh_id, name="REFRESH_ID")
     with workspace_failures("runs compare", json_output=json_output):
-        document = compare_refresh_runs(ApplicationContext(settings=settings), parsed_id)
+        document = compare_refresh_runs(application_context(), parsed_id)
     typer.echo(document_json(document) if json_output else render_runs_compare_text(document))
 
 
@@ -602,7 +600,7 @@ def refresh(  # noqa: PLR0913
     signal.signal(signal.SIGINT, _handle_sigint)
     try:
         with watchlist_action("refresh", _REFRESH_PARAMETERS, json_output=json_output):
-            context = ApplicationContext(settings=settings)
+            context = application_context()
             prepared = prepare_refresh(
                 context,
                 WatchlistName(name),

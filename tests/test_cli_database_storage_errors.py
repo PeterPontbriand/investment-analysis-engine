@@ -23,7 +23,6 @@ runner = CliRunner()
 def _short_wait(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     settings, path = short_wait_settings(tmp_path)
     monkeypatch.setattr("investment_analysis_engine.cli_support.settings", settings)
-    monkeypatch.setattr("investment_analysis_engine.cli_workspace.settings", settings)
     return path
 
 

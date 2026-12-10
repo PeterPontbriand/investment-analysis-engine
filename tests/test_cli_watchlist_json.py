@@ -285,7 +285,6 @@ def test_a_rejected_argument_is_reported_even_when_the_database_is_not_ready(
     arguments: list[str], message: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     unready = ProjectSettings(database_url=unready_database_url(tmp_path))
-    monkeypatch.setattr("investment_analysis_engine.cli_workspace.settings", unready)
     monkeypatch.setattr("investment_analysis_engine.cli_support.settings", unready)
 
     code, stdout, stderr = _run(*arguments)

@@ -22,7 +22,11 @@ from investment_analysis_engine.application.instrument_profiles import Instrumen
 from investment_analysis_engine.application.login_start import LoginStartUnavailableError
 from investment_analysis_engine.application.refresh_jobs import RefreshJobNotFoundError, RefreshJobRunningError
 from investment_analysis_engine.application.service import ServiceAlreadyRunningError
-from investment_analysis_engine.application.service_store import DatabaseNotFoundError, ServiceStoreUnreadableError
+from investment_analysis_engine.application.service_store import (
+    ServiceStoreUnreadableError,
+    WorkspaceNameConflictError,
+    WorkspaceNotFoundError,
+)
 from investment_analysis_engine.application.users import UserLimitReachedError
 from investment_analysis_engine.application.workspaces import WorkspaceSwitchRefusedError
 from investment_analysis_engine.cli_service import ServiceStartFailedError
@@ -164,7 +168,8 @@ PINNED_CLASSIFICATIONS: tuple[PinnedClassification, ...] = (
     _row(LoginStartUnavailableError, "login_start_unavailable", "error"),
     _row(ScopeNotGrantedError, "scope_not_granted", "error"),
     _row(ClientNotFoundError, "client_not_found", "error"),
-    _row(DatabaseNotFoundError, "database_not_found", "error"),
+    _row(WorkspaceNotFoundError, "workspace_not_found", "error"),
+    _row(WorkspaceNameConflictError, "workspace_name_conflict", "error"),
     _row(UserLimitReachedError, "user_limit_reached", "error"),
     _row(ServiceStoreUnreadableError, "configuration_error", "error"),
     _row(HelpTermNotFoundError, "help_term_not_found", "error"),

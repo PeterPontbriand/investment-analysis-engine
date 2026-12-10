@@ -23,7 +23,7 @@ from investment_analysis_engine.api.locale_negotiation import LocaleNegotiation,
 from investment_analysis_engine.api.refresh_documents import event_recorder
 from investment_analysis_engine.api.responses import failure_of
 from investment_analysis_engine.api.routes import ROUTES, RouteSpec
-from investment_analysis_engine.api.workspace_header import WorkspaceHeader, add_workspace_header
+from investment_analysis_engine.api.workspace_header import WorkspaceHeader, add_workspace_headers
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.refresh_jobs import RefreshJobs
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
@@ -39,12 +39,12 @@ def _not_found(_request: Request, exception: Exception) -> Response:
     return failure_of(FailureReasonCode.ENDPOINT_NOT_FOUND, ENDPOINT_NOT_FOUND_MESSAGE, status=status, headers=headers)
 
 
-def _unexpected_of(context: ApplicationContext) -> Callable[[Request, Exception], Response]:
+def _unexpected_of() -> Callable[[Request, Exception], Response]:
     """Return the handler of an exception raised outside an endpoint handler, which states the workspace too."""
 
     def handler(request: Request, exception: Exception) -> Response:
         response = _unexpected(request, exception)
-        add_workspace_header(response.headers, context.settings)
+        add_workspace_headers(response.headers, request.scope)
         return response
 
     return handler
@@ -116,13 +116,13 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
     app = Starlette(
         routes=[_route(route, endpoint_for(route, handlers[route.operation_id], context)) for route in ROUTES],
         middleware=[
-            Middleware(WorkspaceHeader, settings=context.settings),
+            Middleware(WorkspaceHeader),
             Middleware(LocaleNegotiation),
             Middleware(
                 RequestChecks, authenticate=authenticate, port=port, allowed_origins=_origin_source(allowed_origins)
             ),
         ],
-        exception_handlers={HTTPException: _not_found, Exception: _unexpected_of(context)},
+        exception_handlers={HTTPException: _not_found, Exception: _unexpected_of()},
     )
     app.router.redirect_slashes = False
     app.state.refresh_jobs = refresh_jobs

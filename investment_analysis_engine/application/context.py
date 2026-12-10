@@ -1,6 +1,7 @@
 """The context every application operation takes as its first argument."""
 
 from dataclasses import dataclass
+from uuid import UUID
 
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.data.exchange_rate import RateStore
@@ -22,12 +23,15 @@ class ApplicationContext:
         environment_sec_identity: Whether ``SEC_USER_AGENT``, from the environment or the settings folder's ``.env``
             file, comes before the name and email of the user who owns the database. True for the command line, for
             developers' scripts and tests; a server sets it false and uses the user's values only.
+        sample_workspace: The ID of the sample workspace the operation works in, or ``None`` for the user's own
+            database. The caller sets it from the workspace a request or a command names.
     """
 
     settings: ProjectSettings
     listing_links: ListingLinkStore | None = None
     exchange_rates: RateStore | None = None
     environment_sec_identity: bool = True
+    sample_workspace: UUID | None = None
 
 
 __all__ = ["ApplicationContext"]

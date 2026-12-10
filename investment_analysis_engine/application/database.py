@@ -21,7 +21,7 @@ def open_database(context: ApplicationContext) -> Iterator[SQLiteDatabase]:
             passes through unchanged.
         SampleNotBuiltError: If the sample workspace is active and its working copy is missing.
     """
-    database = workspace_database(context.settings)
+    database = workspace_database(context.settings, context.sample_workspace)
     try:
         ensure_database_ready(database)
         yield database

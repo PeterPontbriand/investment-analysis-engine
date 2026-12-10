@@ -48,7 +48,7 @@ be listed; a run that names no watchlist keeps them empty. The last adds a table
 company details, one row per ticker, which a lookup replaces whole; it holds no data
 an earlier revision needs, so a downgrade drops it. The eighth adds the record of the active workspace, and the
 ninth the SEC identity that earlier versions stored, each at most one row in your own database and
-never in the sample workspace's files; a downgrade drops them. The tenth adds the record of each ticker's link to a US listing, with the earlier answers kept and marked superseded; a downgrade drops it. The eleventh adds the daily exchange rates a currency conversion has read, one row for each date, which are never changed once stored; a downgrade drops it. The twelfth drops the table of run telemetry, with the events it holds, because the engine no longer records any. The backup that `ian db upgrade` makes first keeps the events. A downgrade creates the table again, empty. The thirteenth adds the record of each refresh: where it is, how it ended and how many entries it held. A refresh from before it has no record, and nothing is filled in for it; a downgrade drops the table. The fourteenth drops the stored SEC identity, because your name and email now hold it: `ian db upgrade` first gives a stored identity to you as your name and email when you have not set them, and its backup keeps the row. It also adds the personal-use mark: one row, set when the database stores data whose terms allow personal use only, such as Yahoo Finance prices, and never cleared. The upgrade sets it when the database already holds such data. A downgrade drops the mark and creates the identity table again, empty. The fifteenth gives the database its identity: one row with a random ID that names this database. A backup, a restore and a moved file keep it, and a database created again after an erase gets a new one. A downgrade drops it. Upgrade behavior is tested with
+never in a sample workspace's files; a downgrade drops them. The tenth adds the record of each ticker's link to a US listing, with the earlier answers kept and marked superseded; a downgrade drops it. The eleventh adds the daily exchange rates a currency conversion has read, one row for each date, which are never changed once stored; a downgrade drops it. The twelfth drops the table of run telemetry, with the events it holds, because the engine no longer records any. The backup that `ian db upgrade` makes first keeps the events. A downgrade creates the table again, empty. The thirteenth adds the record of each refresh: where it is, how it ended and how many entries it held. A refresh from before it has no record, and nothing is filled in for it; a downgrade drops the table. The fourteenth drops the stored SEC identity, because your name and email now hold it: `ian db upgrade` first gives a stored identity to you as your name and email when you have not set them, and its backup keeps the row. It also adds the personal-use mark: one row, set when the database stores data whose terms allow personal use only, such as Yahoo Finance prices, and never cleared. The upgrade sets it when the database already holds such data. A downgrade drops the mark and creates the identity table again, empty. The fifteenth gives the database its identity: one row with a random ID that names this database. A backup, a restore and a moved file keep it, and a database created again after an erase gets a new one. A downgrade drops it. Upgrade behavior is tested with
 synthetic migration history.
 
 Both maintenance commands accept `--database-url` and `--json`. An override is
@@ -170,9 +170,9 @@ such as a restore, an upgrade or a replaced file. Closing the handle or terminat
 owner releases its operating-system lock. **Do not delete the sidecar as stale**;
 its stable pathname is part of coordination. Keep it out of Git.
 
-## The sample workspace
+## Sample workspaces
 
-Besides your own database, the [sample workspace](GLOSSARY.md#sample-workspace) keeps one more database file beside it, in the same folder: a working copy that opening the sample makes fresh from the sample the engine ships inside its package, which is never worked on. Switching back to your own workspace deletes the working copy. Which workspace is active is recorded in your own database. [Back up](#back-up-and-restore) your own database as usual; the working copy holds nothing of yours and is made again each time the sample is opened. See [the sample workspace](WORKSPACE.md#the-sample-workspace) for the commands.
+Besides your own database, each [sample workspace](GLOSSARY.md#sample-workspace) keeps one more database file beside it, in the same folder: a working copy that creating the workspace makes fresh from the sample the engine ships inside its package, which is never worked on. Deleting the workspace deletes its working copy. The engine records which workspaces you have in its service store, in the settings folder, not in your database. [Back up](#back-up-and-restore) your own database as usual; a working copy holds nothing of yours and is made again when you create the workspace. See [sample workspaces](WORKSPACE.md#sample-workspaces) for the commands. The database commands on this page work on your own database.
 
 ## Readiness errors and recovery
 
@@ -217,8 +217,8 @@ network filesystems, hard-link aliases or external file replacement.
 ## Back up and restore
 
 The engine makes consistent backups of your own database itself, while it runs, and keeps them in a `backups` folder
-beside the database file. A backup holds your watchlists, saved runs, refreshed data, workspace record and stored SEC
-identity; the sample workspace is not backed up, because opening the sample makes it again. Each backup is named by an
+beside the database file. A backup holds your watchlists, saved runs, refreshed data and stored SEC
+identity; a sample workspace is not backed up, because creating a sample workspace makes it again. Each backup is named by an
 identifier made from the time it was taken (`bk-20261201T120000Z`) and checked when it is made. These commands work with
 the engine stopped or running:
 
@@ -228,7 +228,7 @@ the engine stopped or running:
 | `ian db backups` | lists the backups, newest first, with their kind, schema revision and size |
 | `ian db restore <id>` | replaces your database with that backup, after making a backup of the data it replaces. Asks first; `--yes` skips the question and is required without a terminal |
 | `ian db backup-delete <id>` | deletes one backup. Asks first, as above |
-| `ian db erase` | deletes all your data and the sample workspace's files, and keeps your backups so you can restore one afterwards. It cannot be undone. Asks first, as above. Your settings folder is not touched |
+| `ian db erase` | deletes all your data and every sample workspace, and keeps your backups so you can restore one afterwards. It cannot be undone. Asks first, as above. Your settings folder is not touched |
 | `ian db erase --delete-backups` | also deletes every backup, after a second question that names how many backups will be lost. Needs `--yes` without a terminal. A backup holds everything your data held, including the stored SEC identity, so delete the backups too when you want nothing kept |
 
 `ian db upgrade` makes a backup first when the database needs its upgrade; `--no-backup` skips it, for scripts. If the

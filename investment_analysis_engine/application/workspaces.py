@@ -1,34 +1,48 @@
-"""The workspace operations: which workspace is active, switching between them, and the sample's availability.
+"""The workspace operations: the user's workspaces, creating and deleting sample workspaces, and choosing one.
 
-The user's own workspace is the default. The sample workspace is a sample the engine ships inside its package and never
-works on; opening it makes a fresh working copy of that sample and makes that active, and leaving discards the copy.
-Nothing here reaches a data provider or the network. A switch is recorded in the user's database, so every interface
-sees it at its next operation.
+A workspace is the one thing a client names and a user sees. The user's first workspace, ``default``, has the user's own
+database. A sample workspace holds a working copy of the sample the engine ships: creating one makes a fresh copy,
+and deleting it discards the copy and every change made in it. A user may have several sample workspaces, and no
+workspace is the sample. The engine remembers no "current workspace": each request or command names its workspace, and
+a request or command that names none uses ``default``. Nothing here reaches a data provider or the network.
 """
 
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, replace
 from datetime import date
-from typing import ClassVar
+from typing import ClassVar, Final
+from uuid import UUID, uuid4
 
 from investment_analysis_engine.application.context import ApplicationContext
-from investment_analysis_engine.application.database import open_user_database
+from investment_analysis_engine.application.service_store import (
+    DEFAULT_WORKSPACE_NAME,
+    ServiceStore,
+    StoredWorkspace,
+    WorkspaceNameConflictError,
+    WorkspaceNotFoundError,
+    change_store,
+    load_store,
+)
+from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
+from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.data.repositories.database_errors import DatabaseError
 from investment_analysis_engine.data.repositories.workspaces import (
     SampleUnavailableError,
     WorkspaceKind,
-    active_workspace,
     bundled_sample,
+    discard_all_working_copies,
     discard_working_copy,
     make_working_copy,
-    set_active_workspace,
 )
 
+WORKSPACE_NAME_PATTERN: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+"""A workspace name: 1 to 64 letters, digits, dots, hyphens and underscores, starting with a letter or a digit."""
 
-class WorkspaceSwitchRefusedError(ValueError):
-    """The workspace cannot change while a refresh is running."""
-
-    reason_code: ClassVar[FailureReasonCode] = FailureReasonCode.WORKSPACE_SWITCH_REFUSED
+WORKSPACE_NAME_RULE: Final = (
+    "A workspace name has 1 to 64 letters, digits, dots, hyphens or underscores, and starts with a letter or a digit."
+)
+"""The message of a name the pattern refuses."""
 
 
 @dataclass(frozen=True)
@@ -48,9 +62,9 @@ class SampleStatus:
 
 @dataclass(frozen=True)
 class WorkspaceStatus:
-    """The active workspace and the sample's status."""
+    """A user's workspaces and the sample's status."""
 
-    active: WorkspaceKind
+    workspaces: tuple[StoredWorkspace, ...]
     sample: SampleStatus
 
 
@@ -62,48 +76,136 @@ def sample_status() -> SampleStatus:
     )
 
 
-def workspace_status(context: ApplicationContext) -> WorkspaceStatus:
-    """Return the active workspace and the sample's status."""
-    return WorkspaceStatus(active=active_workspace(context.settings), sample=sample_status())
-
-
-def use_sample(context: ApplicationContext) -> None:
-    """Make a fresh working copy of the shipped sample and make the sample workspace active.
-
-    Opening while the sample is already active starts again from the shipped sample.
+def check_workspace_name(name: str) -> str:
+    """Return ``name`` when it is a valid workspace name.
 
     Raises:
+        InvalidParameterError: If the name does not follow the rule.
+    """
+    if WORKSPACE_NAME_PATTERN.fullmatch(name) is None:
+        raise InvalidParameterError(WORKSPACE_NAME_RULE, parameters=("name",))
+    return name
+
+
+def command_line_user_id(context: ApplicationContext) -> UUID:
+    """Return the user the command line acts for: the administrator."""
+    return load_store(context.settings.config_dir).administrator().user_id
+
+
+def workspace_status(context: ApplicationContext, user_id: UUID) -> WorkspaceStatus:
+    """Return the workspaces of ``user_id`` and the sample's status."""
+    store = load_store(context.settings.config_dir)
+    return WorkspaceStatus(workspaces=store.workspaces_of(user_id), sample=sample_status())
+
+
+def resolve_workspace(
+    context: ApplicationContext, user_id: UUID, name: str | None
+) -> tuple[ApplicationContext, StoredWorkspace]:
+    """Return the context that works in the workspace ``name`` of ``user_id``, and that workspace.
+
+    ``None`` names ``default``. The context's database is the sample's working copy for a sample workspace, and the
+    user's own database otherwise.
+
+    Raises:
+        WorkspaceNotFoundError: If the user has no workspace of that name.
+    """
+    wanted = DEFAULT_WORKSPACE_NAME if name is None else name
+    entry = load_store(context.settings.config_dir).workspace(user_id, wanted)
+    if entry is None:
+        raise WorkspaceNotFoundError(f"You have no workspace named {wanted}.")
+    sample = entry.workspace_id if entry.kind is WorkspaceKind.SAMPLE else None
+    return replace(context, sample_workspace=sample), entry
+
+
+def create_workspace(context: ApplicationContext, user_id: UUID, name: str, kind: WorkspaceKind) -> StoredWorkspace:
+    """Create a workspace for ``user_id``; a sample workspace starts from a fresh copy of the shipped sample.
+
+    Raises:
+        InvalidParameterError: If the name is invalid, or the kind is ``user``, which needs several user workspaces.
+        WorkspaceNameConflictError: If the user has a workspace of that name.
         SampleUnavailableError: If the shipped sample is missing or damaged, or its copy cannot be made ready.
-        DatabaseError: If the user's database is not ready.
     """
-    with open_user_database(context) as database:
-        try:
-            make_working_copy(context.settings)
-        except DatabaseError as exc:
-            raise SampleUnavailableError("The shipped sample cannot be opened. Reinstall the engine.") from exc
-        set_active_workspace(database, WorkspaceKind.SAMPLE)
+    check_workspace_name(name)
+    if kind is not WorkspaceKind.SAMPLE:
+        raise InvalidParameterError("Only sample workspaces can be created in this version.", parameters=("kind",))
+    if not bundled_sample().available:
+        raise SampleUnavailableError("This engine installation lacks its sample. Reinstall the engine.")
+    workspace_id = uuid4()
+    try:
+        make_working_copy(context.settings, workspace_id)
+    except DatabaseError as exc:
+        raise SampleUnavailableError("The shipped sample cannot be opened. Reinstall the engine.") from exc
+
+    entry = StoredWorkspace(
+        workspace_id=workspace_id,
+        name=name,
+        kind=WorkspaceKind.SAMPLE,
+        owner_user_id=user_id,
+        database_name=None,
+        created_at=utc_now(),
+    )
+
+    def apply(store: ServiceStore) -> tuple[ServiceStore, StoredWorkspace]:
+        if store.workspace(user_id, name) is not None:
+            raise WorkspaceNameConflictError(f"You already have a workspace named {name}.")
+        return store.model_copy(update={"workspaces": (*store.workspaces, entry)}), entry
+
+    try:
+        return change_store(context.settings.config_dir, apply)
+    except BaseException:
+        discard_working_copy(context.settings, workspace_id)
+        raise
 
 
-def use_own_workspace(context: ApplicationContext) -> None:
-    """Make the user's own workspace active and discard the sample's working copy and every change made in it.
+def delete_workspace(context: ApplicationContext, user_id: UUID, name: str) -> None:
+    """Delete a sample workspace of ``user_id``, and discard its working copy and every change made in it.
 
     Raises:
-        DatabaseError: If the user's database is not ready.
+        WorkspaceNotFoundError: If the user has no workspace of that name.
+        InvalidParameterError: If the workspace is not a sample workspace.
     """
-    if active_workspace(context.settings) is WorkspaceKind.USER:
-        discard_working_copy(context.settings)
-        return
-    with open_user_database(context) as database:
-        set_active_workspace(database, WorkspaceKind.USER)
-    discard_working_copy(context.settings)
+
+    def apply(store: ServiceStore) -> tuple[ServiceStore, StoredWorkspace]:
+        entry = store.workspace(user_id, name)
+        if entry is None:
+            raise WorkspaceNotFoundError(f"You have no workspace named {name}.")
+        if entry.kind is not WorkspaceKind.SAMPLE:
+            raise InvalidParameterError("Only a sample workspace can be deleted.", parameters=("name",))
+        kept = tuple(item for item in store.workspaces if item.workspace_id != entry.workspace_id)
+        return store.model_copy(update={"workspaces": kept}), entry
+
+    entry = change_store(context.settings.config_dir, apply)
+    discard_working_copy(context.settings, entry.workspace_id)
+
+
+def remove_sample_workspaces(context: ApplicationContext) -> None:
+    """Delete every sample workspace of every user and discard every working copy, as an erase does."""
+
+    def apply(store: ServiceStore) -> tuple[ServiceStore, None]:
+        kept = tuple(item for item in store.workspaces if item.kind is not WorkspaceKind.SAMPLE)
+        return store.model_copy(update={"workspaces": kept}), None
+
+    change_store(context.settings.config_dir, apply)
+    discard_all_working_copies(context.settings)
+
+
+class WorkspaceSwitchRefusedError(ValueError):
+    """The workspace cannot be deleted while a refresh is running."""
+
+    reason_code: ClassVar[FailureReasonCode] = FailureReasonCode.WORKSPACE_SWITCH_REFUSED
 
 
 __all__ = [
+    "WORKSPACE_NAME_PATTERN",
     "SampleStatus",
     "WorkspaceStatus",
     "WorkspaceSwitchRefusedError",
+    "check_workspace_name",
+    "command_line_user_id",
+    "create_workspace",
+    "delete_workspace",
+    "remove_sample_workspaces",
+    "resolve_workspace",
     "sample_status",
-    "use_own_workspace",
-    "use_sample",
     "workspace_status",
 ]

@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from investment_analysis_engine.api.documents import (
     AnalysisDocument,
     InfoDocument,
+    OpenApiDocument,
     ReplayTextDocument,
     ServiceStopDocument,
     StrategiesDocument,
@@ -55,7 +56,7 @@ from investment_analysis_engine.workspace_documents.run_overview import RunOverv
 from investment_analysis_engine.workspace_documents.run_record import RunRecordDocument
 from investment_analysis_engine.workspace_documents.runs import RunsListDocument
 from investment_analysis_engine.workspace_documents.runs_compare import RunsCompareDocument
-from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceDocument
+from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceDocument, WorkspacesDocument
 from investment_analysis_engine.workspace_documents.users import (
     ClientDocument,
     ClientListDocument,
@@ -121,6 +122,8 @@ class RouteSpec:
     location: str | None = None
     scope: Scope = field(kw_only=True)
     """The scope a caller must hold to use the endpoint."""
+    deprecated: bool = field(default=False, kw_only=True)
+    """True for an endpoint that is to go away; the description marks it, and it stays for the overlap period."""
 
     def location_of(self, document: BaseModel) -> str | None:
         """Return the ``Location`` header of the success response, or ``None`` for a route that has none.
@@ -140,6 +143,10 @@ class RouteSpec:
     def query_names(self) -> frozenset[str]:
         """Return the names of the query parameters the endpoint accepts."""
         return frozenset(item.name for item in self.parameters if item.location == "query")
+
+
+def _name_path(name: str, description: str) -> ParameterSpec:
+    return ParameterSpec(name, "path", True, description, (("type", "string"),))
 
 
 def _uuid_path(name: str, description: str) -> ParameterSpec:
@@ -173,7 +180,8 @@ def _responses(  # noqa: PLR0913
     """Return the responses of an endpoint by status: its success document and each failure status it can give.
 
     Every endpoint can answer 400 (the Host and Origin checks, or a rejected parameter), 401, 403 (a scope the caller
-    lacks), 404 (a database the IAN-Database header names that does not exist, or a missing resource), 405 and 500.
+    lacks), 404 (a workspace the IAN-Workspace header names that the user does not have, or a missing resource), 405
+    and 500.
     ``conflict`` adds 409 for a change the stored data refuses, ``database`` adds 503 for a database that is busy or
     not ready and ``provider`` adds 429 and 502 for a request that asks a data provider and fails with its failure (a
     request limit, no usable answer). ``status`` is the success status.
@@ -556,6 +564,15 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
     ),
     RouteSpec(
         "GET",
+        "/v1/openapi.json",
+        "get_openapi",
+        "Show the description of this API in OpenAPI 3.1, as this engine version serves it.",
+        (),
+        _responses((OpenApiDocument,), database=False),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "GET",
         "/v1/users/me",
         "get_user",
         "Show the user the token acts for: the name and email that are the SEC identity of the user's databases.",
@@ -575,22 +592,33 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
     ),
     RouteSpec(
         "GET",
-        "/v1/workspace",
-        "get_workspace",
-        "Show the workspace the engine works on, and whether the sample this engine ships can be opened.",
+        "/v1/workspaces",
+        "list_workspaces",
+        "List the user's workspaces, the default first, and say whether the sample this engine ships can be copied "
+        "into a sample workspace. A request names the workspace it works in with the IAN-Workspace header.",
         (),
-        _responses((WorkspaceDocument,), database=False),
+        _responses((WorkspacesDocument,), database=False),
         scope=Scope.READ,
     ),
     RouteSpec(
         "POST",
-        "/v1/workspace",
-        "switch_workspace",
-        "Switch to the sample workspace, a fresh copy of the sample this engine ships, or back to the user's own, "
-        "which discards the sample's copy and every change made in it. Refused while a refresh runs.",
+        "/v1/workspaces",
+        "create_workspace",
+        "Create a sample workspace: a fresh copy of the sample this engine ships, under a name the user chooses. A "
+        "user may have several. Only a sample workspace can be created in this version.",
         (),
         _responses((WorkspaceDocument,), database=True, conflict=True),
         WorkspaceRequest,
+        scope=Scope.EDIT,
+    ),
+    RouteSpec(
+        "DELETE",
+        "/v1/workspaces/{name}",
+        "delete_workspace",
+        "Delete a sample workspace, which discards its copy and every change made in it. The default workspace cannot "
+        "be deleted. Refused while a refresh runs.",
+        (_name_path("name", "The workspace's name."),),
+        _responses((WorkspaceDocument,), database=True, conflict=True),
         scope=Scope.EDIT,
     ),
     RouteSpec(

@@ -16,7 +16,7 @@ from starlette.requests import Request
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.core.scopes import Scope
 from investment_analysis_engine.workspace.refresh import DEFAULT_WORKERS, MAX_WORKERS, MIN_WORKERS
-from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceName
+from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceKindName
 
 BODY_PARAMETER = "body"
 """The parameter a body that is missing, not JSON or not an object is reported under."""
@@ -41,12 +41,18 @@ class WatchlistNameRequest(RequestBody):
 
 
 class WorkspaceRequest(RequestBody):
-    """The body that switches the workspace."""
+    """The body that creates a workspace."""
 
-    kind: WorkspaceName = Field(
+    name: str = Field(
         description=(
-            "The workspace to switch to. sample makes a fresh copy of the built sample and switches to it, "
-            "also when the sample is already active; user switches back and discards the copy and every change in it."
+            "The new workspace's name: 1 to 64 letters, digits, dots, hyphens or underscores, starting with a letter "
+            "or a digit. A name the user already has is refused."
+        )
+    )
+    kind: WorkspaceKindName = Field(
+        description=(
+            "The kind of workspace. sample makes a fresh copy of the sample the engine ships; user is refused in this "
+            "version."
         )
     )
 

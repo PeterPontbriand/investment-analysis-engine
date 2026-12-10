@@ -36,11 +36,7 @@ from investment_analysis_engine.data.repositories.database_errors import (
 from investment_analysis_engine.data.repositories.readiness import DatabaseState, inspect_database
 from investment_analysis_engine.data.repositories.readiness_lock import readiness_lock
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
-from investment_analysis_engine.data.repositories.workspaces import (
-    COPY_MARKER,
-    database_file,
-    sample_files,
-)
+from investment_analysis_engine.data.repositories.workspaces import COPY_MARKER, database_file, working_copies
 
 BACKUPS_FOLDER: Final = "backups"
 """The folder, beside the user's database file, that holds one subfolder of backups per database file."""
@@ -359,19 +355,15 @@ def erase_all(settings: ProjectSettings, *, delete_backups: bool = False) -> Non
         DatabaseError: If a file cannot be deleted because another process uses it or access is denied.
     """
     path = _database_path(settings)
-    files = sample_files(settings)
     try:
         with readiness_lock(path, settings.database_busy_timeout_ms):
             with contextlib.suppress(FileNotFoundError):
                 path.unlink()
             _remove_side_files(path)
-            if files is not None:
+            for copy in working_copies(settings):
                 with contextlib.suppress(FileNotFoundError):
-                    files.working.unlink()
-                _remove_side_files(files.working)
-                for leftover in files.directory.glob(f"{files.stem}{COPY_MARKER}*"):
-                    with contextlib.suppress(FileNotFoundError):
-                        leftover.unlink()
+                    copy.unlink()
+                _remove_side_files(copy)
             if delete_backups:
                 if _folder(path).exists():
                     shutil.rmtree(_folder(path))

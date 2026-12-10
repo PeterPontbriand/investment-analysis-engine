@@ -839,7 +839,7 @@ def test_workspace_commands_report_a_sanitized_readiness_error(tmp_path: Path) -
     url = f"sqlite:///{(tmp_path / 'stale.sqlite3').as_posix()}"
     command.upgrade(alembic_config(url), "0001_persistence")  # older head: newer workspace tables never created
 
-    with patch("investment_analysis_engine.cli_workspace.settings", ProjectSettings(database_url=url)):
+    with patch("investment_analysis_engine.cli_support.settings", ProjectSettings(database_url=url)):
         result = runner.invoke(app, ["watchlist", "list"])
     assert result.exit_code == 1
     assert "Traceback" not in result.output

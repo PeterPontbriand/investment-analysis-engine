@@ -5,6 +5,7 @@ import os
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
@@ -38,7 +39,11 @@ def test_loading_creates_the_store_once_with_its_default_entry(tmp_path: Path) -
     assert [entry.name for entry in first.databases] == [DEFAULT_DATABASE_NAME]
     assert first.clients == ()
     document = json.loads((tmp_path / STORE_FILE_NAME).read_text(encoding="utf-8"))
-    assert document["schema_version"] == 1
+    assert document["schema_version"] == 2
+    assert [(entry.name, entry.kind.value, entry.database_name) for entry in first.workspaces] == [
+        ("default", "user", DEFAULT_DATABASE_NAME)
+    ]
+    assert first.workspaces[0].workspace_id == first.default_database().database_id
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows keeps the profile's own access; there is no mode to check.")
@@ -61,6 +66,40 @@ def test_a_store_that_cannot_be_read_is_refused(tmp_path: Path, text: str) -> No
 
     with pytest.raises(ServiceStoreUnreadableError):
         read_store(tmp_path)
+
+
+def test_a_version_1_store_reads_with_the_default_workspace_of_the_owner_of_the_default_entry(
+    tmp_path: Path,
+) -> None:
+    store = load_store(tmp_path)
+    old = json.loads(store.model_dump_json())
+    old["schema_version"] = 1
+    del old["workspaces"]
+    (tmp_path / STORE_FILE_NAME).write_text(json.dumps(old, ensure_ascii=False), encoding="utf-8")
+
+    read = read_store(tmp_path)
+
+    assert read is not None
+    assert read == store  # the workspace ID is the default entry's database ID, so each read gives the same one
+    assert json.loads((tmp_path / STORE_FILE_NAME).read_text(encoding="utf-8"))["schema_version"] == 1  # not written
+
+
+def test_a_store_with_a_workspace_that_cannot_be_kept_is_refused(tmp_path: Path) -> None:
+    store = load_store(tmp_path)
+    default = store.workspaces[0]
+    broken = {
+        "unknown owner": default.model_copy(update={"workspace_id": uuid4(), "owner_user_id": uuid4(), "name": "x"}),
+        "unknown database": default.model_copy(
+            update={"workspace_id": uuid4(), "database_name": "nowhere", "name": "x"}
+        ),
+        "name used twice": default.model_copy(update={"workspace_id": uuid4()}),
+    }
+    for entry in broken.values():
+        (tmp_path / STORE_FILE_NAME).write_text(
+            store.model_copy(update={"workspaces": (*store.workspaces, entry)}).model_dump_json(), encoding="utf-8"
+        )
+        with pytest.raises(ServiceStoreUnreadableError):
+            read_store(tmp_path)
 
 
 def test_a_store_that_names_an_unknown_owner_is_refused(tmp_path: Path) -> None:

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from types import MappingProxyType
 from typing import Annotated, Any, Final, NoReturn
+from uuid import UUID
 
 import typer
 from pydantic import BaseModel
@@ -20,6 +21,7 @@ from investment_analysis_engine.application.failures import SavingFailureError, 
 from investment_analysis_engine.application.parameters import ActionParameterError
 from investment_analysis_engine.application.selections import build_selection, parse_as_of_text
 from investment_analysis_engine.application.watchlists import alias_for_method_id
+from investment_analysis_engine.application.workspaces import command_line_user_id, resolve_workspace
 from investment_analysis_engine.config import settings
 from investment_analysis_engine.core.entry_warnings import EntryWarning
 from investment_analysis_engine.core.failure_classification import classify_failure
@@ -93,9 +95,34 @@ def production_database() -> SQLiteDatabase:
     return SQLiteDatabase(settings)
 
 
+_selected_workspace: tuple[str, UUID | None] | None = None
+"""The workspace the command line works in: its name and, for a sample workspace, its ID; ``None`` for ``default``."""
+
+
+def select_workspace(name: str | None) -> None:
+    """Choose the workspace the commands of this run work in; ``None`` chooses ``default``.
+
+    Raises:
+        WorkspaceNotFoundError: If the administrator, whom the command line acts for, has no workspace of that name.
+    """
+    global _selected_workspace  # noqa: PLW0603 - one command line run has one chosen workspace
+    if name is None:
+        _selected_workspace = None
+        return
+    base = ApplicationContext(settings=settings)
+    chosen, entry = resolve_workspace(base, command_line_user_id(base), name)
+    _selected_workspace = (entry.name, chosen.sample_workspace)
+
+
+def selected_workspace() -> tuple[str, UUID | None] | None:
+    """Return the name and the sample ID of the workspace chosen with ``--workspace``, or ``None`` for ``default``."""
+    return _selected_workspace
+
+
 def application_context() -> ApplicationContext:
-    """Return the application context for a command: this module's settings."""
-    return ApplicationContext(settings=settings)
+    """Return the application context for a command: this module's settings, in the workspace the run chose."""
+    chosen = _selected_workspace
+    return ApplicationContext(settings=settings, sample_workspace=None if chosen is None else chosen[1])
 
 
 def cache_enabled(no_cache: bool) -> bool:
