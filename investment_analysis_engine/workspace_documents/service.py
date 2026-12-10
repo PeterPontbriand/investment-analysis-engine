@@ -5,10 +5,13 @@ presents is in a separate file that only the user can read.
 """
 
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
+from investment_analysis_engine.workspace_documents.database_care import DatabaseStatusDocument
+from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceKindName
 
 
 class ServiceFileDocument(BaseModel):
@@ -28,18 +31,102 @@ class ServiceFileDocument(BaseModel):
     started_at: DocumentTimestamp = Field(description="When the service started to listen, in UTC.")
 
 
-class ServiceStatusDocument(BaseModel):
-    """Whether the engine service runs on this computer, and whether it starts at login."""
+class LatestErrorDocument(BaseModel):
+    """The latest request the engine could not serve because of a problem on its side, with the request's ID."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    reason_code: str = Field(description="The reason code of the failure document the request answered with.")
+    occurred_at: DocumentTimestamp = Field(description="When the request ended, in UTC.")
+    request_id: str = Field(
+        description="The request's ID, which names the line in the engine's log and the failure document's request_id."
+    )
+
+
+class EngineStatusDocument(BaseModel):
+    """What a running engine reports about itself: ``GET /v1/service``.
+
+    It holds no name, email, token or path.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     schema_version: Literal[1] = 1
+    engine_version: str = Field(description="The version of the engine package that answers.")
+    started_at: DocumentTimestamp = Field(description="When this engine process started to serve, in UTC.")
+    running_refresh_id: UUID | None = Field(
+        description="The refresh that runs or is stopping; null when no refresh runs."
+    )
+    queued_refresh_ids: tuple[UUID, ...] = Field(
+        description="The refreshes that wait behind the running one, in the order they will run; empty when none waits."
+    )
+    next_scheduled_run: DocumentTimestamp | None = Field(
+        description="When the next scheduled refresh is due, in UTC; null when none is scheduled."
+    )
+    latest_error: LatestErrorDocument | None = Field(
+        description="The latest request that failed because of a problem on the engine's side; null when none has."
+    )
+
+
+class DiagnosticWorkspaceDocument(BaseModel):
+    """One workspace of the user, as the diagnostic report lists it."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str = Field(description="The workspace's name.")
+    kind: WorkspaceKindName = Field(description="Whether the workspace is the user's own or a sample.")
+
+
+class DiagnosticReportDocument(BaseModel):
+    """The diagnostic report: what a person attaches to a problem report, made on request and never sent.
+
+    It holds no token, no user name and no email address. A folder under the user's home folder is written with ``~``
+    in place of the home folder, and the log lines have every token, name and email address replaced.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1] = 1
+    generated_at: DocumentTimestamp = Field(description="When the report was made, in UTC.")
+    engine_version: str = Field(description="The version of the engine package that made the report.")
+    python_version: str = Field(description="The version of the Python interpreter that runs the engine.")
+    platform: str = Field(description="The operating system, its release and the processor architecture.")
+    settings_folder: str = Field(description="The engine's settings folder.")
+    data_folder: str = Field(description="The folder that holds the engine's data.")
+    log_folder: str = Field(description="The folder that holds the engine's log.")
+    service: EngineStatusDocument | None = Field(
+        description="What the running service reports about itself; null when no service answered."
+    )
+    workspaces: tuple[DiagnosticWorkspaceDocument, ...] = Field(
+        description="The workspaces of the user the report was made for."
+    )
+    database: DatabaseStatusDocument | None = Field(
+        description="The state of the user's own database; null when it could not be read."
+    )
+    database_problem: str | None = Field(
+        description="The reason code of the failure that stopped the database's state from being read; else null."
+    )
+    log_lines: tuple[str, ...] = Field(
+        description="The last lines of the engine's log, oldest first, at most 1,000, with secrets and names removed."
+    )
+
+
+class ServiceStatusDocument(BaseModel):
+    """Whether the engine service runs on this computer, whether it starts at login, and what it reports."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[2] = 2
     running: bool = Field(description="Whether a service answers for this user's settings folder.")
     service: ServiceFileDocument | None = Field(
         description="The running service's service file; null when no service runs."
     )
     login_start: bool = Field(
         description="Whether the operating system starts the service when the user logs in (ian service enable)."
+    )
+    engine: EngineStatusDocument | None = Field(
+        default=None,
+        description="What the running service reports about itself; null when no service runs or it did not answer.",
     )
 
 
@@ -57,4 +144,12 @@ class ServiceOriginsDocument(BaseModel):
     )
 
 
-__all__ = ["ServiceFileDocument", "ServiceOriginsDocument", "ServiceStatusDocument"]
+__all__ = [
+    "DiagnosticReportDocument",
+    "DiagnosticWorkspaceDocument",
+    "EngineStatusDocument",
+    "LatestErrorDocument",
+    "ServiceFileDocument",
+    "ServiceOriginsDocument",
+    "ServiceStatusDocument",
+]

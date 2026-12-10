@@ -57,6 +57,7 @@ from investment_analysis_engine.workspace_documents.run_record import RunRecordD
 from investment_analysis_engine.workspace_documents.runs import RunsListDocument
 from investment_analysis_engine.workspace_documents.runs_compare import RunsCompareDocument
 from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceDocument, WorkspacesDocument
+from investment_analysis_engine.workspace_documents.service import DiagnosticReportDocument, EngineStatusDocument
 from investment_analysis_engine.workspace_documents.users import (
     ClientDocument,
     ClientListDocument,
@@ -729,6 +730,27 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         (_uuid_path("client_id", "The client's ID."),),
         _responses((ClientDocument,), database=False),
         scope=Scope.ADMIN,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/service",
+        "get_service_status",
+        "Report the engine's own state: its version, when it started, the refresh that runs and the refreshes that "
+        "wait, the next scheduled run and the latest request that failed because of a problem on the engine's side.",
+        (),
+        _responses((EngineStatusDocument,), database=False),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/service/diagnostics",
+        "get_diagnostics",
+        "Make the diagnostic report: the versions, the user's workspaces, the state of the user's own database, the "
+        "engine's status and the last 1,000 lines of its log, with every token, user name and email address removed. "
+        "The engine sends the report nowhere; the person attaches it to a problem report.",
+        (),
+        _responses((DiagnosticReportDocument,), database=False),
+        scope=Scope.ENGINE_ADMIN,
     ),
     RouteSpec(
         "POST",

@@ -20,6 +20,7 @@ import typer
 
 from investment_analysis_engine.api.documents import API_VERSIONS, installed_engine_version
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.diagnostics import build_diagnostic_report
 from investment_analysis_engine.application.login_start import (
     ENTRY_MODULE,
     login_command,
@@ -31,6 +32,7 @@ from investment_analysis_engine.application.service import (
     administrator_credential,
     allowed_origins_of,
     ask_service_to_stop,
+    engine_status_of,
     lock_is_held,
     remove_allowed_origins,
     remove_service_file,
@@ -39,6 +41,7 @@ from investment_analysis_engine.application.service import (
     write_service_file,
 )
 from investment_analysis_engine.application.service_store import load_store
+from investment_analysis_engine.application.workspaces import command_line_user_id
 from investment_analysis_engine.cli_database_target import file_backed_settings
 from investment_analysis_engine.cli_serve import allowed_origins, bind_loopback, prepare_database, run_server
 from investment_analysis_engine.cli_support import application_context, document_json, workspace_failures
@@ -81,8 +84,12 @@ def _settings_folder() -> Path:
 
 
 def _status(service: ServiceFileDocument | None) -> ServiceStatusDocument:
+    engine = None if service is None else engine_status_of(_settings_folder(), service)
     return ServiceStatusDocument(
-        running=service is not None, service=service, login_start=login_start_for_this_computer().enabled()
+        running=service is not None,
+        service=service,
+        login_start=login_start_for_this_computer().enabled(),
+        engine=engine,
     )
 
 
@@ -91,10 +98,28 @@ def _text(status: ServiceStatusDocument) -> str:
     if status.service is None:
         return f"The engine service is not running. {login}"
     service = status.service
-    return (
+    text = (
         f"The engine service is running on port {service.port} (process {service.pid}, engine "
         f"{service.engine_version}). {login}"
     )
+    engine = status.engine
+    if engine is None:
+        return text
+    refresh = (
+        "No refresh runs."
+        if engine.running_refresh_id is None
+        else f"Refresh {engine.running_refresh_id} runs and {len(engine.queued_refresh_ids)} wait."
+    )
+    latest = engine.latest_error
+    error = (
+        "It has had no error."
+        if latest is None
+        else (
+            f"Its latest error was {latest.reason_code} at {latest.occurred_at:%Y-%m-%d %H:%M:%S} UTC "
+            f"(request {latest.request_id})."
+        )
+    )
+    return f"{text}\n{refresh} {error}"
 
 
 def _report(status: ServiceStatusDocument, *, json_output: bool) -> None:
@@ -102,6 +127,7 @@ def _report(status: ServiceStatusDocument, *, json_output: bool) -> None:
 
 
 _JSON_OPTION: Final = typer.Option("--json", help="Emit the service status document.")
+_REPORT_JSON_OPTION: Final = typer.Option("--json", help="Write the report to standard output, not to a file.")
 _ORIGINS_JSON_OPTION: Final = typer.Option("--json", help="Emit the service origins document.")
 
 
@@ -146,6 +172,37 @@ def service_run(
             clients=True,
         )
         logger.info("The engine service has stopped.")
+
+
+@service_app.command("diagnostics")
+def service_diagnostics(
+    *,
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="The file to write; the default is a new file in the engine's log folder."),
+    ] = None,
+    json_output: Annotated[bool, _REPORT_JSON_OPTION] = False,
+) -> None:
+    """Make the diagnostic report, a file to attach to a problem report. Nothing is sent anywhere.
+
+    The report holds the versions, the workspaces, the state of your own database, what the running service reports
+    and the last 1,000 lines of the engine's log. Every token, user name and email address is removed from it. It
+    works when no service runs.
+    """
+    folder = _settings_folder()
+    with workspace_failures("service diagnostics", json_output=json_output):
+        context = application_context()
+        running = running_service(folder)
+        report = build_diagnostic_report(
+            context, command_line_user_id(context), None if running is None else engine_status_of(folder, running)
+        )
+        if json_output:
+            typer.echo(document_json(report))
+            return
+        target = output or context.settings.log_dir / f"diagnostics-{report.generated_at:%Y%m%d-%H%M%S}.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(document_json(report) + "\n", encoding="utf-8")
+    typer.echo(f"The diagnostic report is in {target}. Nothing was sent. Attach the file to your problem report.")
 
 
 def _spawn_service(port: int) -> subprocess.Popen[bytes]:

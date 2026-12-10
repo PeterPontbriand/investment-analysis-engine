@@ -17,12 +17,15 @@ API_VERSIONS: tuple[str, ...] = ("v1",)
 
 FEATURES: tuple[str, ...] = (
     "client_tokens",
+    "diagnostics",
     "durable_runs",
     "openapi",
     "refresh_queue",
     "refresh_records",
+    "request_ids",
     "run_record",
     "service",
+    "service_status",
     "users",
     "workspaces",
 )

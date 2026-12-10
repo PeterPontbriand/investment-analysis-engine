@@ -284,7 +284,8 @@ def test_an_exception_outside_an_endpoint_still_states_the_locale_and_the_accept
         assert response.headers["vary"] == "Origin, Accept-Language"
         assert response.headers["access-control-allow-origin"] == origin
         assert (
-            response.headers["access-control-expose-headers"] == "WWW-Authenticate, IAN-Workspace, IAN-Workspace-Kind"
+            response.headers["access-control-expose-headers"]
+            == "WWW-Authenticate, IAN-Workspace, IAN-Workspace-Kind, IAN-Request-Id"
         )
 
 

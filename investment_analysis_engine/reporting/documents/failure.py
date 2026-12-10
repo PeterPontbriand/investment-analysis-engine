@@ -82,7 +82,7 @@ class FailureEnvelope(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[16] = 16
+    schema_version: Literal[17] = 17
     status: FailureStatus
     reason_code: FailureReasonCode
     reason: str
@@ -133,6 +133,14 @@ class FailureEnvelope(BaseModel):
         description=(
             "What one test request found for each provider provider_failure names; null when no check ran or "
             "provider_failure is null."
+        ),
+    )
+
+    request_id: str | None = Field(
+        default=None,
+        description=(
+            "The ID the engine gave the API request that failed, which the engine's log and the response header "
+            "IAN-Request-Id carry too; null for a command and for a failure inside a refresh job's event."
         ),
     )
 

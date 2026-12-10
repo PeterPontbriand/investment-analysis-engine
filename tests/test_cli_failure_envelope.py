@@ -45,13 +45,14 @@ _ENVELOPE_KEYS = {
     "database",
     "provider_failure",
     "provider_check",
+    "request_id",
 }
 
 
 def _envelope(result_stdout: str) -> dict[str, object]:
     document = json.loads(result_stdout)
     assert set(document) == _ENVELOPE_KEYS
-    assert document["schema_version"] == 16
+    assert document["schema_version"] == 17
     assert document["result"] is None
     assert document["diagnostics"] == []
     return dict(document)

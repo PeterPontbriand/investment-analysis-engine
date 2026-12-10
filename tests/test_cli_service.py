@@ -121,6 +121,19 @@ def test_one_service_runs_refuses_a_second_allows_added_origins_and_stops_throug
         assert shown.returncode == 0, shown.stderr
         assert json.loads(shown.stdout)["running"] is True
         assert json.loads(shown.stdout)["service"]["port"] == service.port
+        engine = json.loads(shown.stdout)["engine"]
+        assert (engine["running_refresh_id"], engine["queued_refresh_ids"], engine["latest_error"]) == (None, [], None)
+        text = _ian(tmp_path, "service", "status")
+        assert "No refresh runs. It has had no error." in text.stdout
+
+        by_credential, report, headers = _request(config, "GET", "/v1/service")
+        assert by_credential == 200
+        assert report["started_at"] == engine["started_at"]
+        assert len(headers["ian-request-id"]) == 16
+
+        made = _ian(tmp_path, "service", "diagnostics", "--json")
+        assert made.returncode == 0, made.stderr
+        assert json.loads(made.stdout)["service"]["started_at"] == engine["started_at"]
 
         refused, document, _headers = _request(config, "GET", "/v1/info", origin="tauri://localhost")
         assert (refused, document["reason_code"]) == (400, "origin_not_allowed")
@@ -193,11 +206,45 @@ def test_status_and_stop_with_no_service_running_are_not_failures() -> None:
     stopped = runner.invoke(app, ["service", "stop", "--json"])
     assert stopped.exit_code == 0, stopped.output
     assert json.loads(stopped.stdout) == {
-        "schema_version": 1,
+        "schema_version": 2,
         "running": False,
         "service": None,
         "login_start": False,
+        "engine": None,
     }
+
+
+def test_diagnostics_writes_a_report_file_when_no_service_runs_and_sends_nothing(
+    service_settings: Path, tmp_path: Path
+) -> None:
+    log = tmp_path / "logs" / "app.log"
+    log.parent.mkdir(parents=True)
+    log.write_text("one\nBearer abc.def-123 was used\nmail ada@example.test\n", encoding="utf-8")
+    written = runner.invoke(app, ["service", "diagnostics"])
+    assert written.exit_code == 0, written.output
+    files = sorted((tmp_path / "logs").glob("diagnostics-*.json"))
+    assert len(files) == 1
+    assert str(files[0]) in written.stdout
+    assert "Nothing was sent" in written.stdout
+    report = json.loads(files[0].read_text(encoding="utf-8"))
+    assert report["service"] is None
+    assert report["log_lines"] == ["one", "Bearer [token removed] was used", "mail [email removed]"]
+    assert [item["name"] for item in report["workspaces"]] == ["default"]
+    assert report["settings_folder"] == str(service_settings)  # under the temporary folder, not the home folder
+
+
+def test_diagnostics_json_writes_the_report_to_standard_output_and_no_file(
+    service_settings: Path, tmp_path: Path
+) -> None:
+    result = runner.invoke(app, ["service", "diagnostics", "--json"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["schema_version"] == 1
+    assert not list((tmp_path / "logs").glob("diagnostics-*.json"))
+    target = tmp_path / "somewhere" / "report.json"
+    explicit = runner.invoke(app, ["service", "diagnostics", "--output", str(target)])
+    assert explicit.exit_code == 0, explicit.output
+    assert json.loads(target.read_text(encoding="utf-8"))["schema_version"] == 1
+    assert service_settings.is_dir()
 
 
 @pytest.mark.usefixtures("service_settings")

@@ -35,12 +35,15 @@ def test_the_features_are_sorted_unique_names_and_the_description_lists_them(
 def test_the_features_are_pinned_so_that_a_change_to_them_is_deliberate() -> None:
     assert FEATURES == (
         "client_tokens",
+        "diagnostics",
         "durable_runs",
         "openapi",
         "refresh_queue",
         "refresh_records",
+        "request_ids",
         "run_record",
         "service",
+        "service_status",
         "users",
         "workspaces",
     )

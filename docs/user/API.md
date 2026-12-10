@@ -67,14 +67,15 @@ starts in every database state, as `ian serve` does.
 | `ian service run` | runs the service in the foreground until it is asked to stop. `--port` sets a fixed port; by default the system chooses one at each start |
 | `ian service start` | starts `ian service run` in the background when no service runs, and waits up to 30 seconds until it answers |
 | `ian service stop` | asks the running service to stop through `POST /v1/service/stop`, and waits until its process has ended |
-| `ian service status` | says whether the service runs, where it listens, and whether it starts at login |
+| `ian service status` | says whether the service runs, where it listens, whether it starts at login, and what the service reports about itself (see [Status, logs and the diagnostic report](#status-logs-and-the-diagnostic-report)) |
+| `ian service diagnostics` | makes the diagnostic report, a file to attach to a problem report; it works when no service runs |
 | `ian service enable` and `disable` | set or remove the start at login (see below). They do not start or stop the service |
 | `ian service origins list`, `add` and `remove` | show or change the origins whose pages may call the service |
 | `ian client list`, `add`, `scopes` and `remove` | show, register, change or remove the applications that may use the service (see [Users, clients and scopes](#users-clients-and-scopes)) |
 | `ian user show` and `set` | show or set your name and email (see [Users, clients and scopes](#users-clients-and-scopes)) |
 
 Each `service` command except `run` takes `--json` and then writes one document: the
-[service status](../../schemas/service-status.schema.json) (`running`, `service` and `login_start`), or for `origins`
+[service status](../../schemas/service-status.schema.json) (`running`, `service`, `login_start` and `engine`), the [diagnostic report](../../schemas/diagnostic-report.schema.json) for `diagnostics`, or for `origins`
 the [service origins](../../schemas/service-origins.schema.json). `ian service stop` and `ian service status` with no
 service running are not failures.
 
@@ -83,7 +84,7 @@ service running are not failures.
 | File | Holds |
 | :--- | :--- |
 | `service.json` | the [service file](../../schemas/service-file.schema.json): `schema_version` (1), `port`, `pid`, `engine_version`, `api_versions` and `started_at` (UTC). It holds no secret. The service writes it once it listens, and deletes it when it stops normally |
-| `service-credential` | the administrator credential, a token presented as `Authorization: Bearer <token>`. It opens only `POST /v1/clients`, `GET /v1/info` and `POST /v1/service/stop`. It is created at the first start and kept across restarts. Deleting it makes the next start create a new one |
+| `service-credential` | the administrator credential, a token presented as `Authorization: Bearer <token>`. It opens only `POST /v1/clients`, `GET /v1/info`, `GET /v1/service` and `POST /v1/service/stop`. It is created at the first start and kept across restarts. Deleting it makes the next start create a new one |
 | `service-store.json` | the engine's users, its databases and the registered clients, each client with a SHA-256 hash of its token and never the token. The service reads it again when it changes, so a client registered, changed or removed by a command applies to the next request |
 | `service-origins.json` | the origins whose pages may call the service: `schema_version` (1) and `origins`. The service reads it for each request that carries an `Origin` header, so a change applies with no restart |
 
@@ -159,8 +160,8 @@ guaranteed. Compare parsed values, not text.
 
 Every response, a refusal and the answer to a preflight included, also carries `Content-Language`, the tag of the locale
 the engine's text is in, and `Vary` naming `Accept-Language` (see [Locales](#locales)). Response headers are not part of
-the contract, except `Content-Type`, `Cache-Control`, `WWW-Authenticate`, `Content-Language`, `Vary`, `IAN-Workspace` and
-`IAN-Workspace-Kind`: other headers may be added, changed or removed within `/v1`.
+the contract, except `Content-Type`, `Cache-Control`, `WWW-Authenticate`, `Content-Language`, `Vary`, `IAN-Workspace`,
+`IAN-Workspace-Kind` and `IAN-Request-Id`: other headers may be added, changed or removed within `/v1`.
 
 `IAN-Workspace` and `IAN-Workspace-Kind` are on every response too, a failure and a rejected request included. They
 state the workspace the request used: its name, and its kind (`user` or `sample`). See
@@ -169,6 +170,11 @@ state the workspace the request used: its name, and its kind (`user` or `sample`
 A request names its workspace with an `IAN-Workspace` request header. A request without the header uses the workspace
 `default`, which is the user's own. A name the user does not have gets status 404 and `workspace_not_found`. The engine
 keeps no current workspace between requests.
+
+`IAN-Request-Id` is on every response too, a failure and a rejected request included. It is the ID the engine gave the
+request: 16 lowercase hexadecimal characters, new for each request. The engine's log line for the request names it, and
+so does the `request_id` of the failure document, so a person who reports a problem can name the line. A client does not
+send the header; the engine ignores one that it sends.
 
 A client may send an `IAN-Client` request header, `<name>/<version>`, such as `desktop/1.2.0`. A name and a version
 have 1 to 64 letters, digits, dots, hyphens or underscores, and a version may also have a plus sign. The engine writes a
@@ -220,8 +226,11 @@ A storage error while an endpoint reads or writes the database, after the engine
 reported under its own `database_*` code, with the `database` element, as a readiness failure is: a lock held past the busy
 wait is `database_busy`, and every storage code answers 503. In a refresh, the failed entry carries the code.
 
+Every failure document of an API response carries `request_id`, the same ID as the response's `IAN-Request-Id` header. It
+is `null` in a failure document that a command writes and in the failure of one entry inside a refresh job's event.
+
 An unexpected failure, whether in an endpoint or in the checks before it, is `execution_error` with a fixed message and
-status 500; its detail goes to the log. `port_unavailable` and `service_already_running` occur only
+status 500; its detail goes to the log, next to the request ID. `port_unavailable` and `service_already_running` occur only
 at launch.
 
 When a rule rejected a value (a field of a selection, a blank name), `invalid_parameter` also carries `errors`, one
@@ -719,15 +728,49 @@ list`, `ian client scopes` and `ian client remove` do the rest.
 
 | Scope | Endpoints |
 | :--- | :--- |
-| `read` | every `GET` |
+| `read` | every `GET` except the diagnostic report |
 | `analyze` | `POST /v1/analyses`, the two lookups, `POST /v1/refreshes` and the stop of a refresh job |
 | `edit` | the watchlist changes, `PUT /v1/users/me`, `POST /v1/workspaces` and `DELETE /v1/workspaces/{name}` |
 | `admin` | the database care actions and the client changes |
-| `engine_admin` | `POST /v1/service/stop` |
+| `engine_admin` | `GET /v1/service/diagnostics` and `POST /v1/service/stop` |
 
 The token of `ian serve` holds every scope. The service's administrator credential holds every scope too, but opens
-only `POST /v1/clients`, `GET /v1/info` and `POST /v1/service/stop`; any other endpoint answers it with
+only `POST /v1/clients`, `GET /v1/info`, `GET /v1/service` and `POST /v1/service/stop`; any other endpoint answers it with
 `scope_not_granted`.
+
+### Status, logs and the diagnostic report
+
+**The log.** The engine writes one INFO line to its log for each request, when the request ends:
+
+```text
+request 3f9a1c07b2d84e55 client=Notebook app=desktop/1.2.0 user=<user ID> GET /v1/runs/{analysis_run_id} -> 404 in 12 ms
+```
+
+The line holds the request ID, the name the caller's token was registered under (`-` when the token was not accepted),
+the application and version the request's `IAN-Client` header names (`-` when it names none or is malformed), the ID of
+the user it acts for (`-` likewise), the method, the route's path template, the status and the time taken in
+milliseconds. The path is the template, so no value from the path, no query, no body, no token, no user name and no
+email address reaches the log. The engine's own failures are logged in full, with their traceback, near the line.
+
+**The status.** `GET /v1/service` (scope `read`) answers the [engine status](../../schemas/engine-status.schema.json):
+`schema_version` (1), `engine_version`, `started_at` (UTC), `running_refresh_id` (the refresh that runs or is stopping,
+else `null`), `queued_refresh_ids` (in running order), `next_scheduled_run` (always `null` until the engine has
+schedules) and `latest_error`. `latest_error` is `null` or holds the `reason_code`, `occurred_at` and `request_id` of the
+latest request that answered with a status of 500 or more: a fault of the engine, a database that is not ready, or a
+data provider that failed. A request that the caller got wrong (a status below 500) is never an error here. The status
+resets when the engine process restarts. `ian service status` shows it for a running service.
+
+**The diagnostic report.** `GET /v1/service/diagnostics` (scope `engine_admin`) and `ian service diagnostics` make the
+[diagnostic report](../../schemas/diagnostic-report.schema.json), which a person attaches to a problem report by hand.
+It holds the engine and Python versions, the operating system, the settings, data and log folders, the user's
+workspaces, the state of the user's own database (or the code of the failure that stopped it being read), what the
+running service reports about itself, and the last 1,000 lines of the engine's log. The engine sends it nowhere.
+
+The report holds no token, no user name and no email address. Every bearer token, the service's credential, every email
+address and every user's name (matched whole, without regard to case) is replaced in the log lines, and a folder under
+the user's home folder is written with `~`. The command writes the report to a new file in the log folder and prints
+its path; `--output FILE` names the file and `--json` writes the report to standard output instead. It makes the report
+without a running service, in which case `service` is `null`, so it also helps when the service does not start.
 
 ### Database care
 

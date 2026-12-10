@@ -28,7 +28,7 @@ PREFLIGHT_ALLOWED_HEADERS = "Authorization, Content-Type, Accept-Language, IAN-W
 """The request headers a preflight allows: the bearer token, a body's type, the language wanted, the workspace and the
 client."""
 
-EXPOSED_HEADERS = "WWW-Authenticate, IAN-Workspace, IAN-Workspace-Kind"
+EXPOSED_HEADERS = "WWW-Authenticate, IAN-Workspace, IAN-Workspace-Kind, IAN-Request-Id"
 """The response headers a page from an allowed origin may read."""
 
 ORIGIN_STATE_KEY: Final = "accepted_origin"

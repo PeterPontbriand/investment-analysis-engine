@@ -123,7 +123,8 @@ def test_an_allowed_origin_is_echoed_with_vary_and_the_exposed_challenge_header(
         assert response.headers["access-control-allow-origin"] == sent
         assert response.headers["vary"] == "Origin, Accept-Language"
         assert (
-            response.headers["access-control-expose-headers"] == "WWW-Authenticate, IAN-Workspace, IAN-Workspace-Kind"
+            response.headers["access-control-expose-headers"]
+            == "WWW-Authenticate, IAN-Workspace, IAN-Workspace-Kind, IAN-Request-Id"
         )
         assert "access-control-allow-credentials" not in response.headers
     assert (ok.status_code, unauthenticated.status_code, missing.status_code) == (200, 401, 404)

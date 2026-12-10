@@ -1,0 +1,361 @@
+{
+  "$defs": {
+    "DatabaseStateName": {
+      "enum": [
+        "ready",
+        "missing",
+        "fresh",
+        "upgrade_required",
+        "incompatible"
+      ],
+      "type": "string"
+    },
+    "DatabaseStatusDocument": {
+      "additionalProperties": false,
+      "description": "The state of the user's database, how many backups it has and whether it holds personal-use data.",
+      "properties": {
+        "backups": {
+          "description": "How many backups of the database there are.",
+          "title": "Backups",
+          "type": "integer"
+        },
+        "current_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The revision of the structure the database holds; null if none.",
+          "title": "Current Revision"
+        },
+        "database_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The database's identity. A record outside the engine that names a saved run gives this ID with the run's ID. A backup, a restore and a moved file keep the identity; a database created again after an erase has a new one. Null while there is no database file, or while it comes from a version that did not write one.",
+          "title": "Database Id"
+        },
+        "expected_revision": {
+          "description": "The revision this version needs.",
+          "title": "Expected Revision",
+          "type": "string"
+        },
+        "personal_use_data_stored": {
+          "description": "Whether the database has ever stored data from a source whose terms allow personal use only. Once true it stays true; a backup taken afterwards carries it too.",
+          "title": "Personal Use Data Stored",
+          "type": "boolean"
+        },
+        "saved_runs": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How many saved runs the database holds; null while there is no database file.",
+          "title": "Saved Runs"
+        },
+        "schema_version": {
+          "const": 3,
+          "default": 3,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "size_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How many bytes the database holds on disk; null while there is no database file.",
+          "title": "Size Bytes"
+        },
+        "state": {
+          "$ref": "#/$defs/DatabaseStateName",
+          "description": "ready: usable. missing: no database yet; the first use creates it. fresh: an empty database that the first use sets up. upgrade_required: it comes from an older version and needs its one-time upgrade, which keeps the data. incompatible: its structure does not match this version, for example because a newer version made it."
+        },
+        "upgrade_needed": {
+          "description": "Whether the database needs its one-time upgrade: state is upgrade_required.",
+          "title": "Upgrade Needed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "state",
+        "current_revision",
+        "expected_revision",
+        "upgrade_needed",
+        "backups",
+        "personal_use_data_stored",
+        "database_id",
+        "saved_runs",
+        "size_bytes"
+      ],
+      "title": "DatabaseStatusDocument",
+      "type": "object"
+    },
+    "DiagnosticWorkspaceDocument": {
+      "additionalProperties": false,
+      "description": "One workspace of the user, as the diagnostic report lists it.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/WorkspaceKindName",
+          "description": "Whether the workspace is the user's own or a sample."
+        },
+        "name": {
+          "description": "The workspace's name.",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "kind"
+      ],
+      "title": "DiagnosticWorkspaceDocument",
+      "type": "object"
+    },
+    "EngineStatusDocument": {
+      "additionalProperties": false,
+      "description": "What a running engine reports about itself: ``GET /v1/service``.\n\nIt holds no name, email, token or path.",
+      "properties": {
+        "engine_version": {
+          "description": "The version of the engine package that answers.",
+          "title": "Engine Version",
+          "type": "string"
+        },
+        "latest_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LatestErrorDocument"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The latest request that failed because of a problem on the engine's side; null when none has."
+        },
+        "next_scheduled_run": {
+          "anyOf": [
+            {
+              "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the next scheduled refresh is due, in UTC; null when none is scheduled.",
+          "title": "Next Scheduled Run"
+        },
+        "queued_refresh_ids": {
+          "description": "The refreshes that wait behind the running one, in the order they will run; empty when none waits.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Queued Refresh Ids",
+          "type": "array"
+        },
+        "running_refresh_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The refresh that runs or is stopping; null when no refresh runs.",
+          "title": "Running Refresh Id"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "started_at": {
+          "description": "When this engine process started to serve, in UTC.",
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engine_version",
+        "started_at",
+        "running_refresh_id",
+        "queued_refresh_ids",
+        "next_scheduled_run",
+        "latest_error"
+      ],
+      "title": "EngineStatusDocument",
+      "type": "object"
+    },
+    "LatestErrorDocument": {
+      "additionalProperties": false,
+      "description": "The latest request the engine could not serve because of a problem on its side, with the request's ID.",
+      "properties": {
+        "occurred_at": {
+          "description": "When the request ended, in UTC.",
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "reason_code": {
+          "description": "The reason code of the failure document the request answered with.",
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "request_id": {
+          "description": "The request's ID, which names the line in the engine's log and the failure document's request_id.",
+          "title": "Request Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason_code",
+        "occurred_at",
+        "request_id"
+      ],
+      "title": "LatestErrorDocument",
+      "type": "object"
+    },
+    "WorkspaceKindName": {
+      "enum": [
+        "user",
+        "sample"
+      ],
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The diagnostic report: what a person attaches to a problem report, made on request and never sent.\n\nIt holds no token, no user name and no email address. A folder under the user's home folder is written with ``~``\nin place of the home folder, and the log lines have every token, name and email address replaced.",
+  "properties": {
+    "data_folder": {
+      "description": "The folder that holds the engine's data.",
+      "title": "Data Folder",
+      "type": "string"
+    },
+    "database": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DatabaseStatusDocument"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The state of the user's own database; null when it could not be read."
+    },
+    "database_problem": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The reason code of the failure that stopped the database's state from being read; else null.",
+      "title": "Database Problem"
+    },
+    "engine_version": {
+      "description": "The version of the engine package that made the report.",
+      "title": "Engine Version",
+      "type": "string"
+    },
+    "generated_at": {
+      "description": "When the report was made, in UTC.",
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+    },
+    "log_folder": {
+      "description": "The folder that holds the engine's log.",
+      "title": "Log Folder",
+      "type": "string"
+    },
+    "log_lines": {
+      "description": "The last lines of the engine's log, oldest first, at most 1,000, with secrets and names removed.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Log Lines",
+      "type": "array"
+    },
+    "platform": {
+      "description": "The operating system, its release and the processor architecture.",
+      "title": "Platform",
+      "type": "string"
+    },
+    "python_version": {
+      "description": "The version of the Python interpreter that runs the engine.",
+      "title": "Python Version",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "service": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EngineStatusDocument"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the running service reports about itself; null when no service answered."
+    },
+    "settings_folder": {
+      "description": "The engine's settings folder.",
+      "title": "Settings Folder",
+      "type": "string"
+    },
+    "workspaces": {
+      "description": "The workspaces of the user the report was made for.",
+      "items": {
+        "$ref": "#/$defs/DiagnosticWorkspaceDocument"
+      },
+      "title": "Workspaces",
+      "type": "array"
+    }
+  },
+  "required": [
+    "generated_at",
+    "engine_version",
+    "python_version",
+    "platform",
+    "settings_folder",
+    "data_folder",
+    "log_folder",
+    "service",
+    "workspaces",
+    "database",
+    "database_problem",
+    "log_lines"
+  ],
+  "title": "DiagnosticReportDocument",
+  "type": "object"
+}
