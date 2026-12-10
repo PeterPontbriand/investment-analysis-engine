@@ -23,6 +23,7 @@ from investment_analysis_engine.core.package_root import PACKAGE_ROOT
 from investment_analysis_engine.data.financial.production import ProductionFinancialFactsProvider
 from investment_analysis_engine.data.listing_link import InMemoryListingLinkStore
 from investment_analysis_engine.data.openfigi.client import OpenFigiClient
+from investment_analysis_engine.data.request_limiter import RequestLimiter
 from investment_analysis_engine.data.sec_edgar.financial_facts import SecEdgarFinancialFactsAdapter
 from investment_analysis_engine.strategies.graham_growth.application import graham_growth_settings
 from investment_analysis_engine.strategies.momentum.application import momentum_settings
@@ -74,6 +75,7 @@ def test_the_adapter_builder_hands_the_identity_and_the_ticker_overrides_to_the_
     providers.build_sec_edgar_adapter(configured)
     given = dict(_Recorder.given)
     assert isinstance(given.pop("listing_source"), OpenFigiClient)
+    assert isinstance(given.pop("request_limiter"), RequestLimiter)
     assert given == {"user_agent": IDENTITY, "ticker_overrides": {"XOM": "0000034088"}, "listing_links": None}
 
 

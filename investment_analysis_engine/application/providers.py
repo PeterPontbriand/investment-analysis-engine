@@ -35,7 +35,9 @@ from investment_analysis_engine.data.repositories.readiness import ensure_databa
 from investment_analysis_engine.data.repositories.resolved_input_cache import SQLiteResolvedInputCache
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from investment_analysis_engine.data.repositories.workspaces import workspace_settings
+from investment_analysis_engine.data.request_limiter import RequestLimiter, limited, limiter_state_path
 from investment_analysis_engine.data.sec_edgar.financial_facts import SecEdgarFinancialFactsAdapter
+from investment_analysis_engine.data.sec_edgar.request_rate import SEC_EDGAR_REQUESTS_PER_SECOND
 from investment_analysis_engine.data.sec_edgar.settings import (
     PROVIDER_SETTINGS_FOLDER,
     SEC_EDGAR_ALIAS,
@@ -47,6 +49,14 @@ from investment_analysis_engine.data.yfinance.client import (
     YFinanceClient,
 )
 from investment_analysis_engine.strategy_wiring import STRATEGIES
+
+
+def sec_request_limiter(context: ApplicationContext) -> RequestLimiter:
+    """Return the SEC request limiter that every engine process of this computer shares through the data folder."""
+    return RequestLimiter(
+        limiter_state_path(context.settings.data_dir, SEC_EDGAR_ALIAS),
+        requests_per_second=SEC_EDGAR_REQUESTS_PER_SECOND,
+    )
 
 
 def build_sec_edgar_adapter(context: ApplicationContext) -> SecEdgarFinancialFactsAdapter:
@@ -65,6 +75,7 @@ def build_sec_edgar_adapter(context: ApplicationContext) -> SecEdgarFinancialFac
         )
     overrides = {ticker: str(cik) for ticker, cik in sec_edgar_settings(context).ticker_overrides.items()}
     return SecEdgarFinancialFactsAdapter(
+        request_limiter=sec_request_limiter(context),
         user_agent=user_agent,
         ticker_overrides=overrides,
         listing_source=OpenFigiClient(),
@@ -92,7 +103,7 @@ def build_provider_clients(context: ApplicationContext) -> ProviderClients:
     except AnalysisConfigurationError as exc:
         sec = SecUnavailable(str(exc))
     else:
-        sec = SecTransport(fetch_json, effective_sec_identity(context) or "")
+        sec = SecTransport(limited(fetch_json, sec_request_limiter(context)), effective_sec_identity(context) or "")
     return ProviderClients(yahoo=YFinanceClient(), sec=sec, connection=ConnectionStep())
 
 
