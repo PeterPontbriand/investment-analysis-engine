@@ -164,7 +164,7 @@ shape or a document lists the change for the release notes of SVC.8.
   as response headers, which replace `IAN-Database`; `ian --workspace` and `ian workspace list`, `create` and
   `delete`; `features` on `GET /v1/info`; `GET /v1/openapi.json`; the `IAN-Client` header; a `deprecated` mark in the
   route table; the rules in the API and usage documents.
-- **Branch:** `feat/svc-4-version-rules`.
+- **Branch:** `feat/svc-4`.
 - **Detail:** [VW1 to VW9](#appendix-f-version-rules-and-workspace-decisions). The behavior is described in
   [Workspaces](../../../../user/API.md#workspaces) and [Version rules](../../../../user/API.md#version-rules).
 - **For the SVC.8 release notes:** `GET` and `POST /v1/workspace` are removed, with `ian workspace show` and
