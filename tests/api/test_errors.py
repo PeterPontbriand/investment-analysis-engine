@@ -55,6 +55,7 @@ _STATUS = {
     "scope_not_granted": 403,
     "client_not_found": 404,
     "workspace_not_found": 404,
+    "schedule_not_found": 404,
     "workspace_name_conflict": 409,
     "user_limit_reached": 409,
 }

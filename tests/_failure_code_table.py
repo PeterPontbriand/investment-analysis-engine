@@ -60,6 +60,7 @@ from investment_analysis_engine.workspace.repositories.watchlists import (
     WatchlistEntryNotFoundError,
 )
 from investment_analysis_engine.workspace.runs import AnalysisRunNotFoundError
+from investment_analysis_engine.workspace.schedules import ScheduleNotFoundError
 from investment_analysis_engine.workspace.watchlists import StoredSelectionError, WatchlistNotFoundError
 from investment_analysis_engine.workspace_documents.runs_compare import DuplicateRefreshRunsError
 
@@ -169,6 +170,7 @@ PINNED_CLASSIFICATIONS: tuple[PinnedClassification, ...] = (
     _row(ScopeNotGrantedError, "scope_not_granted", "error"),
     _row(ClientNotFoundError, "client_not_found", "error"),
     _row(WorkspaceNotFoundError, "workspace_not_found", "error"),
+    _row(ScheduleNotFoundError, "schedule_not_found", "error"),
     _row(WorkspaceNameConflictError, "workspace_name_conflict", "error"),
     _row(UserLimitReachedError, "user_limit_reached", "error"),
     _row(ServiceStoreUnreadableError, "configuration_error", "error"),

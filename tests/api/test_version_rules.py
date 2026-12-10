@@ -42,6 +42,7 @@ def test_the_features_are_pinned_so_that_a_change_to_them_is_deliberate() -> Non
         "refresh_records",
         "request_ids",
         "run_record",
+        "schedules",
         "service",
         "service_status",
         "users",

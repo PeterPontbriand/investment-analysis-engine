@@ -40,6 +40,21 @@ class WatchlistNameRequest(RequestBody):
     name: str = Field(description="The watchlist's display name.")
 
 
+class ScheduleRequest(RequestBody):
+    """The body that sets a watchlist's schedule, or replaces it."""
+
+    days: list[str] = Field(
+        description=(
+            "The days of the week on which the engine refreshes the watchlist: one or more of mon, tue, wed, thu, "
+            "fri, sat and sun. A day named twice counts once, so a watchlist is refreshed at most once a day."
+        )
+    )
+    local_time: str = Field(description="The time of day of the refresh, written HH:MM on a 24-hour clock.")
+    time_zone: str = Field(
+        description="The name of the time zone that local_time is read in, such as America/Toronto or UTC."
+    )
+
+
 class WorkspaceRequest(RequestBody):
     """The body that creates a workspace."""
 

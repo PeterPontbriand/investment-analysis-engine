@@ -23,6 +23,9 @@ ORIGIN_COMMAND_LINE: Final = "command_line"
 ORIGIN_API: Final = "api"
 """The origin of a refresh that an API client started and that named no client."""
 
+ORIGIN_SCHEDULE: Final = "schedule"
+"""The origin of a refresh that the engine's scheduler started."""
+
 
 class RefreshRecordState(StrEnum):
     """Where a refresh is, or how it ended. A client treats a value it does not know as unfinished.
@@ -99,6 +102,7 @@ class RefreshRecord(_FrozenModel):
 __all__ = [
     "ORIGIN_API",
     "ORIGIN_COMMAND_LINE",
+    "ORIGIN_SCHEDULE",
     "REFRESH_RECORD_SCHEMA_VERSION",
     "NewRefreshRecord",
     "RefreshRecord",

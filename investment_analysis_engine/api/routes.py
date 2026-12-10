@@ -35,6 +35,7 @@ from investment_analysis_engine.api.request_bodies import (
     RemoveTickersRequest,
     RequestBody,
     RestoreRequest,
+    ScheduleRequest,
     UserRequest,
     WatchlistNameRequest,
     WorkspaceRequest,
@@ -57,6 +58,7 @@ from investment_analysis_engine.workspace_documents.run_record import RunRecordD
 from investment_analysis_engine.workspace_documents.runs import RunsListDocument
 from investment_analysis_engine.workspace_documents.runs_compare import RunsCompareDocument
 from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceDocument, WorkspacesDocument
+from investment_analysis_engine.workspace_documents.schedules import ScheduleDocument, ScheduleListDocument
 from investment_analysis_engine.workspace_documents.service import DiagnosticReportDocument, EngineStatusDocument
 from investment_analysis_engine.workspace_documents.users import (
     ClientDocument,
@@ -429,6 +431,46 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "Delete a watchlist and its entries. Saved runs are kept.",
         (_uuid_path("watchlist_id", "The watchlist's ID."),),
         _responses((WatchlistDeleteDocument,), database=True),
+        scope=Scope.EDIT,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/schedules",
+        "list_schedules",
+        "List the schedules of every watchlist that has one.",
+        (),
+        _responses((ScheduleListDocument,), database=True),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/watchlists/{watchlist_id}/schedule",
+        "get_schedule",
+        "Show the schedule of a watchlist.",
+        (_uuid_path("watchlist_id", "The watchlist's ID."),),
+        _responses((ScheduleDocument,), database=True),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "PUT",
+        "/v1/watchlists/{watchlist_id}/schedule",
+        "set_schedule",
+        (
+            "Set the schedule of a watchlist, or replace it. The engine service then refreshes the watchlist on the "
+            "chosen days at the chosen local time while it runs."
+        ),
+        (_uuid_path("watchlist_id", "The watchlist's ID."),),
+        _responses((ScheduleDocument,), database=True),
+        ScheduleRequest,
+        scope=Scope.EDIT,
+    ),
+    RouteSpec(
+        "DELETE",
+        "/v1/watchlists/{watchlist_id}/schedule",
+        "remove_schedule",
+        "Remove the schedule of a watchlist. Refreshes already started are not affected.",
+        (_uuid_path("watchlist_id", "The watchlist's ID."),),
+        _responses((ScheduleDocument,), database=True),
         scope=Scope.EDIT,
     ),
     RouteSpec(

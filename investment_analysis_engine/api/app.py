@@ -1,7 +1,9 @@
 """The application factory: the route table, the request checks and the error answers, assembled."""
 
+import threading
 from collections.abc import Callable, Collection
 from dataclasses import replace
+from uuid import UUID
 
 from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
@@ -27,8 +29,13 @@ from investment_analysis_engine.api.responses import failure_of
 from investment_analysis_engine.api.routes import ROUTES, RouteSpec
 from investment_analysis_engine.api.workspace_header import WorkspaceHeader, add_workspace_headers
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.refresh import prepare_refresh
 from investment_analysis_engine.application.refresh_jobs import RefreshJobs
+from investment_analysis_engine.application.scheduler import Scheduler, StartScheduledRefresh
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
+from investment_analysis_engine.workspace.refresh import DEFAULT_WORKERS
+from investment_analysis_engine.workspace.refresh_records import ORIGIN_SCHEDULE
+from investment_analysis_engine.workspace.watchlists import WatchlistId
 
 ENDPOINT_NOT_FOUND_MESSAGE = "No such endpoint, or the endpoint does not accept this method."
 """The message of a request to a path or method the API does not serve."""
@@ -89,6 +96,24 @@ def _origin_source(
     return lambda: fixed
 
 
+def _scheduled_start(jobs: RefreshJobsOfServer, gate: threading.Lock) -> StartScheduledRefresh:
+    """Return the function that starts a scheduled refresh: it takes the gate, as a refresh a client starts does."""
+
+    def start(context: ApplicationContext, watchlist_id: UUID) -> None:
+        with gate:
+            prepared = prepare_refresh(
+                context,
+                WatchlistId(watchlist_id),
+                workers=DEFAULT_WORKERS,
+                save=True,
+                provider_check=context.settings.provider_check,
+                origin=ORIGIN_SCHEDULE,
+            )
+            jobs.start(context, prepared)
+
+    return start
+
+
 def create_app(  # noqa: PLR0913 - each argument is one part of the server the caller chose
     *,
     context: ApplicationContext,
@@ -114,14 +139,19 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
         clients: Whether registered clients' tokens are accepted, as the engine service accepts them.
 
     Returns:
-        The ASGI application. It serves exactly the routes of the route table, and keeps one latest refresh job.
+        The ASGI application. It serves exactly the routes of the route table, and keeps one latest refresh job. With
+        ``clients`` it also holds a scheduler, which the caller starts and stops (see :func:`scheduler_of`).
     """
     context = replace(context, environment_sec_identity=False)
     folder = context.settings.config_dir
     authenticate = service_authenticator(token, folder) if clients else launch_token_authenticator(token, folder)
     refresh_jobs: RefreshJobsOfServer = RefreshJobs(event_recorder())
     activity = ServiceActivity()
-    handlers = operations(refresh_jobs, stop_server, activity)
+    gate = threading.Lock()
+    scheduler = Scheduler(context, _scheduled_start(refresh_jobs, gate)) if clients else None
+    handlers = operations(
+        refresh_jobs, stop_server, activity, gate, (lambda: None) if scheduler is None else scheduler.next_run
+    )
     app = Starlette(
         routes=[_route(route, endpoint_for(route, handlers[route.operation_id], context)) for route in ROUTES],
         middleware=[
@@ -136,6 +166,7 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
     )
     app.router.redirect_slashes = False
     app.state.refresh_jobs = refresh_jobs
+    app.state.scheduler = scheduler
     return app
 
 
@@ -146,4 +177,11 @@ def refresh_jobs_of(app: Starlette) -> RefreshJobsOfServer:
     return jobs
 
 
-__all__ = ["ENDPOINT_NOT_FOUND_MESSAGE", "create_app", "refresh_jobs_of"]
+def scheduler_of(app: Starlette) -> Scheduler | None:
+    """Return the scheduler of a server built by :func:`create_app` with ``clients``, or ``None`` when it has none."""
+    scheduler = app.state.scheduler
+    assert scheduler is None or isinstance(scheduler, Scheduler)  # create_app sets it
+    return scheduler
+
+
+__all__ = ["ENDPOINT_NOT_FOUND_MESSAGE", "create_app", "refresh_jobs_of", "scheduler_of"]

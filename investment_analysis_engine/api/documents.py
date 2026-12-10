@@ -24,6 +24,7 @@ FEATURES: tuple[str, ...] = (
     "refresh_records",
     "request_ids",
     "run_record",
+    "schedules",
     "service",
     "service_status",
     "users",

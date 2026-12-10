@@ -73,6 +73,7 @@ starts in every database state, as `ian serve` does.
 | `ian service origins list`, `add` and `remove` | show or change the origins whose pages may call the service |
 | `ian client list`, `add`, `scopes` and `remove` | show, register, change or remove the applications that may use the service (see [Users, clients and scopes](#users-clients-and-scopes)) |
 | `ian user show` and `set` | show or set your name and email (see [Users, clients and scopes](#users-clients-and-scopes)) |
+| `ian schedule list`, `show`, `set` and `remove` | show, set or remove the schedule on which the service refreshes a watchlist (see [Schedules](#schedules)) |
 
 Each `service` command except `run` takes `--json` and then writes one document: the
 [service status](../../schemas/service-status.schema.json) (`running`, `service`, `login_start` and `engine`), the [diagnostic report](../../schemas/diagnostic-report.schema.json) for `diagnostics`, or for `origins`
@@ -194,7 +195,8 @@ what to rely on.
   changes is raised. The release notes list each one.
 - `features` in `GET /v1/info` lists the named capabilities of the engine, sorted. An application checks for the feature
   it needs, not for an exact engine version. A later version only adds names. The names today are `client_tokens`,
-  `durable_runs`, `openapi`, `refresh_queue`, `refresh_records`, `run_record`, `service`, `users` and `workspaces`.
+  `durable_runs`, `openapi`, `refresh_queue`, `refresh_records`, `run_record`, `schedules`, `service`, `users` and
+  `workspaces`.
 - `GET /v1/openapi.json` (scope `read`) is the description of the API of this engine version, in OpenAPI 3.1. It is the
   file `schemas/openapi.json` of this version.
 - A client must tolerate unknown fields, unknown values of a code set and a higher `schema_version`.
@@ -205,14 +207,14 @@ Every response that is not 2xx has a [failure document](../../schemas/failure.sc
 on `reason_code`; the HTTP status is coarse and `reason` is a message for people. `parameters` names the offending query
 or path parameter, or the body field by its path (see [Request bodies](#request-bodies)). The codes only the API and `ian serve` use are `not_authenticated`, `host_not_allowed`,
 `origin_not_allowed`, `endpoint_not_found`, `refresh_job_not_found`, `refresh_job_running`, `help_term_not_found`,
-`help_document_not_found`, `port_unavailable`, `service_already_running`, `service_start_failed`, `login_start_unavailable`, `sample_unavailable`, `workspace_switch_refused`, `backup_not_found`, `backup_incompatible`, `database_backup_failed`, `operation_in_progress`, `scope_not_granted`, `client_not_found`, `workspace_not_found`, `workspace_name_conflict` and `user_limit_reached`.
+`help_document_not_found`, `port_unavailable`, `service_already_running`, `service_start_failed`, `login_start_unavailable`, `sample_unavailable`, `workspace_switch_refused`, `backup_not_found`, `backup_incompatible`, `database_backup_failed`, `operation_in_progress`, `scope_not_granted`, `client_not_found`, `workspace_not_found`, `workspace_name_conflict`, `user_limit_reached` and `schedule_not_found`.
 
 | HTTP status | `reason_code` |
 | :--- | :--- |
 | 400 | `invalid_parameter`, `host_not_allowed`, `origin_not_allowed` |
 | 401 | `not_authenticated` |
 | 403 | `scope_not_granted` |
-| 404 | `analysis_run_not_found`, `watchlist_not_found`, `watchlist_entry_not_found`, `refresh_job_not_found`, `help_term_not_found`, `help_document_not_found`, `instrument_profile_not_found`, `company_about_not_found`, `provider_no_data`, `backup_not_found`, `client_not_found`, `workspace_not_found`, `endpoint_not_found` |
+| 404 | `analysis_run_not_found`, `watchlist_not_found`, `watchlist_entry_not_found`, `refresh_job_not_found`, `help_term_not_found`, `help_document_not_found`, `instrument_profile_not_found`, `company_about_not_found`, `provider_no_data`, `backup_not_found`, `client_not_found`, `workspace_not_found`, `schedule_not_found`, `endpoint_not_found` |
 | 409 | `watchlist_name_conflict`, `stored_selection_unreadable` (an add or a refresh that an unreadable entry of the watchlist refuses), `watchlist_empty` (a watchlist to refresh has no entries), `refresh_job_running`, `sample_unavailable`, `workspace_name_conflict`, `workspace_switch_refused`, `backup_incompatible`, `operation_in_progress`, `user_limit_reached`, `configuration_error` |
 | 429 | `provider_rate_limited` |
 | 405 | `endpoint_not_found` (a method the endpoint does not declare, `HEAD` included), with an `Allow` header naming the declared method |
@@ -259,6 +261,8 @@ The endpoints that read use `GET`; the actions are below.
 | `/v1/strategies` | none | `schema_version` and `items`, each with `analysis`, `method` and `label` |
 | `/v1/watchlists` | none | the watchlist list document, each watchlist with its latest refresh |
 | `/v1/watchlists/{watchlist_id}` | none | the watchlist document |
+| `/v1/schedules` | none | the schedule list document (see [Schedules](#schedules)) |
+| `/v1/watchlists/{watchlist_id}/schedule` | none | the watchlist's schedule document (see [Schedules](#schedules)) |
 | `/v1/runs` | `ticker`, `method_id`, `outcome`, `refresh_id`, `limit`, `offset` | the runs list document |
 | `/v1/runs/{analysis_run_id}` | none | the saved run's own strategy document |
 | `/v1/runs/{analysis_run_id}/overview` | none | the run overview document (see [Run overview](#run-overview)) |
@@ -485,6 +489,8 @@ ID, and a refresh from before records that ran with saving off, are 404 `analysi
 | `DELETE /v1/watchlists/{watchlist_id}/entries/{entry_number}` | none | 200, the removal document |
 | `POST /v1/watchlists/{watchlist_id}/remove-tickers` | `tickers` | 200, the removal document |
 | `POST /v1/watchlists/{watchlist_id}/remove-method` | `method_id` | 200, the removal document |
+| `PUT /v1/watchlists/{watchlist_id}/schedule` | `days`, `local_time`, `time_zone` | 200, the schedule document (see [Schedules](#schedules)) |
+| `DELETE /v1/watchlists/{watchlist_id}/schedule` | none | 200, the removed schedule's document |
 | `PUT /v1/users/me` | `name`, `email` | 200, the user document (see [Users, clients and scopes](#users-clients-and-scopes)) |
 | `POST /v1/clients` | `name`, `scopes`, `origin` (optional) | 201, the client registration document, which holds the token once |
 | `PATCH /v1/clients/{client_id}` | `scopes` | 200, the client document |
@@ -536,6 +542,45 @@ and `term`, always `unavailable-by-design`, the help term that explains the four
 run has a result or its `status` is `invalid_input`. It is built from the stored run, so a run saved before it existed
 has one too. The documents' `schema_version` is 15 for Momentum, 16 for Graham Number, Graham Growth and FCF Growth, and
 7 for Piotroski.
+
+### Schedules
+
+A schedule makes the engine service refresh a watchlist by itself, on chosen days at a chosen local time, so a refresh
+runs while no application is open. A watchlist has at most one schedule, and a schedule names each day once, so a
+watchlist is refreshed at most once a day. The schedule is stored with the watchlist in its workspace, and it goes with
+the watchlist when the watchlist is deleted.
+
+`PUT /v1/watchlists/{watchlist_id}/schedule` (scope `edit`) sets the schedule, or replaces the one the watchlist has.
+The body has `days` (one or more of `mon`, `tue`, `wed`, `thu`, `fri`, `sat` and `sun`; a day named twice counts once),
+`local_time` (`HH:MM` on a 24-hour clock) and `time_zone` (the name of an IANA time zone, such as `America/Toronto`).
+The time is read as a wall-clock time in that zone, so it keeps its local value through a change to or from daylight
+saving time. A local time that a change skips runs with the offset in force before the change, an hour later by the
+wall clock; a local time that happens twice runs at its first occurrence. A value the engine refuses is
+`invalid_parameter`, naming `days`, `local_time` or `time_zone`, and nothing is stored. `DELETE` (scope `edit`) removes
+the schedule; refreshes already started are not affected. `GET /v1/watchlists/{watchlist_id}/schedule` and
+`GET /v1/schedules` (scope `read`) read them, the list ordered by watchlist name. A watchlist with no schedule is 404
+`schedule_not_found`.
+
+The [schedule document](../../schemas/schedule.schema.json) (`schema_version` 1) holds `watchlist_id`,
+`watchlist_name`, `days` (in week order, Monday first), `local_time`, `time_zone` and `next_run_at`, the next instant
+in UTC at which the service starts the refresh. The [list document](../../schemas/schedule-list.schema.json) holds
+`schedules`.
+
+Only the engine service runs schedules, and only while it runs; `ian serve` runs none. It looks at the schedules every
+30 seconds, so a refresh starts at most about that long after its time. A scheduled refresh goes into the same queue as
+every other refresh and its record has the origin `schedule`. It refreshes the watchlist with the default number of
+workers, saves its runs and uses the `IAN_PROVIDER_CHECK` choice the service was launched with. Schedules run only for
+the workspace `default`: a schedule set in a sample workspace is stored with it and never runs.
+
+A refresh that the service missed because it was off, or the computer slept, runs once when the service next starts if
+it is less than 24 hours late. A later one is skipped and logged. Several missed days run once, for the latest one. A
+schedule that is set or replaced never runs a time that has already passed. If the refresh queue is full, the service
+tries again at its next look, until the refresh is 24 hours late. If a scheduled refresh cannot start (the watchlist
+has no entries, say), the service logs it and waits for the next scheduled time.
+
+`ian schedule list`, `show WATCHLIST`, `set WATCHLIST --days mon,wed --local-time 09:30 --time-zone America/Toronto`
+and `remove WATCHLIST` do the same on the command line, with `--json` for the documents. They work on the database
+directly, so they need no running service; a running service reads the schedules at its next look.
 
 ### Refresh jobs
 
@@ -754,8 +799,8 @@ email address reaches the log. The engine's own failures are logged in full, wit
 
 **The status.** `GET /v1/service` (scope `read`) answers the [engine status](../../schemas/engine-status.schema.json):
 `schema_version` (1), `engine_version`, `started_at` (UTC), `running_refresh_id` (the refresh that runs or is stopping,
-else `null`), `queued_refresh_ids` (in running order), `next_scheduled_run` (always `null` until the engine has
-schedules) and `latest_error`. `latest_error` is `null` or holds the `reason_code`, `occurred_at` and `request_id` of the
+else `null`), `queued_refresh_ids` (in running order), `next_scheduled_run` (the next instant at which the service
+starts a scheduled refresh, else `null`; `ian serve` runs no scheduler, so it always answers `null`) and `latest_error`. `latest_error` is `null` or holds the `reason_code`, `occurred_at` and `request_id` of the
 latest request that answered with a status of 500 or more: a fault of the engine, a database that is not ready, or a
 data provider that failed. A request that the caller got wrong (a status below 500) is never an error here. The status
 resets when the engine process restarts. `ian service status` shows it for a running service.
