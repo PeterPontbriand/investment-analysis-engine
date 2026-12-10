@@ -1,0 +1,112 @@
+{
+  "$defs": {
+    "JsonValue": {},
+    "RunRecordVersions": {
+      "additionalProperties": false,
+      "description": "The six version numbers a saved run stores in its row.",
+      "properties": {
+        "config_schema_version": {
+          "description": "The version of the strategy's configuration.",
+          "title": "Config Schema Version",
+          "type": "integer"
+        },
+        "evidence_codec_version": {
+          "description": "The version of the strategy's stored evidence.",
+          "title": "Evidence Codec Version",
+          "type": "integer"
+        },
+        "method_version": {
+          "description": "The version of the strategy's method.",
+          "title": "Method Version",
+          "type": "integer"
+        },
+        "projection_version": {
+          "description": "The version of the replay projection.",
+          "title": "Projection Version",
+          "type": "integer"
+        },
+        "result_schema_version": {
+          "description": "The version of the strategy's result.",
+          "title": "Result Schema Version",
+          "type": "integer"
+        },
+        "run_schema_version": {
+          "description": "The version of the run envelope.",
+          "title": "Run Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "run_schema_version",
+        "config_schema_version",
+        "method_version",
+        "result_schema_version",
+        "evidence_codec_version",
+        "projection_version"
+      ],
+      "title": "RunRecordVersions",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The stored record of one saved run.\n\n``schema_version`` is this document's own lineage and is independent of every other document's.",
+  "properties": {
+    "analysis_run_id": {
+      "description": "The run's ID. It never changes and is never reused.",
+      "format": "uuid",
+      "title": "Analysis Run Id",
+      "type": "string"
+    },
+    "database_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The identity of the database that holds the run, as GET /v1/database shows it. A reference to the run is this ID with analysis_run_id. Null if the database comes from a version that wrote no identity.",
+      "title": "Database Id"
+    },
+    "engine_version": {
+      "description": "The version of the engine that wrote this document.",
+      "title": "Engine Version",
+      "type": "string"
+    },
+    "envelope": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "description": "The stored run envelope, as written. Its fields are those of its run_schema_version; the engine does not convert them.",
+      "title": "Envelope",
+      "type": "object"
+    },
+    "readable": {
+      "description": "Whether this engine reads the run: every stored version is one it reads, and it declares the run's strategy. When false, GET /v1/runs/{analysis_run_id} and the other run documents refuse the run, and this record is the way to see what it said.",
+      "title": "Readable",
+      "type": "boolean"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "versions": {
+      "$ref": "#/$defs/RunRecordVersions",
+      "description": "The versions the run stores."
+    }
+  },
+  "required": [
+    "engine_version",
+    "database_id",
+    "analysis_run_id",
+    "versions",
+    "readable",
+    "envelope"
+  ],
+  "title": "RunRecordDocument",
+  "type": "object"
+}

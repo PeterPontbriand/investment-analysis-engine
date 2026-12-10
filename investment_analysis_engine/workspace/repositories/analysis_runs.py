@@ -13,7 +13,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 from uuid import UUID
 
 from pydantic import TypeAdapter
@@ -25,10 +25,11 @@ from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.data.repositories.personal_use_mark import mark_personal_use_data, provider_ids_in
 from investment_analysis_engine.data.repositories.schema import analysis_runs, refresh_records
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
-from investment_analysis_engine.workspace.codecs import UnsupportedRunVersionError
+from investment_analysis_engine.workspace.codecs import UnsupportedRunVersionError, stored_versions, version_facts
 from investment_analysis_engine.workspace.repositories.refresh_records import record_of
+from investment_analysis_engine.workspace.repositories.run_envelope import compress_envelope, envelope_text
 from investment_analysis_engine.workspace.runs import (
-    RUN_SCHEMA_VERSION,
+    SUPPORTED_RUN_SCHEMA_VERSIONS,
     AnalysisRun,
     AnalysisRunSummary,
     RefreshPage,
@@ -205,8 +206,28 @@ def _utc(value: datetime) -> str:
     return value.astimezone(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 
-def _row(run: AnalysisRun) -> dict[str, Any]:
-    """Encode the indexed relational columns plus the full envelope JSON."""
+_REMOVED_IN_VERSION_5: dict[str, Any] = {
+    "telemetry_run_id": None,
+    "effective_boundary": None,
+    "source_observation_dates": [],
+    "source_retrieval_at": None,
+}
+"""The four fields a version 4 envelope holds and version 5 does not, each with the only value any run stored."""
+
+
+def _canonical_text(run: AnalysisRun) -> str:
+    """Encode the envelope as the canonical JSON text of its version."""
+    return json.dumps(
+        run.model_dump(mode="json"),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
+
+
+def _columns(run: AnalysisRun) -> dict[str, Any]:
+    """Encode the indexed relational columns, which are the same for every run schema version."""
     return {
         "analysis_run_id": str(run.analysis_run_id),
         "refresh_id": None if run.refresh_id is None else str(run.refresh_id),
@@ -222,16 +243,29 @@ def _row(run: AnalysisRun) -> dict[str, Any]:
         "result_schema_version": run.result_schema_version,
         "evidence_codec_version": run.evidence_codec_version,
         "projection_version": run.projection_version,
-        "envelope_json": json.dumps(
-            run.model_dump(mode="json"),
-            sort_keys=True,
-            separators=(",", ":"),
-            ensure_ascii=False,
-            allow_nan=False,
-        ),
         "watchlist_id": None if run.watchlist_id is None else str(run.watchlist_id),
         "watchlist_name": run.watchlist_name,
     }
+
+
+def _row(run: AnalysisRun) -> dict[str, Any]:
+    """Encode the indexed relational columns plus the envelope, compressed as its version stores it."""
+    return {**_columns(run), "envelope_json": compress_envelope(_canonical_text(run))}
+
+
+def _version_4_text(text: str) -> str:
+    """Return the JSON text of a version 4 envelope without the four fields version 5 dropped.
+
+    Raises:
+        ValueError: If the text is not a JSON object, or a dropped field holds a value no run ever stored.
+    """
+    document = json.loads(text)
+    if not isinstance(document, dict):
+        raise ValueError("Malformed or inconsistent Analysis Run encoding.")
+    for name, empty in _REMOVED_IN_VERSION_5.items():
+        if document.pop(name, empty) != empty:
+            raise ValueError("Malformed or inconsistent Analysis Run encoding.")
+    return json.dumps(document, ensure_ascii=False, allow_nan=False)
 
 
 class SQLiteAnalysisRunRepository:
@@ -251,7 +285,7 @@ class SQLiteAnalysisRunRepository:
         try:
             with self._database.transaction() as connection:
                 connection.execute(analysis_runs.insert().values(**row))
-                mark_personal_use_data(connection, provider_ids_in(json.loads(str(row["envelope_json"]))))
+                mark_personal_use_data(connection, provider_ids_in(json.loads(_canonical_text(run))))
         except IntegrityError as exc:
             raise AnalysisRunConflictError(f"Analysis run {run.analysis_run_id} already exists.") from exc
 
@@ -419,17 +453,27 @@ class SQLiteAnalysisRunRepository:
     def _decode(row: Mapping[str, Any]) -> AnalysisRun:
         """Validate the stored envelope and confirm it matches its own row.
 
-        The row's ``run_schema_version`` column is read first, so a run stored under another version is refused by
-        version and never validated as if it were malformed.
+        The row's ``run_schema_version`` column is read first, so a run stored under a version this code does not
+        read is refused by version and never validated as if it were malformed. A version 4 run is read as stored:
+        its four dropped fields must be empty, as every stored run has them, and it keeps its own version. The
+        indexed columns of every version must equal the envelope's, and a version 5 envelope must equal its own
+        canonical encoding.
 
         Raises:
-            UnsupportedRunVersionError: If the row's run schema version is not the supported one.
+            UnsupportedRunVersionError: If the row's run schema version is not one this code reads.
             ValueError: If the envelope is malformed or disagrees with its own indexed columns.
         """
-        if row["run_schema_version"] != RUN_SCHEMA_VERSION:
-            raise UnsupportedRunVersionError("Unsupported Analysis Run method or version.")
-        run = _ENVELOPE_ADAPTER.validate_json(cast(str, row["envelope_json"]))
-        if _row(run) != dict(row):
+        version = row["run_schema_version"]
+        if version not in SUPPORTED_RUN_SCHEMA_VERSIONS:
+            raise UnsupportedRunVersionError(
+                "Unsupported Analysis Run method or version.", version_facts(stored_versions(row), None)
+            )
+        text = envelope_text(row)
+        run = _ENVELOPE_ADAPTER.validate_json(_version_4_text(text) if version == 4 else text)
+        stored_columns = {name: value for name, value in dict(row).items() if name != "envelope_json"}
+        if _columns(run) != stored_columns or run.run_schema_version != version:
+            raise ValueError("Malformed or inconsistent Analysis Run encoding.")
+        if version != 4 and _canonical_text(run) != text:
             raise ValueError("Malformed or inconsistent Analysis Run encoding.")
         return run
 

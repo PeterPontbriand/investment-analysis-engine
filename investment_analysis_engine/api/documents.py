@@ -52,7 +52,7 @@ class InfoDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[6] = 6
+    schema_version: Literal[7] = 7
     api_versions: tuple[str, ...] = Field(description="The API versions this engine serves, such as v1.")
     engine_version: str = Field(description="The version of the engine package.")
     sec_identity_configured: bool = Field(
@@ -65,6 +65,12 @@ class InfoDocument(BaseModel):
         description=(
             "The workspace the engine works on: user, the user's own, or sample, whose changes are discarded when "
             "the user switches back. Every response also states it in the IAN-Workspace header."
+        )
+    )
+    database_id: UUID | None = Field(
+        description=(
+            "The identity of the user's database, as GET /v1/database shows it; null while there is no database file, "
+            "or while it comes from a version that did not write one."
         )
     )
     locales: tuple[LocaleItem, ...] = Field(
@@ -149,7 +155,7 @@ class AnalysisDocument(BaseModel):
 
 
 def build_info_document(
-    *, engine_version: str, sec_identity_configured: bool, workspace: WorkspaceName
+    *, engine_version: str, sec_identity_configured: bool, workspace: WorkspaceName, database_id: UUID | None
 ) -> InfoDocument:
     """Build the information document."""
     return InfoDocument(
@@ -157,6 +163,7 @@ def build_info_document(
         engine_version=engine_version,
         sec_identity_configured=sec_identity_configured,
         workspace=workspace,
+        database_id=database_id,
         locales=tuple(LocaleItem(tag=item.tag, name=item.name) for item in LOCALES),
         providers=tuple(
             ProviderItem(id=item.provider_id, name=provider_display_name(item.provider_id)) for item in PROVIDER_CHECKS

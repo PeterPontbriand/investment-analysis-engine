@@ -65,6 +65,7 @@ from investment_analysis_engine.data.repositories import workspaces as bundle_fi
 from investment_analysis_engine.data.yfinance.client import YFINANCE_PROVIDER_ID, YFinanceClient
 from investment_analysis_engine.strategy_wiring import BY_ALIAS
 from investment_analysis_engine.workspace.refresh import DEFAULT_WORKERS
+from investment_analysis_engine.workspace.repositories.run_envelope import envelope_text
 from investment_analysis_engine.workspace.watchlists import WatchlistId
 from scripts.release_assets import normalize_version, read_project_version
 from scripts.repository_root import REPOSITORY_ROOT
@@ -223,7 +224,8 @@ def entry_reports(database: Path) -> list[EntryReport]:
     connection = _connect_read_only(database)
     try:
         rows = connection.execute(
-            "SELECT batch_position, method_id, ticker, outcome, envelope_json FROM analysis_runs ORDER BY completed_at"
+            "SELECT batch_position, method_id, ticker, outcome, envelope_json, run_schema_version "
+            "FROM analysis_runs ORDER BY completed_at"
         ).fetchall()
     finally:
         connection.close()
@@ -238,7 +240,7 @@ def entry_reports(database: Path) -> list[EntryReport]:
             )
             continue
         outcome = str(row[3])
-        envelope = json.loads(row[4])
+        envelope = json.loads(envelope_text({"envelope_json": row[4], "run_schema_version": row[5]}))
         reason = (
             ""
             if outcome == "completed"
@@ -271,7 +273,7 @@ def audit_lines(database: Path) -> list[str]:
         ]
         counts = {name: int(connection.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0]) for name in tables}
         runs = connection.execute(
-            "SELECT ticker, method_id, envelope_json FROM analysis_runs ORDER BY completed_at"
+            "SELECT ticker, method_id, envelope_json, run_schema_version FROM analysis_runs ORDER BY completed_at"
         ).fetchall()
         profiles = int(connection.execute("SELECT COUNT(*) FROM instrument_profiles").fetchone()[0])
     finally:
@@ -280,9 +282,10 @@ def audit_lines(database: Path) -> list[str]:
     lines.append(f"AUDIT: instrument profile rows (a data source's company description): {profiles}")
     by_provider: dict[str, int] = {}
     lines.append("AUDIT: every retained input that names its data source, per saved run")
-    for ticker, method_id, envelope_json in runs:
+    for ticker, method_id, envelope_json, run_schema_version in runs:
         found: list[tuple[str, Mapping[str, object]]] = []
-        _walk(json.loads(envelope_json), "", found)
+        text = envelope_text({"envelope_json": envelope_json, "run_schema_version": run_schema_version})
+        _walk(json.loads(text), "", found)
         lines.append(f"  {ticker} {method_id}: {len(found)} retained inputs")
         for path, node in found:
             provider = str(node["provider_id"])
@@ -326,9 +329,9 @@ def _yahoo_in_value(node: object, path: str, found: list[str]) -> None:
 def yahoo_findings(database: Path) -> list[str]:
     """Return one line for each place where ``database`` holds Yahoo Finance data; empty when it holds none.
 
-    The check reads every text cell of every table. A cell that is JSON is read node by node: a node that names
-    Yahoo passes only when it is a note that Yahoo gave no answer, with no other field. A cell that is not JSON fails
-    when it holds the Yahoo provider identifier as text.
+    The check reads every text cell of every table; a saved run's compressed envelope is read as the text it holds.
+    A cell that is JSON is read node by node: a node that names Yahoo passes only when it is a note that Yahoo gave
+    no answer, with no other field. A cell that is not JSON fails when it holds the Yahoo provider identifier as text.
     """
     connection = _connect_read_only(database)
     found: list[str] = []
@@ -339,8 +342,14 @@ def yahoo_findings(database: Path) -> list[str]:
             if not str(row[0]).startswith("sqlite_")
         ]
         for table in tables:
-            for row in connection.execute(f'SELECT rowid, * FROM "{table}"').fetchall():
-                for column, cell in enumerate(row[1:]):
+            cursor = connection.execute(f'SELECT rowid, * FROM "{table}"')
+            names = [description[0] for description in cursor.description]
+            for row in cursor.fetchall():
+                values = dict(zip(names, row, strict=True))
+                if table == "analysis_runs":
+                    # A saved run's envelope is stored compressed; the check reads the text it holds.
+                    values["envelope_json"] = envelope_text(values)
+                for column, cell in enumerate(values[name] for name in names[1:]):
                     if not isinstance(cell, str) or YFINANCE_PROVIDER_ID not in cell:
                         continue
                     try:

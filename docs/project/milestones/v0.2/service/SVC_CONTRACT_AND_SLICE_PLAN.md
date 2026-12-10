@@ -33,8 +33,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | SVC.1 | [Refresh records and a refresh queue](#svc1--refresh-records-and-a-refresh-queue) | Complete | 2026-12-09 |
 | SVC.2 | [The service process](#svc2--the-service-process) | Complete | 2026-12-10 |
 | SVC.3 | [Users, databases and client tokens](#svc3--users-databases-and-client-tokens) | Complete | 2026-12-10 |
-| SVC.3a | [Durable saved runs and stable references](#svc3a--durable-saved-runs-and-stable-references) | Next | |
-| SVC.4 | [Version rules and the workspace for each client](#svc4--version-rules-and-the-workspace-for-each-client) | Planned | |
+| SVC.3a | [Durable saved runs and stable references](#svc3a--durable-saved-runs-and-stable-references) | Complete | 2026-12-10 |
+| SVC.4 | [Version rules and the workspace for each client](#svc4--version-rules-and-the-workspace-for-each-client) | Next | |
 | SVC.5 | [Logs, status and the diagnostic report](#svc5--logs-status-and-the-diagnostic-report) | Planned | |
 | SVC.6 | [One request limiter for each provider](#svc6--one-request-limiter-for-each-provider) | Planned | |
 | SVC.7 | [Schedules](#svc7--schedules) | Planned | |
@@ -141,7 +141,12 @@ shape or a document lists the change for the release notes of SVC.8.
   record only if a measurement on a real database shows a saving of at least half (RD9); a reader that still reads
   version 4 runs; a test that upgrades a database that holds runs and checks every ID is unchanged (RD3). Closes #382.
 - **Branch:** `feat/svc-3a-durable-runs`.
-- **Detail:** ⚠ no slice plan yet. The approved decisions are enough for a spec.
+- **Detail:** built as described in [Saved runs: what a client may rely on](../../../../user/API.md#saved-runs-what-a-client-may-rely-on). The build made these choices inside the approved decisions:
+  - The compressed envelope sits in the existing `envelope_json` column, as a small JSON object that holds the zlib bytes in base64 text. The column keeps its type and its check, so no table is rebuilt. A measurement on the five runs of the shipped sample showed a saving of 80 to 95 percent, so RD9's condition holds.
+  - The database ID is written into the file by migration `0015_database_identity`. The file is the one source: the registry entry takes the file's value when the status, the description, an upgrade, a restore or an erase reads it. An erase deletes the file, so the status shows no ID until a new database exists, and that one gets a new ID.
+  - The refusal by version names the versions in its message, not in a new field of the failure document, so the failure document keeps its version. `GET /v1/runs/{id}/record` gives the same numbers as data.
+  - The runs of the sample workspace have no lasting references, because that workspace is discarded when the user switches back.
+  - The next pre-release notes cover: run shape 5 (the four fields dropped, the envelope compressed, shape 4 still read), migration `0015_database_identity`, `GET /v1/runs/{analysis_run_id}/record`, `database_id`, `saved_runs` and `size_bytes` in the database status (document version 3), `database_id` in the description (document version 7), and the versions in the `unsupported_run_version` message.
 
 ### SVC.4 — Version rules and the workspace for each client
 

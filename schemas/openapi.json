@@ -1098,6 +1098,19 @@
             "description": "The revision of the structure the database holds; null if none.",
             "title": "Current Revision"
           },
+          "database_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The database's identity. A record outside the engine that names a saved run gives this ID with the run's ID. A backup, a restore and a moved file keep the identity; a database created again after an erase has a new one. Null while there is no database file, or while it comes from a version that did not write one.",
+            "title": "Database Id"
+          },
           "expected_revision": {
             "description": "The revision this version needs.",
             "title": "Expected Revision",
@@ -1108,11 +1121,35 @@
             "title": "Personal Use Data Stored",
             "type": "boolean"
           },
+          "saved_runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many saved runs the database holds; null while there is no database file.",
+            "title": "Saved Runs"
+          },
           "schema_version": {
-            "const": 2,
-            "default": 2,
+            "const": 3,
+            "default": 3,
             "title": "Schema Version",
             "type": "integer"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many bytes the database holds on disk; null while there is no database file.",
+            "title": "Size Bytes"
           },
           "state": {
             "$ref": "#/components/schemas/DatabaseStateName",
@@ -1130,7 +1167,10 @@
           "expected_revision",
           "upgrade_needed",
           "backups",
-          "personal_use_data_stored"
+          "personal_use_data_stored",
+          "database_id",
+          "saved_runs",
+          "size_bytes"
         ],
         "title": "DatabaseStatusDocument",
         "type": "object"
@@ -4122,6 +4162,19 @@
             "title": "Api Versions",
             "type": "array"
           },
+          "database_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identity of the user's database, as GET /v1/database shows it; null while there is no database file, or while it comes from a version that did not write one.",
+            "title": "Database Id"
+          },
           "engine_version": {
             "description": "The version of the engine package.",
             "title": "Engine Version",
@@ -4144,8 +4197,8 @@
             "type": "array"
           },
           "schema_version": {
-            "const": 6,
-            "default": 6,
+            "const": 7,
+            "default": 7,
             "title": "Schema Version",
             "type": "integer"
           },
@@ -4164,6 +4217,7 @@
           "engine_version",
           "sec_identity_configured",
           "workspace",
+          "database_id",
           "locales",
           "providers"
         ],
@@ -7082,6 +7136,115 @@
           "headline_unavailable"
         ],
         "title": "RunOverviewDocument",
+        "type": "object"
+      },
+      "RunRecordDocument": {
+        "additionalProperties": false,
+        "description": "The stored record of one saved run.\n\n``schema_version`` is this document's own lineage and is independent of every other document's.",
+        "properties": {
+          "analysis_run_id": {
+            "description": "The run's ID. It never changes and is never reused.",
+            "format": "uuid",
+            "title": "Analysis Run Id",
+            "type": "string"
+          },
+          "database_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identity of the database that holds the run, as GET /v1/database shows it. A reference to the run is this ID with analysis_run_id. Null if the database comes from a version that wrote no identity.",
+            "title": "Database Id"
+          },
+          "engine_version": {
+            "description": "The version of the engine that wrote this document.",
+            "title": "Engine Version",
+            "type": "string"
+          },
+          "envelope": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "description": "The stored run envelope, as written. Its fields are those of its run_schema_version; the engine does not convert them.",
+            "title": "Envelope",
+            "type": "object"
+          },
+          "readable": {
+            "description": "Whether this engine reads the run: every stored version is one it reads, and it declares the run's strategy. When false, GET /v1/runs/{analysis_run_id} and the other run documents refuse the run, and this record is the way to see what it said.",
+            "title": "Readable",
+            "type": "boolean"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/RunRecordVersions",
+            "description": "The versions the run stores."
+          }
+        },
+        "required": [
+          "engine_version",
+          "database_id",
+          "analysis_run_id",
+          "versions",
+          "readable",
+          "envelope"
+        ],
+        "title": "RunRecordDocument",
+        "type": "object"
+      },
+      "RunRecordVersions": {
+        "additionalProperties": false,
+        "description": "The six version numbers a saved run stores in its row.",
+        "properties": {
+          "config_schema_version": {
+            "description": "The version of the strategy's configuration.",
+            "title": "Config Schema Version",
+            "type": "integer"
+          },
+          "evidence_codec_version": {
+            "description": "The version of the strategy's stored evidence.",
+            "title": "Evidence Codec Version",
+            "type": "integer"
+          },
+          "method_version": {
+            "description": "The version of the strategy's method.",
+            "title": "Method Version",
+            "type": "integer"
+          },
+          "projection_version": {
+            "description": "The version of the replay projection.",
+            "title": "Projection Version",
+            "type": "integer"
+          },
+          "result_schema_version": {
+            "description": "The version of the strategy's result.",
+            "title": "Result Schema Version",
+            "type": "integer"
+          },
+          "run_schema_version": {
+            "description": "The version of the run envelope.",
+            "title": "Run Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_schema_version",
+          "config_schema_version",
+          "method_version",
+          "result_schema_version",
+          "evidence_codec_version",
+          "projection_version"
+        ],
+        "title": "RunRecordVersions",
         "type": "object"
       },
       "RunSummaryDocument": {
@@ -19399,6 +19562,368 @@
           }
         },
         "summary": "Show one saved run's headline: its outcome and the cells its strategy offers for a table."
+      }
+    },
+    "/v1/runs/{analysis_run_id}/record": {
+      "get": {
+        "operationId": "get_run_record",
+        "parameters": [
+          {
+            "description": "The run's ID.",
+            "in": "path",
+            "name": "analysis_run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRecordDocument"
+                }
+              }
+            },
+            "description": "The document.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Database": {
+                "description": "The name of the database the request used: default.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "A rejected parameter, or a Host or Origin the server does not allow.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Database": {
+                "description": "The name of the database the request used: default.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No valid bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Database": {
+                "description": "The name of the database the request used: default.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "The challenge: Bearer.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The token does not grant the permission the endpoint needs.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Database": {
+                "description": "The name of the database the request used: default.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No such resource or database, or, for a request that asks a data provider, no data provider has data for it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Database": {
+                "description": "The name of the database the request used: default.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The endpoint does not accept this method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Database": {
+                "description": "The name of the database the request used: default.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Database": {
+                "description": "The name of the database the request used: default.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The database is busy.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Database": {
+                "description": "The name of the database the request used: default.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Show one saved run's stored record, as written: its envelope, its versions and its database's ID. It answers for every run, including one the engine cannot read."
       }
     },
     "/v1/runs/{analysis_run_id}/text": {

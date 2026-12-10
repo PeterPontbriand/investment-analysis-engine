@@ -22,6 +22,7 @@ from investment_analysis_engine.workspace.repositories.analysis_runs import (
     AnalysisRunConflictError,
     SQLiteAnalysisRunRepository,
 )
+from investment_analysis_engine.workspace.repositories.run_envelope import compress_envelope
 from investment_analysis_engine.workspace.repositories.watchlists import SQLiteWatchlistRepository
 from investment_analysis_engine.workspace.runs import RUN_QUERY_MAX_LIMIT, AnalysisRun, RunQuery
 from investment_analysis_engine.workspace.watchlists import WatchlistSpec
@@ -144,7 +145,7 @@ def test_get_detects_corrupted_envelope_but_list_still_reports_it(
         connection.execute(
             update(analysis_runs)
             .where(analysis_runs.c.analysis_run_id == str(MOMENTUM_ID))
-            .values(envelope_json='{"ticker": "MISMATCHED"}')
+            .values(envelope_json=compress_envelope('{"ticker": "MISMATCHED"}'))
         )
     with pytest.raises(ValueError, match="validation error"):
         repository.get(MOMENTUM_ID)

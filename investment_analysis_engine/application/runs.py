@@ -10,8 +10,10 @@ from pydantic import BaseModel
 from investment_analysis_engine.analysis.run_models import RunOutcome
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.database import open_database
+from investment_analysis_engine.application.database_care import engine_version
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.core.tickers import normalize_ticker
+from investment_analysis_engine.data.repositories.database_identity import read_open_database_id
 from investment_analysis_engine.reporting.replay_inputs import ReplayOptions, TextPresentationMode
 from investment_analysis_engine.strategy_wiring import (
     BY_METHOD_ID,
@@ -34,6 +36,7 @@ from investment_analysis_engine.workspace.runs import (
     RunQuery,
 )
 from investment_analysis_engine.workspace_documents.run_overview import RunOverviewDocument, build_run_overview
+from investment_analysis_engine.workspace_documents.run_record import RunRecordDocument, build_run_record
 from investment_analysis_engine.workspace_documents.run_replay import project_run, project_run_document
 from investment_analysis_engine.workspace_documents.runs_compare import (
     CompareColumn,
@@ -296,6 +299,26 @@ def get_run_overview(context: ApplicationContext, run_id: UUID) -> RunOverviewDo
     return build_run_overview(stored, column)
 
 
+def get_run_record(context: ApplicationContext, run_id: UUID) -> RunRecordDocument:
+    """Return the stored record of one run: its envelope as written, its versions and its database's identity.
+
+    The record is built from the stored row alone, so it answers for a run this engine cannot read, a run of a
+    strategy no longer declared and a run of an older version.
+
+    Raises:
+        AnalysisRunNotFoundError: If no run has that ID.
+        InvalidStoredRunError: If the stored envelope cannot be read as a JSON object.
+    """
+    with open_database(context) as database:
+        stored = SQLiteAnalysisRunRepository(database).get_stored(run_id)
+        database_id = read_open_database_id(database)
+    if stored is None:
+        raise AnalysisRunNotFoundError(f"No Analysis Run with ID {run_id} exists.")
+    key = (stored.analysis_id, stored.method_id)
+    column = next((item for item in _compare_columns() if (item.analysis_id, item.method_id) == key), None)
+    return build_run_record(stored, column, engine_version=engine_version(), database_id=database_id)
+
+
 def compare_refresh_runs(context: ApplicationContext, refresh_id: UUID) -> RunsCompareDocument:
     """Return the runs of one refresh as a table, one row per ticker and one column group per strategy.
 
@@ -320,6 +343,7 @@ __all__ = [
     "declared_method_id",
     "get_refresh_summary",
     "get_run_overview",
+    "get_run_record",
     "list_refreshes",
     "list_runs",
     "parse_refresh_id",

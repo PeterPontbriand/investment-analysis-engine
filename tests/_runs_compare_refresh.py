@@ -44,6 +44,11 @@ from investment_analysis_engine.strategies.graham_growth.selection import Graham
 from investment_analysis_engine.strategies.graham_number.selection import GrahamNumberSelection
 from investment_analysis_engine.strategies.momentum.analyzer import MomentumAnalyzer, MomentumConfig, MomentumRun
 from investment_analysis_engine.strategies.momentum.selection import MomentumSelection
+from investment_analysis_engine.workspace.repositories.run_envelope import (
+    FIRST_COMPRESSED_VERSION,
+    compress_envelope,
+    envelope_text,
+)
 from investment_analysis_engine.workspace.repositories.watchlists import SQLiteWatchlistRepository
 from investment_analysis_engine.workspace.strategy_types import AnalysisSelection
 from investment_analysis_engine.workspace.watchlists import WatchlistName
@@ -183,12 +188,14 @@ def alter_row(
     """Change a stored run's indexed columns and its envelope together, keeping the row consistent."""
     path = settings.database_url.removeprefix("sqlite:///")
     with closing(sqlite3.connect(path)) as connection:
-        ((text,),) = connection.execute(
-            "SELECT envelope_json FROM analysis_runs WHERE analysis_run_id = ?", (run_id,)
+        ((stored, version),) = connection.execute(
+            "SELECT envelope_json, run_schema_version FROM analysis_runs WHERE analysis_run_id = ?", (run_id,)
         ).fetchall()
-        document = json.loads(text)
+        document = json.loads(envelope_text({"envelope_json": stored, "run_schema_version": version}))
         envelope(document)
         updated = json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+        if int(str(columns.get("run_schema_version", version))) >= FIRST_COMPRESSED_VERSION:
+            updated = compress_envelope(updated)
         sets = "".join(f"{column} = ?, " for column in columns)
         connection.execute(
             f"UPDATE analysis_runs SET {sets}envelope_json = ? WHERE analysis_run_id = ?",  # noqa: S608

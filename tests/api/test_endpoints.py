@@ -4,7 +4,7 @@ import json
 import sqlite3
 from contextlib import closing
 from importlib.metadata import version
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from typer.testing import CliRunner
@@ -61,16 +61,18 @@ def test_info_names_the_served_versions_and_never_the_sec_identity(isolated_cli_
 
     assert response.status_code == 200
     assert response.json() == {
-        "schema_version": 6,
+        "schema_version": 7,
         "api_versions": list(API_VERSIONS),
         "engine_version": version("investment-analysis-engine"),
         "sec_identity_configured": True,
         "workspace": "user",
+        "database_id": response.json()["database_id"],
         "locales": [{"tag": item.tag, "name": item.name} for item in LOCALES],
         "providers": [
             {"id": entry.provider_id, "name": PROVIDER_DISPLAY_NAMES[entry.provider_id]} for entry in PROVIDER_CHECKS
         ],
     }
+    assert UUID(response.json()["database_id"]).version == 4
     assert "jane@example.com" not in response.text
     assert absent.json()["sec_identity_configured"] is False
     assert "someone@example.com" not in absent.text
@@ -80,6 +82,7 @@ def test_info_names_the_served_versions_and_never_the_sec_identity(isolated_cli_
         "engine_version",
         "sec_identity_configured",
         "workspace",
+        "database_id",
         "locales",
         "providers",
     ]

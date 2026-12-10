@@ -65,6 +65,7 @@ def test_cli_schema_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
                         "company_about",
                         "workspace_state",
                         "personal_use_data",
+                        "database_identity",
                         "listing_links",
                         "exchange_rates",
                         "refresh_records",
@@ -72,7 +73,7 @@ def test_cli_schema_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
                 )
                 assert set(tables) == expected
                 versions = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars().all()
-                assert versions == ([] if operation == "downgrade" else ["0014_users"])
+                assert versions == ([] if operation == "downgrade" else ["0015_database_identity"])
         finally:
             database.close()
     assert not unused.exists()
@@ -104,7 +105,10 @@ def test_workspace_revision_downgrade_retains_predecessor_data(tmp_path: Path) -
             )
         command.upgrade(config, "head")
         with database.read() as connection:
-            assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0014_users"
+            assert (
+                connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
+                == "0015_database_identity"
+            )
     finally:
         database.close()
 
@@ -229,7 +233,7 @@ def test_borrowed_transaction_is_not_committed_or_closed(tmp_path: Path) -> None
             assert not connection.closed
             assert connection.in_transaction()
             revision = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-            assert revision == "0014_users"
+            assert revision == "0015_database_identity"
             raise RuntimeError("outer rollback")
 
     try:
@@ -565,7 +569,7 @@ def test_telemetry_revision_drops_the_events_of_an_engine_0_2_0a7_database(tmp_p
                 "INSERT INTO watchlists VALUES ('watchlist-1','core','Core','2026-09-15T12:00:00.000000Z',NULL)"
             )
 
-        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0014_users")
+        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0015_database_identity")
         assert ensure_database_ready(database) is ReadinessOutcome.READY
         with database.read() as connection:
             tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())

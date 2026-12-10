@@ -28,6 +28,7 @@ from investment_analysis_engine.reporting.replay_inputs import TextPresentationM
 from investment_analysis_engine.strategy_wiring import STRATEGIES
 from investment_analysis_engine.workspace.codecs import InvalidStoredRunError
 from investment_analysis_engine.workspace.repositories.analysis_runs import SQLiteAnalysisRunRepository
+from investment_analysis_engine.workspace.repositories.run_envelope import compress_envelope
 from investment_analysis_engine.workspace.runs import (
     AnalysisRun,
     AnalysisRunNotFoundError,
@@ -154,7 +155,7 @@ def test_a_malformed_stored_record_is_logged_and_raised_as_the_sanitized_error(
             connection.execute(
                 update(analysis_runs)
                 .where(analysis_runs.c.analysis_run_id == str(run.analysis_run_id))
-                .values(envelope_json='{"requested_config": {}}')
+                .values(envelope_json=compress_envelope('{"requested_config": {}}'))
             )
     finally:
         database.close()
