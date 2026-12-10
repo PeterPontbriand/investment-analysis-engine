@@ -1,6 +1,10 @@
 Usage: root [OPTIONS] COMMAND [ARGS]...
 Analyze financial data with transparent calculations and supporting evidence.
 Options
+--workspace <str> The workspace to work in; your own workspace,
+default, when you name none. `ian workspace list`
+shows them.
+[env var: IAN_WORKSPACE]
 --help Show this message and exit.
 Commands
 refresh Execute every entry in a watchlist and, by default, persist
@@ -22,7 +26,8 @@ report.
 watchlist Manage named watchlists of tickers and their analysis
 selections.
 runs Browse persisted Analysis Run history.
-workspace Show or switch the workspace: your own, or the sample.
+workspace List, create and delete workspaces: your own, and sample
+workspaces.
 user Show or set your name and email, which the engine sends to
 SEC as its identity.
 instrument Show what the engine knows about an instrument.

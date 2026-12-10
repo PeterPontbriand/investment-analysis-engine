@@ -213,19 +213,20 @@ def test_a_registration_with_an_origin_that_is_not_one_is_refused(isolated_cli_s
     _failure(response, 400, "invalid_parameter")
 
 
-def test_the_database_header_names_the_default_database_and_refuses_any_other(
+def test_the_workspace_header_names_a_workspace_of_the_user_and_refuses_any_other(
     isolated_cli_settings: ProjectSettings,
 ) -> None:
     with client_for(isolated_cli_settings) as client:
         plain = client.get("/v1/watchlists", headers=AUTH)
-        named = client.get("/v1/watchlists", headers={**AUTH, "IAN-Database": "default"})
-        other = client.get("/v1/watchlists", headers={**AUTH, "IAN-Database": "archive"})
+        named = client.get("/v1/watchlists", headers={**AUTH, "IAN-Workspace": "default"})
+        other = client.get("/v1/watchlists", headers={**AUTH, "IAN-Workspace": "archive"})
         unauthenticated = client.get("/v1/watchlists")
 
     assert (plain.status_code, named.status_code) == (200, 200)
-    _failure(other, 404, "database_not_found")
+    _failure(other, 404, "workspace_not_found")
     for response in (plain, named, other, unauthenticated):
-        assert response.headers["ian-database"] == "default"
+        assert response.headers["ian-workspace"] == "default"
+        assert response.headers["ian-workspace-kind"] == "user"
 
 
 def test_every_route_names_the_scope_of_its_kind() -> None:

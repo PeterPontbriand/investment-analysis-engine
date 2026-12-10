@@ -54,7 +54,8 @@ _STATUS = {
     "operation_in_progress": 409,
     "scope_not_granted": 403,
     "client_not_found": 404,
-    "database_not_found": 404,
+    "workspace_not_found": 404,
+    "workspace_name_conflict": 409,
     "user_limit_reached": 409,
 }
 _PROVIDER_KIND = {code: kind for kind, code in PROVIDER_CODE_BY_KIND.items()}

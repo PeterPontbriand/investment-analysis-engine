@@ -24,10 +24,11 @@ PREFLIGHT_MAX_AGE_SECONDS = 600
 PREFLIGHT_ALLOWED_METHODS = ", ".join(dict.fromkeys(route.method for route in ROUTES))
 """The methods a preflight allows: exactly those the route table declares, in the order it first uses them."""
 
-PREFLIGHT_ALLOWED_HEADERS = "Authorization, Content-Type, Accept-Language, IAN-Database"
-"""The request headers a preflight allows: the bearer token, a body's type, the language wanted and the database."""
+PREFLIGHT_ALLOWED_HEADERS = "Authorization, Content-Type, Accept-Language, IAN-Workspace, IAN-Client"
+"""The request headers a preflight allows: the bearer token, a body's type, the language wanted, the workspace and the
+client."""
 
-EXPOSED_HEADERS = "WWW-Authenticate, IAN-Workspace, IAN-Database"
+EXPOSED_HEADERS = "WWW-Authenticate, IAN-Workspace, IAN-Workspace-Kind"
 """The response headers a page from an allowed origin may read."""
 
 ORIGIN_STATE_KEY: Final = "accepted_origin"

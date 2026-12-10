@@ -24,12 +24,16 @@ from investment_analysis_engine.application.service import file_lock, write_priv
 from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.scopes import Scope
+from investment_analysis_engine.data.repositories.workspaces import WorkspaceKind
 
 STORE_FILE_NAME: Final = "service-store.json"
 """The service store, in the settings folder."""
 
 STORE_LOCK_FILE_NAME: Final = "service-store.lock"
 """The file whose lock a change of the service store holds, in the settings folder."""
+
+DEFAULT_WORKSPACE_NAME: Final = "default"
+"""The name of each user's first workspace, which a request without a workspace name uses."""
 
 DEFAULT_DATABASE_NAME: Final = "default"
 """The name of the registry entry of the database the settings name; the only entry until several databases exist."""
@@ -58,6 +62,23 @@ class StoredDatabase(BaseModel):
     created_at: datetime
 
 
+class StoredWorkspace(BaseModel):
+    """One workspace of a user: the one thing a client names and a user sees; its database is the engine's own.
+
+    A workspace of kind ``user`` has the database of the registry entry ``database_name``. A workspace of kind
+    ``sample`` has a working copy of the sample the engine ships, which the workspace's ID names; it has no entry.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    workspace_id: UUID
+    name: str
+    kind: WorkspaceKind
+    owner_user_id: UUID
+    database_name: str | None
+    created_at: datetime
+
+
 class StoredClient(BaseModel):
     """One registered client: its name, its scopes, the origin of its pages and the hash of its token."""
 
@@ -77,10 +98,20 @@ class ServiceStore(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1, 2] = 2
     users: tuple[StoredUser, ...]
     databases: tuple[StoredDatabase, ...]
+    workspaces: tuple[StoredWorkspace, ...] = ()
     clients: tuple[StoredClient, ...] = ()
+
+    def workspace(self, user_id: UUID, name: str) -> StoredWorkspace | None:
+        """Return the workspace ``name`` of user ``user_id``, or ``None`` when the user has none of that name."""
+        return next((entry for entry in self.workspaces if entry.owner_user_id == user_id and entry.name == name), None)
+
+    def workspaces_of(self, user_id: UUID) -> tuple[StoredWorkspace, ...]:
+        """Return the workspaces of user ``user_id``, the default first and the others by name."""
+        own = (entry for entry in self.workspaces if entry.owner_user_id == user_id)
+        return tuple(sorted(own, key=lambda entry: (entry.name != DEFAULT_WORKSPACE_NAME, entry.name)))
 
     def administrator(self) -> StoredUser:
         """Return the administrator: the first user, whom the engine creates with the store."""
@@ -107,10 +138,16 @@ class ServiceStore(BaseModel):
         return owner
 
 
-class DatabaseNotFoundError(LookupError):
-    """A request named a database the registry does not hold for its user."""
+class WorkspaceNotFoundError(LookupError):
+    """A request named a workspace the user does not have."""
 
-    reason_code: ClassVar[FailureReasonCode] = FailureReasonCode.DATABASE_NOT_FOUND
+    reason_code: ClassVar[FailureReasonCode] = FailureReasonCode.WORKSPACE_NOT_FOUND
+
+
+class WorkspaceNameConflictError(ValueError):
+    """A user already has a workspace of the name a new one asks for."""
+
+    reason_code: ClassVar[FailureReasonCode] = FailureReasonCode.WORKSPACE_NAME_CONFLICT
 
 
 class ServiceStoreUnreadableError(ValueError):
@@ -133,7 +170,30 @@ def new_store(now: datetime) -> ServiceStore:
     """Return a new store: one user, the administrator, with no name or email, who owns the ``default`` entry."""
     user = StoredUser(user_id=uuid4(), name=None, email=None, administrator=True, created_at=now)
     entry = StoredDatabase(database_id=uuid4(), name=DEFAULT_DATABASE_NAME, owner_user_id=user.user_id, created_at=now)
-    return ServiceStore(users=(user,), databases=(entry,))
+    return ServiceStore(users=(user,), databases=(entry,), workspaces=(default_workspace(entry),))
+
+
+def default_workspace(entry: StoredDatabase) -> StoredWorkspace:
+    """Return the workspace ``default`` of the user who owns the registry entry ``entry``.
+
+    Its ID is the entry's database ID, so a version 1 store, which has no workspaces, reads the same ID each time.
+    """
+    return StoredWorkspace(
+        workspace_id=entry.database_id,
+        name=DEFAULT_WORKSPACE_NAME,
+        kind=WorkspaceKind.USER,
+        owner_user_id=entry.owner_user_id,
+        database_name=entry.name,
+        created_at=entry.created_at,
+    )
+
+
+def _with_default_workspace(store: ServiceStore) -> ServiceStore:
+    """Return ``store`` with the workspace ``default`` of the user who owns the ``default`` entry, when it lacks one."""
+    entry = store.default_database()
+    if store.workspace(entry.owner_user_id, DEFAULT_WORKSPACE_NAME) is not None:
+        return store
+    return store.model_copy(update={"schema_version": 2, "workspaces": (default_workspace(entry), *store.workspaces)})
 
 
 def _checked(store: ServiceStore, path: Path) -> ServiceStore:
@@ -144,6 +204,13 @@ def _checked(store: ServiceStore, path: Path) -> ServiceStore:
         or len(user_ids) != len(store.users)
         or store.database(DEFAULT_DATABASE_NAME) is None
         or any(entry.owner_user_id not in user_ids for entry in store.databases)
+        or any(entry.owner_user_id not in user_ids for entry in store.workspaces)
+        or len({(entry.owner_user_id, entry.name) for entry in store.workspaces}) != len(store.workspaces)
+        or any(
+            entry.kind is WorkspaceKind.USER
+            and (entry.database_name is None or store.database(entry.database_name) is None)
+            for entry in store.workspaces
+        )
         or any(client.user_id not in user_ids for client in store.clients)
     ):
         raise ServiceStoreUnreadableError(
@@ -170,7 +237,7 @@ def read_store(folder: Path) -> ServiceStore | None:
         raise ServiceStoreUnreadableError(
             f"The service store {path.name} in the settings folder cannot be read. {_UNREADABLE_ADVICE}"
         ) from exc
-    return _checked(store, path)
+    return _checked(_with_default_workspace(_checked(store, path)), path)
 
 
 def _write(folder: Path, store: ServiceStore) -> None:
@@ -254,13 +321,17 @@ __all__ = [
     "DEFAULT_DATABASE_NAME",
     "STORE_FILE_NAME",
     "STORE_LOCK_FILE_NAME",
-    "DatabaseNotFoundError",
     "ServiceStore",
     "ServiceStoreUnreadableError",
     "StoreCache",
     "StoredClient",
     "StoredDatabase",
     "StoredUser",
+    "StoredWorkspace",
+    "WorkspaceNameConflictError",
+    "WorkspaceNotFoundError",
+    "DEFAULT_WORKSPACE_NAME",
+    "default_workspace",
     "change_store",
     "load_store",
     "new_store",

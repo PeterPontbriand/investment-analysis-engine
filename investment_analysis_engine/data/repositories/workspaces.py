@@ -1,14 +1,14 @@
-"""Where the engine works: the user's own workspace or the sample workspace, and the files that hold the sample.
+"""The sample workspaces' files, and the sample the engine ships.
 
-The user's database records which workspace is active in its ``workspace_state`` table; no row means the user's own
-workspace. The sample itself is a bundled file, prepared once by a maintainer and shipped unchanged inside the package
-(``sample_data/sample.sqlite3``, described by ``sample_data/sample.json``); the engine never opens it in place and
-never writes to it. The sample workspace's one file beside the user's database is a working copy that opening the
-sample makes fresh from the bundled file and that leaving discards. The engine alone decides where the files are;
-nothing here returns a path to a caller outside this package.
+A sample workspace's database is a working copy of the bundled sample, which a maintainer prepares once and ships
+unchanged inside the package (``sample_data/sample.sqlite3``, described by ``sample_data/sample.json``). The engine
+never opens the bundled file in place and never writes to it. Each sample workspace has its own working copy beside the
+user's database, named by the workspace's ID; creating the workspace makes it fresh from the bundled file and
+deleting the workspace discards it. Which workspaces exist is recorded in the service store, not here. The engine alone
+decides where the files are; nothing here returns a path to a caller outside this package.
 
 Every operation that opens a database for an analysis, a watchlist or a run asks :func:`workspace_database` or
-:func:`workspace_settings`, so a switch made by any process shows at the next operation.
+:func:`workspace_settings` with the workspace its request named.
 """
 
 import contextlib
@@ -21,17 +21,14 @@ from datetime import date
 from enum import StrEnum
 from pathlib import Path
 from typing import ClassVar, Final
-from uuid import uuid4
+from uuid import UUID, uuid4
 
-import sqlalchemy as sa
 from sqlalchemy.engine import URL, make_url
 
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.package_root import PACKAGE_ROOT
-from investment_analysis_engine.data.repositories.database_errors import DatabaseError, storage_reason
 from investment_analysis_engine.data.repositories.readiness import upgrade_database
-from investment_analysis_engine.data.repositories.schema import workspace_state
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 
 BUNDLE_DIRECTORY: Final = PACKAGE_ROOT / "sample_data"
@@ -43,8 +40,8 @@ BUNDLE_DATABASE_NAME: Final = "sample.sqlite3"
 BUNDLE_DESCRIPTION_NAME: Final = "sample.json"
 """The file in :data:`BUNDLE_DIRECTORY` that describes the bundled sample."""
 
-WORKING_SUFFIX: Final = ".sample-working.sqlite3"
-"""Appended to the user's database file name (without its extension) to name the sample's working copy."""
+WORKING_INFIX: Final = ".sample-"
+"""Between the user's database file name (without its extension) and a sample workspace's ID, in a copy's name."""
 
 COPY_MARKER: Final = ".sample-copy-"
 """Between the user's database file name and a unique suffix, it names a working copy being made."""
@@ -67,15 +64,6 @@ class SampleUnavailableError(ValueError):
     """The bundled sample is missing or damaged, or the working copy is missing while the sample is active."""
 
     reason_code: ClassVar[FailureReasonCode] = FailureReasonCode.SAMPLE_UNAVAILABLE
-
-
-@dataclass(frozen=True)
-class SampleFiles:
-    """The sample workspace's working copy, beside the user's database."""
-
-    working: Path
-    directory: Path
-    stem: str
 
 
 @dataclass(frozen=True)
@@ -102,14 +90,21 @@ def database_file(settings: ProjectSettings) -> Path | None:
     return None if database in (None, "", ":memory:") else Path(database)
 
 
-def sample_files(settings: ProjectSettings) -> SampleFiles | None:
-    """Return the sample's files for the settings' database, or None when the database is private memory."""
+def working_copy_path(settings: ProjectSettings, workspace_id: UUID) -> Path | None:
+    """Return the file of a sample workspace's working copy, or None when the database is private memory."""
     path = database_file(settings)
     if path is None:
         return None
-    stem = path.stem
-    directory = path.parent
-    return SampleFiles(working=directory / f"{stem}{WORKING_SUFFIX}", directory=directory, stem=stem)
+    return path.parent / f"{path.stem}{WORKING_INFIX}{workspace_id}.sqlite3"
+
+
+def working_copies(settings: ProjectSettings) -> tuple[Path, ...]:
+    """Return every working copy file and every copy being made that sits beside the user's database."""
+    path = database_file(settings)
+    if path is None or not path.parent.is_dir():
+        return ()
+    found = {*path.parent.glob(f"{path.stem}{WORKING_INFIX}*.sqlite3"), *path.parent.glob(f"{path.stem}{COPY_MARKER}*")}
+    return tuple(sorted(candidate for candidate in found if not candidate.name.endswith(_SIDECARS)))
 
 
 def _url_of(path: Path) -> str:
@@ -117,62 +112,31 @@ def _url_of(path: Path) -> str:
 
 
 def read_only_connection(path: Path, timeout_seconds: float) -> sqlite3.Connection:
+    """Open ``path`` read-only, waiting at most ``timeout_seconds`` for a lock."""
     return sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=timeout_seconds)
 
 
-def active_workspace(settings: ProjectSettings) -> WorkspaceKind:
-    """Return the workspace the settings' database says is active, reading it without creating or changing anything.
+def workspace_settings(settings: ProjectSettings, sample_workspace: UUID | None) -> ProjectSettings:
+    """Return the settings that point at a workspace's database.
 
-    A database that does not exist, or that has no ``workspace_state`` table (one not yet upgraded to the revision
-    that adds it), is the user's own workspace. A storage problem (busy, unreadable or invalid file) is raised, never
-    read as the user's own workspace, so work meant for the sample is never written to the user's database.
-
-    Raises:
-        DatabaseError: If the user's database cannot be read because of a storage problem.
-    """
-    path = database_file(settings)
-    if path is None or not path.is_file():
-        return WorkspaceKind.USER
-    try:
-        connection = read_only_connection(path, settings.database_busy_timeout_ms / 1_000)
-        try:
-            row = connection.execute("SELECT active FROM workspace_state WHERE singleton = 1").fetchone()
-        finally:
-            connection.close()
-    except sqlite3.Error as exc:
-        reason = storage_reason(exc)
-        if reason is not None:
-            raise DatabaseError(reason, path) from exc
-        return WorkspaceKind.USER
-    return WorkspaceKind.SAMPLE if row == (WorkspaceKind.SAMPLE.value,) else WorkspaceKind.USER
-
-
-def workspace_settings(settings: ProjectSettings) -> ProjectSettings:
-    """Return the settings that point at the active workspace's database.
+    Args:
+        settings: The settings that name the user's own database.
+        sample_workspace: The ID of the sample workspace the request uses, or ``None`` for the user's own database.
 
     Raises:
-        SampleUnavailableError: If the sample workspace is active and its working copy is missing.
+        SampleUnavailableError: If the sample workspace's working copy is missing.
     """
-    if active_workspace(settings) is WorkspaceKind.USER:
+    if sample_workspace is None:
         return settings
-    files = sample_files(settings)
-    if files is None or not files.working.is_file():
-        raise SampleUnavailableError(
-            "The sample workspace is active but its working copy is missing. Switch back to your own workspace."
-        )
-    return settings.model_copy(update={"database_url": _url_of(files.working)})
+    copy = working_copy_path(settings, sample_workspace)
+    if copy is None or not copy.is_file():
+        raise SampleUnavailableError("The sample workspace's working copy is missing. Delete the workspace.")
+    return settings.model_copy(update={"database_url": _url_of(copy)})
 
 
-def workspace_database(settings: ProjectSettings) -> SQLiteDatabase:
-    """Return a lazy database over the active workspace; the caller checks its readiness and closes it."""
-    return SQLiteDatabase(workspace_settings(settings))
-
-
-def set_active_workspace(database: SQLiteDatabase, kind: WorkspaceKind) -> None:
-    """Record the active workspace in the user's own database, which the caller has checked for readiness."""
-    with database.transaction() as connection:
-        connection.execute(sa.delete(workspace_state))
-        connection.execute(sa.insert(workspace_state).values(singleton=1, active=kind.value))
+def workspace_database(settings: ProjectSettings, sample_workspace: UUID | None) -> SQLiteDatabase:
+    """Return a lazy database over a workspace; the caller checks its readiness and closes it."""
+    return SQLiteDatabase(workspace_settings(settings, sample_workspace))
 
 
 def bundled_sample_path(directory: Path | None = None) -> Path:
@@ -234,8 +198,8 @@ def _remove_database_files_except_lock(path: Path) -> None:
             candidate.unlink()
 
 
-def make_working_copy(settings: ProjectSettings) -> None:
-    """Replace the working copy with a fresh, ready copy of the bundled sample.
+def make_working_copy(settings: ProjectSettings, workspace_id: UUID) -> None:
+    """Replace a sample workspace's working copy with a fresh, ready copy of the bundled sample.
 
     The copy is made with SQLite's online backup into a temporary file, brought to the current schema, and moved into
     place, so the working copy is either the old one or the new one and never a partial one.
@@ -245,10 +209,11 @@ def make_working_copy(settings: ProjectSettings) -> None:
             memory, which has no place to keep a working copy.
         DatabaseError: If the copy cannot be made ready.
     """
-    files = sample_files(settings)
-    if files is None or not bundled_sample().available:
+    target = working_copy_path(settings, workspace_id)
+    if target is None or not bundled_sample().available:
         raise SampleUnavailableError("This engine installation lacks its sample. Reinstall the engine.")
-    staging = files.directory / f"{files.stem}{COPY_MARKER}{uuid4().hex}.sqlite3"
+    stem = target.name.removesuffix(f"{WORKING_INFIX}{workspace_id}.sqlite3")
+    staging = target.parent / f"{stem}{COPY_MARKER}{uuid4().hex}.sqlite3"
     try:
         # The bundled file may sit in a folder the user cannot write to, so it is read as immutable.
         source = sqlite3.connect(bundled_sample_path().as_uri() + "?mode=ro&immutable=1", uri=True)
@@ -268,22 +233,29 @@ def make_working_copy(settings: ProjectSettings) -> None:
         for suffix in _SIDECARS[:-1]:
             with contextlib.suppress(FileNotFoundError):
                 staging.with_name(staging.name + suffix).unlink()
-        _remove_database_files_except_lock(files.working)
-        os.replace(staging, files.working)
+        _remove_database_files_except_lock(target)
+        os.replace(staging, target)
     finally:
         _remove_database_files(staging)
 
 
-def discard_working_copy(settings: ProjectSettings) -> None:
-    """Remove the sample's working copy, and every change made in it.
+def discard_working_copy(settings: ProjectSettings, workspace_id: UUID) -> None:
+    """Remove a sample workspace's working copy, and every change made in it.
 
-    A file that cannot be removed now (held open by another program, for example) is left, and the next opening of
-    the sample replaces it; it is never read while the user's own workspace is active.
+    A file that cannot be removed now (held open by another program, for example) is left; the workspace is gone from
+    the service store, so nothing reads it.
     """
-    files = sample_files(settings)
-    if files is not None:
+    target = working_copy_path(settings, workspace_id)
+    if target is not None:
         with contextlib.suppress(OSError):
-            _remove_database_files(files.working)
+            _remove_database_files(target)
+
+
+def discard_all_working_copies(settings: ProjectSettings) -> None:
+    """Remove every sample workspace's working copy and any copy being made; a file that cannot be removed is left."""
+    for copy in working_copies(settings):
+        with contextlib.suppress(OSError):
+            _remove_database_files(copy)
 
 
 __all__ = [
@@ -292,18 +264,18 @@ __all__ = [
     "BUNDLE_DIRECTORY",
     "COPY_MARKER",
     "MAX_BUNDLE_BYTES",
-    "WORKING_SUFFIX",
+    "WORKING_INFIX",
     "BundledSample",
-    "SampleFiles",
     "SampleUnavailableError",
     "WorkspaceKind",
-    "active_workspace",
     "bundled_sample",
     "bundled_sample_path",
+    "discard_all_working_copies",
     "discard_working_copy",
     "make_working_copy",
-    "sample_files",
-    "set_active_workspace",
+    "read_only_connection",
+    "working_copies",
+    "working_copy_path",
     "workspace_database",
     "workspace_settings",
 ]

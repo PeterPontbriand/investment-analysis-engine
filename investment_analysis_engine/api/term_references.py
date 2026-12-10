@@ -72,7 +72,7 @@ SHARED_CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = {
     "SourceKind": SOURCE_KIND_TERMS,
     "TrendStatus": TREND_STATUS_TERMS,
     "UpgradeOutcomeName": UPGRADE_OUTCOME_TERMS,
-    "WorkspaceName": WORKSPACE_TERMS,
+    "WorkspaceKindName": WORKSPACE_TERMS,
 }
 """The term table of each shared code set, by the name of the OpenAPI component that carries it."""
 

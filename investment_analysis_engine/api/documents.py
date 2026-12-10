@@ -4,17 +4,29 @@ from importlib.metadata import version
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, SerializeAsAny
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, RootModel, SerializeAsAny
 
 from investment_analysis_engine.data.provider_checks import PROVIDER_CHECKS
 from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.help.locales import LOCALES
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
 from investment_analysis_engine.strategy_wiring import STRATEGIES
-from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceName
 
 API_VERSIONS: tuple[str, ...] = ("v1",)
 """The API versions this engine serves, as the first path segment of their endpoints."""
+
+FEATURES: tuple[str, ...] = (
+    "client_tokens",
+    "durable_runs",
+    "openapi",
+    "refresh_queue",
+    "refresh_records",
+    "run_record",
+    "service",
+    "users",
+    "workspaces",
+)
+"""The named capabilities of this engine, sorted. A slice that adds a capability adds its name; none is removed."""
 
 ENGINE_DISTRIBUTION = "investment-analysis-engine"
 """The name of the installed distribution whose version the information document reports."""
@@ -52,19 +64,19 @@ class InfoDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[7] = 7
+    schema_version: Literal[8] = 8
     api_versions: tuple[str, ...] = Field(description="The API versions this engine serves, such as v1.")
     engine_version: str = Field(description="The version of the engine package.")
+    features: tuple[str, ...] = Field(
+        description=(
+            "The named capabilities this engine has, sorted. A client checks for the feature it needs, not for an "
+            "exact engine version. A later version only adds names."
+        )
+    )
     sec_identity_configured: bool = Field(
         description=(
             "Whether the user who owns the database has set both a name and an email, which the engine sends to SEC "
             "as its identity. GET /v1/users/me shows them."
-        )
-    )
-    workspace: WorkspaceName = Field(
-        description=(
-            "The workspace the engine works on: user, the user's own, or sample, whose changes are discarded when "
-            "the user switches back. Every response also states it in the IAN-Workspace header."
         )
     )
     database_id: UUID | None = Field(
@@ -82,6 +94,10 @@ class InfoDocument(BaseModel):
             "name to show for each."
         )
     )
+
+
+class OpenApiDocument(RootModel[dict[str, JsonValue]]):
+    """The OpenAPI 3.1 description of this engine's API, as ``schemas/openapi.json`` holds it."""
 
 
 class ServiceStopDocument(BaseModel):
@@ -155,14 +171,14 @@ class AnalysisDocument(BaseModel):
 
 
 def build_info_document(
-    *, engine_version: str, sec_identity_configured: bool, workspace: WorkspaceName, database_id: UUID | None
+    *, engine_version: str, sec_identity_configured: bool, database_id: UUID | None
 ) -> InfoDocument:
     """Build the information document."""
     return InfoDocument(
         api_versions=API_VERSIONS,
         engine_version=engine_version,
+        features=FEATURES,
         sec_identity_configured=sec_identity_configured,
-        workspace=workspace,
         database_id=database_id,
         locales=tuple(LocaleItem(tag=item.tag, name=item.name) for item in LOCALES),
         providers=tuple(
@@ -188,10 +204,12 @@ def build_replay_text_document(mode: TextPresentationMode, text: str) -> ReplayT
 
 __all__ = [
     "API_VERSIONS",
+    "FEATURES",
     "AnalysisDocument",
     "AnalysisTextDocument",
     "InfoDocument",
     "LocaleItem",
+    "OpenApiDocument",
     "ProviderItem",
     "ReplayTextDocument",
     "ServiceStopDocument",

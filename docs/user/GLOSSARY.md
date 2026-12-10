@@ -102,15 +102,15 @@ Related terms: [entry](#entry).
 
 <a id="sample-workspace"></a>
 ### Sample Workspace
-A separate workspace of example watchlists and saved runs for well-known companies, to explore. Anything you add there is discarded when you switch back to your own workspace.
+A separate workspace of example watchlists and saved runs for well-known companies, to explore. Anything you add there is discarded when you delete the workspace.
 
-The sample is a snapshot of real figures. The project prepared it on a past date and supplies it with the application. It opens at once, with no network connection. Its figures are those of that day, not today's. Your own workspace is never touched by it. Opening the sample always starts from a fresh copy, so every visit begins the same way. Your own watchlists and saved runs return unchanged when you switch back.
+The sample is a snapshot of real figures. The project prepared it on a past date and supplies it with the application. It opens at once, with no network connection. Its figures are those of that day, not today's. Your own workspace is never touched by it. Each sample workspace starts from a fresh copy, so every one begins the same way. You may have several, each with its own name.
 
 Related terms: [watchlist](#watchlist), [analysis run](#analysis-run).
 
 <a id="own-workspace"></a>
 ### Your Own Workspace
-Your own watchlists, saved runs and settings. It is where the application works unless you open the sample workspace, and nothing you do in the sample changes it.
+Your own watchlists, saved runs and settings. It is where the application works unless you choose a sample workspace, and nothing you do in a sample workspace changes it.
 
 Related terms: [sample workspace](#sample-workspace).
 
@@ -1511,7 +1511,7 @@ The run stays in the database and is refused by its version; it is never read as
 
 <a id="failure-not-found"></a>
 ### Not Found
-The watchlist, entry, saved run, refresh job, help item, connected application, database or address asked for does not exist.
+The watchlist, entry, saved run, refresh job, help item, connected application, workspace or address asked for does not exist.
 
 Check the identifier. A refresh job exists only while the server that started it runs.
 
@@ -1553,9 +1553,9 @@ Add an entry first. See [watchlist](#watchlist) and [refresh](#refresh).
 
 <a id="failure-name-conflict"></a>
 ### Name Already in Use
-A watchlist with that name already exists, so the name cannot be used again.
+A watchlist or a workspace with that name already exists, so the name cannot be used again.
 
-Choose another name, or change the existing watchlist.
+Choose another name, or change the existing one.
 
 <a id="failure-request-refused"></a>
 ### Request Refused
@@ -1583,7 +1583,7 @@ Wait for it to finish or stop it, then start the next one. See [refresh](#refres
 
 <a id="failure-sample-workspace"></a>
 ### Sample Workspace Unavailable
-The sample workspace could not be opened or the workspace could not be switched. The sample that comes with the application is missing or damaged, or a refresh is still running.
+A sample workspace could not be created or deleted. The sample that comes with the application is missing or damaged, or a refresh is still running.
 
 Reinstall the application if the sample is missing, or wait for the refresh to finish or stop it. See [sample workspace](#sample-workspace).
 

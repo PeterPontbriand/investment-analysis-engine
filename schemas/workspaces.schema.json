@@ -1,0 +1,108 @@
+{
+  "$defs": {
+    "SampleStatusDocument": {
+      "additionalProperties": false,
+      "description": "The sample this engine ships.",
+      "properties": {
+        "available": {
+          "description": "Whether a sample workspace can be created; false only when this installation lacks the sample or it is damaged.",
+          "title": "Available",
+          "type": "boolean"
+        },
+        "built_on": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The date the sample was prepared; null when not available.",
+          "title": "Built On"
+        },
+        "definition_version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The version of the sample definition the sample was prepared from; null when not available.",
+          "title": "Definition Version"
+        }
+      },
+      "required": [
+        "available",
+        "definition_version",
+        "built_on"
+      ],
+      "title": "SampleStatusDocument",
+      "type": "object"
+    },
+    "WorkspaceDocument": {
+      "additionalProperties": false,
+      "description": "One workspace: its name and its kind.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/WorkspaceKindName",
+          "description": "user for a workspace of the user's own data, sample for a sample copy."
+        },
+        "name": {
+          "description": "The workspace's name, which a request names in the IAN-Workspace header; default is your own.",
+          "title": "Name",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "kind"
+      ],
+      "title": "WorkspaceDocument",
+      "type": "object"
+    },
+    "WorkspaceKindName": {
+      "enum": [
+        "user",
+        "sample"
+      ],
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The user's workspaces and the shipped sample's status.",
+  "properties": {
+    "items": {
+      "description": "The user's workspaces: default first, then the others by name.",
+      "items": {
+        "$ref": "#/$defs/WorkspaceDocument"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "sample": {
+      "$ref": "#/$defs/SampleStatusDocument"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "items",
+    "sample"
+  ],
+  "title": "WorkspacesDocument",
+  "type": "object"
+}

@@ -1,9 +1,11 @@
-"""The workspace document: the active workspace and the shipped sample's availability.
+"""The workspace documents: a user's workspaces with the shipped sample's availability, and one workspace.
 
-It is the document of ``ian workspace`` and of the API's workspace endpoints.
+They are the documents of ``ian workspace`` and of the API's workspace endpoints. A workspace's kind is ``user`` for a
+workspace that holds the user's own data, and ``sample`` for one that holds a copy of the sample the engine ships,
+whose changes are discarded when the workspace is deleted.
 
-The document carries a ``schema_version``. The sample's status is that of the sample the engine ships, never of the
-working copy.
+Each document carries a ``schema_version``. The sample's status is that of the sample the engine ships, never of a
+workspace's copy.
 """
 
 from collections.abc import Mapping
@@ -13,12 +15,12 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-type WorkspaceName = Literal["user", "sample"]
-"""The workspaces: the user's own and the sample."""
+type WorkspaceKindName = Literal["user", "sample"]
+"""The kinds of workspace: one that holds the user's own data, and one that holds a copy of the sample."""
 
 
 WORKSPACE_TERMS: Final[Mapping[str, str]] = MappingProxyType({"user": "own-workspace", "sample": "sample-workspace"})
-"""The glossary term that explains each workspace."""
+"""The glossary term that explains each kind of workspace."""
 
 
 class SampleStatusDocument(BaseModel):
@@ -27,7 +29,8 @@ class SampleStatusDocument(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     available: bool = Field(
-        description="Whether the sample can be opened; false only when this installation lacks it or it is damaged."
+        description="Whether a sample workspace can be created; false only when this installation lacks the sample or "
+        "it is damaged."
     )
     definition_version: int | None = Field(
         description="The version of the sample definition the sample was prepared from; null when not available."
@@ -36,13 +39,35 @@ class SampleStatusDocument(BaseModel):
 
 
 class WorkspaceDocument(BaseModel):
-    """The active workspace and the shipped sample's status."""
+    """One workspace: its name and its kind."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
-    active: WorkspaceName = Field(description="The workspace every operation works on: user or sample.")
+    schema_version: Literal[1] = 1
+    name: str = Field(
+        description="The workspace's name, which a request names in the IAN-Workspace header; default is your own."
+    )
+    kind: WorkspaceKindName = Field(
+        description="user for a workspace of the user's own data, sample for a sample copy."
+    )
+
+
+class WorkspacesDocument(BaseModel):
+    """The user's workspaces and the shipped sample's status."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1] = 1
+    items: tuple[WorkspaceDocument, ...] = Field(
+        description="The user's workspaces: default first, then the others by name."
+    )
     sample: SampleStatusDocument = Field(description="The sample this engine ships.")
 
 
-__all__ = ["WORKSPACE_TERMS", "SampleStatusDocument", "WorkspaceDocument", "WorkspaceName"]
+__all__ = [
+    "WORKSPACE_TERMS",
+    "SampleStatusDocument",
+    "WorkspaceDocument",
+    "WorkspaceKindName",
+    "WorkspacesDocument",
+]

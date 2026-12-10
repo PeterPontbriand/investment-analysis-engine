@@ -10,11 +10,19 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import pytest
 
+from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.sample_definition import SAMPLE_DEFINITION_VERSION
+from investment_analysis_engine.application.workspaces import (
+    command_line_user_id,
+    create_workspace,
+    delete_workspace,
+    resolve_workspace,
+)
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.data.repositories import workspaces as workspace_storage
 from investment_analysis_engine.data.repositories.readiness import ensure_database_ready
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
+from investment_analysis_engine.data.repositories.workspaces import WorkspaceKind
 from scripts.build_sample import finish_database, write_bundle
 
 TEST_BUILT_ON = date(2026, 1, 15)
@@ -44,6 +52,18 @@ def write_test_bundle(
         database.close()
     finish_database(built, definition_version)
     write_bundle(built, directory, definition_version=definition_version, built_on=built_on, engine_version="0.2.0a4")
+
+
+def open_sample_workspace(context: ApplicationContext, name: str = "sample") -> ApplicationContext:
+    """Create the sample workspace ``name`` for the command line's user and return the context that works in it."""
+    user_id = command_line_user_id(context)
+    create_workspace(context, user_id, name, WorkspaceKind.SAMPLE)
+    return resolve_workspace(context, user_id, name)[0]
+
+
+def discard_sample_workspace(context: ApplicationContext, name: str = "sample") -> None:
+    """Delete the sample workspace ``name`` of the command line's user."""
+    delete_workspace(context, command_line_user_id(context), name)
 
 
 @pytest.fixture

@@ -20,6 +20,7 @@ def test_the_context_is_frozen_and_holds_the_settings_and_the_optional_link_stor
         "listing_links",
         "exchange_rates",
         "environment_sec_identity",
+        "sample_workspace",
     ]
     with pytest.raises(dataclasses.FrozenInstanceError):
         context.settings = ProjectSettings(database_url="sqlite:///:memory:")  # type: ignore[misc]

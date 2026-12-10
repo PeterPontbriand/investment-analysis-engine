@@ -135,7 +135,7 @@ def production_historical_client(
     fetching only when ``use_cache`` is True; the per-call ``use_cache`` gate on the
     yielded client's own methods is what actually skips reads/writes.
     """
-    database = SQLiteDatabase(workspace_settings(context.settings))
+    database = SQLiteDatabase(workspace_settings(context.settings, context.sample_workspace))
     try:
         if use_cache:
             ensure_database_ready(database)
@@ -164,7 +164,7 @@ def production_financial_cache(
     resolver's own per-call ``use_cache`` gate is what actually skips reads/writes, so
     disabling caching still never touches storage.
     """
-    database = SQLiteDatabase(workspace_settings(context.settings))
+    database = SQLiteDatabase(workspace_settings(context.settings, context.sample_workspace))
     try:
         if use_cache:
             ensure_database_ready(database)

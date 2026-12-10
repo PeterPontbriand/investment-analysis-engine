@@ -15,10 +15,8 @@ from typing import Annotated
 
 import typer
 
-from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.providers import build_provider_clients
-from investment_analysis_engine.cli_support import parameter_failures
-from investment_analysis_engine.config import settings
+from investment_analysis_engine.cli_support import application_context, parameter_failures
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.data.provider_checks import (
     PROVIDER_CHECKS,
@@ -102,7 +100,7 @@ def health(
     """Check that Yahoo and SEC EDGAR still answer in the shape the adapters read."""
     with parameter_failures(json_output=json_output):
         entries = _select(provider)
-    clients = build_provider_clients(ApplicationContext(settings=settings))
+    clients = build_provider_clients(application_context())
     results: list[ProviderCheckResult] = []
     for entry in entries:
         result = entry.run(clients)

@@ -18,9 +18,11 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from investment_analysis_engine.api.checks import CALLER_STATE_KEY
+from investment_analysis_engine.api.client_header import record_client
 from investment_analysis_engine.api.documents import (
     AnalysisDocument,
     AnalysisTextDocument,
+    OpenApiDocument,
     ServiceStopDocument,
     build_info_document,
     build_replay_text_document,
@@ -34,6 +36,7 @@ from investment_analysis_engine.api.help_documents import (
     build_help_term_document,
 )
 from investment_analysis_engine.api.locale_negotiation import locale_of
+from investment_analysis_engine.api.openapi import openapi_description
 from investment_analysis_engine.api.origins import normalize_origin
 from investment_analysis_engine.api.refresh_documents import (
     RefreshEventDocument,
@@ -72,7 +75,7 @@ from investment_analysis_engine.api.routes import (
     RouteSpec,
 )
 from investment_analysis_engine.api.selection_forms import build_selection_form_document
-from investment_analysis_engine.api.workspace_header import DATABASE_HEADER
+from investment_analysis_engine.api.workspace_header import WORKSPACE_HEADER, record_workspace
 from investment_analysis_engine.application.analysis import analyze
 from investment_analysis_engine.application.clients import (
     Caller,
@@ -137,15 +140,10 @@ from investment_analysis_engine.application.runs import (
     replay_run_document,
     replay_run_text,
 )
-from investment_analysis_engine.application.sample_documents import build_workspace_document
+from investment_analysis_engine.application.sample_documents import build_workspace_document, build_workspaces_document
 from investment_analysis_engine.application.sec_identity import sec_identity_configured
 from investment_analysis_engine.application.selections import build_selection
-from investment_analysis_engine.application.service_store import (
-    DEFAULT_DATABASE_NAME,
-    DatabaseNotFoundError,
-    ServiceStoreUnreadableError,
-    load_store,
-)
+from investment_analysis_engine.application.service_store import ServiceStoreUnreadableError, load_store
 from investment_analysis_engine.application.users import build_user_document, set_name_and_email
 from investment_analysis_engine.application.watchlists import (
     create_watchlist,
@@ -159,8 +157,9 @@ from investment_analysis_engine.application.watchlists import (
 )
 from investment_analysis_engine.application.workspaces import (
     WorkspaceSwitchRefusedError,
-    use_own_workspace,
-    use_sample,
+    create_workspace,
+    delete_workspace,
+    resolve_workspace,
     workspace_status,
 )
 from investment_analysis_engine.core.failure_classification import classify_failure
@@ -169,7 +168,7 @@ from investment_analysis_engine.core.operator_errors import InvalidParameterErro
 from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.data.repositories.database_errors import DatabaseError
 from investment_analysis_engine.data.repositories.database_identity import read_database_facts
-from investment_analysis_engine.data.repositories.workspaces import WorkspaceKind, active_workspace
+from investment_analysis_engine.data.repositories.workspaces import WorkspaceKind
 from investment_analysis_engine.help.bundle import load_help_bundle
 from investment_analysis_engine.help.locales import DEFAULT_LOCALE
 from investment_analysis_engine.reporting.documents.company_about import build_company_about_document
@@ -296,21 +295,31 @@ CREDENTIAL_REFUSED_MESSAGE = (
 """The message of a request the service's administrator credential does not open."""
 
 
+def _workspace_context(context: ApplicationContext, caller: Caller, request: Request) -> ApplicationContext:
+    """Return the context of the workspace the request names, and record that workspace for the response headers.
+
+    A request without the ``IAN-Workspace`` header uses ``default`` and reads nothing to find it.
+
+    Raises:
+        WorkspaceNotFoundError: If the header names a workspace the caller's user does not have.
+    """
+    name = request.headers.get(WORKSPACE_HEADER)
+    if name is None:
+        return context
+    chosen, entry = resolve_workspace(context, caller.user_id, name)
+    record_workspace(request.scope, entry.name, entry.kind)
+    return chosen
+
+
 def _authorized_caller(route: RouteSpec, request: Request) -> Caller:
     """Return the request's caller once it may use ``route``.
 
     Raises:
-        DatabaseNotFoundError: If the ``IAN-Database`` header names a database the user does not have.
         ScopeNotGrantedError: If the caller lacks the route's scope, or is the administrator credential and the route
             is not one it opens.
     """
     caller = request.scope.get("state", {}).get(CALLER_STATE_KEY)
     assert isinstance(caller, Caller)  # the request checks store the caller before any route runs
-    database = request.headers.get(DATABASE_HEADER)
-    if database is not None and database != DEFAULT_DATABASE_NAME:
-        raise DatabaseNotFoundError(
-            f"The {DATABASE_HEADER} header must name a database of this user; the only one is {DEFAULT_DATABASE_NAME}."
-        )
     if caller.operations is not None and route.operation_id not in caller.operations:
         raise ScopeNotGrantedError(CREDENTIAL_REFUSED_MESSAGE)
     if route.scope not in caller.scopes:
@@ -335,6 +344,8 @@ def _serve(
     """Check a request's parameters and body, run ``operation`` and answer with its document or its failure."""
     try:
         caller = _authorized_caller(route, request)
+        record_client(request)
+        context = _workspace_context(context, caller, request)
         body = None if route.request is None or document is None else read_request(route.request, document)
         parameters = RequestParameters(
             path=request.path_params,
@@ -387,13 +398,6 @@ def _info() -> Operation:
 
     def operation(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
         try:
-            workspace = active_workspace(context.settings)
-        except DatabaseError as exc:
-            # The description answers in every database state, so a client can still learn the engine it talks to;
-            # what the database stores is then left out, and GET /v1/database names the problem.
-            logger.warning("The engine description left out the database, which answered %s.", exc.reason.value)
-            workspace = WorkspaceKind.USER
-        try:
             database_id = read_database_facts(context.settings).database_id
         except DatabaseError as exc:
             logger.warning(
@@ -409,7 +413,6 @@ def _info() -> Operation:
         return build_info_document(
             engine_version=engine_version,
             sec_identity_configured=configured,
-            workspace=workspace.value,
             database_id=database_id,
         )
 
@@ -776,23 +779,33 @@ def _stop_refresh_job(jobs: RefreshJobsOfServer) -> Operation:
     return operation
 
 
-def _get_workspace(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
-    return build_workspace_document(workspace_status(context))
+def _list_workspaces(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    return build_workspaces_document(workspace_status(context, _caller(parameters).user_id))
 
 
-def _switch_workspace(jobs: RefreshJobsOfServer, gate: threading.Lock) -> Operation:
+def _create_workspace(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    body = _body(parameters, WorkspaceRequest)
+    return build_workspace_document(
+        create_workspace(context, _caller(parameters).user_id, body.name, WorkspaceKind(body.kind))
+    )
+
+
+def _delete_workspace(jobs: RefreshJobsOfServer, gate: threading.Lock) -> Operation:
     def operation(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
-        kind = WorkspaceKind(_body(parameters, WorkspaceRequest).kind)
+        name = parameters.path["name"]
+        user_id = _caller(parameters).user_id
         with gate:
             if jobs.is_running():
-                raise WorkspaceSwitchRefusedError("The workspace cannot change while a refresh is running.")
-            if kind is WorkspaceKind.SAMPLE:
-                use_sample(context)
-            else:
-                use_own_workspace(context)
-        return build_workspace_document(workspace_status(context))
+                raise WorkspaceSwitchRefusedError("A workspace cannot be deleted while a refresh is running.")
+            _, entry = resolve_workspace(context, user_id, name)
+            delete_workspace(context, user_id, name)
+        return build_workspace_document(entry)
 
     return operation
+
+
+def _get_openapi(_context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+    return OpenApiDocument(openapi_description())
 
 
 def _followed(context: ApplicationContext, status: DatabaseCareStatus) -> DatabaseCareStatus:
@@ -871,6 +884,7 @@ def operations(refresh_jobs: RefreshJobsOfServer, stop_server: Callable[[], None
     gate = threading.Lock()
     return {
         "get_info": _info(),
+        "get_openapi": _get_openapi,
         "get_user": _get_user,
         "set_user": _put_user,
         "list_strategies": _strategies,
@@ -905,8 +919,9 @@ def operations(refresh_jobs: RefreshJobsOfServer, stop_server: Callable[[], None
         "get_latest_refresh_job": _get_latest_refresh_job(refresh_jobs),
         "get_refresh_job": _get_refresh_job(refresh_jobs),
         "stop_refresh_job": _stop_refresh_job(refresh_jobs),
-        "get_workspace": _get_workspace,
-        "switch_workspace": _switch_workspace(refresh_jobs, gate),
+        "list_workspaces": _list_workspaces,
+        "create_workspace": _create_workspace,
+        "delete_workspace": _delete_workspace(refresh_jobs, gate),
         "get_database": _get_database,
         "list_backups": _list_backups,
         "create_backup": _create_backup,

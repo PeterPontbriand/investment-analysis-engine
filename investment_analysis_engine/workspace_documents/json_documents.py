@@ -30,7 +30,7 @@ from investment_analysis_engine.workspace_documents.run_overview import RunOverv
 from investment_analysis_engine.workspace_documents.run_record import RunRecordDocument
 from investment_analysis_engine.workspace_documents.runs import RunsListDocument
 from investment_analysis_engine.workspace_documents.runs_compare import RunsCompareDocument
-from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceDocument
+from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceDocument, WorkspacesDocument
 from investment_analysis_engine.workspace_documents.service import (
     ServiceFileDocument,
     ServiceOriginsDocument,
@@ -91,7 +91,8 @@ DOCUMENTS: Final = (
     JsonDocument("about.schema.json", AboutDocument, ("about",)),
     JsonDocument("instrument-profile.schema.json", InstrumentProfileDocument, ("instrument show",)),
     JsonDocument("company-about.schema.json", CompanyAboutDocument, ("instrument about",)),
-    JsonDocument("workspace.schema.json", WorkspaceDocument, ("workspace show", "workspace use")),
+    JsonDocument("workspaces.schema.json", WorkspacesDocument, ("workspace list",)),
+    JsonDocument("workspace.schema.json", WorkspaceDocument, ("workspace create", "workspace delete")),
     JsonDocument("user.schema.json", UserDocument, ("user show", "user set")),
     JsonDocument("client.schema.json", ClientDocument, ("client scopes", "client remove")),
     JsonDocument("client-list.schema.json", ClientListDocument, ("client list",)),

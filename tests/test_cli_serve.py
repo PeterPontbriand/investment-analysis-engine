@@ -240,7 +240,7 @@ def test_a_server_starts_over_a_database_that_is_not_ready_and_answers_with_its_
         assert process.wait(timeout=30) == 0
 
     assert info[0] == 200
-    assert info[1]["workspace"] == "user"
+    assert info[1]["features"]
     if database_answers:
         assert (database[0], database[1]["state"]) == (200, "incompatible")
     else:

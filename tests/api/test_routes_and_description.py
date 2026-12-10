@@ -6,13 +6,14 @@ from pathlib import Path
 from starlette.routing import Route
 
 from investment_analysis_engine.api.app import create_app
+from investment_analysis_engine.api.openapi import openapi_description
 from investment_analysis_engine.api.origins import normalize_origin
 from investment_analysis_engine.api.routes import ROUTES
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.strategy_wiring import STRATEGIES
 from scripts import generate_openapi
-from scripts.generate_openapi import OPENAPI_FILE, openapi_description, openapi_gaps, write_openapi
+from scripts.generate_openapi import OPENAPI_FILE, openapi_gaps, write_openapi
 
 
 def test_the_application_serves_exactly_the_routes_of_the_table(isolated_cli_settings: ProjectSettings) -> None:
@@ -77,7 +78,9 @@ def test_every_response_of_every_operation_describes_the_headers_every_response_
         for operation in methods.values():
             for status, response in operation["responses"].items():
                 headers = response["headers"]
-                assert {"Content-Language", "Vary", "Cache-Control", "IAN-Workspace", "IAN-Database"} <= set(headers), (
+                assert {"Content-Language", "Vary", "Cache-Control", "IAN-Workspace", "IAN-Workspace-Kind"} <= set(
+                    headers
+                ), (
                     operation["operationId"],
                     status,
                 )

@@ -13,13 +13,13 @@ from investment_analysis_engine.api.help_documents import (
     HelpTermDocument,
     build_help_references_document,
 )
+from investment_analysis_engine.api.openapi import openapi_description
 from investment_analysis_engine.api.routes import ROUTES
 from investment_analysis_engine.api.term_references import EXEMPT_LOCATIONS, code_terms_by_component
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.help.bundle import HelpBundle, load_help_bundle
 from investment_analysis_engine.help.locales import DEFAULT_LOCALE
 from investment_analysis_engine.strategy_wiring import STRATEGIES
-from scripts.generate_openapi import openapi_description
 from tests.api._support import AUTH, client_for
 from tests.test_term_references import _enumerations, _location
 
@@ -283,7 +283,9 @@ def test_an_exception_outside_an_endpoint_still_states_the_locale_and_the_accept
     else:
         assert response.headers["vary"] == "Origin, Accept-Language"
         assert response.headers["access-control-allow-origin"] == origin
-        assert response.headers["access-control-expose-headers"] == "WWW-Authenticate, IAN-Workspace, IAN-Database"
+        assert (
+            response.headers["access-control-expose-headers"] == "WWW-Authenticate, IAN-Workspace, IAN-Workspace-Kind"
+        )
 
 
 def test_a_500_before_the_origin_check_claims_no_origin(

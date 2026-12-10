@@ -14,11 +14,10 @@ from investment_analysis_engine.application.sec_identity import (
 )
 from investment_analysis_engine.application.service_store import load_store
 from investment_analysis_engine.application.users import set_name_and_email
-from investment_analysis_engine.application.workspaces import use_own_workspace, use_sample
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.operator_errors import AnalysisConfigurationError
 from investment_analysis_engine.data.provider_checks import SecTransport, SecUnavailable
-from tests._sample_bundle import write_test_bundle
+from tests._sample_bundle import discard_sample_workspace, open_sample_workspace, write_test_bundle
 
 pytestmark = pytest.mark.usefixtures("stub_yahoo_identity_metadata")
 
@@ -106,11 +105,11 @@ def test_the_sample_workspace_does_not_change_the_identity(
     write_test_bundle(bundled_sample_directory, tmp_path, "Shipped sample")
     context = _context(isolated_cli_settings)
     _set(isolated_cli_settings)
-    use_sample(context)
+    sample = open_sample_workspace(context)
 
-    assert effective_sec_identity(context) == IDENTITY
+    assert effective_sec_identity(sample) == IDENTITY
     _set(isolated_cli_settings, "Another", "another@example.com")
-    use_own_workspace(context)
+    discard_sample_workspace(context)
     assert effective_sec_identity(context) == OTHER
 
 

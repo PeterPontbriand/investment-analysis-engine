@@ -258,31 +258,37 @@ Pressing Ctrl+C during a refresh stops starting new work; any ticker already in 
 
 A refresh's saved results are visible to `runs list`/`runs show` (see below) as soon as each one is saved — including from a second terminal, while a large refresh is still running.
 
-## The sample workspace
+## Sample workspaces
 
-A new workspace is empty, so there is nothing to look at until you have added and refreshed something. The [sample workspace](GLOSSARY.md#sample-workspace) is a ready-made workspace of well-known US companies that you can open, explore and change freely. It has a watchlist of four entries across several of the analysis methods, one completed refresh of it, and one saved analysis. Your [own workspace](GLOSSARY.md#own-workspace) is never touched while you use it.
+A new workspace is empty, so there is nothing to look at until you have added and refreshed something. A [sample workspace](GLOSSARY.md#sample-workspace) is a ready-made workspace of well-known US companies that you can explore and change freely. It has a watchlist of four entries across several of the analysis methods, one completed refresh of it, and one saved analysis. Your [own workspace](GLOSSARY.md#own-workspace), named `default`, is never touched while you use a sample workspace.
 
-The sample comes with the engine, so opening it needs no network connection and nothing to build. It is a snapshot prepared on the date `workspace show` reports, so its figures are those of that day and are not today's.
-
-```bash
-ian workspace use sample
-```
-
-Opening the sample always starts from a fresh copy of it. Anything you add or change in it is discarded when you switch back, or when you open the sample again:
+The sample comes with the engine, so creating a sample workspace needs no network connection and nothing to build. It is a snapshot prepared on the date `workspace list` reports, so its figures are those of that day and are not today's. You may create several sample workspaces. Each has a name you choose.
 
 ```bash
-ian workspace use mine
+ian workspace create demo
 ```
 
-`workspace use` asks for confirmation on a terminal; without one (in a script, for example) it needs `--yes`. While the sample is active, every `ian` command prints one line on standard error saying so, and `--json` output on standard output is unchanged.
+Each sample workspace starts from a fresh copy of the sample. Anything you add or change in it is discarded when you delete it. A command works in your own workspace unless you name another one with `--workspace`, before the command name:
 
 ```bash
-ian workspace show
+ian --workspace demo watchlist list
 ```
 
-`workspace show` reports which workspace is active and whether the sample is available, with the date it was prepared. It is unavailable only when your installation lacks it; reinstall the engine. A refresh running at the time blocks a switch. Add `--json` to `workspace show` and `workspace use` for the document the [local API](API.md#workspaces-and-the-sample) uses.
+You can set the `IAN_WORKSPACE` environment variable instead of the option. While a command works in a sample workspace, it prints one line on standard error saying so, and `--json` output on standard output is unchanged.
 
-The sample has no Momentum entry, so you can add one yourself and refresh the watchlist to see a result appear. Adding an entry or refreshing it in the sample asks the data sources for real data, so it needs a network connection and your [SEC identity](GLOSSARY.md#sec-identity); the sample itself does not.
+```bash
+ian workspace delete demo
+```
+
+`workspace delete` asks for confirmation on a terminal; without one (in a script, for example) it needs `--yes`. You cannot delete `default`. A refresh running at the time blocks a deletion.
+
+```bash
+ian workspace list
+```
+
+`workspace list` shows your workspaces and whether the sample is available, with the date it was prepared. The sample is unavailable only when your installation lacks it; reinstall the engine. Add `--json` to `workspace list`, `workspace create` and `workspace delete` for the documents the [local API](API.md#workspaces) uses.
+
+The sample has no Momentum entry, so you can add one yourself and refresh the watchlist to see a result appear. Adding an entry or refreshing it in a sample workspace asks the data sources for real data, so it needs a network connection and your [SEC identity](GLOSSARY.md#sec-identity); the sample itself does not.
 
 ## Saving vs. caching (they're not the same thing)
 

@@ -5,7 +5,6 @@ verified backup first; a restore makes one of the data it replaces; removing all
 backups with it. The operations never name a file: a backup is an identifier and a time.
 """
 
-import contextlib
 import logging
 from dataclasses import dataclass
 from importlib.metadata import version
@@ -13,8 +12,8 @@ from typing import ClassVar, Final
 from uuid import UUID
 
 from investment_analysis_engine.application.context import ApplicationContext
-from investment_analysis_engine.application.database import open_user_database
 from investment_analysis_engine.application.users import adopt_stored_identity
+from investment_analysis_engine.application.workspaces import remove_sample_workspaces
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.data.repositories.backups import (
     BackupKind,
@@ -36,13 +35,6 @@ from investment_analysis_engine.data.repositories.readiness import (
 )
 from investment_analysis_engine.data.repositories.sec_identity import read_stored_identity
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
-from investment_analysis_engine.data.repositories.workspaces import (
-    WorkspaceKind,
-    active_workspace,
-    discard_working_copy,
-    sample_files,
-    set_active_workspace,
-)
 from investment_analysis_engine.workspace_documents.database_care import (
     BackupDocument,
     BackupListDocument,
@@ -166,15 +158,6 @@ def remove_backup(context: ApplicationContext, backup_id: str) -> None:
     delete_backup(context.settings, backup_id)
 
 
-def _repair_workspace(context: ApplicationContext) -> None:
-    """Make the user's own workspace active when a restored database records the sample but its copy is gone."""
-    files = sample_files(context.settings)
-    if files is None or files.working.is_file() or active_workspace(context.settings) is not WorkspaceKind.SAMPLE:
-        return
-    with open_user_database(context) as database:
-        set_active_workspace(database, WorkspaceKind.USER)
-
-
 def _adopt_stored_identity(context: ApplicationContext) -> None:
     """Copy the SEC identity an older database stores into the user who owns it, before the upgrade drops it.
 
@@ -216,8 +199,6 @@ def upgrade(context: ApplicationContext, *, backup_first: bool = True) -> Upgrad
         outcome, revision = upgrade_database(database)
     finally:
         database.close()
-    if outcome is ReadinessOutcome.UPGRADED:
-        _repair_workspace(context)
     return UpgradeResult(outcome=outcome, backup=backup, from_revision=before.current_revision, to_revision=revision)
 
 
@@ -225,7 +206,7 @@ def restore(context: ApplicationContext, backup_id: str) -> DatabaseCareStatus:
     """Replace the user's database with a backup of it and return the state afterwards.
 
     The data being replaced is backed up first. A backup made before an upgrade leaves the database needing that
-    upgrade again, as the status says. The sample workspace's copy is discarded, so the user's own workspace is active.
+    upgrade again, as the status says.
 
     Raises:
         BackupNotFoundError: If no backup has that identifier.
@@ -234,12 +215,7 @@ def restore(context: ApplicationContext, backup_id: str) -> DatabaseCareStatus:
         DatabaseError: If the database is in use by another process.
     """
     restore_backup(context.settings, backup_id, engine_version())
-    discard_working_copy(context.settings)
-    status = database_status(context)
-    if status.state is DatabaseState.READY:
-        with contextlib.suppress(OSError):
-            _repair_workspace(context)
-    return status
+    return database_status(context)
 
 
 def erase(context: ApplicationContext, *, delete_backups: bool = False) -> DatabaseCareStatus:
@@ -256,6 +232,7 @@ def erase(context: ApplicationContext, *, delete_backups: bool = False) -> Datab
         DatabaseError: If a file cannot be deleted because another process uses it.
     """
     erase_all(context.settings, delete_backups=delete_backups)
+    remove_sample_workspaces(context)
     return database_status(context)
 
 

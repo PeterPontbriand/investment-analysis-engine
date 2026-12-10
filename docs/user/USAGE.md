@@ -32,6 +32,12 @@ ian piotroski --help
 
 Technical operators can also run the versioned Golden Suite with `ian evaluate --help`. See [Golden Suite evaluation](#golden-suite-evaluation).
 
+Commands work in your own [workspace](GLOSSARY.md#own-workspace) unless you name another one with `--workspace NAME` before the command name, or with the `IAN_WORKSPACE` environment variable. `ian workspace list` shows your workspaces. See [sample workspaces](WORKSPACE.md#sample-workspaces).
+
+### What may change between versions
+
+The documents and endpoints that other applications read follow the [version rules](API.md#version-rules) of the local API. Until `v0.2.0`, an incompatible change is allowed when it is recorded and the `schema_version` of each document it changes is raised. From `v0.2.0`, a document or endpoint of `v1` takes only additive changes: a new field, a new optional parameter, a new value. A change that is not additive goes into a new endpoint or a new version, and the old one stays for at least two feature releases and six months. A document that is to go away is marked deprecated for that period. An application reads `features` in `GET /v1/info` to find out what an engine can do, and does not compare version numbers. A key you do not know, or a higher `schema_version`, is not an error: ignore what you do not know.
+
 ## Available analysis strategies
 
 Browse the [Analysis Strategy Guides](strategies/README.md) for available strategies, methods, data sources, and limitations. Use `ian --help` for the commands installed in your version. The examples below illustrate common invocation patterns; they are not an exhaustive strategy inventory.

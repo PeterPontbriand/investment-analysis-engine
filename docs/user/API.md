@@ -143,13 +143,13 @@ The checks run in this order, before the request is routed:
    scheme or `localhost`.
 3. **Preflight.** An `OPTIONS` request from an allowed origin that carries `Access-Control-Request-Method` is a
    preflight and is answered without the token: status 204, exactly the methods the endpoints declare (`GET`, `POST`,
-   `PATCH`, `DELETE` and `PUT`), the headers `Authorization`, `Content-Type`, `Accept-Language` and `IAN-Database` only,
+   `PATCH`, `DELETE` and `PUT`), the headers `Authorization`, `Content-Type`, `Accept-Language`, `IAN-Workspace` and `IAN-Client` only,
    `Access-Control-Max-Age: 600`. Any other `OPTIONS` request goes through the token check and then routing like any
    other request: 405 on a known path, 404 on an unknown one.
 4. **Token.** As above.
 
 For an allowed origin every response carries `Access-Control-Allow-Origin` with that origin, `Vary: Origin` and
-`Access-Control-Expose-Headers: WWW-Authenticate, IAN-Workspace, IAN-Database`, so a page served from another origin can read the `IAN-Workspace` and `IAN-Database` headers. The API never sets `Access-Control-Allow-Credentials`.
+`Access-Control-Expose-Headers: WWW-Authenticate, IAN-Workspace, IAN-Workspace-Kind`, so a page served from another origin can read the `IAN-Workspace` and `IAN-Workspace-Kind` headers. The API never sets `Access-Control-Allow-Credentials`.
 
 ## Responses
 
@@ -160,15 +160,38 @@ guaranteed. Compare parsed values, not text.
 Every response, a refusal and the answer to a preflight included, also carries `Content-Language`, the tag of the locale
 the engine's text is in, and `Vary` naming `Accept-Language` (see [Locales](#locales)). Response headers are not part of
 the contract, except `Content-Type`, `Cache-Control`, `WWW-Authenticate`, `Content-Language`, `Vary`, `IAN-Workspace` and
-`IAN-Database`: other headers may be added, changed or removed within `/v1`.
+`IAN-Workspace-Kind`: other headers may be added, changed or removed within `/v1`.
 
-`IAN-Workspace` is on every response too, a failure and a rejected request included. Its value is `user`, or `sample` while
-the sample workspace is active (see [Workspaces and the sample](#workspaces-and-the-sample)). A response without it comes
-from an engine that has no sample workspace; it never means the user's own workspace. A response that fails because the database cannot be read at all says `user`.
+`IAN-Workspace` and `IAN-Workspace-Kind` are on every response too, a failure and a rejected request included. They
+state the workspace the request used: its name, and its kind (`user` or `sample`). See
+[Workspaces](#workspaces). A request that is rejected before the engine knows its workspace states `default` and `user`.
 
-`IAN-Database` is on every response too. It names the database the request used, which is always `default` in this
-version. A request may name its database in an `IAN-Database` header; a name other than `default` gets status 404 and
-`database_not_found`. A request without the header uses `default`.
+A request names its workspace with an `IAN-Workspace` request header. A request without the header uses the workspace
+`default`, which is the user's own. A name the user does not have gets status 404 and `workspace_not_found`. The engine
+keeps no current workspace between requests.
+
+A client may send an `IAN-Client` request header, `<name>/<version>`, such as `desktop/1.2.0`. A name and a version
+have 1 to 64 letters, digits, dots, hyphens or underscores, and a version may also have a plus sign. The engine writes a
+valid value to its debug log. It never refuses a request for the header: a value that does not follow the form is ignored.
+
+## Version rules
+
+Applications are released on their own schedules, so an application meets engines of other versions. These rules tell it
+what to rely on.
+
+- `api_versions` in `GET /v1/info` lists major versions only, such as `["v1"]`.
+- From `v0.2.0`, `/v1` takes only additive changes: a new endpoint, a new optional parameter, a new field, a new
+  value of an existing code set. A change that is not additive goes into a new endpoint or into `/v2`. The engine then
+  serves `/v1` beside it for at least two feature releases and six months, whichever is longer.
+- A field or an endpoint that is to go away is marked `deprecated` in `GET /v1/openapi.json` for the same period.
+- Until `v0.2.0`, an incompatible change is allowed when it is recorded and the `schema_version` of each document it
+  changes is raised. The release notes list each one.
+- `features` in `GET /v1/info` lists the named capabilities of the engine, sorted. An application checks for the feature
+  it needs, not for an exact engine version. A later version only adds names. The names today are `client_tokens`,
+  `durable_runs`, `openapi`, `refresh_queue`, `refresh_records`, `run_record`, `service`, `users` and `workspaces`.
+- `GET /v1/openapi.json` (scope `read`) is the description of the API of this engine version, in OpenAPI 3.1. It is the
+  file `schemas/openapi.json` of this version.
+- A client must tolerate unknown fields, unknown values of a code set and a higher `schema_version`.
 
 ## Errors
 
@@ -176,15 +199,15 @@ Every response that is not 2xx has a [failure document](../../schemas/failure.sc
 on `reason_code`; the HTTP status is coarse and `reason` is a message for people. `parameters` names the offending query
 or path parameter, or the body field by its path (see [Request bodies](#request-bodies)). The codes only the API and `ian serve` use are `not_authenticated`, `host_not_allowed`,
 `origin_not_allowed`, `endpoint_not_found`, `refresh_job_not_found`, `refresh_job_running`, `help_term_not_found`,
-`help_document_not_found`, `port_unavailable`, `service_already_running`, `service_start_failed`, `login_start_unavailable`, `sample_unavailable`, `workspace_switch_refused`, `backup_not_found`, `backup_incompatible`, `database_backup_failed`, `operation_in_progress`, `scope_not_granted`, `client_not_found`, `database_not_found` and `user_limit_reached`.
+`help_document_not_found`, `port_unavailable`, `service_already_running`, `service_start_failed`, `login_start_unavailable`, `sample_unavailable`, `workspace_switch_refused`, `backup_not_found`, `backup_incompatible`, `database_backup_failed`, `operation_in_progress`, `scope_not_granted`, `client_not_found`, `workspace_not_found`, `workspace_name_conflict` and `user_limit_reached`.
 
 | HTTP status | `reason_code` |
 | :--- | :--- |
 | 400 | `invalid_parameter`, `host_not_allowed`, `origin_not_allowed` |
 | 401 | `not_authenticated` |
 | 403 | `scope_not_granted` |
-| 404 | `analysis_run_not_found`, `watchlist_not_found`, `watchlist_entry_not_found`, `refresh_job_not_found`, `help_term_not_found`, `help_document_not_found`, `instrument_profile_not_found`, `company_about_not_found`, `provider_no_data`, `backup_not_found`, `client_not_found`, `database_not_found`, `endpoint_not_found` |
-| 409 | `watchlist_name_conflict`, `stored_selection_unreadable` (an add or a refresh that an unreadable entry of the watchlist refuses), `watchlist_empty` (a watchlist to refresh has no entries), `refresh_job_running`, `sample_unavailable`, `workspace_switch_refused`, `backup_incompatible`, `operation_in_progress`, `user_limit_reached`, `configuration_error` |
+| 404 | `analysis_run_not_found`, `watchlist_not_found`, `watchlist_entry_not_found`, `refresh_job_not_found`, `help_term_not_found`, `help_document_not_found`, `instrument_profile_not_found`, `company_about_not_found`, `provider_no_data`, `backup_not_found`, `client_not_found`, `workspace_not_found`, `endpoint_not_found` |
+| 409 | `watchlist_name_conflict`, `stored_selection_unreadable` (an add or a refresh that an unreadable entry of the watchlist refuses), `watchlist_empty` (a watchlist to refresh has no entries), `refresh_job_running`, `sample_unavailable`, `workspace_name_conflict`, `workspace_switch_refused`, `backup_incompatible`, `operation_in_progress`, `user_limit_reached`, `configuration_error` |
 | 429 | `provider_rate_limited` |
 | 405 | `endpoint_not_found` (a method the endpoint does not declare, `HEAD` included), with an `Allow` header naming the declared method |
 | 502 | `provider_unreachable`, `provider_unexpected_response`, `provider_error` |
@@ -223,7 +246,7 @@ The endpoints that read use `GET`; the actions are below.
 
 | Path | Query parameters | Response |
 | :--- | :--- | :--- |
-| `/v1/info` | none | `schema_version` (7), `api_versions`, `engine_version`, `sec_identity_configured` (whether the user's name and email are both set), `workspace` (`user` or `sample`), `database_id` (the identity of the user's database, null while there is no database file; see [Saved runs](#saved-runs-what-a-client-may-rely-on)), `locales` and `providers` (each data provider's `id` and `name`, the providers a provider check can name); never the name or the email. It answers in every database state: when the database cannot be read, `workspace` is `user` |
+| `/v1/info` | none | `schema_version` (8), `api_versions`, `engine_version`, `features` (see [Version rules](#version-rules)), `sec_identity_configured` (whether the user's name and email are both set), `database_id` (the identity of the user's database, null while there is no database file; see [Saved runs](#saved-runs-what-a-client-may-rely-on)), `locales` and `providers` (each data provider's `id` and `name`, the providers a provider check can name); never the name or the email. It answers in every database state |
 | `/v1/strategies` | none | `schema_version` and `items`, each with `analysis`, `method` and `label` |
 | `/v1/watchlists` | none | the watchlist list document, each watchlist with its latest refresh |
 | `/v1/watchlists/{watchlist_id}` | none | the watchlist document |
@@ -244,7 +267,8 @@ The endpoints that read use `GET`; the actions are below.
 | `/v1/help/references` | none | the term of every value of every code set (see [References](#references)) |
 | `/v1/refreshes/{refresh_id}/job` | `after` | the refresh job document (see [Refresh jobs](#refresh-jobs)) |
 | `/v1/refreshes/job` | `after` | the latest refresh job document |
-| `/v1/workspace` | none | the workspace document (see [Workspaces and the sample](#workspaces-and-the-sample)) |
+| `/v1/workspaces` | none | the workspaces document (see [Workspaces](#workspaces)) |
+| `/v1/openapi.json` | none | the OpenAPI 3.1 description of this API (see [Version rules](#version-rules)) |
 | `/v1/users/me` | none | the user document (see [Users, clients and scopes](#users-clients-and-scopes)) |
 | `/v1/clients` | none | the client list document |
 | `/v1/database` | none | the database status document (see [Database care](#database-care)) |
@@ -265,7 +289,7 @@ These rules are for a program that keeps a reference to a saved run, such as an 
 - **Old runs stay readable from `v0.2.0`.** From the first release that is not a pre-release, a change to the stored shape of a run keeps reading every shape released since then, and a run is never rewritten. Until then, a run saved by an earlier pre-release can be refused with `unsupported_run_version`. This engine reads the run shapes 4 and 5; shape 4 is the one the first pre-releases wrote.
 - **A refusal names the versions.** The message of `unsupported_run_version` lists each version the run stores and the versions this engine reads for it. It is text for a person. The record call below gives the same numbers as data.
 - **Live observation or reconstruction.** A run with no `requested_as_of` is a live observation: the engine ran it at its `completed_at` with the data it then had. A run with a `requested_as_of` is a reconstruction, even when that date is recent, because the providers do not serve data as it was on a past day. The age of each input is in the run's own evidence.
-- **A reference is the database ID with the run ID.** `database_id`, in `GET /v1/database` and `GET /v1/info`, names the user's database. The engine writes it into the database file once, so a backup, a restore and a moved file keep it. An erase deletes the file, and the next database gets a new ID. A client that holds a reference compares its `database_id` with the one the engine shows: when they differ, the run is gone with the old database, and that is different from an ID that never existed. The sample workspace has no lasting references: its runs are discarded when the user switches back.
+- **A reference is the database ID with the run ID.** `database_id`, in `GET /v1/database` and `GET /v1/info`, names the user's database. The engine writes it into the database file once, so a backup, a restore and a moved file keep it. An erase deletes the file, and the next database gets a new ID. A client that holds a reference compares its `database_id` with the one the engine shows: when they differ, the run is gone with the old database, and that is different from an ID that never existed. A sample workspace has no lasting references: its runs are discarded when the workspace is deleted.
 - **The record is the export of a run.** `GET /v1/runs/{analysis_run_id}/record` returns `{schema_version (1), engine_version, database_id, analysis_run_id, versions, readable, envelope}`. `envelope` is the stored record exactly as written, in the shape of its own `versions.run_schema_version`. `versions` holds the six version numbers the run stores. `readable` says whether this engine can show the run through the other run calls. The record answers for every run, including one that is `readable: false` and one of a strategy this engine no longer declares. Keep it beside your own record of the run. The engine has no import call: an imported run would claim a history the engine did not make.
 - **Saved runs are smaller since shape 5.** A run saved from the shape 5 on stores its envelope compressed, about a fifth of the size or less. The calls return the same documents, so a client sees no difference. A run of shape 4 stays as written.
 
@@ -594,39 +618,55 @@ the busy timeout for it, reads never wait for writes, and a write that waits too
 answered at the same time get the same answers they would get one after another. A running refresh works from the
 entries it read when it was accepted, so the server's other actions proceed normally while it runs.
 
-### Workspaces and the sample
+### Workspaces
 
-A new user's database is empty, so every list is empty until it is filled. The engine ships a **sample workspace**, so a
-client can show something at once with no network connection and nothing to build. The engine works on one workspace at a
-time, for every interface: the user's own (`user`) or the sample (`sample`). The sample is a snapshot prepared once, from
-a definition the engine owns, and shipped unchanged inside the engine; the engine never works on it directly. Opening the
-sample makes a fresh working copy of it and switches to that copy; switching back discards the copy and everything added
-to it. The user's own workspace is never touched, and no document names where anything is stored.
+A **workspace** is what a client names and a user sees: a set of watchlists, saved runs and settings. Each workspace has
+one database, which the engine keeps; no document names a database or where anything is stored. The user's first
+workspace is `default`, of kind `user`: the user's own data. A user may also have **sample workspaces**, of kind
+`sample`. The engine ships one sample, a snapshot prepared once from a definition the engine owns, and never works on it
+directly. Creating a sample workspace makes a fresh copy of it, under a name the client gives. Deleting the workspace
+discards the copy and everything added to it. A user may have several sample workspaces. No workspace is "the" sample.
+The user's own workspace is never touched.
+
+A client decides whether to offer sample workspaces and how many. The engine keeps no current workspace: each request
+names its workspace with the `IAN-Workspace` header, and a request without it uses `default`. A client that shows a
+sample workspace remembers its name and sends it with each request. An unattended client sends no header, so it always
+works on the user's own data.
 
 | Method and path | Does |
 | :--- | :--- |
-| `GET /v1/workspace` | `schema_version` (2), `active` and `sample`: `available`, `definition_version` and `built_on` (the date the snapshot was prepared, `YYYY-MM-DD`) |
-| `POST /v1/workspace` | with `{"kind": "sample"}`, makes a fresh copy of the shipped sample and switches to it, also when the sample is already active (a reset); with `{"kind": "user"}`, switches back and discards the copy. Answers the workspace document |
+| `GET /v1/workspaces` | `schema_version` (1), `items` (each with `name` and `kind`, `default` first and the rest by name) and `sample`: `available`, `definition_version` and `built_on` (the date the snapshot was prepared, `YYYY-MM-DD`) |
+| `POST /v1/workspaces` | with `{"name": "demo", "kind": "sample"}`, makes a fresh copy of the shipped sample under that name. Answers the workspace document, `name` and `kind`. Only `sample` can be created in this version |
+| `DELETE /v1/workspaces/{name}` | deletes a sample workspace, and discards its copy. Answers the workspace document. `default` cannot be deleted |
+
+A name has 1 to 64 letters, digits, dots, hyphens or underscores, and starts with a letter or a digit. A user cannot have
+two workspaces of one name.
 
 `available` is `false` only when this installation lacks its sample or the file is damaged; `definition_version` and
 `built_on` are then `null`. A client that shows the sample's age reads `built_on`: the sample's figures are those of that
-day, not today's. Opening the sample needs no network connection and no SEC identity; adding an entry to it and refreshing
-it work as in the user's own workspace, and need both.
+day, not today's. A sample workspace needs no network connection and no SEC identity; adding an entry to it and
+refreshing it work as in the user's own workspace, and need both. A refresh runs in the workspace its request names.
+
+`GET /v1/workspace` and `POST /v1/workspace`, which switched the one workspace of the engine, are removed. This is an
+incompatible change within `/v1`, allowed before the first release that is not a pre-release (`v0.2.0`) because it is
+recorded: in this section and in the release notes of the next pre-release. A client that needs a sample creates a
+sample workspace and sends its name.
 
 The engine no longer builds the sample. `POST /v1/sample`, `GET /v1/sample`, `DELETE /v1/sample`, `ian sample build` and `ian sample remove`
 are removed, with the failure codes `sample_build_running`, `sample_active` and `sample_build_failed`, and
-`sample_not_built` is now `sample_unavailable`. This is an incompatible change within `/v1`, allowed before the first
-release that is not a pre-release (`v0.2.0`) because it is recorded: in this section, in the
-[`0.2.0a4` release notes](../releases/0.2.0a4.md) and in [A.32](../project/milestones/v0.2/api/API_CONTRACT_AND_SLICE_PLAN.md#a32-a-sample-prepared-once-and-shipped-in-the-engine-2026-12-03).
+`sample_not_built` is now `sample_unavailable`. See the [`0.2.0a4` release notes](../releases/0.2.0a4.md) and
+[A.32](../project/milestones/v0.2/api/API_CONTRACT_AND_SLICE_PLAN.md#a32-a-sample-prepared-once-and-shipped-in-the-engine-2026-12-03).
 
-The workspace is recorded in the user's database, so a switch made by the command line shows in the next request a
-running server answers, and the reverse. A switch is confirmed by the client before it is sent; the API asks for no
+A workspace's record is in the engine's service store, so a change made by the command line shows in the next request a
+running server answers, and the reverse. A client confirms a deletion before it sends it; the API asks for no
 confirmation.
 
 | Status | `reason_code` | Cause |
 | :--- | :--- | :--- |
-| 409 | `sample_unavailable` | opening the sample when this installation lacks it or it is damaged; reinstall the engine |
-| 409 | `workspace_switch_refused` | a refresh is running |
+| 404 | `workspace_not_found` | a name the user does not have, in the header or in a path |
+| 409 | `sample_unavailable` | creating a sample workspace when this installation lacks the sample or it is damaged; reinstall the engine |
+| 409 | `workspace_name_conflict` | a name the user already has |
+| 409 | `workspace_switch_refused` | deleting a workspace while a refresh runs |
 
 ### Users, clients and scopes
 
@@ -681,7 +721,7 @@ list`, `ian client scopes` and `ian client remove` do the rest.
 | :--- | :--- |
 | `read` | every `GET` |
 | `analyze` | `POST /v1/analyses`, the two lookups, `POST /v1/refreshes` and the stop of a refresh job |
-| `edit` | the watchlist changes, `PUT /v1/users/me` and `POST /v1/workspace` |
+| `edit` | the watchlist changes, `PUT /v1/users/me`, `POST /v1/workspaces` and `DELETE /v1/workspaces/{name}` |
 | `admin` | the database care actions and the client changes |
 | `engine_admin` | `POST /v1/service/stop` |
 
@@ -709,7 +749,7 @@ a path: a backup is named by an identifier and a time.
 | `DELETE /v1/database/backups/{backup_id}` | deletes one backup and answers the list of those that remain |
 | `POST /v1/database/upgrade` | makes a verified backup (kind `before_upgrade`) and then upgrades; answers `schema_version` (1), `outcome` (`upgraded`, `initialized` or `ready`), `backup` (null when there was nothing to back up, as for a new database), `from_revision` and `to_revision`. If the backup fails (`database_backup_failed`) nothing is changed |
 | `POST /v1/database/restore` | with `{"backup_id": "bk-20261201T120000Z"}`, makes a backup (kind `before_restore`) of the data being replaced and then replaces the database with the chosen backup; answers the status document. The sample workspace's copy is discarded, so the user's own workspace is active. A backup made before an upgrade leaves the database needing that upgrade again |
-| `POST /v1/database/erase` | deletes all the user's data and the sample workspace's files, and cannot be undone; answers the status document, whose `state` is `missing` and whose `backups` counts those that remain. The body is optional: `{"delete_backups": true}` also deletes every backup, and a missing body or `false` keeps them, so the data can be restored from one afterwards (a backup holds everything the data held). The settings folder, with the user's name and email, is left alone. The next use creates an empty database |
+| `POST /v1/database/erase` | deletes all the user's data and every sample workspace, and cannot be undone; answers the status document, whose `state` is `missing` and whose `backups` counts those that remain. The body is optional: `{"delete_backups": true}` also deletes every backup, and a missing body or `false` keeps them, so the data can be restored from one afterwards (a backup holds everything the data held). The settings folder, with the user's name and email, is left alone. The next use creates an empty database |
 
 The server never asks for confirmation: a client asks the user first, as for a workspace switch. Upgrade, restore and
 erase are refused with `operation_in_progress` while a refresh is running. The engine keeps the newest five of the

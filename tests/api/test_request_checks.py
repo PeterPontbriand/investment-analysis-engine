@@ -122,7 +122,9 @@ def test_an_allowed_origin_is_echoed_with_vary_and_the_exposed_challenge_header(
     for response in (ok, unauthenticated, missing):
         assert response.headers["access-control-allow-origin"] == sent
         assert response.headers["vary"] == "Origin, Accept-Language"
-        assert response.headers["access-control-expose-headers"] == "WWW-Authenticate, IAN-Workspace, IAN-Database"
+        assert (
+            response.headers["access-control-expose-headers"] == "WWW-Authenticate, IAN-Workspace, IAN-Workspace-Kind"
+        )
         assert "access-control-allow-credentials" not in response.headers
     assert (ok.status_code, unauthenticated.status_code, missing.status_code) == (200, 401, 404)
 
@@ -142,7 +144,8 @@ def test_a_preflight_from_an_allowed_origin_is_answered_without_a_token(isolated
     assert response.headers["access-control-allow-origin"] == ALLOWED
     assert response.headers["access-control-allow-methods"] == "GET, POST, PATCH, DELETE, PUT"
     assert (
-        response.headers["access-control-allow-headers"] == "Authorization, Content-Type, Accept-Language, IAN-Database"
+        response.headers["access-control-allow-headers"]
+        == "Authorization, Content-Type, Accept-Language, IAN-Workspace, IAN-Client"
     )
     assert response.headers["access-control-max-age"] == "600"
     assert response.headers["vary"] == "Origin, Accept-Language"
