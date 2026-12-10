@@ -20,6 +20,7 @@ from starlette.responses import Response
 from investment_analysis_engine.api.documents import (
     AnalysisDocument,
     AnalysisTextDocument,
+    ServiceStopDocument,
     build_info_document,
     build_replay_text_document,
     build_strategies_document,
@@ -123,6 +124,7 @@ from investment_analysis_engine.application.sec_identity import (
     clear_sec_identity,
     sec_identity_status,
     set_sec_identity,
+    settings_identity_status,
 )
 from investment_analysis_engine.application.selections import build_selection
 from investment_analysis_engine.application.watchlists import (
@@ -145,6 +147,7 @@ from investment_analysis_engine.core.failure_classification import classify_fail
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.core.tickers import normalize_ticker
+from investment_analysis_engine.data.repositories.database_errors import DatabaseError
 from investment_analysis_engine.data.repositories.workspaces import WorkspaceKind, active_workspace
 from investment_analysis_engine.help.bundle import load_help_bundle
 from investment_analysis_engine.help.locales import DEFAULT_LOCALE
@@ -320,10 +323,17 @@ def _info() -> Operation:
     engine_version = installed_engine_version()
 
     def operation(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+        try:
+            source = sec_identity_status(context).source
+            workspace = active_workspace(context.settings)
+        except DatabaseError as exc:
+            # The description answers in every database state, so a client can still learn the engine it talks to;
+            # what the database stores is then left out, and GET /v1/database names the problem.
+            logger.warning("The engine description left out the database, which answered %s.", exc.reason.value)
+            source = settings_identity_status(context).source
+            workspace = WorkspaceKind.USER
         return build_info_document(
-            engine_version=engine_version,
-            sec_identity_source=sec_identity_status(context).source.value,
-            workspace=active_workspace(context.settings).value,
+            engine_version=engine_version, sec_identity_source=source.value, workspace=workspace.value
         )
 
     return operation
@@ -713,11 +723,21 @@ def _erase_database(context: ApplicationContext, parameters: RequestParameters) 
     return build_database_status_document(erase(context, delete_backups=_body(parameters, EraseRequest).delete_backups))
 
 
-def operations(refresh_jobs: RefreshJobsOfServer) -> Mapping[str, Operation]:
+def _stop_service(stop_server: Callable[[], None]) -> Operation:
+    def operation(_context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+        stop_server()
+        return ServiceStopDocument(state="stopping")
+
+    return operation
+
+
+def operations(refresh_jobs: RefreshJobsOfServer, stop_server: Callable[[], None]) -> Mapping[str, Operation]:
     """Return the operation of each route in the table, keyed by the route's operation ID.
 
     ``refresh_jobs`` is the server's one latest refresh job, which the four refresh routes share. One lock makes the
     check of a running refresh and the start of a refresh or a workspace switch one step, so they never overlap.
+    ``stop_server`` asks the server to stop; the server finishes the requests in flight, so the stop request still
+    gets its answer.
     """
     gate = threading.Lock()
     return {
@@ -765,6 +785,7 @@ def operations(refresh_jobs: RefreshJobsOfServer) -> Mapping[str, Operation]:
         "upgrade_database": _while_no_refresh_runs(refresh_jobs, gate, _upgrade_database),
         "restore_database": _while_no_refresh_runs(refresh_jobs, gate, _restore_database),
         "erase_database": _while_no_refresh_runs(refresh_jobs, gate, _erase_database),
+        "stop_service": _stop_service(stop_server),
     }
 
 

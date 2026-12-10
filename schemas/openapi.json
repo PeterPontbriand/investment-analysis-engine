@@ -2713,7 +2713,10 @@
           "backup_not_found",
           "backup_incompatible",
           "database_backup_failed",
-          "operation_in_progress"
+          "operation_in_progress",
+          "service_already_running",
+          "service_start_failed",
+          "login_start_unavailable"
         ],
         "title": "FailureReasonCode",
         "type": "string"
@@ -7492,6 +7495,29 @@
           "defaults"
         ],
         "title": "SelectionFormDocument",
+        "type": "object"
+      },
+      "ServiceStopDocument": {
+        "additionalProperties": false,
+        "description": "The answer to a request to stop the engine: the process has begun to stop.",
+        "properties": {
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "state": {
+            "const": "stopping",
+            "description": "Always stopping: requests in flight and a running refresh get five seconds to finish, then the process ends.",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "ServiceStopDocument",
         "type": "object"
       },
       "ShareCountBasis": {
@@ -16217,6 +16243,201 @@
           }
         },
         "summary": "Store the SEC identity. The next request to SEC uses it, with no restart; it comes before the environment variable and the settings file."
+      }
+    },
+    "/v1/service/stop": {
+      "post": {
+        "operationId": "stop_service",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceStopDocument"
+                }
+              }
+            },
+            "description": "The refresh job was accepted; its document says where it is and the Location header names its URL.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "A rejected parameter, or a Host or Origin the server does not allow.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No valid bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "The challenge: Bearer.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The endpoint does not accept this method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Stop the engine process that answers. Requests in flight and a running refresh get five seconds to finish. A refresh that has not ended then, and every queued refresh, is recorded as interrupted at the next start."
       }
     },
     "/v1/strategies": {

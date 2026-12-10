@@ -74,6 +74,15 @@ def sec_identity_status(context: ApplicationContext) -> SecIdentityStatus:
     stored = read_stored_identity(context.settings)
     if stored is not None and stored.strip():
         return SecIdentityStatus(SecIdentitySource.STORED, stored)
+    return settings_identity_status(context)
+
+
+def settings_identity_status(context: ApplicationContext) -> SecIdentityStatus:
+    """Return the identity in use when the database is left out: the environment's or the settings file's, or none.
+
+    It is the status a caller reports when the database cannot be read, because a stored identity in a database the
+    engine cannot read is not used for any request.
+    """
     from_settings = context.settings.sec_user_agent
     if from_settings is not None and from_settings.strip():
         source = SecIdentitySource.ENVIRONMENT if _environment_has_identity() else SecIdentitySource.SETTINGS_FILE
@@ -154,5 +163,6 @@ __all__ = [
     "effective_sec_identity",
     "sec_identity_status",
     "set_sec_identity",
+    "settings_identity_status",
     "validate_sec_identity",
 ]

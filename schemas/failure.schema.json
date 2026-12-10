@@ -104,7 +104,10 @@
         "backup_not_found",
         "backup_incompatible",
         "database_backup_failed",
-        "operation_in_progress"
+        "operation_in_progress",
+        "service_already_running",
+        "service_start_failed",
+        "login_start_unavailable"
       ],
       "title": "FailureReasonCode",
       "type": "string"

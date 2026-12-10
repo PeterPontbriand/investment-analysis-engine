@@ -146,7 +146,9 @@ def test_upgrade_restore_and_erase_are_refused_while_a_refresh_runs(
     isolated_cli_settings: ProjectSettings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(RefreshJobs, "is_running", lambda _self: True)
-    app = create_app(context=ApplicationContext(settings=isolated_cli_settings), token="t", port=8123)
+    app = create_app(
+        context=ApplicationContext(settings=isolated_cli_settings), token="t", port=8123, stop_server=lambda: None
+    )
     with TestClient(app, base_url=f"http://{HOST}") as client:
         headers = {"Authorization": "Bearer t"}
         answers = [

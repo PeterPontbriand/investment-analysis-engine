@@ -26,3 +26,5 @@ workspace Show or switch the workspace: your own, or the sample.
 sec-identity Show, set or clear the SEC identity: who you tell SEC is
 asking for its filings.
 instrument Show what the engine knows about an instrument.
+service Run the engine as one service that every application on this
+computer uses, and start it at login.

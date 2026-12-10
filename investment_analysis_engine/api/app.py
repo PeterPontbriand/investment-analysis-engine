@@ -69,8 +69,23 @@ def _route(route: RouteSpec, endpoint: Endpoint) -> Route:
     return served
 
 
+def _origin_source(
+    allowed_origins: Collection[str] | Callable[[], Collection[str]],
+) -> Callable[[], Collection[str]]:
+    """Return a function that gives the allowed origins: ``allowed_origins`` itself, or a fixed set of them."""
+    if callable(allowed_origins):
+        return allowed_origins
+    fixed = frozenset(allowed_origins)
+    return lambda: fixed
+
+
 def create_app(
-    *, context: ApplicationContext, token: str, port: int, allowed_origins: Collection[str] = ()
+    *,
+    context: ApplicationContext,
+    token: str,
+    port: int,
+    stop_server: Callable[[], None],
+    allowed_origins: Collection[str] | Callable[[], Collection[str]] = (),
 ) -> Starlette:
     """Build the API application.
 
@@ -78,20 +93,22 @@ def create_app(
         context: What every operation needs from its caller, read once at launch.
         token: The bearer token every request must present.
         port: The port the server listens on, which the ``Host`` check names.
+        stop_server: Asks the server that runs the application to stop; ``POST /v1/service/stop`` calls it.
         allowed_origins: The origins, normalized by :func:`~investment_analysis_engine.api.origins.normalize_origin`,
-            whose browsers may call the API; empty by default.
+            whose browsers may call the API, or a function that returns them for each request that names an origin;
+            empty by default.
 
     Returns:
         The ASGI application. It serves exactly the routes of the route table, and keeps one latest refresh job.
     """
     refresh_jobs: RefreshJobsOfServer = RefreshJobs(event_recorder())
-    handlers = operations(refresh_jobs)
+    handlers = operations(refresh_jobs, stop_server)
     app = Starlette(
         routes=[_route(route, endpoint_for(route, handlers[route.operation_id], context)) for route in ROUTES],
         middleware=[
             Middleware(WorkspaceHeader, settings=context.settings),
             Middleware(LocaleNegotiation),
-            Middleware(RequestChecks, token=token, port=port, allowed_origins=tuple(allowed_origins)),
+            Middleware(RequestChecks, token=token, port=port, allowed_origins=_origin_source(allowed_origins)),
         ],
         exception_handlers={HTTPException: _not_found, Exception: _unexpected_of(context)},
     )

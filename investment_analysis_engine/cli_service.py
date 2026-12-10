@@ -1,0 +1,356 @@
+"""The ``service`` command group: run the engine as one long-lived service that every application on the computer uses.
+
+``ian service run`` runs the service in the foreground; the start at login runs this command. The other commands find
+the running service through the files in the settings folder (see
+:mod:`investment_analysis_engine.application.service`): ``start`` starts it in the background when none runs, ``stop``
+asks it to stop through ``POST /v1/service/stop``, ``status`` reports it, and ``enable`` and ``disable`` set the
+start at login. ``ian serve`` stays the command for a single client that starts and stops its own engine.
+"""
+
+import logging
+import os
+import subprocess
+import sys
+import time
+from contextlib import ExitStack
+from pathlib import Path
+from typing import Annotated, ClassVar, Final
+
+import typer
+
+from investment_analysis_engine.api.documents import API_VERSIONS, installed_engine_version
+from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.login_start import (
+    ENTRY_MODULE,
+    login_command,
+    login_start_for_this_computer,
+    windowless_interpreter,
+)
+from investment_analysis_engine.application.service import (
+    add_allowed_origins,
+    administrator_credential,
+    allowed_origins_of,
+    ask_service_to_stop,
+    lock_is_held,
+    remove_allowed_origins,
+    remove_service_file,
+    running_service,
+    service_lock,
+    write_service_file,
+)
+from investment_analysis_engine.cli_database_target import file_backed_settings
+from investment_analysis_engine.cli_serve import allowed_origins, bind_loopback, prepare_database, run_server
+from investment_analysis_engine.cli_support import application_context, document_json, workspace_failures
+from investment_analysis_engine.core.clock import utc_now
+from investment_analysis_engine.core.failure_codes import FailureReasonCode
+from investment_analysis_engine.workspace_documents.service import (
+    ServiceFileDocument,
+    ServiceOriginsDocument,
+    ServiceStatusDocument,
+)
+
+logger = logging.getLogger(__name__)
+
+START_TIMEOUT_SECONDS: Final = 30.0
+"""How long ``ian service start`` waits for the service it started to answer."""
+
+STOP_TIMEOUT_SECONDS: Final = 30.0
+"""How long ``ian service stop`` waits for the service's process to end."""
+
+POLL_SECONDS: Final = 0.2
+"""How often ``start`` and ``stop`` check the service while they wait."""
+
+service_app = typer.Typer(
+    help="Run the engine as one service that every application on this computer uses, and start it at login."
+)
+
+
+class ServiceStartFailedError(RuntimeError):
+    """The service that ``ian service start`` started did not answer in time."""
+
+    reason_code: ClassVar[FailureReasonCode] = FailureReasonCode.SERVICE_START_FAILED
+
+
+class ServiceStopFailedError(RuntimeError):
+    """The service did not end in time after it was asked to stop."""
+
+
+def _settings_folder() -> Path:
+    return application_context().settings.config_dir
+
+
+def _status(service: ServiceFileDocument | None) -> ServiceStatusDocument:
+    return ServiceStatusDocument(
+        running=service is not None, service=service, login_start=login_start_for_this_computer().enabled()
+    )
+
+
+def _text(status: ServiceStatusDocument) -> str:
+    login = "It starts at login." if status.login_start else "It does not start at login."
+    if status.service is None:
+        return f"The engine service is not running. {login}"
+    service = status.service
+    return (
+        f"The engine service is running on port {service.port} (process {service.pid}, engine "
+        f"{service.engine_version}). {login}"
+    )
+
+
+def _report(status: ServiceStatusDocument, *, json_output: bool) -> None:
+    typer.echo(document_json(status) if json_output else _text(status))
+
+
+_JSON_OPTION: Final = typer.Option("--json", help="Emit the service status document.")
+_ORIGINS_JSON_OPTION: Final = typer.Option("--json", help="Emit the service origins document.")
+
+
+@service_app.command("run")
+def service_run(
+    *,
+    port: Annotated[int, typer.Option("--port", help="Loopback port to listen on; 0 lets the system choose.")] = 0,
+) -> None:
+    """Run the engine service in the foreground until it is asked to stop.
+
+    It stops on `ian service stop`, on POST /v1/service/stop, on Ctrl+C and at logout. A second service for the same
+    user is refused with service_already_running. It writes nothing to standard output once it runs; its log says what
+    happens.
+    """
+    folder = _settings_folder()
+    with ExitStack() as stack:
+        with workspace_failures("service run", json_output=True):
+            context = ApplicationContext(settings=file_backed_settings(None))
+            stack.enter_context(service_lock(folder))
+            prepare_database(context)
+            credential = administrator_credential(folder)
+            listener = bind_loopback(port)
+        bound_port = int(listener.getsockname()[1])
+        pid = os.getpid()
+        document = ServiceFileDocument(
+            port=bound_port,
+            pid=pid,
+            engine_version=installed_engine_version(),
+            api_versions=API_VERSIONS,
+            started_at=utc_now(),
+        )
+        logger.info("The engine service listens on port %d.", bound_port)
+        run_server(
+            context,
+            listener=listener,
+            token=credential,
+            allowed_origins=lambda: allowed_origins_of(folder),
+            on_started=lambda: write_service_file(folder, document),
+            on_stopped=lambda: remove_service_file(folder, pid),
+            stop_on_stdin_end=False,
+        )
+        logger.info("The engine service has stopped.")
+
+
+def _spawn_service(port: int) -> subprocess.Popen[bytes]:
+    """Start ``ian service run`` as a background process that outlives this one."""
+    arguments = [
+        str(windowless_interpreter(Path(sys.executable), windows=sys.platform == "win32")),
+        "-m",
+        ENTRY_MODULE,
+        "service",
+        "run",
+        "--port",
+        str(port),
+    ]
+    if sys.platform == "win32":
+        process = subprocess.Popen(  # noqa: S603 - the engine's own interpreter and fixed arguments
+            arguments,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW,
+            close_fds=True,
+        )
+    else:
+        process = subprocess.Popen(  # noqa: S603 - the engine's own interpreter and fixed arguments
+            arguments,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+            close_fds=True,
+        )
+    return process
+
+
+def start_service(folder: Path, *, port: int) -> ServiceFileDocument:
+    """Return the running service of ``folder``, starting one in the background when none runs.
+
+    Raises:
+        ServiceStartFailedError: If the started service does not answer within :data:`START_TIMEOUT_SECONDS`.
+    """
+    existing = running_service(folder)
+    if existing is not None:
+        return existing
+    process = _spawn_service(port)
+    deadline = time.monotonic() + START_TIMEOUT_SECONDS
+    while time.monotonic() < deadline:
+        service = running_service(folder)
+        if service is not None:
+            return service
+        if process.poll() is not None and not lock_is_held(folder):
+            break
+        time.sleep(POLL_SECONDS)
+    raise ServiceStartFailedError(
+        "The engine service did not start. Run `ian service run` to see why, or read the engine log."
+    )
+
+
+def stop_service(folder: Path) -> None:
+    """Ask the running service of ``folder`` to stop, and wait until its process has ended; no service is not an error.
+
+    Raises:
+        ServiceStopFailedError: If the service does not end within :data:`STOP_TIMEOUT_SECONDS`.
+    """
+    service = running_service(folder)
+    if service is None:
+        return
+    if not ask_service_to_stop(folder, service):
+        raise ServiceStopFailedError("The engine service did not accept the request to stop.")
+    deadline = time.monotonic() + STOP_TIMEOUT_SECONDS
+    while time.monotonic() < deadline:
+        if not lock_is_held(folder):
+            return
+        time.sleep(POLL_SECONDS)
+    raise ServiceStopFailedError("The engine service did not stop in time.")
+
+
+@service_app.command("start")
+def service_start(
+    *,
+    port: Annotated[int, typer.Option("--port", help="Loopback port to listen on; 0 lets the system choose.")] = 0,
+    json_output: Annotated[bool, _JSON_OPTION] = False,
+) -> None:
+    """Start the engine service in the background, unless one already runs, and wait until it answers.
+
+    --port applies only when a new service starts. A client then reads the service file and the credential in the
+    settings folder.
+    """
+    folder = _settings_folder()
+    with workspace_failures("service start", json_output=json_output):
+        service = start_service(folder, port=port)
+        status = _status(service)
+    _report(status, json_output=json_output)
+
+
+@service_app.command("stop")
+def service_stop(*, json_output: Annotated[bool, _JSON_OPTION] = False) -> None:
+    """Stop the running engine service and wait until it has ended. No running service is not an error.
+
+    Requests in flight and a running refresh get five seconds to finish.
+    """
+    folder = _settings_folder()
+    with workspace_failures("service stop", json_output=json_output):
+        stop_service(folder)
+        status = _status(None)
+    _report(status, json_output=json_output)
+
+
+@service_app.command("status")
+def service_status(*, json_output: Annotated[bool, _JSON_OPTION] = False) -> None:
+    """Show whether the engine service runs, where it listens, and whether it starts at login."""
+    folder = _settings_folder()
+    with workspace_failures("service status", json_output=json_output):
+        status = _status(running_service(folder))
+    _report(status, json_output=json_output)
+
+
+@service_app.command("enable")
+def service_enable(*, json_output: Annotated[bool, _JSON_OPTION] = False) -> None:
+    """Start the engine service at login, through the operating system's own per-user mechanism.
+
+    It needs no administrator rights and replaces an earlier start at login. It does not start the service now; run
+    `ian service start` for that.
+    """
+    folder = _settings_folder()
+    with workspace_failures("service enable", json_output=json_output):
+        command = login_command(Path(sys.executable), environ=os.environ, windows=sys.platform == "win32")
+        login_start_for_this_computer().enable(command)
+        status = _status(running_service(folder))
+    _report(status, json_output=json_output)
+
+
+@service_app.command("disable")
+def service_disable(*, json_output: Annotated[bool, _JSON_OPTION] = False) -> None:
+    """Stop starting the engine service at login. A service that runs keeps running."""
+    folder = _settings_folder()
+    with workspace_failures("service disable", json_output=json_output):
+        login_start_for_this_computer().disable()
+        status = _status(running_service(folder))
+    _report(status, json_output=json_output)
+
+
+origins_app = typer.Typer(
+    help="Show or change the origins whose pages may call the engine service, such as a desktop application's window."
+)
+
+
+def _origins_text(document: ServiceOriginsDocument) -> str:
+    if not document.origins:
+        return "No origin may call the engine service from a page."
+    return "Origins allowed to call the engine service:\n" + "\n".join(f"  {item}" for item in document.origins)
+
+
+def _report_origins(document: ServiceOriginsDocument, *, json_output: bool) -> None:
+    typer.echo(document_json(document) if json_output else _origins_text(document))
+
+
+_ORIGIN_ARGUMENT: Final = typer.Argument(help="Origins as scheme://host or scheme://host:port, with no path.")
+
+
+@origins_app.command("list")
+def service_origins_list(*, json_output: Annotated[bool, _ORIGINS_JSON_OPTION] = False) -> None:
+    """List the origins whose pages may call the engine service."""
+    with workspace_failures("service origins list", json_output=json_output):
+        document = ServiceOriginsDocument(origins=allowed_origins_of(_settings_folder()))
+    _report_origins(document, json_output=json_output)
+
+
+@origins_app.command("add")
+def service_origins_add(
+    origin: Annotated[list[str], _ORIGIN_ARGUMENT],
+    *,
+    json_output: Annotated[bool, _ORIGINS_JSON_OPTION] = False,
+) -> None:
+    """Allow pages from these origins to call the engine service. A running service applies it at once."""
+    with workspace_failures("service origins add", json_output=json_output):
+        document = add_allowed_origins(_settings_folder(), allowed_origins(origin, parameter="ORIGIN"))
+    _report_origins(document, json_output=json_output)
+
+
+@origins_app.command("remove")
+def service_origins_remove(
+    origin: Annotated[list[str], _ORIGIN_ARGUMENT],
+    *,
+    json_output: Annotated[bool, _ORIGINS_JSON_OPTION] = False,
+) -> None:
+    """Stop allowing pages from these origins to call the engine service. An origin not in the list is ignored."""
+    with workspace_failures("service origins remove", json_output=json_output):
+        document = remove_allowed_origins(_settings_folder(), allowed_origins(origin, parameter="ORIGIN"))
+    _report_origins(document, json_output=json_output)
+
+
+service_app.add_typer(origins_app, name="origins")
+
+
+def register(app: typer.Typer) -> None:
+    """Register the ``service`` group on the root Typer app."""
+    app.add_typer(service_app, name="service")
+
+
+__all__ = [
+    "POLL_SECONDS",
+    "START_TIMEOUT_SECONDS",
+    "STOP_TIMEOUT_SECONDS",
+    "ServiceStartFailedError",
+    "ServiceStopFailedError",
+    "origins_app",
+    "register",
+    "service_app",
+    "start_service",
+    "stop_service",
+]

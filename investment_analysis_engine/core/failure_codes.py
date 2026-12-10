@@ -67,6 +67,9 @@ class FailureReasonCode(StrEnum):
     BACKUP_INCOMPATIBLE = "backup_incompatible"
     DATABASE_BACKUP_FAILED = "database_backup_failed"
     OPERATION_IN_PROGRESS = "operation_in_progress"
+    SERVICE_ALREADY_RUNNING = "service_already_running"
+    SERVICE_START_FAILED = "service_start_failed"
+    LOGIN_START_UNAVAILABLE = "login_start_unavailable"
 
 
 type FailureStatus = Literal["error", "input_unavailable"]
@@ -158,6 +161,9 @@ FAILURE_REASON_CODE_TERMS: Final[Mapping[str, str]] = MappingProxyType(
         FailureReasonCode.BACKUP_INCOMPATIBLE.value: "failure-backup",
         FailureReasonCode.DATABASE_BACKUP_FAILED.value: "failure-backup",
         FailureReasonCode.OPERATION_IN_PROGRESS.value: "failure-operation-in-progress",
+        FailureReasonCode.SERVICE_ALREADY_RUNNING.value: "failure-service-already-running",
+        FailureReasonCode.SERVICE_START_FAILED.value: "failure-service-start-failed",
+        FailureReasonCode.LOGIN_START_UNAVAILABLE.value: "failure-login-start-unavailable",
     }
 )
 """The glossary term that explains each failure code; codes that differ only in detail share one term."""

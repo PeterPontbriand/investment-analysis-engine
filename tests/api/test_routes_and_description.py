@@ -16,7 +16,9 @@ from scripts.generate_openapi import OPENAPI_FILE, openapi_description, openapi_
 
 
 def test_the_application_serves_exactly_the_routes_of_the_table(isolated_cli_settings: ProjectSettings) -> None:
-    app = create_app(context=ApplicationContext(settings=isolated_cli_settings), token="t", port=1)
+    app = create_app(
+        context=ApplicationContext(settings=isolated_cli_settings), token="t", port=1, stop_server=lambda: None
+    )
     served = {
         (method, route.path) for route in app.routes if isinstance(route, Route) for method in (route.methods or set())
     }
@@ -32,9 +34,12 @@ def test_every_route_declares_its_success_document_and_each_failure_status() -> 
         assert statuses == sorted(statuses)
         assert {400, 401, 405, 500} <= set(statuses)
         assert sum(status < 300 for status in statuses) == 1  # exactly one success status
-        assert route.success_status == {"create_watchlist": 201, "create_backup": 201, "start_refresh": 202}.get(
-            route.operation_id, 200
-        )
+        assert route.success_status == {
+            "create_watchlist": 201,
+            "create_backup": 201,
+            "start_refresh": 202,
+            "stop_service": 202,
+        }.get(route.operation_id, 200)
         assert dict(route.responses)[400][0].__name__ == "FailureEnvelope"
 
 

@@ -18,8 +18,11 @@ from investment_analysis_engine.application.company_about import CompanyAboutNot
 from investment_analysis_engine.application.database_care import OperationInProgressError
 from investment_analysis_engine.application.failures import InternalDefectError
 from investment_analysis_engine.application.instrument_profiles import InstrumentProfileNotFoundError
+from investment_analysis_engine.application.login_start import LoginStartUnavailableError
 from investment_analysis_engine.application.refresh_jobs import RefreshJobNotFoundError, RefreshJobRunningError
+from investment_analysis_engine.application.service import ServiceAlreadyRunningError
 from investment_analysis_engine.application.workspaces import WorkspaceSwitchRefusedError
+from investment_analysis_engine.cli_service import ServiceStartFailedError
 from investment_analysis_engine.core.operator_errors import AnalysisConfigurationError, InvalidParameterError
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.base_client import DataFetchError
@@ -153,6 +156,9 @@ PINNED_CLASSIFICATIONS: tuple[PinnedClassification, ...] = (
     _row(BackupIncompatibleError, "backup_incompatible", "error"),
     _row(BackupFailedError, "database_backup_failed", "error"),
     _row(OperationInProgressError, "operation_in_progress", "error"),
+    _row(ServiceAlreadyRunningError, "service_already_running", "error"),
+    _row(ServiceStartFailedError, "service_start_failed", "error"),
+    _row(LoginStartUnavailableError, "login_start_unavailable", "error"),
     _row(HelpTermNotFoundError, "help_term_not_found", "error"),
     _row(HelpDocumentNotFoundError, "help_document_not_found", "error"),
     _row(InstrumentProfileNotFoundError, "instrument_profile_not_found", "error"),

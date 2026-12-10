@@ -1,6 +1,6 @@
 """Shared setup for the API tests: an in-process client, a fixed token and port, and one stored run per strategy."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from functools import cache
 from typing import Any
@@ -24,11 +24,22 @@ AUTH = {"Authorization": f"Bearer {TOKEN}"}
 
 @contextmanager
 def client_for(
-    settings: ProjectSettings, *, origins: Sequence[str] = (), raise_server_exceptions: bool = True
+    settings: ProjectSettings,
+    *,
+    origins: Sequence[str] = (),
+    raise_server_exceptions: bool = True,
+    stop_server: Callable[[], None] = lambda: None,
 ) -> Iterator[TestClient]:
-    """Yield an in-process client of the API built over ``settings``, closed on exit."""
+    """Yield an in-process client of the API built over ``settings``, closed on exit.
+
+    ``stop_server`` is what ``POST /v1/service/stop`` calls; by default it does nothing, as no server runs.
+    """
     app = create_app(
-        context=ApplicationContext(settings=settings), token=TOKEN, port=PORT, allowed_origins=tuple(origins)
+        context=ApplicationContext(settings=settings),
+        token=TOKEN,
+        port=PORT,
+        stop_server=stop_server,
+        allowed_origins=tuple(origins),
     )
     with TestClient(app, base_url=f"http://{HOST}", raise_server_exceptions=raise_server_exceptions) as client:
         yield client

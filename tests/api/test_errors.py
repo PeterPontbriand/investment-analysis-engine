@@ -40,8 +40,15 @@ _STATUS = {
     "provider_error": 502,
     "provider_rate_limited": 429,
     "configuration_error": 409,
-    "database_busy": 503,
     "database_upgrade_required": 503,
+    "database_incompatible_schema": 503,
+    "database_busy": 503,
+    "database_permission_denied": 503,
+    "database_invalid_file": 503,
+    "database_io_error": 503,
+    "database_resources_unavailable": 503,
+    "database_initialization_failed": 503,
+    "database_migration_failed": 503,
     "backup_not_found": 404,
     "backup_incompatible": 409,
     "operation_in_progress": 409,
@@ -138,6 +145,6 @@ def test_a_database_that_is_not_ready_is_a_database_failure_naming_the_target(tm
     with client_for(settings) as client:
         response = client.get("/v1/watchlists", headers=AUTH)
 
-    assert response.status_code == 500
+    assert response.status_code == 503
     assert response.json()["reason_code"].startswith("database_")
     assert response.json()["database"]["database_path"].endswith("not-a-database.sqlite3")

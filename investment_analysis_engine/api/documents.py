@@ -82,6 +82,20 @@ class InfoDocument(BaseModel):
     )
 
 
+class ServiceStopDocument(BaseModel):
+    """The answer to a request to stop the engine: the process has begun to stop."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1] = 1
+    state: Literal["stopping"] = Field(
+        description=(
+            "Always stopping: requests in flight and a running refresh get five seconds to finish, then the process "
+            "ends."
+        )
+    )
+
+
 class StrategyItem(BaseModel):
     """One strategy this engine supports."""
 
@@ -178,6 +192,7 @@ __all__ = [
     "LocaleItem",
     "ProviderItem",
     "ReplayTextDocument",
+    "ServiceStopDocument",
     "StrategiesDocument",
     "StrategyItem",
     "build_info_document",

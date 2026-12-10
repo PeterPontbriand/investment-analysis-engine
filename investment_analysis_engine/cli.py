@@ -20,6 +20,7 @@ from investment_analysis_engine.cli_sample_workspace import print_sample_notice
 from investment_analysis_engine.cli_sample_workspace import register as register_sample_workspace_commands
 from investment_analysis_engine.cli_sec_identity import register as register_sec_identity_commands
 from investment_analysis_engine.cli_serve import register as register_serve_command
+from investment_analysis_engine.cli_service import register as register_service_commands
 from investment_analysis_engine.cli_strategy_wiring import add_strategy_commands
 from investment_analysis_engine.cli_support import parameter_failures
 from investment_analysis_engine.cli_workspace import register as register_workspace_commands
@@ -48,6 +49,7 @@ register_instrument_commands(app)
 register_about_command(app)
 register_health_command(app)
 register_serve_command(app)
+register_service_commands(app)
 add_strategy_commands(app)
 
 

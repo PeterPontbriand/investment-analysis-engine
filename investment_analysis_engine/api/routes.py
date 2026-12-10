@@ -13,6 +13,7 @@ from investment_analysis_engine.api.documents import (
     AnalysisDocument,
     InfoDocument,
     ReplayTextDocument,
+    ServiceStopDocument,
     StrategiesDocument,
 )
 from investment_analysis_engine.api.help_documents import (
@@ -163,8 +164,9 @@ def _responses(  # noqa: PLR0913
 
     Every endpoint can answer 400 (the Host and Origin checks, or a rejected parameter), 401, 405 and 500; ``lookup``
     adds 404 for a missing resource, ``conflict`` adds 409 for a change the stored data refuses, ``database`` adds
-    503 for a busy database and ``provider`` adds 404, 429 and 502 for a request that asks a data provider and fails
-    with its failure (no data, a request limit, no usable answer). ``status`` is the success status.
+    503 for a database that is busy or not ready and ``provider`` adds 404, 429 and 502 for a request that asks a data
+    provider and fails with its failure (no data, a request limit, no usable answer). ``status`` is the success
+    status.
     """
     failure = (FailureEnvelope,)
     statuses: list[tuple[int, tuple[type[BaseModel], ...]]] = [(status, success), (400, failure), (401, failure)]
@@ -603,6 +605,15 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         _responses((DatabaseStatusDocument,), lookup=False, database=True, conflict=True),
         EraseRequest,
         request_optional=True,
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/service/stop",
+        "stop_service",
+        "Stop the engine process that answers. Requests in flight and a running refresh get five seconds to finish. "
+        "A refresh that has not ended then, and every queued refresh, is recorded as interrupted at the next start.",
+        (),
+        _responses((ServiceStopDocument,), lookup=False, database=False, status=202),
     ),
 )
 """Every endpoint, in the order the documentation lists them."""

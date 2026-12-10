@@ -223,13 +223,14 @@ Inside them:
 - `strategies/<name>.toml` in the settings folder holds your own values for an analysis method (see [Strategy settings files](#strategy-settings-files));
 - `providers/sec_edgar.toml` in the settings folder holds your reviewed ticker-to-registrant overrides for SEC data (see [Provider settings files](#provider-settings-files));
 - `investment-analysis-engine.sqlite3` in the data folder is the database (see [Local Database Operations](DATABASE.md));
+- `service.json`, `service-credential`, `service-origins.json` and `service.lock` in the settings folder belong to the engine service, which every application on the computer can share (see [The engine service](API.md#the-engine-service)); each is readable only by you;
 - `app.log` in the log folder is the application log. A `trajectories` folder there was written by engine versions up to 0.2.0a9, which recorded run telemetry; nothing reads it, and you can delete it.
 
 Three variables move a folder, and each must be a full (absolute) path: `IAN_CONFIG_DIR` for the settings folder, `IAN_DATA_DIR` for the data folder and `IAN_LOG_DIR` for the log folder. `IAN_DATABASE_URL` names the database file directly and wins over `IAN_DATA_DIR`. `IAN_CONFIG_DIR` has to be set in the terminal's own environment, because it says where `.env` is; it cannot be set inside `.env`, and the application stops with a message if it is.
 
 A relative path in any of these is refused, with a message that names the variable. On Windows, a path Git Bash writes as `/e/Data` is refused too, because Windows would place it under the root of the current drive; write `E:/Data`.
 
-The application only reads the settings folder and never writes to it.
+The application only reads the settings folder and never writes to it, except for the engine service's own files listed above.
 
 ### Engine settings
 

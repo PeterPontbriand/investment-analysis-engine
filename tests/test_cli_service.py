@@ -1,0 +1,238 @@
+"""``ian service``: one service for each user, found through its files, stopped through the API, started at login."""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from investment_analysis_engine.application.login_start import LAUNCH_AGENT_LABEL, MacLoginStart
+from investment_analysis_engine.application.service import (
+    CREDENTIAL_FILE_NAME,
+    SERVICE_FILE_NAME,
+    read_service_file,
+    service_lock,
+)
+from investment_analysis_engine.cli import app
+from investment_analysis_engine.config import ProjectSettings
+from scripts.repository_root import REPOSITORY_ROOT
+
+runner = CliRunner()
+
+_WAIT_SECONDS = 30.0
+
+
+def _environment(directory: Path) -> dict[str, str]:
+    return dict(
+        os.environ,
+        IAN_CONFIG_DIR=str(directory / "config"),
+        IAN_DATA_DIR=str(directory / "data"),
+        IAN_LOG_DIR=str(directory / "logs"),
+    )
+
+
+def _ian(directory: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 - fixed argument list, no untrusted input
+        [sys.executable, "-m", "investment_analysis_engine.main", *arguments],
+        cwd=REPOSITORY_ROOT,
+        env=_environment(directory),
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+        check=False,
+    )
+
+
+def _wait_for_service_file(config: Path) -> None:
+    deadline = time.monotonic() + _WAIT_SECONDS
+    while read_service_file(config) is None:
+        assert time.monotonic() < deadline, "the service did not write its service file in time"
+        time.sleep(0.1)
+
+
+def _request(
+    config: Path, method: str, path: str, *, origin: str | None = None
+) -> tuple[int, dict[str, object], dict[str, str]]:
+    service = read_service_file(config)
+    assert service is not None
+    credential = (config / CREDENTIAL_FILE_NAME).read_text(encoding="utf-8").strip()
+    headers = {"Authorization": f"Bearer {credential}"}
+    if origin is not None:
+        headers["Origin"] = origin
+    request = urllib.request.Request(  # noqa: S310 - a loopback URL
+        f"http://127.0.0.1:{service.port}{path}", method=method, headers=headers
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:  # noqa: S310 - a loopback URL
+            return response.status, json.loads(response.read()), dict(response.headers)
+    except urllib.error.HTTPError as error:
+        with error:
+            return error.code, json.loads(error.read()), dict(error.headers)
+
+
+@contextmanager
+def _service(directory: Path) -> Iterator[subprocess.Popen[bytes]]:
+    with subprocess.Popen(  # noqa: S603 - fixed argument list, no untrusted input
+        [sys.executable, "-m", "investment_analysis_engine.main", "service", "run"],
+        cwd=REPOSITORY_ROOT,
+        env=_environment(directory),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    ) as process:
+        try:
+            yield process
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait(timeout=_WAIT_SECONDS)
+            for stream in (process.stdout, process.stderr):
+                if stream is not None:
+                    stream.close()
+
+
+def test_one_service_runs_refuses_a_second_allows_added_origins_and_stops_through_the_api(tmp_path: Path) -> None:
+    config = tmp_path / "config"
+    with _service(tmp_path) as process:
+        _wait_for_service_file(config)
+
+        status, info, _headers = _request(config, "GET", "/v1/info")
+        assert (status, info["api_versions"]) == (200, ["v1"])
+        service = read_service_file(config)
+        assert service is not None
+        assert service.pid == process.pid
+
+        second = _ian(tmp_path, "service", "run")
+        assert second.returncode == 1
+        assert json.loads(second.stdout)["reason_code"] == "service_already_running"
+
+        shown = _ian(tmp_path, "service", "status", "--json")
+        assert shown.returncode == 0, shown.stderr
+        assert json.loads(shown.stdout)["running"] is True
+        assert json.loads(shown.stdout)["service"]["port"] == service.port
+
+        refused, document, _headers = _request(config, "GET", "/v1/info", origin="tauri://localhost")
+        assert (refused, document["reason_code"]) == (400, "origin_not_allowed")
+        added = _ian(tmp_path, "service", "origins", "add", "TAURI://Localhost", "--json")
+        assert json.loads(added.stdout) == {"schema_version": 1, "origins": ["tauri://localhost"]}
+        allowed, _document, headers = _request(config, "GET", "/v1/info", origin="tauri://localhost")
+        assert allowed == 200
+        assert headers["access-control-allow-origin"] == "tauri://localhost"
+
+        stopped = _ian(tmp_path, "service", "stop", "--json")
+        assert stopped.returncode == 0, stopped.stderr
+        assert json.loads(stopped.stdout)["running"] is False
+        assert process.wait(timeout=_WAIT_SECONDS) == 0
+        assert process.stdout is not None
+        assert process.stdout.read() == b""
+
+    assert not (config / SERVICE_FILE_NAME).exists()
+    assert (config / CREDENTIAL_FILE_NAME).is_file()
+
+
+def test_the_api_stop_answers_before_the_service_ends(tmp_path: Path) -> None:
+    config = tmp_path / "config"
+    with _service(tmp_path) as process:
+        _wait_for_service_file(config)
+        status, document, _headers = _request(config, "POST", "/v1/service/stop")
+        assert (status, document) == (202, {"schema_version": 1, "state": "stopping"})
+        assert process.wait(timeout=_WAIT_SECONDS) == 0
+    assert not (config / SERVICE_FILE_NAME).exists()
+
+
+def test_start_runs_the_service_in_the_background_and_a_second_start_finds_it(tmp_path: Path) -> None:
+    config = tmp_path / "config"
+    try:
+        started = _ian(tmp_path, "service", "start", "--json")
+        assert started.returncode == 0, started.stdout + started.stderr
+        first = json.loads(started.stdout)
+        assert first["running"] is True
+        again = json.loads(_ian(tmp_path, "service", "start", "--json").stdout)
+        assert again["service"] == first["service"]
+    finally:
+        stopped = _ian(tmp_path, "service", "stop", "--json")
+        service = read_service_file(config)
+        if service is not None:
+            with suppress(OSError):
+                os.kill(service.pid, signal.SIGTERM)
+    assert stopped.returncode == 0, stopped.stderr
+    assert json.loads(stopped.stdout)["running"] is False
+
+
+@pytest.fixture
+def service_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Point the in-process commands at a settings folder under ``tmp_path`` and a fake start at login."""
+    config = tmp_path / "config"
+    monkeypatch.setattr(
+        "investment_analysis_engine.cli_support.settings",
+        ProjectSettings(config_dir=config, data_dir=tmp_path / "data", log_dir=tmp_path / "logs"),
+    )
+    agents = tmp_path / "LaunchAgents"
+    monkeypatch.setattr(
+        "investment_analysis_engine.cli_service.login_start_for_this_computer", lambda: MacLoginStart(agents)
+    )
+    return config
+
+
+@pytest.mark.usefixtures("service_settings")
+def test_status_and_stop_with_no_service_running_are_not_failures() -> None:
+    status = runner.invoke(app, ["service", "status"])
+    assert status.exit_code == 0, status.output
+    assert status.stdout == "The engine service is not running. It does not start at login.\n"
+    stopped = runner.invoke(app, ["service", "stop", "--json"])
+    assert stopped.exit_code == 0, stopped.output
+    assert json.loads(stopped.stdout) == {
+        "schema_version": 1,
+        "running": False,
+        "service": None,
+        "login_start": False,
+    }
+
+
+@pytest.mark.usefixtures("service_settings")
+def test_enable_sets_the_start_at_login_and_disable_removes_it(tmp_path: Path) -> None:
+    enabled = runner.invoke(app, ["service", "enable", "--json"])
+    assert enabled.exit_code == 0, enabled.output
+    assert json.loads(enabled.stdout)["login_start"] is True
+    assert (tmp_path / "LaunchAgents" / f"{LAUNCH_AGENT_LABEL}.plist").is_file()
+    assert runner.invoke(app, ["service", "status"]).stdout.endswith("It starts at login.\n")
+
+    disabled = runner.invoke(app, ["service", "disable", "--json"])
+    assert disabled.exit_code == 0, disabled.output
+    assert json.loads(disabled.stdout)["login_start"] is False
+
+
+def test_a_service_that_holds_the_lock_refuses_the_second_run_in_process(service_settings: Path) -> None:
+    with service_lock(service_settings):
+        result = runner.invoke(app, ["service", "run"])
+    assert result.exit_code == 1
+    assert json.loads(result.stdout)["reason_code"] == "service_already_running"
+
+
+@pytest.mark.usefixtures("service_settings")
+def test_origins_are_listed_added_and_removed_and_a_bad_origin_names_the_argument() -> None:
+    assert runner.invoke(app, ["service", "origins", "list"]).stdout == (
+        "No origin may call the engine service from a page.\n"
+    )
+    runner.invoke(app, ["service", "origins", "add", "http://tauri.localhost", "tauri://localhost"])
+    listed = runner.invoke(app, ["service", "origins", "list"])
+    assert listed.stdout == (
+        "Origins allowed to call the engine service:\n  http://tauri.localhost\n  tauri://localhost\n"
+    )
+    removed = runner.invoke(app, ["service", "origins", "remove", "http://tauri.localhost", "--json"])
+    assert json.loads(removed.stdout)["origins"] == ["tauri://localhost"]
+
+    refused = runner.invoke(app, ["service", "origins", "add", "*", "--json"])
+    assert refused.exit_code == 1
+    assert json.loads(refused.stdout)["parameters"] == ["ORIGIN"]

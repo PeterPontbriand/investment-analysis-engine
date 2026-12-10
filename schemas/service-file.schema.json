@@ -1,0 +1,53 @@
+{
+  "additionalProperties": false,
+  "description": "Where the running engine service listens, and which engine it is.\n\nThe service writes it to its settings folder once it listens, and deletes it when it stops normally. A file whose\nengine does not answer ``GET /v1/info`` is left over from a process that ended without cleanup.",
+  "properties": {
+    "api_versions": {
+      "description": "The API versions the service serves, such as v1.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Api Versions",
+      "type": "array"
+    },
+    "engine_version": {
+      "description": "The version of the engine package that runs the service.",
+      "title": "Engine Version",
+      "type": "string"
+    },
+    "pid": {
+      "description": "The process ID of the service.",
+      "minimum": 1,
+      "title": "Pid",
+      "type": "integer"
+    },
+    "port": {
+      "description": "The port on 127.0.0.1 where the service listens.",
+      "maximum": 65535,
+      "minimum": 1,
+      "title": "Port",
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "started_at": {
+      "description": "When the service started to listen, in UTC.",
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "port",
+    "pid",
+    "engine_version",
+    "api_versions",
+    "started_at"
+  ],
+  "title": "ServiceFileDocument",
+  "type": "object"
+}

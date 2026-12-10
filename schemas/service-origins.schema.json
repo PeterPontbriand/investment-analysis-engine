@@ -1,0 +1,25 @@
+{
+  "additionalProperties": false,
+  "description": "The origins whose pages may call the engine service: the service's ``service-origins.json``.\n\nThe service reads it for each request that names an origin, so a change applies without a restart.",
+  "properties": {
+    "origins": {
+      "description": "Each allowed origin as scheme://host or scheme://host:port, lower-cased, in the order added.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Origins",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "origins"
+  ],
+  "title": "ServiceOriginsDocument",
+  "type": "object"
+}

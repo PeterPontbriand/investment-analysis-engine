@@ -1112,6 +1112,9 @@
         "failure-refresh-running",
         "failure-sample-workspace",
         "failure-port-unavailable",
+        "failure-service-already-running",
+        "failure-service-start-failed",
+        "failure-login-start-unavailable",
         "failure-category-error",
         "reason-insufficient-history",
         "reason-missing-input",
@@ -1571,6 +1574,12 @@
       "group": "outcomes-statuses-and-reasons",
       "name": "Invalid Parameter"
     },
+    "failure-login-start-unavailable": {
+      "body": "Start the application yourself when you need it, or check the computer's settings for programs that start at login.",
+      "definition": "This application could not change whether it starts when you log in. The computer's own way to start programs at login is missing or refused the change.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Start at Login Unavailable"
+    },
     "failure-name-conflict": {
       "body": "Choose another name, or change the existing watchlist.",
       "definition": "A watchlist with that name already exists, so the name cannot be used again.",
@@ -1618,6 +1627,18 @@
       "definition": "The sample workspace could not be opened or the workspace could not be switched. The sample that comes with the application is missing or damaged, or a refresh is still running.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Sample Workspace Unavailable"
+    },
+    "failure-service-already-running": {
+      "body": "Use the one that runs, or stop it first.",
+      "definition": "This application could not start its background part, because it already runs for you on this computer. One runs for each person, and every application uses it.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Already Running"
+    },
+    "failure-service-start-failed": {
+      "body": "The application's log says why. Try again, or restart the computer.",
+      "definition": "This application started its background part, but it did not answer in time.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Did Not Start"
     },
     "failure-stored-data-unreadable": {
       "body": "A saved run may be malformed or may not match its summary. A watchlist entry's saved selection may be unreadable. A saved run may also have no replay in this version.",
