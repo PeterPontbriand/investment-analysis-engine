@@ -7,19 +7,39 @@ handled as another strategy's.
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from investment_analysis_engine.analysis.run_models import StrictJsonMapping
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
+from investment_analysis_engine.core.run_versions import (
+    RunVersionFacts,
+    RunVersionNumbers,
+    RunVersionsRead,
+    describe_versions,
+)
 from investment_analysis_engine.core.strategy_errors import find
-from investment_analysis_engine.workspace.runs import PROJECTION_VERSION, RUN_SCHEMA_VERSION, AnalysisRun
+from investment_analysis_engine.workspace.runs import (
+    PROJECTION_VERSION,
+    SUPPORTED_RUN_SCHEMA_VERSIONS,
+    AnalysisRun,
+    reads_run_schema_version,
+)
 from investment_analysis_engine.workspace.strategy_types import NativeEvidence
 
 
 class UnsupportedRunVersionError(ValueError):
-    """The stored method or version has no supported evidence decoder."""
+    """The stored method or version has no supported evidence decoder.
+
+    When the raiser has the run, ``run_versions`` holds the versions the run stores and the versions this engine reads,
+    and the message names them.
+    """
 
     reason_code: ClassVar[FailureReasonCode] = FailureReasonCode.UNSUPPORTED_RUN_VERSION
+
+    def __init__(self, message: str, run_versions: RunVersionFacts | None = None) -> None:
+        """Keep the message and the version facts."""
+        super().__init__(message if run_versions is None else f"{message} {describe_versions(run_versions)}")
+        self.run_versions = run_versions
 
 
 class InvalidStoredRunError(ValueError):
@@ -46,6 +66,33 @@ class EvidenceCodec:
     decode: Callable[[StrictJsonMapping, str], NativeEvidence]
 
 
+def stored_versions(values: Mapping[str, Any]) -> RunVersionNumbers:
+    """Return the six version numbers of a stored row or of a decoded run, read by their names."""
+    return RunVersionNumbers(
+        run_schema_version=values["run_schema_version"],
+        config_schema_version=values["config_schema_version"],
+        method_version=values["method_version"],
+        result_schema_version=values["result_schema_version"],
+        evidence_codec_version=values["evidence_codec_version"],
+        projection_version=values["projection_version"],
+    )
+
+
+def version_facts(stored: RunVersionNumbers, codec: EvidenceCodec | None) -> RunVersionFacts:
+    """Return what a run stores beside what this engine reads for it; ``codec`` is ``None`` for an unknown strategy."""
+    return RunVersionFacts(
+        stored=stored,
+        read=RunVersionsRead(
+            run_schema_version=SUPPORTED_RUN_SCHEMA_VERSIONS,
+            projection_version=(PROJECTION_VERSION,),
+            config_schema_version=None if codec is None else (codec.config_schema_version,),
+            method_version=None if codec is None else (codec.method_version,),
+            result_schema_version=None if codec is None else (codec.result_schema_version,),
+            evidence_codec_version=None if codec is None else (codec.evidence_codec_version,),
+        ),
+    )
+
+
 def encode_with(codec: EvidenceCodec, evidence: NativeEvidence) -> StrictJsonMapping:
     """Encode ``evidence`` with ``codec``, wrapping a schema failure as :class:`InvalidStoredRunError`."""
     try:
@@ -63,8 +110,7 @@ def decode_evidence(run: AnalysisRun, codecs: Mapping[tuple[str, str], EvidenceC
     codec = find(codecs, (run.analysis_id, run.method_id))
     if (
         codec is None
-        or type(run.run_schema_version) is not int
-        or run.run_schema_version != RUN_SCHEMA_VERSION
+        or not reads_run_schema_version(run.run_schema_version)
         or type(run.projection_version) is not int
         or run.projection_version != PROJECTION_VERSION
         or type(run.evidence_codec_version) is not int
@@ -78,7 +124,10 @@ def decode_evidence(run: AnalysisRun, codecs: Mapping[tuple[str, str], EvidenceC
         or (run.config_schema_version, run.method_version, run.result_schema_version)
         != (codec.config_schema_version, codec.method_version, codec.result_schema_version)
     ):
-        raise UnsupportedRunVersionError("Unsupported Analysis Run method or version.")
+        raise UnsupportedRunVersionError(
+            "Unsupported Analysis Run method or version.",
+            version_facts(stored_versions(run.model_dump()), codec),
+        )
     if run.result_evidence is None:
         return None
     try:

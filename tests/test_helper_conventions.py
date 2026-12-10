@@ -97,6 +97,7 @@ _MIGRATION_TESTS = frozenset(
         "tests/data/repositories/test_migrations.py",
         "tests/data/repositories/test_persistence_smoke.py",
         "tests/data/repositories/test_readiness_concurrency.py",
+        "tests/data/repositories/test_run_ids_survive_upgrade.py",
         "tests/data/repositories/test_schema.py",
     }
 )

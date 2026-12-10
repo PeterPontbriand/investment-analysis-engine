@@ -151,7 +151,7 @@ def test_the_audit_lists_each_retained_input_with_its_data_source(
     connection = sqlite3.connect(tmp_path / "bundle" / BUNDLE_DATABASE_NAME)
     try:
         connection.execute(
-            "UPDATE analysis_runs SET envelope_json = ?",
+            "UPDATE analysis_runs SET run_schema_version = 4, envelope_json = ?",
             (
                 json.dumps(
                     {
@@ -286,7 +286,7 @@ def test_check_only_fails_on_a_file_that_holds_yahoo_data(
     connection = sqlite3.connect(database)
     try:
         connection.execute(
-            "UPDATE analysis_runs SET envelope_json = ?",
+            "UPDATE analysis_runs SET run_schema_version = 4, envelope_json = ?",
             (json.dumps({"price": {"provider_id": "yfinance", "value": 1.5}}, ensure_ascii=False),),
         )
         connection.commit()

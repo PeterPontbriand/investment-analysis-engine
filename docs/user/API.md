@@ -223,13 +223,14 @@ The endpoints that read use `GET`; the actions are below.
 
 | Path | Query parameters | Response |
 | :--- | :--- | :--- |
-| `/v1/info` | none | `schema_version` (6), `api_versions`, `engine_version`, `sec_identity_configured` (whether the user's name and email are both set), `workspace` (`user` or `sample`), `locales` and `providers` (each data provider's `id` and `name`, the providers a provider check can name); never the name or the email. It answers in every database state: when the database cannot be read, `workspace` is `user` |
+| `/v1/info` | none | `schema_version` (7), `api_versions`, `engine_version`, `sec_identity_configured` (whether the user's name and email are both set), `workspace` (`user` or `sample`), `database_id` (the identity of the user's database, null while there is no database file; see [Saved runs](#saved-runs-what-a-client-may-rely-on)), `locales` and `providers` (each data provider's `id` and `name`, the providers a provider check can name); never the name or the email. It answers in every database state: when the database cannot be read, `workspace` is `user` |
 | `/v1/strategies` | none | `schema_version` and `items`, each with `analysis`, `method` and `label` |
 | `/v1/watchlists` | none | the watchlist list document, each watchlist with its latest refresh |
 | `/v1/watchlists/{watchlist_id}` | none | the watchlist document |
 | `/v1/runs` | `ticker`, `method_id`, `outcome`, `refresh_id`, `limit`, `offset` | the runs list document |
 | `/v1/runs/{analysis_run_id}` | none | the saved run's own strategy document |
 | `/v1/runs/{analysis_run_id}/overview` | none | the run overview document (see [Run overview](#run-overview)) |
+| `/v1/runs/{analysis_run_id}/record` | none | the run record document: the stored record of the run, readable or not (see [Saved runs](#saved-runs-what-a-client-may-rely-on)) |
 | `/v1/runs/{analysis_run_id}/text` | `mode` (required): `concise`, `details` or `diagnostics` | `schema_version`, `mode` and `text` |
 | `/v1/refreshes` | `watchlist_id`, `limit`, `offset` | the refreshes list document (see [Refreshes list](#refreshes-list)) |
 | `/v1/refreshes/{refresh_id}` | none | one refresh, as the refreshes list shows it (see [Refreshes list](#refreshes-list)) |
@@ -261,10 +262,12 @@ These rules are for a program that keeps a reference to a saved run, such as an 
 
 - **The ID does not change.** A saved run's `analysis_run_id` is never changed and never used again. An upgrade, a backup and a restore keep it. A refresh's `refresh_id` follows the same rule.
 - **The engine does not delete runs.** It never deletes a saved run on its own, and it has no call that deletes one run. Deleting a watchlist keeps its runs. Only `erase` removes runs, and `restore` replaces them with the runs of the backup, after a backup of the data it replaces. After either, a request for a removed run is `404` `analysis_run_not_found`. Keep your own copy of the figures that you quote.
-- **Old runs stay readable from `v0.2.0`.** From the first release that is not a pre-release, a change to the stored shape of a run keeps reading every shape released since then, and a run is never rewritten. Until then, a run saved by an earlier pre-release can be refused with `unsupported_run_version`.
+- **Old runs stay readable from `v0.2.0`.** From the first release that is not a pre-release, a change to the stored shape of a run keeps reading every shape released since then, and a run is never rewritten. Until then, a run saved by an earlier pre-release can be refused with `unsupported_run_version`. This engine reads the run shapes 4 and 5; shape 4 is the one the first pre-releases wrote.
+- **A refusal names the versions.** The message of `unsupported_run_version` lists each version the run stores and the versions this engine reads for it. It is text for a person. The record call below gives the same numbers as data.
 - **Live observation or reconstruction.** A run with no `requested_as_of` is a live observation: the engine ran it at its `completed_at` with the data it then had. A run with a `requested_as_of` is a reconstruction, even when that date is recent, because the providers do not serve data as it was on a past day. The age of each input is in the run's own evidence.
-
-The plan for the record call, the database ID and the stored-shape change that these rules lead to is in the [service plan](../project/milestones/v0.2/service/SVC_CONTRACT_AND_SLICE_PLAN.md#appendix-c-saved-run-durability-decisions).
+- **A reference is the database ID with the run ID.** `database_id`, in `GET /v1/database` and `GET /v1/info`, names the user's database. The engine writes it into the database file once, so a backup, a restore and a moved file keep it. An erase deletes the file, and the next database gets a new ID. A client that holds a reference compares its `database_id` with the one the engine shows: when they differ, the run is gone with the old database, and that is different from an ID that never existed. The sample workspace has no lasting references: its runs are discarded when the user switches back.
+- **The record is the export of a run.** `GET /v1/runs/{analysis_run_id}/record` returns `{schema_version (1), engine_version, database_id, analysis_run_id, versions, readable, envelope}`. `envelope` is the stored record exactly as written, in the shape of its own `versions.run_schema_version`. `versions` holds the six version numbers the run stores. `readable` says whether this engine can show the run through the other run calls. The record answers for every run, including one that is `readable: false` and one of a strategy this engine no longer declares. Keep it beside your own record of the run. The engine has no import call: an imported run would claim a history the engine did not make.
+- **Saved runs are smaller since shape 5.** A run saved from the shape 5 on stores its envelope compressed, about a fifth of the size or less. The calls return the same documents, so a client sees no difference. A run of shape 4 stays as written.
 
 ### Run overview
 
@@ -700,7 +703,7 @@ a path: a backup is named by an identifier and a time.
 
 | Method and path | Does |
 | :--- | :--- |
-| `GET /v1/database` | the database status document: `schema_version` (2), `state` (`ready`, `missing`, `fresh`, `upgrade_required` or `incompatible`), `current_revision`, `expected_revision`, `upgrade_needed`, `backups` (how many) and `personal_use_data_stored` (whether the database has ever stored data whose terms allow personal use only; nothing clears it). Creates and changes nothing |
+| `GET /v1/database` | the database status document: `schema_version` (3), `state` (`ready`, `missing`, `fresh`, `upgrade_required` or `incompatible`), `current_revision`, `expected_revision`, `upgrade_needed`, `backups` (how many), `personal_use_data_stored` (whether the database has ever stored data whose terms allow personal use only; nothing clears it), `database_id` (the database's identity), `saved_runs` (how many) and `size_bytes` (the bytes the database holds on disk). The last three are null while there is no database file, and `database_id` is also null for a database from a version that wrote none. Creates and changes nothing |
 | `GET /v1/database/backups` | the backup list document: `schema_version` (1) and `backups`, newest first |
 | `POST /v1/database/backups` | makes a verified backup while the server runs, kept until it is deleted; 201 with the backup document: `schema_version` (1), `id`, `created_at` (UTC), `kind`, `engine_version`, `revision` and `size_bytes` |
 | `DELETE /v1/database/backups/{backup_id}` | deletes one backup and answers the list of those that remain |

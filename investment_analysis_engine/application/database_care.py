@@ -10,6 +10,7 @@ import logging
 from dataclasses import dataclass
 from importlib.metadata import version
 from typing import ClassVar, Final
+from uuid import UUID
 
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.database import open_user_database
@@ -24,6 +25,7 @@ from investment_analysis_engine.data.repositories.backups import (
     list_backups,
     restore_backup,
 )
+from investment_analysis_engine.data.repositories.database_identity import read_database_facts
 from investment_analysis_engine.data.repositories.personal_use_mark import personal_use_data_stored
 from investment_analysis_engine.data.repositories.readiness import (
     DatabaseInspection,
@@ -70,6 +72,10 @@ class DatabaseCareStatus:
         expected_revision: The revision this version of the application needs.
         backups: How many backups of the database there are.
         personal_use_data_stored: Whether the database carries the personal-use mark.
+        database_id: The identity of the database, which an outside record of a saved run names; ``None`` when there
+            is no database file yet or it has not reached the revision that writes the identity.
+        saved_runs: How many saved runs the database holds; ``None`` when there is no database file.
+        size_bytes: How many bytes the database holds on disk; ``None`` when there is no database file.
     """
 
     state: DatabaseState
@@ -77,6 +83,9 @@ class DatabaseCareStatus:
     expected_revision: str
     backups: int
     personal_use_data_stored: bool
+    database_id: UUID | None
+    saved_runs: int | None
+    size_bytes: int | None
 
     @property
     def upgrade_needed(self) -> bool:
@@ -121,12 +130,16 @@ def database_status(context: ApplicationContext) -> DatabaseCareStatus:
         DatabaseError: If the database cannot be read because of a storage problem.
     """
     inspection = _inspect(context)
+    facts = read_database_facts(context.settings)
     return DatabaseCareStatus(
         state=inspection.state,
         current_revision=inspection.current_revision,
         expected_revision=inspection.expected_revision,
         backups=len(list_backups(context.settings)),
         personal_use_data_stored=personal_use_data_stored(context.settings),
+        database_id=facts.database_id,
+        saved_runs=facts.saved_runs,
+        size_bytes=facts.size_bytes,
     )
 
 
@@ -272,6 +285,9 @@ def build_database_status_document(status: DatabaseCareStatus) -> DatabaseStatus
         upgrade_needed=status.upgrade_needed,
         backups=status.backups,
         personal_use_data_stored=status.personal_use_data_stored,
+        database_id=status.database_id,
+        saved_runs=status.saved_runs,
+        size_bytes=status.size_bytes,
     )
 
 

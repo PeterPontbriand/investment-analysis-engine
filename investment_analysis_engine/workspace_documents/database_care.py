@@ -7,6 +7,7 @@ document holds a path: a backup is an identifier and a time.
 from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Final, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -48,7 +49,7 @@ class DatabaseStatusDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
+    schema_version: Literal[3] = 3
     state: DatabaseStateName = Field(
         description=(
             "ready: usable. missing: no database yet; the first use creates it. fresh: an empty database that the "
@@ -68,6 +69,19 @@ class DatabaseStatusDocument(BaseModel):
             "Whether the database has ever stored data from a source whose terms allow personal use only. Once true it "
             "stays true; a backup taken afterwards carries it too."
         )
+    )
+    database_id: UUID | None = Field(
+        description=(
+            "The database's identity. A record outside the engine that names a saved run gives this ID with the run's "
+            "ID. A backup, a restore and a moved file keep the identity; a database created again after an erase has a "
+            "new one. Null while there is no database file, or while it comes from a version that did not write one."
+        )
+    )
+    saved_runs: int | None = Field(
+        description="How many saved runs the database holds; null while there is no database file."
+    )
+    size_bytes: int | None = Field(
+        description="How many bytes the database holds on disk; null while there is no database file."
     )
 
 

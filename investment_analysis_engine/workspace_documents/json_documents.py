@@ -27,6 +27,7 @@ from investment_analysis_engine.workspace_documents.database_care import (
 from investment_analysis_engine.workspace_documents.refresh import RefreshSummaryDocument
 from investment_analysis_engine.workspace_documents.refreshes import RefreshesListDocument
 from investment_analysis_engine.workspace_documents.run_overview import RunOverviewDocument
+from investment_analysis_engine.workspace_documents.run_record import RunRecordDocument
 from investment_analysis_engine.workspace_documents.runs import RunsListDocument
 from investment_analysis_engine.workspace_documents.runs_compare import RunsCompareDocument
 from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceDocument
@@ -84,6 +85,7 @@ DOCUMENTS: Final = (
     JsonDocument("refreshes-list.schema.json", RefreshesListDocument, ("runs refreshes",)),
     JsonDocument("runs-compare.schema.json", RunsCompareDocument, ("runs compare",)),
     JsonDocument("run-overview.schema.json", RunOverviewDocument, ()),
+    JsonDocument("run-record.schema.json", RunRecordDocument, ()),
     JsonDocument("refresh-summary.schema.json", RefreshSummaryDocument, ("refresh",)),
     JsonDocument("provider-health.schema.json", ProviderHealthDocument, ("health",)),
     JsonDocument("about.schema.json", AboutDocument, ("about",)),

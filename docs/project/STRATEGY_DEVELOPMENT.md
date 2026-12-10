@@ -370,7 +370,7 @@ A saved run records the versions of its configuration, method, result schema and
 
 - **A change to the stored shape** of the configuration, the result or the evidence keeps a reader for the old shape. The reader maps the old shape to the current one when it reads, and no stored run is rewritten. A test stores a run in the old shape and reads it.
 - **A change to the calculation** (the method version) keeps old runs as they were computed. The run shows the method version that made it. It is never recomputed.
-- **A change that cannot keep an old reader** (for example, the old evidence lacks something the new presentation needs) says so in its decision list and names what the user loses. The old run stays readable through the run record call that [SVC.3a](milestones/v0.2/service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc3a--durable-saved-runs-and-stable-references) adds.
+- **A change that cannot keep an old reader** (for example, the old evidence lacks something the new presentation needs) says so in its decision list and names what the user loses. The old run stays readable through the run record call (`GET /v1/runs/{id}/record`), which [SVC.3a](milestones/v0.2/service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc3a--durable-saved-runs-and-stable-references) added.
 
 Until `v0.2.0`, an older run may be refused by version, as step 5 above says.
 

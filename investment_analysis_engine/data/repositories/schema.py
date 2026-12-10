@@ -523,6 +523,22 @@ personal_use_data = sa.Table(
     ),
 )
 
+database_identity = sa.Table(
+    "database_identity",
+    metadata,
+    sa.Column("singleton", sa.INTEGER(), nullable=False),
+    sa.Column("database_id", sa.TEXT(), nullable=False),
+    sa.PrimaryKeyConstraint("singleton", name="pk_database_identity"),
+    sa.CheckConstraint("singleton = 1", name="ck_database_identity_singleton_one"),
+    sa.CheckConstraint(
+        "length(database_id) = 36 AND database_id GLOB "
+        "'[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-"
+        "[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-"
+        "[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'",
+        name="ck_database_identity_database_id_uuid",
+    ),
+)
+
 sa.Index(
     "ix_resolved_input_cache_1",
     resolved_input_cache.c.subject_kind,

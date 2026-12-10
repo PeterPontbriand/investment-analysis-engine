@@ -31,6 +31,19 @@
       "description": "The revision of the structure the database holds; null if none.",
       "title": "Current Revision"
     },
+    "database_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The database's identity. A record outside the engine that names a saved run gives this ID with the run's ID. A backup, a restore and a moved file keep the identity; a database created again after an erase has a new one. Null while there is no database file, or while it comes from a version that did not write one.",
+      "title": "Database Id"
+    },
     "expected_revision": {
       "description": "The revision this version needs.",
       "title": "Expected Revision",
@@ -41,11 +54,35 @@
       "title": "Personal Use Data Stored",
       "type": "boolean"
     },
+    "saved_runs": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "How many saved runs the database holds; null while there is no database file.",
+      "title": "Saved Runs"
+    },
     "schema_version": {
-      "const": 2,
-      "default": 2,
+      "const": 3,
+      "default": 3,
       "title": "Schema Version",
       "type": "integer"
+    },
+    "size_bytes": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "How many bytes the database holds on disk; null while there is no database file.",
+      "title": "Size Bytes"
     },
     "state": {
       "$ref": "#/$defs/DatabaseStateName",
@@ -63,7 +100,10 @@
     "expected_revision",
     "upgrade_needed",
     "backups",
-    "personal_use_data_stored"
+    "personal_use_data_stored",
+    "database_id",
+    "saved_runs",
+    "size_bytes"
   ],
   "title": "DatabaseStatusDocument",
   "type": "object"

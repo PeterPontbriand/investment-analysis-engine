@@ -42,7 +42,8 @@ from investment_analysis_engine.workspace.codecs import (
     decode_evidence,
 )
 from investment_analysis_engine.workspace.repositories.analysis_runs import StoredRefresh, StoredRefreshRun
-from investment_analysis_engine.workspace.runs import PROJECTION_VERSION, RUN_SCHEMA_VERSION, AnalysisRun
+from investment_analysis_engine.workspace.repositories.run_envelope import envelope_text
+from investment_analysis_engine.workspace.runs import PROJECTION_VERSION, SUPPORTED_RUN_SCHEMA_VERSIONS, AnalysisRun
 from investment_analysis_engine.workspace_documents.refreshes import (
     FIRST_COMPLETED_DESCRIPTION,
     LAST_COMPLETED_DESCRIPTION,
@@ -287,21 +288,24 @@ def _versions_supported(row: Mapping[str, Any], codec: EvidenceCodec) -> bool:
     envelope whose other fields may no longer parse.
     """
     stored = (
-        row["run_schema_version"],
         row["config_schema_version"],
         row["method_version"],
         row["result_schema_version"],
         row["evidence_codec_version"],
         row["projection_version"],
     )
-    return stored == (
-        RUN_SCHEMA_VERSION,
+    return row["run_schema_version"] in SUPPORTED_RUN_SCHEMA_VERSIONS and stored == (
         codec.config_schema_version,
         codec.method_version,
         codec.result_schema_version,
         codec.evidence_codec_version,
         PROJECTION_VERSION,
     )
+
+
+def run_is_readable(row: Mapping[str, Any], column: CompareColumn | None) -> bool:
+    """Return whether this engine reads a stored run: it declares the run's strategy and every version matches."""
+    return column is not None and _versions_supported(row, column.codec)
 
 
 def _cell_document(cell: HeadlineCell) -> CompareCellDocument:
@@ -345,7 +349,7 @@ def _requested_as_of(record: StoredRecord) -> datetime | None:
         InvalidStoredRunError: If the stored envelope cannot be read, naming the run.
     """
     try:
-        return _EnvelopeRequest.model_validate_json(record.row["envelope_json"]).requested_as_of
+        return _EnvelopeRequest.model_validate_json(envelope_text(record.row)).requested_as_of
     except (ValueError, KeyError, TypeError) as exc:
         raise InvalidStoredRunError(
             f"Analysis Run {record.analysis_run_id} could not be read: "

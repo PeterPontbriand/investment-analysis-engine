@@ -27,6 +27,7 @@ from investment_analysis_engine.strategy_wiring import STRATEGIES, run_spec_for
 from investment_analysis_engine.workspace.capture import ExecutionCapture
 from investment_analysis_engine.workspace.execution import execute
 from investment_analysis_engine.workspace.repositories.analysis_runs import SQLiteAnalysisRunRepository
+from investment_analysis_engine.workspace.repositories.run_envelope import compress_envelope, envelope_text
 from investment_analysis_engine.workspace.repositories.watchlists import SQLiteWatchlistRepository
 from investment_analysis_engine.workspace.requests import AnalysisRequest
 from investment_analysis_engine.workspace.runs import AnalysisRun, RunQuery
@@ -566,7 +567,7 @@ def test_runs_show_reports_an_envelope_that_fails_validation_in_one_message(
             connection.execute(
                 update(analysis_runs)
                 .where(analysis_runs.c.analysis_run_id == str(run.analysis_run_id))
-                .values(envelope_json='{"requested_config": {}}')
+                .values(envelope_json=compress_envelope('{"requested_config": {}}'))
             )
     finally:
         database.close()
@@ -666,14 +667,15 @@ def test_runs_show_rejects_an_unsupported_stored_method_version(isolated_cli_set
     assert "Unsupported Analysis Run method or version" in normalize_cli_output(result.output)
 
 
-def test_a_new_run_stores_its_outcome_and_run_schema_version_4(isolated_cli_settings: ProjectSettings) -> None:
+def test_a_new_run_stores_its_outcome_and_run_schema_version_5(isolated_cli_settings: ProjectSettings) -> None:
     run = _insert_momentum_run(isolated_cli_settings)
     database = SQLiteDatabase(isolated_cli_settings)
     try:
         with database.read() as connection:
             row = connection.execute(select(analysis_runs)).mappings().one()
-        stored = json.loads(row["envelope_json"])
-        assert (stored["outcome"], stored["run_schema_version"], row["run_schema_version"]) == ("completed", 4, 4)
+        stored = json.loads(envelope_text(dict(row)))
+        assert (stored["outcome"], stored["run_schema_version"], row["run_schema_version"]) == ("completed", 5, 5)
+        assert "telemetry_run_id" not in stored
         assert "status" not in stored
         assert SQLiteAnalysisRunRepository(database).get(run.analysis_run_id) == run
     finally:
@@ -711,7 +713,7 @@ def test_a_malformed_envelope_of_the_supported_version_is_still_invalid_not_unsu
             connection.execute(
                 update(analysis_runs)
                 .where(analysis_runs.c.analysis_run_id == str(run.analysis_run_id))
-                .values(envelope_json='{"status": "completed"}')
+                .values(envelope_json=compress_envelope('{"status": "completed"}'))
             )
     finally:
         database.close()

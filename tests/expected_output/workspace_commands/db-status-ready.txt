@@ -1,5 +1,5 @@
 exit 0
 --- stdout
-Database: "<database>" State: ready Revision: 0014_users; expected: 0014_users Database is ready.
+Database: "<database>" State: ready Revision: 0015_database_identity; expected: 0015_database_identity Database is ready.
 --- stderr
 

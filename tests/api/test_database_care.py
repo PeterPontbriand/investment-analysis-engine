@@ -7,6 +7,7 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 from starlette.testclient import TestClient
@@ -34,8 +35,10 @@ def test_the_status_of_a_ready_database(isolated_cli_settings: ProjectSettings) 
     assert response.status_code == 200
     assert (document["state"], document["upgrade_needed"], document["backups"]) == ("ready", False, 0)
     assert document["current_revision"] == document["expected_revision"]
-    assert document["schema_version"] == 2
+    assert document["schema_version"] == 3
     assert document["personal_use_data_stored"] is False
+    assert UUID(document["database_id"]).version == 4
+    assert (document["saved_runs"], document["size_bytes"] > 0) == (0, True)
 
 
 def test_a_backup_is_made_listed_and_deleted_without_naming_a_path(isolated_cli_settings: ProjectSettings) -> None:

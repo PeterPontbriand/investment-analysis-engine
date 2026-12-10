@@ -10,7 +10,6 @@ identifiers and finite-value guarantees.
 """
 
 from collections.abc import Mapping
-from datetime import date
 from typing import Any, ClassVar, Final, Literal, Self
 from uuid import UUID
 
@@ -24,7 +23,6 @@ from pydantic import (
 )
 
 from investment_analysis_engine.analysis.run_models import (
-    EffectiveBoundary,
     RunOutcome,
     StrictJsonMapping,
     _FrozenModel,
@@ -36,9 +34,23 @@ from investment_analysis_engine.data.instrument_profile import InstrumentProfile
 from investment_analysis_engine.workspace.refresh_records import RefreshRecord
 from investment_analysis_engine.workspace.strategy_types import AnalysisSelection
 
-RunSchemaVersion = Literal[4]
-RUN_SCHEMA_VERSION: Final[RunSchemaVersion] = 4
-"""The run envelope version this code writes and reads; a stored run of any other version is refused by version."""
+RunSchemaVersion = Literal[4, 5]
+RUN_SCHEMA_VERSION: Final[RunSchemaVersion] = 5
+"""The run envelope version this code writes."""
+
+SUPPORTED_RUN_SCHEMA_VERSIONS: Final[tuple[RunSchemaVersion, ...]] = (4, 5)
+"""Every run envelope version this code reads; a stored run of any other version is refused by version.
+
+Version 4 is the shape of the first pre-releases. Version 5 drops four fields that no code ever filled
+(``telemetry_run_id``, ``effective_boundary``, ``source_observation_dates`` and ``source_retrieval_at``) and stores the
+envelope compressed. A version 4 run is read as it was stored and is never rewritten.
+"""
+
+
+def reads_run_schema_version(version: int) -> bool:
+    """Return whether this code reads a stored run of envelope version ``version``."""
+    return version in SUPPORTED_RUN_SCHEMA_VERSIONS
+
 
 ProjectionVersion = Literal[1]
 PROJECTION_VERSION: Final[ProjectionVersion] = 1
@@ -68,9 +80,6 @@ class AnalysisRun(_FrozenModel):
     batch_position: int | None = Field(default=None, ge=0)
     watchlist_id: UUID | None = None
     watchlist_name: str | None = None
-    # Always empty: the engine records no telemetry. The field stays because removing it changes the stored run
-    # format; it goes the next time that format's version changes for another reason.
-    telemetry_run_id: UUID | None = None
 
     # Request
     ticker: str
@@ -84,9 +93,6 @@ class AnalysisRun(_FrozenModel):
     started_at: AwareDatetime
     completed_at: AwareDatetime
     requested_as_of: AwareDatetime | None = None
-    effective_boundary: EffectiveBoundary | None = None
-    source_observation_dates: tuple[date, ...] = ()
-    source_retrieval_at: AwareDatetime | None = None
 
     # Versions
     run_schema_version: RunSchemaVersion = RUN_SCHEMA_VERSION
@@ -320,6 +326,7 @@ __all__ = [
     "RUN_QUERY_MAX_LIMIT",
     "RUN_QUERY_MIN_LIMIT",
     "RUN_SCHEMA_VERSION",
+    "SUPPORTED_RUN_SCHEMA_VERSIONS",
     "AnalysisRun",
     "AnalysisRunNotFoundError",
     "AnalysisRunSummary",
@@ -330,6 +337,7 @@ __all__ = [
     "RunPage",
     "RunQuery",
     "RunSchemaVersion",
+    "reads_run_schema_version",
     "Watchlist",
     "WatchlistEntry",
     "WatchlistSummary",

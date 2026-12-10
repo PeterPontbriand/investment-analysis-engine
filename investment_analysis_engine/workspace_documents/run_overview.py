@@ -17,8 +17,14 @@ from investment_analysis_engine.reporting.documents.shared_parts import (
     identity_listing_venue_part,
 )
 from investment_analysis_engine.reporting.documents.timestamp import DocumentAsOf, DocumentTimestamp
-from investment_analysis_engine.workspace.codecs import InvalidStoredRunError, UnsupportedRunVersionError
+from investment_analysis_engine.workspace.codecs import (
+    InvalidStoredRunError,
+    UnsupportedRunVersionError,
+    stored_versions,
+    version_facts,
+)
 from investment_analysis_engine.workspace.repositories.analysis_runs import StoredRun
+from investment_analysis_engine.workspace.repositories.run_envelope import envelope_text
 from investment_analysis_engine.workspace_documents.runs_compare import (
     CompareColumn,
     CompareHeadlineDocument,
@@ -103,7 +109,7 @@ def _security_identity(record: StoredRun) -> SecurityIdentityPart:
         InvalidStoredRunError: If the stored envelope cannot be read, naming the run.
     """
     try:
-        stored = _StoredEnvelopeProfile.model_validate_json(record.row["envelope_json"])
+        stored = _StoredEnvelopeProfile.model_validate_json(envelope_text(record.row))
     except (ValueError, KeyError, TypeError) as exc:
         raise InvalidStoredRunError(
             f"Analysis Run {record.analysis_run_id} could not be read: "
@@ -136,7 +142,10 @@ def build_run_overview(record: StoredRun, column: CompareColumn | None) -> RunOv
     """
     resolved = resolve_headline(record, column)
     if resolved.unavailable == "unsupported_version":
-        raise UnsupportedRunVersionError("Unsupported Analysis Run method or version.")
+        raise UnsupportedRunVersionError(
+            "Unsupported Analysis Run method or version.",
+            version_facts(stored_versions(record.row), None if column is None else column.codec),
+        )
     return RunOverviewDocument(
         analysis_run_id=record.analysis_run_id,
         ticker=record.ticker,

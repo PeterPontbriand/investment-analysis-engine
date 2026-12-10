@@ -88,6 +88,7 @@ from investment_analysis_engine.application.clients import (
 from investment_analysis_engine.application.company_about import get_company_about, lookup_company_about
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.database_care import (
+    DatabaseCareStatus,
     OperationInProgressError,
     backups,
     build_backup_document,
@@ -101,6 +102,7 @@ from investment_analysis_engine.application.database_care import (
     restore,
     upgrade,
 )
+from investment_analysis_engine.application.database_identity import follow_database_identity
 from investment_analysis_engine.application.entry_check import add_watchlist_entries_checked
 from investment_analysis_engine.application.failures import SavingFailureError, describe_failure
 from investment_analysis_engine.application.instrument_profiles import (
@@ -128,6 +130,7 @@ from investment_analysis_engine.application.runs import (
     declared_method_id,
     get_refresh_summary,
     get_run_overview,
+    get_run_record,
     list_refreshes,
     list_runs,
     parse_refresh_id,
@@ -165,6 +168,7 @@ from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.data.repositories.database_errors import DatabaseError
+from investment_analysis_engine.data.repositories.database_identity import read_database_facts
 from investment_analysis_engine.data.repositories.workspaces import WorkspaceKind, active_workspace
 from investment_analysis_engine.help.bundle import load_help_bundle
 from investment_analysis_engine.help.locales import DEFAULT_LOCALE
@@ -390,12 +394,23 @@ def _info() -> Operation:
             logger.warning("The engine description left out the database, which answered %s.", exc.reason.value)
             workspace = WorkspaceKind.USER
         try:
+            database_id = read_database_facts(context.settings).database_id
+        except DatabaseError as exc:
+            logger.warning(
+                "The engine description left out the database's identity, which answered %s.", exc.reason.value
+            )
+            database_id = None
+        follow_database_identity(context.settings.config_dir, database_id)
+        try:
             configured = sec_identity_configured(context)
         except ServiceStoreUnreadableError:
             logger.warning("The engine description left out the user, whose service store cannot be read.")
             configured = False
         return build_info_document(
-            engine_version=engine_version, sec_identity_configured=configured, workspace=workspace.value
+            engine_version=engine_version,
+            sec_identity_configured=configured,
+            workspace=workspace.value,
+            database_id=database_id,
         )
 
     return operation
@@ -511,6 +526,10 @@ def _run(context: ApplicationContext, parameters: RequestParameters) -> BaseMode
 
 def _run_overview(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
     return get_run_overview(context, _uuid(parameters, "analysis_run_id", "Analysis Run"))
+
+
+def _run_record(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    return get_run_record(context, _uuid(parameters, "analysis_run_id", "Analysis Run"))
 
 
 def _run_text(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
@@ -776,8 +795,14 @@ def _switch_workspace(jobs: RefreshJobsOfServer, gate: threading.Lock) -> Operat
     return operation
 
 
+def _followed(context: ApplicationContext, status: DatabaseCareStatus) -> DatabaseCareStatus:
+    """Return ``status`` after the registry entry has taken the identity the database file holds."""
+    follow_database_identity(context.settings.config_dir, status.database_id)
+    return status
+
+
 def _get_database(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
-    return build_database_status_document(database_status(context))
+    return build_database_status_document(_followed(context, database_status(context)))
 
 
 def _list_backups(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
@@ -810,15 +835,21 @@ def _while_no_refresh_runs(
 
 
 def _upgrade_database(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
-    return build_upgrade_document(upgrade(context))
+    result = upgrade(context)
+    follow_database_identity(context.settings.config_dir, read_database_facts(context.settings).database_id)
+    return build_upgrade_document(result)
 
 
 def _restore_database(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
-    return build_database_status_document(restore(context, _body(parameters, RestoreRequest).backup_id))
+    return build_database_status_document(
+        _followed(context, restore(context, _body(parameters, RestoreRequest).backup_id))
+    )
 
 
 def _erase_database(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
-    return build_database_status_document(erase(context, delete_backups=_body(parameters, EraseRequest).delete_backups))
+    return build_database_status_document(
+        _followed(context, erase(context, delete_backups=_body(parameters, EraseRequest).delete_backups))
+    )
 
 
 def _stop_service(stop_server: Callable[[], None]) -> Operation:
@@ -850,6 +881,7 @@ def operations(refresh_jobs: RefreshJobsOfServer, stop_server: Callable[[], None
         "get_refresh": _get_refresh,
         "get_run": _run,
         "get_run_overview": _run_overview,
+        "get_run_record": _run_record,
         "get_run_text": _run_text,
         "compare_refresh": _compare,
         "get_selection_form": _selection_form,

@@ -52,6 +52,7 @@ from investment_analysis_engine.workspace_documents.database_care import (
 )
 from investment_analysis_engine.workspace_documents.refreshes import RefreshesListDocument, StoredRefreshDocument
 from investment_analysis_engine.workspace_documents.run_overview import RunOverviewDocument
+from investment_analysis_engine.workspace_documents.run_record import RunRecordDocument
 from investment_analysis_engine.workspace_documents.runs import RunsListDocument
 from investment_analysis_engine.workspace_documents.runs_compare import RunsCompareDocument
 from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceDocument
@@ -279,6 +280,16 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "Show one saved run's headline: its outcome and the cells its strategy offers for a table.",
         (_uuid_path("analysis_run_id", "The run's ID."),),
         _responses((RunOverviewDocument,), database=True),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/runs/{analysis_run_id}/record",
+        "get_run_record",
+        "Show one saved run's stored record, as written: its envelope, its versions and its database's ID. It "
+        "answers for every run, including one the engine cannot read.",
+        (_uuid_path("analysis_run_id", "The run's ID."),),
+        _responses((RunRecordDocument,), database=True),
         scope=Scope.READ,
     ),
     RouteSpec(
