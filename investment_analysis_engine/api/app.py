@@ -1,6 +1,7 @@
 """The application factory: the route table, the request checks and the error answers, assembled."""
 
 from collections.abc import Callable, Collection
+from dataclasses import replace
 
 from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
@@ -9,6 +10,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
+from investment_analysis_engine.api.authentication import launch_token_authenticator, service_authenticator
 from investment_analysis_engine.api.checks import ORIGIN_STATE_KEY, RequestChecks, add_cors_headers
 from investment_analysis_engine.api.handlers import (
     Endpoint,
@@ -79,28 +81,36 @@ def _origin_source(
     return lambda: fixed
 
 
-def create_app(
+def create_app(  # noqa: PLR0913 - each argument is one part of the server the caller chose
     *,
     context: ApplicationContext,
     token: str,
     port: int,
     stop_server: Callable[[], None],
     allowed_origins: Collection[str] | Callable[[], Collection[str]] = (),
+    clients: bool = False,
 ) -> Starlette:
     """Build the API application.
 
     Args:
-        context: What every operation needs from its caller, read once at launch.
-        token: The bearer token every request must present.
+        context: What every operation needs from its caller, read once at launch. The API never reads
+            ``SEC_USER_AGENT``: only the user's name and email are sent to SEC.
+        token: The launch token of ``ian serve``, which stands for the administrator with every scope; with
+            ``clients``, the service's administrator credential, which opens client registration, the description and
+            the stop only.
         port: The port the server listens on, which the ``Host`` check names.
         stop_server: Asks the server that runs the application to stop; ``POST /v1/service/stop`` calls it.
         allowed_origins: The origins, normalized by :func:`~investment_analysis_engine.api.origins.normalize_origin`,
             whose browsers may call the API, or a function that returns them for each request that names an origin;
             empty by default.
+        clients: Whether registered clients' tokens are accepted, as the engine service accepts them.
 
     Returns:
         The ASGI application. It serves exactly the routes of the route table, and keeps one latest refresh job.
     """
+    context = replace(context, environment_sec_identity=False)
+    folder = context.settings.config_dir
+    authenticate = service_authenticator(token, folder) if clients else launch_token_authenticator(token, folder)
     refresh_jobs: RefreshJobsOfServer = RefreshJobs(event_recorder())
     handlers = operations(refresh_jobs, stop_server)
     app = Starlette(
@@ -108,7 +118,9 @@ def create_app(
         middleware=[
             Middleware(WorkspaceHeader, settings=context.settings),
             Middleware(LocaleNegotiation),
-            Middleware(RequestChecks, token=token, port=port, allowed_origins=_origin_source(allowed_origins)),
+            Middleware(
+                RequestChecks, authenticate=authenticate, port=port, allowed_origins=_origin_source(allowed_origins)
+            ),
         ],
         exception_handlers={HTTPException: _not_found, Exception: _unexpected_of(context)},
     )

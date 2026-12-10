@@ -245,6 +245,7 @@ def run_server(  # noqa: PLR0913 - each argument is one independent part of a la
     on_started: Callable[[], None],
     stop_on_stdin_end: bool,
     on_stopped: Callable[[], None] = lambda: None,
+    clients: bool = False,
 ) -> None:
     """Serve the API on ``listener`` until the server is asked to stop, then wait out the refresh job's grace.
 
@@ -254,13 +255,14 @@ def run_server(  # noqa: PLR0913 - each argument is one independent part of a la
     Args:
         context: What every operation needs.
         listener: The bound, listening loopback socket.
-        token: The bearer token every request must present.
+        token: The launch token of ``ian serve``, or, with ``clients``, the service's administrator credential.
         allowed_origins: The normalized origins whose pages may call the API, or a function that returns them for
             each request that names an origin.
         on_started: Runs once, when the server has started.
         stop_on_stdin_end: Whether the end of standard input stops the server, as ``ian serve`` does.
         on_stopped: Runs once, when the server has stopped listening and before the refresh job's grace is waited
             out, so it runs even when the process then ends at once.
+        clients: Whether registered clients' tokens are accepted, as the engine service accepts them.
     """
     bound_port = int(listener.getsockname()[1])
     server_holder: list[uvicorn.Server] = []
@@ -271,7 +273,12 @@ def run_server(  # noqa: PLR0913 - each argument is one independent part of a la
         server_holder[0].should_exit = True
 
     app = create_app(
-        context=context, token=token, port=bound_port, stop_server=stop_server, allowed_origins=allowed_origins
+        context=context,
+        token=token,
+        port=bound_port,
+        stop_server=stop_server,
+        allowed_origins=allowed_origins,
+        clients=clients,
     )
     config = uvicorn.Config(
         app,

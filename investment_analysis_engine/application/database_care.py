@@ -6,12 +6,14 @@ backups with it. The operations never name a file: a backup is an identifier and
 """
 
 import contextlib
+import logging
 from dataclasses import dataclass
 from importlib.metadata import version
 from typing import ClassVar, Final
 
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.database import open_user_database
+from investment_analysis_engine.application.users import adopt_stored_identity
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.data.repositories.backups import (
     BackupKind,
@@ -22,6 +24,7 @@ from investment_analysis_engine.data.repositories.backups import (
     list_backups,
     restore_backup,
 )
+from investment_analysis_engine.data.repositories.personal_use_mark import personal_use_data_stored
 from investment_analysis_engine.data.repositories.readiness import (
     DatabaseInspection,
     DatabaseState,
@@ -29,6 +32,7 @@ from investment_analysis_engine.data.repositories.readiness import (
     inspect_database,
     upgrade_database,
 )
+from investment_analysis_engine.data.repositories.sec_identity import read_stored_identity
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from investment_analysis_engine.data.repositories.workspaces import (
     WorkspaceKind,
@@ -43,6 +47,8 @@ from investment_analysis_engine.workspace_documents.database_care import (
     DatabaseStatusDocument,
     DatabaseUpgradeDocument,
 )
+
+logger = logging.getLogger(__name__)
 
 ENGINE_DISTRIBUTION: Final = "investment-analysis-engine"
 """The name of the installed distribution whose version is recorded with a backup."""
@@ -63,12 +69,14 @@ class DatabaseCareStatus:
         current_revision: The revision of the schema the database holds; ``None`` when it holds none yet.
         expected_revision: The revision this version of the application needs.
         backups: How many backups of the database there are.
+        personal_use_data_stored: Whether the database carries the personal-use mark.
     """
 
     state: DatabaseState
     current_revision: str | None
     expected_revision: str
     backups: int
+    personal_use_data_stored: bool
 
     @property
     def upgrade_needed(self) -> bool:
@@ -118,6 +126,7 @@ def database_status(context: ApplicationContext) -> DatabaseCareStatus:
         current_revision=inspection.current_revision,
         expected_revision=inspection.expected_revision,
         backups=len(list_backups(context.settings)),
+        personal_use_data_stored=personal_use_data_stored(context.settings),
     )
 
 
@@ -153,11 +162,27 @@ def _repair_workspace(context: ApplicationContext) -> None:
         set_active_workspace(database, WorkspaceKind.USER)
 
 
+def _adopt_stored_identity(context: ApplicationContext) -> None:
+    """Copy the SEC identity an older database stores into the user who owns it, before the upgrade drops it.
+
+    A user who already has a name or an email keeps them. The value is never logged.
+    """
+    stored = read_stored_identity(context.settings)
+    if stored is None:
+        return
+    if adopt_stored_identity(context.settings.config_dir, stored):
+        logger.info("The upgrade moved the stored SEC identity to the user who owns the database.")
+    else:
+        logger.info("The upgrade left the stored SEC identity out: the user already has one, or it has no email.")
+
+
 def upgrade(context: ApplicationContext, *, backup_first: bool = True) -> UpgradeResult:
     """Bring the user's database up to date, after a verified backup of the data it holds.
 
     A database that is missing or new is created without a backup, as there is nothing to lose. If the backup fails
-    the upgrade is not attempted and nothing changes.
+    the upgrade is not attempted and nothing changes. An SEC identity the older database stores is copied into the
+    user who owns it first, when that user has no name and no email yet; when the copy cannot be written, the upgrade
+    is not attempted.
 
     Args:
         context: What the operation needs.
@@ -171,6 +196,8 @@ def upgrade(context: ApplicationContext, *, backup_first: bool = True) -> Upgrad
     backup: BackupRecord | None = None
     if before.state is DatabaseState.UPGRADE_REQUIRED and backup_first:
         backup = create_backup(context.settings, BackupKind.BEFORE_UPGRADE, engine_version())
+    if before.state is DatabaseState.UPGRADE_REQUIRED:
+        _adopt_stored_identity(context)
     database = SQLiteDatabase(context.settings)
     try:
         outcome, revision = upgrade_database(database)
@@ -244,6 +271,7 @@ def build_database_status_document(status: DatabaseCareStatus) -> DatabaseStatus
         expected_revision=status.expected_revision,
         upgrade_needed=status.upgrade_needed,
         backups=status.backups,
+        personal_use_data_stored=status.personal_use_data_stored,
     )
 
 

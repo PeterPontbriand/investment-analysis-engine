@@ -70,27 +70,33 @@ starts in every database state, as `ian serve` does.
 | `ian service status` | says whether the service runs, where it listens, and whether it starts at login |
 | `ian service enable` and `disable` | set or remove the start at login (see below). They do not start or stop the service |
 | `ian service origins list`, `add` and `remove` | show or change the origins whose pages may call the service |
+| `ian client list`, `add`, `scopes` and `remove` | show, register, change or remove the applications that may use the service (see [Users, clients and scopes](#users-clients-and-scopes)) |
+| `ian user show` and `set` | show or set your name and email (see [Users, clients and scopes](#users-clients-and-scopes)) |
 
-Each command except `run` takes `--json` and then writes one document: the
+Each `service` command except `run` takes `--json` and then writes one document: the
 [service status](../../schemas/service-status.schema.json) (`running`, `service` and `login_start`), or for `origins`
 the [service origins](../../schemas/service-origins.schema.json). `ian service stop` and `ian service status` with no
 service running are not failures.
 
-**Finding the service.** The service uses three files in the engine's settings folder, each readable only by the user:
+**Finding the service.** The service uses these files in the engine's settings folder, each readable only by the user:
 
 | File | Holds |
 | :--- | :--- |
 | `service.json` | the [service file](../../schemas/service-file.schema.json): `schema_version` (1), `port`, `pid`, `engine_version`, `api_versions` and `started_at` (UTC). It holds no secret. The service writes it once it listens, and deletes it when it stops normally |
-| `service-credential` | the token every request presents as `Authorization: Bearer <token>`. It is created at the first start and kept across restarts. Deleting it makes the next start create a new one |
+| `service-credential` | the administrator credential, a token presented as `Authorization: Bearer <token>`. It opens only `POST /v1/clients`, `GET /v1/info` and `POST /v1/service/stop`. It is created at the first start and kept across restarts. Deleting it makes the next start create a new one |
+| `service-store.json` | the engine's users, its databases and the registered clients, each client with a SHA-256 hash of its token and never the token. The service reads it again when it changes, so a client registered, changed or removed by a command applies to the next request |
 | `service-origins.json` | the origins whose pages may call the service: `schema_version` (1) and `origins`. The service reads it for each request that carries an `Origin` header, so a change applies with no restart |
 
-A client reads `service.json` and the credential, then confirms with `GET /v1/info`. A file whose service does not
+A client reads `service.json`, then confirms with `GET /v1/info`. On its first use it reads the credential once and
+registers itself with `POST /v1/clients`, which answers its own token; it keeps that token in the operating system's
+secret store and uses it for every later request (see [Users, clients and scopes](#users-clients-and-scopes)). A file whose service does not
 answer is left over from a process that ended without cleanup: the client starts the service with `ian service start`,
 which replaces it. The service holds a lock on `service.lock` in the same folder for its whole life, and the system
 releases the lock when the process ends. A second `ian service run` for the same user exits with code 1 and
 `service_already_running`. `ian service start` that gets no answer in time fails with `service_start_failed`.
 
-A page in a browser or a webview needs its origin in `service-origins.json`, added with `ian service origins add`. A
+A page in a browser or a webview needs its origin in `service-origins.json`. A client that registers with an `origin`
+adds it, and removing the last client with that origin removes it; `ian service origins add` adds one by hand. A
 program that calls the service from outside a browser needs no origin.
 
 **Stopping.** The service stops on `ian service stop`, on `POST /v1/service/stop`, on Ctrl+C or a termination signal,
@@ -111,15 +117,20 @@ item.
 
 ## Authentication
 
-Every request carries the token in the `Authorization` header:
+Every request carries a token in the `Authorization` header:
 
 ```text
 Authorization: Bearer <token>
 ```
 
 The token is never accepted in a path, a query string or a body. A request without a valid token gets status 401 and
-`WWW-Authenticate: Bearer`, whatever its path: an unknown path is 401 too, and only a caller that presents the token
+`WWW-Authenticate: Bearer`, whatever its path: an unknown path is 401 too, and only a caller that presents a token
 learns that a path does not exist.
+
+The token of `ian serve` acts for the engine's user with every scope. The engine service accepts a registered client's
+token, which holds the scopes it was given, and its administrator credential, which opens three endpoints only. A valid
+token that lacks the scope an endpoint needs gets status 403 and `scope_not_granted`. See
+[Users, clients and scopes](#users-clients-and-scopes).
 
 ## Host and Origin
 
@@ -132,12 +143,13 @@ The checks run in this order, before the request is routed:
    scheme or `localhost`.
 3. **Preflight.** An `OPTIONS` request from an allowed origin that carries `Access-Control-Request-Method` is a
    preflight and is answered without the token: status 204, exactly the methods the endpoints declare (`GET`, `POST`,
-   `PATCH` and `DELETE`), the headers `Authorization` and `Content-Type` only, `Access-Control-Max-Age: 600`. Any other `OPTIONS` request goes through the token check and then routing like any
+   `PATCH`, `DELETE` and `PUT`), the headers `Authorization`, `Content-Type`, `Accept-Language` and `IAN-Database` only,
+   `Access-Control-Max-Age: 600`. Any other `OPTIONS` request goes through the token check and then routing like any
    other request: 405 on a known path, 404 on an unknown one.
 4. **Token.** As above.
 
 For an allowed origin every response carries `Access-Control-Allow-Origin` with that origin, `Vary: Origin` and
-`Access-Control-Expose-Headers: WWW-Authenticate, IAN-Workspace`, so a page served from another origin can read the `IAN-Workspace` header. The API never sets `Access-Control-Allow-Credentials`.
+`Access-Control-Expose-Headers: WWW-Authenticate, IAN-Workspace, IAN-Database`, so a page served from another origin can read the `IAN-Workspace` and `IAN-Database` headers. The API never sets `Access-Control-Allow-Credentials`.
 
 ## Responses
 
@@ -147,12 +159,16 @@ guaranteed. Compare parsed values, not text.
 
 Every response, a refusal and the answer to a preflight included, also carries `Content-Language`, the tag of the locale
 the engine's text is in, and `Vary` naming `Accept-Language` (see [Locales](#locales)). Response headers are not part of
-the contract, except `Content-Type`, `Cache-Control`, `WWW-Authenticate`, `Content-Language`, `Vary` and `IAN-Workspace`: other
-headers may be added, changed or removed within `/v1`.
+the contract, except `Content-Type`, `Cache-Control`, `WWW-Authenticate`, `Content-Language`, `Vary`, `IAN-Workspace` and
+`IAN-Database`: other headers may be added, changed or removed within `/v1`.
 
 `IAN-Workspace` is on every response too, a failure and a rejected request included. Its value is `user`, or `sample` while
 the sample workspace is active (see [Workspaces and the sample](#workspaces-and-the-sample)). A response without it comes
 from an engine that has no sample workspace; it never means the user's own workspace. A response that fails because the database cannot be read at all says `user`.
+
+`IAN-Database` is on every response too. It names the database the request used, which is always `default` in this
+version. A request may name its database in an `IAN-Database` header; a name other than `default` gets status 404 and
+`database_not_found`. A request without the header uses `default`.
 
 ## Errors
 
@@ -160,14 +176,15 @@ Every response that is not 2xx has a [failure document](../../schemas/failure.sc
 on `reason_code`; the HTTP status is coarse and `reason` is a message for people. `parameters` names the offending query
 or path parameter, or the body field by its path (see [Request bodies](#request-bodies)). The codes only the API and `ian serve` use are `not_authenticated`, `host_not_allowed`,
 `origin_not_allowed`, `endpoint_not_found`, `refresh_job_not_found`, `refresh_job_running`, `help_term_not_found`,
-`help_document_not_found`, `port_unavailable`, `service_already_running`, `service_start_failed`, `login_start_unavailable`, `sample_unavailable`, `workspace_switch_refused`, `backup_not_found`, `backup_incompatible`, `database_backup_failed` and `operation_in_progress`.
+`help_document_not_found`, `port_unavailable`, `service_already_running`, `service_start_failed`, `login_start_unavailable`, `sample_unavailable`, `workspace_switch_refused`, `backup_not_found`, `backup_incompatible`, `database_backup_failed`, `operation_in_progress`, `scope_not_granted`, `client_not_found`, `database_not_found` and `user_limit_reached`.
 
 | HTTP status | `reason_code` |
 | :--- | :--- |
 | 400 | `invalid_parameter`, `host_not_allowed`, `origin_not_allowed` |
 | 401 | `not_authenticated` |
-| 404 | `analysis_run_not_found`, `watchlist_not_found`, `watchlist_entry_not_found`, `refresh_job_not_found`, `help_term_not_found`, `help_document_not_found`, `instrument_profile_not_found`, `company_about_not_found`, `provider_no_data`, `backup_not_found`, `endpoint_not_found` |
-| 409 | `watchlist_name_conflict`, `stored_selection_unreadable` (an add or a refresh that an unreadable entry of the watchlist refuses), `watchlist_empty` (a watchlist to refresh has no entries), `refresh_job_running`, `sample_unavailable`, `workspace_switch_refused`, `backup_incompatible`, `operation_in_progress`, `configuration_error` |
+| 403 | `scope_not_granted` |
+| 404 | `analysis_run_not_found`, `watchlist_not_found`, `watchlist_entry_not_found`, `refresh_job_not_found`, `help_term_not_found`, `help_document_not_found`, `instrument_profile_not_found`, `company_about_not_found`, `provider_no_data`, `backup_not_found`, `client_not_found`, `database_not_found`, `endpoint_not_found` |
+| 409 | `watchlist_name_conflict`, `stored_selection_unreadable` (an add or a refresh that an unreadable entry of the watchlist refuses), `watchlist_empty` (a watchlist to refresh has no entries), `refresh_job_running`, `sample_unavailable`, `workspace_switch_refused`, `backup_incompatible`, `operation_in_progress`, `user_limit_reached`, `configuration_error` |
 | 429 | `provider_rate_limited` |
 | 405 | `endpoint_not_found` (a method the endpoint does not declare, `HEAD` included), with an `Allow` header naming the declared method |
 | 502 | `provider_unreachable`, `provider_unexpected_response`, `provider_error` |
@@ -206,7 +223,7 @@ The endpoints that read use `GET`; the actions are below.
 
 | Path | Query parameters | Response |
 | :--- | :--- | :--- |
-| `/v1/info` | none | `schema_version`, `api_versions`, `engine_version`, `sec_identity_configured`, `sec_identity_source` (`stored`, `environment`, `settings_file` or `none`), `workspace` (`user` or `sample`), `locales` and `providers` (each data provider's `id` and `name`, the providers a provider check can name); never the identity itself. It answers in every database state: when the database cannot be read, `sec_identity_source` leaves out a stored identity and `workspace` is `user` |
+| `/v1/info` | none | `schema_version` (6), `api_versions`, `engine_version`, `sec_identity_configured` (whether the user's name and email are both set), `workspace` (`user` or `sample`), `locales` and `providers` (each data provider's `id` and `name`, the providers a provider check can name); never the name or the email. It answers in every database state: when the database cannot be read, `workspace` is `user` |
 | `/v1/strategies` | none | `schema_version` and `items`, each with `analysis`, `method` and `label` |
 | `/v1/watchlists` | none | the watchlist list document, each watchlist with its latest refresh |
 | `/v1/watchlists/{watchlist_id}` | none | the watchlist document |
@@ -227,7 +244,8 @@ The endpoints that read use `GET`; the actions are below.
 | `/v1/refreshes/{refresh_id}/job` | `after` | the refresh job document (see [Refresh jobs](#refresh-jobs)) |
 | `/v1/refreshes/job` | `after` | the latest refresh job document |
 | `/v1/workspace` | none | the workspace document (see [Workspaces and the sample](#workspaces-and-the-sample)) |
-| `/v1/sec-identity` | none | the SEC identity document (see [The SEC identity](#the-sec-identity)) |
+| `/v1/users/me` | none | the user document (see [Users, clients and scopes](#users-clients-and-scopes)) |
+| `/v1/clients` | none | the client list document |
 | `/v1/database` | none | the database status document (see [Database care](#database-care)) |
 | `/v1/database/backups` | none | the backup list document (see [Database care](#database-care)) |
 
@@ -431,8 +449,10 @@ ID, and a refresh from before records that ran with saving off, are 404 `analysi
 | `DELETE /v1/watchlists/{watchlist_id}/entries/{entry_number}` | none | 200, the removal document |
 | `POST /v1/watchlists/{watchlist_id}/remove-tickers` | `tickers` | 200, the removal document |
 | `POST /v1/watchlists/{watchlist_id}/remove-method` | `method_id` | 200, the removal document |
-| `PUT /v1/sec-identity` | `identity` | 200, the SEC identity document (see [The SEC identity](#the-sec-identity)) |
-| `DELETE /v1/sec-identity` | none | 200, the SEC identity document |
+| `PUT /v1/users/me` | `name`, `email` | 200, the user document (see [Users, clients and scopes](#users-clients-and-scopes)) |
+| `POST /v1/clients` | `name`, `scopes`, `origin` (optional) | 201, the client registration document, which holds the token once |
+| `PATCH /v1/clients/{client_id}` | `scopes` | 200, the client document |
+| `DELETE /v1/clients/{client_id}` | none | 200, the removed client's document |
 | `POST /v1/database/backups` | none | 201, the backup document (see [Database care](#database-care)) |
 | `DELETE /v1/database/backups/{backup_id}` | none | 200, the backup list document |
 | `POST /v1/database/upgrade` | none | 200, the database upgrade document |
@@ -605,29 +625,66 @@ confirmation.
 | 409 | `sample_unavailable` | opening the sample when this installation lacks it or it is damaged; reinstall the engine |
 | 409 | `workspace_switch_refused` | a refresh is running |
 
-### The SEC identity
+### Users, clients and scopes
 
-SEC asks every program that downloads its filings to declare who is asking, with a name and an email address. A client
-sets that identity through the API, so it works when the client and the server run on different computers. The server
-keeps it in the user's own database, never in the settings folder, and uses it for the next request to SEC: no restart
-is needed, and a refresh already running finishes with the identity it started with.
+**The user.** The engine has one user, created when the engine first needs it, who is its administrator. The user owns
+the user database, which the API names `default`. The user's name and email are the SEC identity: SEC asks every
+program that downloads its filings to say who is asking, and the engine sends the user's name and email with each
+request. They live in `service-store.json` in the settings folder, so a change applies to the next request with no
+restart; a refresh already running finishes with the identity it started with.
 
 | Method and path | Does |
 | :--- | :--- |
-| `GET /v1/sec-identity` | the SEC identity document: `schema_version` (1), `configured`, `source` and `identity` |
-| `PUT /v1/sec-identity` | with `{"identity": "Your Name your-email@example.com"}`, stores the identity, replacing a stored one; answers the SEC identity document |
-| `DELETE /v1/sec-identity` | removes the stored identity; answers the document. Removing when nothing is stored is not an error |
+| `GET /v1/users/me` | the [user document](../../schemas/user.schema.json): `schema_version` (1), `user_id`, `name`, `email`, `administrator` and `sec_identity_configured` |
+| `PUT /v1/users/me` | with `{"name": "Your Name", "email": "your-email@example.com"}`, sets both and answers the user document |
 
-The identity in use is read in this order: the one stored through the API or `ian sec-identity set`, then the
-`SEC_USER_AGENT` environment variable, then the `SEC_USER_AGENT` entry of the settings folder's `.env` file. `source` says
-which one is in use: `stored`, `environment`, `settings_file` or `none`; treat a value you do not know as not
-configured. `identity` is the stored value and is `null` unless `source` is `stored`: a value from the environment or the
-settings folder is never served, and `GET /v1/info` never serves the identity at all. The stored identity lives in the
-user's own database whichever workspace is active, so opening or leaving the sample neither hides nor changes it.
+The server trims the name and the email. It refuses a name that is empty, has more than 100 characters, or holds a
+line break or another control character, and an email that is not shaped like `name@example.com` (one `@`, a domain
+with a dot, no space), or has more than 100 characters. The refusal is `invalid_parameter` naming `name` or `email`, and it never contains the value. A request that
+needs the identity while the name or the email is not set fails with `configuration_error`. A server never reads the
+`SEC_USER_AGENT` environment variable or the settings folder's `.env` file; on the command line they still come before
+the user's name and email.
 
-The server trims the identity and refuses one that is empty, has more than 200 characters, or has a line break or another
-control character; the refusal is `invalid_parameter` naming `identity`, and it never contains the value. A request that
-needs the identity while none is set fails with `configuration_error`, as before.
+An older database that stores an SEC identity gives it to the user at its upgrade (`POST /v1/database/upgrade` or
+`ian db upgrade`), when the user has no name and no email yet: the last word that holds `@` becomes the email and the
+words before it the name. The upgrade then drops the stored identity; the backup made before the upgrade keeps it.
+
+The engine holds one user while one of its data providers allows personal use only: a second user is refused with
+`user_limit_reached`. This version has no endpoint that adds a user.
+
+**Clients.** A client is an application registered to use the engine service. It registers once and gets its own
+token, which the engine shows that one time and keeps only as a hash. Each request it makes records its name, for
+example as the origin of a refresh.
+
+| Method and path | Does |
+| :--- | :--- |
+| `POST /v1/clients` | with `{"name": "Desktop", "scopes": ["read", "analyze", "edit", "admin"]}`, registers a client and answers 201 with the [registration document](../../schemas/client-registered.schema.json): `schema_version` (1), `client` and `token`. An optional `origin` (`scheme://host[:port]`) also lets the client's pages call the service |
+| `GET /v1/clients` | the [client list](../../schemas/client-list.schema.json) of the caller's user, oldest first; never a token |
+| `PATCH /v1/clients/{client_id}` | with `{"scopes": [...]}`, replaces the client's scopes and answers the [client document](../../schemas/client.schema.json) |
+| `DELETE /v1/clients/{client_id}` | removes the client, so its token stops working at the next request, and answers its document |
+
+The engine has no rule that names an application: any program that can read the credential file can register under
+any name, so a name proves nothing. An application asks only for the scopes it needs; an adapter that lets a language
+model read the engine asks for `read` only.
+
+A client is given only scopes its registrar holds, and only a client of the administrator holds `engine_admin`; a
+request that asks for more is refused with `scope_not_granted`. An unknown client is `client_not_found`. On the command
+line, `ian client add NAME --scope read --scope analyze` registers a client and prints its token once, and `ian client
+list`, `ian client scopes` and `ian client remove` do the rest.
+
+**Scopes.** Each endpoint needs one scope:
+
+| Scope | Endpoints |
+| :--- | :--- |
+| `read` | every `GET` |
+| `analyze` | `POST /v1/analyses`, the two lookups, `POST /v1/refreshes` and the stop of a refresh job |
+| `edit` | the watchlist changes, `PUT /v1/users/me` and `POST /v1/workspace` |
+| `admin` | the database care actions and the client changes |
+| `engine_admin` | `POST /v1/service/stop` |
+
+The token of `ian serve` holds every scope. The service's administrator credential holds every scope too, but opens
+only `POST /v1/clients`, `GET /v1/info` and `POST /v1/service/stop`; any other endpoint answers it with
+`scope_not_granted`.
 
 ### Database care
 
@@ -643,13 +700,13 @@ a path: a backup is named by an identifier and a time.
 
 | Method and path | Does |
 | :--- | :--- |
-| `GET /v1/database` | the database status document: `schema_version` (1), `state` (`ready`, `missing`, `fresh`, `upgrade_required` or `incompatible`), `current_revision`, `expected_revision`, `upgrade_needed` and `backups` (how many). Creates and changes nothing |
+| `GET /v1/database` | the database status document: `schema_version` (2), `state` (`ready`, `missing`, `fresh`, `upgrade_required` or `incompatible`), `current_revision`, `expected_revision`, `upgrade_needed`, `backups` (how many) and `personal_use_data_stored` (whether the database has ever stored data whose terms allow personal use only; nothing clears it). Creates and changes nothing |
 | `GET /v1/database/backups` | the backup list document: `schema_version` (1) and `backups`, newest first |
 | `POST /v1/database/backups` | makes a verified backup while the server runs, kept until it is deleted; 201 with the backup document: `schema_version` (1), `id`, `created_at` (UTC), `kind`, `engine_version`, `revision` and `size_bytes` |
 | `DELETE /v1/database/backups/{backup_id}` | deletes one backup and answers the list of those that remain |
 | `POST /v1/database/upgrade` | makes a verified backup (kind `before_upgrade`) and then upgrades; answers `schema_version` (1), `outcome` (`upgraded`, `initialized` or `ready`), `backup` (null when there was nothing to back up, as for a new database), `from_revision` and `to_revision`. If the backup fails (`database_backup_failed`) nothing is changed |
 | `POST /v1/database/restore` | with `{"backup_id": "bk-20261201T120000Z"}`, makes a backup (kind `before_restore`) of the data being replaced and then replaces the database with the chosen backup; answers the status document. The sample workspace's copy is discarded, so the user's own workspace is active. A backup made before an upgrade leaves the database needing that upgrade again |
-| `POST /v1/database/erase` | deletes all the user's data and the sample workspace's files, and cannot be undone; answers the status document, whose `state` is `missing` and whose `backups` counts those that remain. The body is optional: `{"delete_backups": true}` also deletes every backup, and a missing body or `false` keeps them, so the data can be restored from one afterwards (a backup holds everything the data held, including the stored SEC identity). The settings folder is left alone. The next use creates an empty database |
+| `POST /v1/database/erase` | deletes all the user's data and the sample workspace's files, and cannot be undone; answers the status document, whose `state` is `missing` and whose `backups` counts those that remain. The body is optional: `{"delete_backups": true}` also deletes every backup, and a missing body or `false` keeps them, so the data can be restored from one afterwards (a backup holds everything the data held). The settings folder, with the user's name and email, is left alone. The next use creates an empty database |
 
 The server never asks for confirmation: a client asks the user first, as for a workspace switch. Upgrade, restore and
 erase are refused with `operation_in_progress` while a refresh is running. The engine keeps the newest five of the

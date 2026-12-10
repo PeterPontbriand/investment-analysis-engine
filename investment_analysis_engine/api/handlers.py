@@ -17,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import Response
 
+from investment_analysis_engine.api.checks import CALLER_STATE_KEY
 from investment_analysis_engine.api.documents import (
     AnalysisDocument,
     AnalysisTextDocument,
@@ -33,6 +34,7 @@ from investment_analysis_engine.api.help_documents import (
     build_help_term_document,
 )
 from investment_analysis_engine.api.locale_negotiation import locale_of
+from investment_analysis_engine.api.origins import normalize_origin
 from investment_analysis_engine.api.refresh_documents import (
     RefreshEventDocument,
     RefreshJobDocument,
@@ -42,13 +44,15 @@ from investment_analysis_engine.api.request_bodies import (
     MAX_REQUEST_BODY_BYTES,
     AddEntriesRequest,
     AnalysisRequest,
+    ClientRegistrationRequest,
+    ClientScopesRequest,
     EraseRequest,
     RefreshRequest,
     RemoveMethodRequest,
     RemoveTickersRequest,
     RequestBody,
     RestoreRequest,
-    SecIdentityRequest,
+    UserRequest,
     WatchlistNameRequest,
     WorkspaceRequest,
     read_body,
@@ -68,7 +72,19 @@ from investment_analysis_engine.api.routes import (
     RouteSpec,
 )
 from investment_analysis_engine.api.selection_forms import build_selection_form_document
+from investment_analysis_engine.api.workspace_header import DATABASE_HEADER
 from investment_analysis_engine.application.analysis import analyze
+from investment_analysis_engine.application.clients import (
+    Caller,
+    ScopeNotGrantedError,
+    build_client_document,
+    build_client_list_document,
+    build_registered_document,
+    change_client_scopes,
+    clients_of,
+    register_client,
+    remove_client,
+)
 from investment_analysis_engine.application.company_about import get_company_about, lookup_company_about
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.database_care import (
@@ -119,14 +135,15 @@ from investment_analysis_engine.application.runs import (
     replay_run_text,
 )
 from investment_analysis_engine.application.sample_documents import build_workspace_document
-from investment_analysis_engine.application.sec_identity import (
-    build_sec_identity_document,
-    clear_sec_identity,
-    sec_identity_status,
-    set_sec_identity,
-    settings_identity_status,
-)
+from investment_analysis_engine.application.sec_identity import sec_identity_configured
 from investment_analysis_engine.application.selections import build_selection
+from investment_analysis_engine.application.service_store import (
+    DEFAULT_DATABASE_NAME,
+    DatabaseNotFoundError,
+    ServiceStoreUnreadableError,
+    load_store,
+)
+from investment_analysis_engine.application.users import build_user_document, set_name_and_email
 from investment_analysis_engine.application.watchlists import (
     create_watchlist,
     delete_watchlist,
@@ -157,7 +174,6 @@ from investment_analysis_engine.reporting.documents.instrument_profile import bu
 from investment_analysis_engine.reporting.failure_envelope import failure_envelope
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
-from investment_analysis_engine.workspace.refresh_records import ORIGIN_API
 from investment_analysis_engine.workspace.strategy_types import SelectionMember
 from investment_analysis_engine.workspace.watchlists import WatchlistId
 from investment_analysis_engine.workspace_documents.refreshes import (
@@ -197,13 +213,15 @@ type Endpoint = Callable[[Request], Response] | Callable[[Request], Awaitable[Re
 class RequestParameters:
     """The checked parameters of one request: the path's, the query's with each name given once, and the body.
 
-    ``locale`` is the tag the request negotiated; only the help operations read it.
+    ``locale`` is the tag the request negotiated; only the help operations read it. ``caller`` is who makes the
+    request, as its bearer token says; the operations that act for a user or record a client read it.
     """
 
     path: Mapping[str, str]
     query: Mapping[str, str]
     request: RequestBody | None = None
     locale: str = DEFAULT_LOCALE
+    caller: Caller | None = None
 
 
 type Operation = Callable[[ApplicationContext, RequestParameters], BaseModel]
@@ -267,6 +285,42 @@ def error_response(exception: Exception) -> Response:
     return failure_response(failure_envelope_of(exception))
 
 
+CREDENTIAL_REFUSED_MESSAGE = (
+    "The administrator credential opens only client registration, the engine description and the service stop. "
+    "Register a client with POST /v1/clients and use its token."
+)
+"""The message of a request the service's administrator credential does not open."""
+
+
+def _authorized_caller(route: RouteSpec, request: Request) -> Caller:
+    """Return the request's caller once it may use ``route``.
+
+    Raises:
+        DatabaseNotFoundError: If the ``IAN-Database`` header names a database the user does not have.
+        ScopeNotGrantedError: If the caller lacks the route's scope, or is the administrator credential and the route
+            is not one it opens.
+    """
+    caller = request.scope.get("state", {}).get(CALLER_STATE_KEY)
+    assert isinstance(caller, Caller)  # the request checks store the caller before any route runs
+    database = request.headers.get(DATABASE_HEADER)
+    if database is not None and database != DEFAULT_DATABASE_NAME:
+        raise DatabaseNotFoundError(
+            f"The {DATABASE_HEADER} header must name a database of this user; the only one is {DEFAULT_DATABASE_NAME}."
+        )
+    if caller.operations is not None and route.operation_id not in caller.operations:
+        raise ScopeNotGrantedError(CREDENTIAL_REFUSED_MESSAGE)
+    if route.scope not in caller.scopes:
+        raise ScopeNotGrantedError(f"This request needs the scope {route.scope.value}, which the token does not hold.")
+    return caller
+
+
+def _caller(parameters: RequestParameters) -> Caller:
+    """Return the request's caller, which :func:`endpoint_for` has already checked."""
+    caller = parameters.caller
+    assert caller is not None  # every served request has one
+    return caller
+
+
 def _serve(
     route: RouteSpec,
     operation: Operation,
@@ -276,9 +330,14 @@ def _serve(
 ) -> Response:
     """Check a request's parameters and body, run ``operation`` and answer with its document or its failure."""
     try:
+        caller = _authorized_caller(route, request)
         body = None if route.request is None or document is None else read_request(route.request, document)
         parameters = RequestParameters(
-            path=request.path_params, query=_query_values(request, route), request=body, locale=locale_of(request)
+            path=request.path_params,
+            query=_query_values(request, route),
+            request=body,
+            locale=locale_of(request),
+            caller=caller,
         )
         result = operation(context, parameters)
         location = route.location_of(result)
@@ -324,31 +383,70 @@ def _info() -> Operation:
 
     def operation(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
         try:
-            source = sec_identity_status(context).source
             workspace = active_workspace(context.settings)
         except DatabaseError as exc:
             # The description answers in every database state, so a client can still learn the engine it talks to;
             # what the database stores is then left out, and GET /v1/database names the problem.
             logger.warning("The engine description left out the database, which answered %s.", exc.reason.value)
-            source = settings_identity_status(context).source
             workspace = WorkspaceKind.USER
+        try:
+            configured = sec_identity_configured(context)
+        except ServiceStoreUnreadableError:
+            logger.warning("The engine description left out the user, whose service store cannot be read.")
+            configured = False
         return build_info_document(
-            engine_version=engine_version, sec_identity_source=source.value, workspace=workspace.value
+            engine_version=engine_version, sec_identity_configured=configured, workspace=workspace.value
         )
 
     return operation
 
 
-def _get_sec_identity(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
-    return build_sec_identity_document(sec_identity_status(context))
+def _get_user(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    user = load_store(context.settings.config_dir).user(_caller(parameters).user_id)
+    assert user is not None  # a caller acts for a user of the store it was read from
+    return build_user_document(user)
 
 
-def _put_sec_identity(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
-    return build_sec_identity_document(set_sec_identity(context, _body(parameters, SecIdentityRequest).identity))
+def _put_user(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    body = _body(parameters, UserRequest)
+    return build_user_document(
+        set_name_and_email(context.settings.config_dir, _caller(parameters).user_id, body.name, body.email)
+    )
 
 
-def _delete_sec_identity(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
-    return build_sec_identity_document(clear_sec_identity(context))
+def _register_client(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    body = _body(parameters, ClientRegistrationRequest)
+    origin = None
+    if body.origin is not None:
+        origin = normalize_origin(body.origin)
+        if origin is None:
+            raise InvalidParameterError(
+                "origin must be exactly scheme://host or scheme://host:port.", parameters=("origin",)
+            )
+    registered = register_client(
+        context.settings.config_dir, _caller(parameters), name=body.name, scopes=tuple(body.scopes), origin=origin
+    )
+    return build_registered_document(registered)
+
+
+def _list_clients(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    store = load_store(context.settings.config_dir)
+    return build_client_list_document(clients_of(store, _caller(parameters).user_id))
+
+
+def _change_client_scopes(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    scopes = tuple(_body(parameters, ClientScopesRequest).scopes)
+    client = change_client_scopes(
+        context.settings.config_dir, _caller(parameters), _uuid(parameters, "client_id", "client"), scopes
+    )
+    return build_client_document(client)
+
+
+def _remove_client(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    client = remove_client(
+        context.settings.config_dir, _caller(parameters).user_id, _uuid(parameters, "client_id", "client")
+    )
+    return build_client_document(client)
 
 
 def _strategies(_context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
@@ -613,7 +711,7 @@ def _start_refresh(jobs: RefreshJobsOfServer, gate: threading.Lock) -> Operation
                 workers=body.workers,
                 save=body.save,
                 provider_check=context.settings.provider_check if body.provider_check is None else body.provider_check,
-                origin=ORIGIN_API,
+                origin=_caller(parameters).name,
             )
             job = jobs.start(context, prepared)
         return _job_document(job.view(DEFAULT_AFTER, MAX_REQUEST_BODY_BYTES))
@@ -742,9 +840,8 @@ def operations(refresh_jobs: RefreshJobsOfServer, stop_server: Callable[[], None
     gate = threading.Lock()
     return {
         "get_info": _info(),
-        "get_sec_identity": _get_sec_identity,
-        "set_sec_identity": _put_sec_identity,
-        "clear_sec_identity": _delete_sec_identity,
+        "get_user": _get_user,
+        "set_user": _put_user,
         "list_strategies": _strategies,
         "list_watchlists": _watchlists,
         "get_watchlist": _watchlist,
@@ -785,6 +882,10 @@ def operations(refresh_jobs: RefreshJobsOfServer, stop_server: Callable[[], None
         "upgrade_database": _while_no_refresh_runs(refresh_jobs, gate, _upgrade_database),
         "restore_database": _while_no_refresh_runs(refresh_jobs, gate, _restore_database),
         "erase_database": _while_no_refresh_runs(refresh_jobs, gate, _erase_database),
+        "register_client": _register_client,
+        "list_clients": _list_clients,
+        "change_client_scopes": _change_client_scopes,
+        "remove_client": _remove_client,
         "stop_service": _stop_service(stop_server),
     }
 

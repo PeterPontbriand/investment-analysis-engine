@@ -283,3 +283,13 @@ def test_no_network_access(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
         repository.list(RunQuery())
     finally:
         database.close()
+
+
+def test_a_run_whose_evidence_names_a_personal_use_provider_sets_the_mark(
+    migrated_database: SQLiteDatabase, repository: SQLiteAnalysisRunRepository
+) -> None:
+    with migrated_database.read() as connection:
+        assert connection.exec_driver_sql("SELECT count(*) FROM personal_use_data").scalar_one() == 0
+    repository.insert(_momentum_run())  # prices from yfinance
+    with migrated_database.read() as connection:
+        assert connection.exec_driver_sql("SELECT count(*) FROM personal_use_data").scalar_one() == 1

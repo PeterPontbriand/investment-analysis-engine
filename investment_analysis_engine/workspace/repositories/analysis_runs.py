@@ -22,6 +22,7 @@ from sqlalchemy.exc import IntegrityError
 
 from investment_analysis_engine.analysis.run_models import RunOutcome
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
+from investment_analysis_engine.data.repositories.personal_use_mark import mark_personal_use_data, provider_ids_in
 from investment_analysis_engine.data.repositories.schema import analysis_runs, refresh_records
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from investment_analysis_engine.workspace.codecs import UnsupportedRunVersionError
@@ -246,9 +247,11 @@ class SQLiteAnalysisRunRepository:
         Raises:
             AnalysisRunConflictError: If ``run.analysis_run_id`` already exists.
         """
+        row = _row(run)
         try:
             with self._database.transaction() as connection:
-                connection.execute(analysis_runs.insert().values(**_row(run)))
+                connection.execute(analysis_runs.insert().values(**row))
+                mark_personal_use_data(connection, provider_ids_in(json.loads(str(row["envelope_json"]))))
         except IntegrityError as exc:
             raise AnalysisRunConflictError(f"Analysis run {run.analysis_run_id} already exists.") from exc
 

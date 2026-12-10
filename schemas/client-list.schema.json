@@ -1,0 +1,104 @@
+{
+  "$defs": {
+    "ClientDocument": {
+      "additionalProperties": false,
+      "description": "One application registered to use the engine service.",
+      "properties": {
+        "client_id": {
+          "description": "The client's ID, which names it to change or remove it.",
+          "format": "uuid",
+          "title": "Client Id",
+          "type": "string"
+        },
+        "created_at": {
+          "description": "When the client registered, in UTC.",
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "name": {
+          "description": "The name the application registered with; names need not be unique.",
+          "title": "Name",
+          "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The origin of the client's pages, which the service allows; null for a client that is not a page.",
+          "title": "Origin"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "scopes": {
+          "description": "What the client may do, in the order read, analyze, edit, admin, engine_admin. read: every GET. analyze: analyses, lookups and refreshes. edit: watchlists, the workspace and the user's name and email. admin: database care and client registrations. engine_admin: care of the engine, such as stopping it.",
+          "items": {
+            "$ref": "#/$defs/Scope"
+          },
+          "title": "Scopes",
+          "type": "array"
+        },
+        "user_id": {
+          "description": "The user the client acts for.",
+          "format": "uuid",
+          "title": "User Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "client_id",
+        "name",
+        "scopes",
+        "origin",
+        "user_id",
+        "created_at"
+      ],
+      "title": "ClientDocument",
+      "type": "object"
+    },
+    "Scope": {
+      "description": "What a client token allows, in the fixed order documents list them.",
+      "enum": [
+        "read",
+        "analyze",
+        "edit",
+        "admin",
+        "engine_admin"
+      ],
+      "title": "Scope",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The applications registered for one user, oldest first.",
+  "properties": {
+    "clients": {
+      "description": "Each registered client, oldest first.",
+      "items": {
+        "$ref": "#/$defs/ClientDocument"
+      },
+      "title": "Clients",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "clients"
+  ],
+  "title": "ClientListDocument",
+  "type": "object"
+}

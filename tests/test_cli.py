@@ -489,7 +489,8 @@ def test_cli_graham_missing_sec_user_agent_is_clean_configuration_error() -> Non
     assert result.exit_code == 1
     assert "SEC EDGAR access is not configured" in result.output
     assert "SEC_USER_AGENT" in result.output
-    assert "Your Name your-email@example.com" in result.output
+    assert "ian user set" in result.output
+    assert "your-email@example.com" in result.output
     assert "Pass user_agent" not in result.output
     assert "Traceback" not in result.output
 

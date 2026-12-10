@@ -18,6 +18,7 @@ from investment_analysis_engine.data.financial.cache import (
 )
 from investment_analysis_engine.data.financial.provenance import ComponentLineage, ResolvedInput
 from investment_analysis_engine.data.financial.quality import financial_cache_eligible
+from investment_analysis_engine.data.repositories.personal_use_mark import mark_personal_use_data, provider_ids_in
 from investment_analysis_engine.data.repositories.schema import resolved_input_cache, schema_metadata
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 
@@ -103,6 +104,13 @@ def _encode(entry: ResolvedInputCacheEntry) -> dict[str, object]:
     return row
 
 
+def _provider_ids(row: Mapping[str, object]) -> tuple[str, ...]:
+    """Return the providers an encoded entry names: the key's, the input's and each one its lineage names."""
+    named = tuple(value for value in (row["provider_id"], row.get("input_provider_id")) if isinstance(value, str))
+    lineage = row.get("lineage_json")
+    return named if not isinstance(lineage, str) else (*named, *provider_ids_in(json.loads(lineage)))
+
+
 def _decode(row: Mapping[str, object]) -> ResolvedInputCacheEntry:
     """Reconstruct domain objects and reject inconsistent stored encodings."""
     fact = {name: row[column] for name, column in _INPUT_COLUMNS.items()}
@@ -186,6 +194,7 @@ class SQLiteResolvedInputCache:
             # Write before reading so concurrent writers serialize; a version
             # mismatch rolls the write back with the rest of this transaction.
             _check_encoding(connection)
+            mark_personal_use_data(connection, _provider_ids(row))
 
     def get(self, key: ResolvedInputCacheKey) -> ResolvedInputCacheEntry | None:
         """Return the original eligible entry, or None for an absent/stale key."""

@@ -122,7 +122,7 @@ def test_an_allowed_origin_is_echoed_with_vary_and_the_exposed_challenge_header(
     for response in (ok, unauthenticated, missing):
         assert response.headers["access-control-allow-origin"] == sent
         assert response.headers["vary"] == "Origin, Accept-Language"
-        assert response.headers["access-control-expose-headers"] == "WWW-Authenticate, IAN-Workspace"
+        assert response.headers["access-control-expose-headers"] == "WWW-Authenticate, IAN-Workspace, IAN-Database"
         assert "access-control-allow-credentials" not in response.headers
     assert (ok.status_code, unauthenticated.status_code, missing.status_code) == (200, 401, 404)
 
@@ -141,7 +141,9 @@ def test_a_preflight_from_an_allowed_origin_is_answered_without_a_token(isolated
     assert response.content == b""
     assert response.headers["access-control-allow-origin"] == ALLOWED
     assert response.headers["access-control-allow-methods"] == "GET, POST, PATCH, DELETE, PUT"
-    assert response.headers["access-control-allow-headers"] == "Authorization, Content-Type, Accept-Language"
+    assert (
+        response.headers["access-control-allow-headers"] == "Authorization, Content-Type, Accept-Language, IAN-Database"
+    )
     assert response.headers["access-control-max-age"] == "600"
     assert response.headers["vary"] == "Origin, Accept-Language"
     assert "access-control-allow-credentials" not in response.headers
@@ -196,7 +198,7 @@ def test_an_exception_outside_an_endpoint_is_the_fixed_execution_error_and_is_lo
     def explode(_presented: bytes, _expected: bytes) -> bool:
         raise RuntimeError("the checks failed")
 
-    monkeypatch.setattr("investment_analysis_engine.api.checks.secrets.compare_digest", explode)
+    monkeypatch.setattr("investment_analysis_engine.api.authentication.secrets.compare_digest", explode)
     with caplog.at_level(logging.ERROR), client_for(isolated_cli_settings, raise_server_exceptions=False) as client:
         response = client.get("/v1/info", headers=AUTH)
     assert response.status_code == 500

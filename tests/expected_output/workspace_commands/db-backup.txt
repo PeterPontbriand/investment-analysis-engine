@@ -1,5 +1,5 @@
 exit 0
 --- stdout
-Backup made: <backup> <time> UTC manual revision 0013_refresh_records <size>
+Backup made: <backup> <time> UTC manual revision 0014_users <size>
 --- stderr
 

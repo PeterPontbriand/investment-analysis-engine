@@ -12,7 +12,6 @@ from investment_analysis_engine.help.locales import LOCALES
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
 from investment_analysis_engine.strategy_wiring import STRATEGIES
 from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceName
-from investment_analysis_engine.workspace_documents.sec_identity import SecIdentitySourceName
 
 API_VERSIONS: tuple[str, ...] = ("v1",)
 """The API versions this engine serves, as the first path segment of their endpoints."""
@@ -53,16 +52,13 @@ class InfoDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[5] = 5
+    schema_version: Literal[6] = 6
     api_versions: tuple[str, ...] = Field(description="The API versions this engine serves, such as v1.")
     engine_version: str = Field(description="The version of the engine package.")
     sec_identity_configured: bool = Field(
-        description="Whether an SEC identity is configured; its value is never shown."
-    )
-    sec_identity_source: SecIdentitySourceName = Field(
         description=(
-            "Where the SEC identity in use comes from: stored (set through the engine), environment, settings_file "
-            "or none. GET /v1/sec-identity serves the stored one."
+            "Whether the user who owns the database has set both a name and an email, which the engine sends to SEC "
+            "as its identity. GET /v1/users/me shows them."
         )
     )
     workspace: WorkspaceName = Field(
@@ -153,14 +149,13 @@ class AnalysisDocument(BaseModel):
 
 
 def build_info_document(
-    *, engine_version: str, sec_identity_source: SecIdentitySourceName, workspace: WorkspaceName
+    *, engine_version: str, sec_identity_configured: bool, workspace: WorkspaceName
 ) -> InfoDocument:
     """Build the information document."""
     return InfoDocument(
         api_versions=API_VERSIONS,
         engine_version=engine_version,
-        sec_identity_configured=sec_identity_source != "none",
-        sec_identity_source=sec_identity_source,
+        sec_identity_configured=sec_identity_configured,
         workspace=workspace,
         locales=tuple(LocaleItem(tag=item.tag, name=item.name) for item in LOCALES),
         providers=tuple(

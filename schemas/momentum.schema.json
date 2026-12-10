@@ -222,7 +222,11 @@
         "operation_in_progress",
         "service_already_running",
         "service_start_failed",
-        "login_start_unavailable"
+        "login_start_unavailable",
+        "scope_not_granted",
+        "client_not_found",
+        "database_not_found",
+        "user_limit_reached"
       ],
       "title": "FailureReasonCode",
       "type": "string"

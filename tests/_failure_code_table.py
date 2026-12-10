@@ -14,6 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 from investment_analysis_engine.api.help_documents import HelpDocumentNotFoundError, HelpTermNotFoundError
+from investment_analysis_engine.application.clients import ClientNotFoundError, ScopeNotGrantedError
 from investment_analysis_engine.application.company_about import CompanyAboutNotFoundError
 from investment_analysis_engine.application.database_care import OperationInProgressError
 from investment_analysis_engine.application.failures import InternalDefectError
@@ -21,6 +22,8 @@ from investment_analysis_engine.application.instrument_profiles import Instrumen
 from investment_analysis_engine.application.login_start import LoginStartUnavailableError
 from investment_analysis_engine.application.refresh_jobs import RefreshJobNotFoundError, RefreshJobRunningError
 from investment_analysis_engine.application.service import ServiceAlreadyRunningError
+from investment_analysis_engine.application.service_store import DatabaseNotFoundError, ServiceStoreUnreadableError
+from investment_analysis_engine.application.users import UserLimitReachedError
 from investment_analysis_engine.application.workspaces import WorkspaceSwitchRefusedError
 from investment_analysis_engine.cli_service import ServiceStartFailedError
 from investment_analysis_engine.core.operator_errors import AnalysisConfigurationError, InvalidParameterError
@@ -159,6 +162,11 @@ PINNED_CLASSIFICATIONS: tuple[PinnedClassification, ...] = (
     _row(ServiceAlreadyRunningError, "service_already_running", "error"),
     _row(ServiceStartFailedError, "service_start_failed", "error"),
     _row(LoginStartUnavailableError, "login_start_unavailable", "error"),
+    _row(ScopeNotGrantedError, "scope_not_granted", "error"),
+    _row(ClientNotFoundError, "client_not_found", "error"),
+    _row(DatabaseNotFoundError, "database_not_found", "error"),
+    _row(UserLimitReachedError, "user_limit_reached", "error"),
+    _row(ServiceStoreUnreadableError, "configuration_error", "error"),
     _row(HelpTermNotFoundError, "help_term_not_found", "error"),
     _row(HelpDocumentNotFoundError, "help_document_not_found", "error"),
     _row(InstrumentProfileNotFoundError, "instrument_profile_not_found", "error"),

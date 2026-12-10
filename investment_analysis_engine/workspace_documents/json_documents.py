@@ -30,11 +30,16 @@ from investment_analysis_engine.workspace_documents.run_overview import RunOverv
 from investment_analysis_engine.workspace_documents.runs import RunsListDocument
 from investment_analysis_engine.workspace_documents.runs_compare import RunsCompareDocument
 from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceDocument
-from investment_analysis_engine.workspace_documents.sec_identity import SecIdentityDocument
 from investment_analysis_engine.workspace_documents.service import (
     ServiceFileDocument,
     ServiceOriginsDocument,
     ServiceStatusDocument,
+)
+from investment_analysis_engine.workspace_documents.users import (
+    ClientDocument,
+    ClientListDocument,
+    ClientRegisteredDocument,
+    UserDocument,
 )
 from investment_analysis_engine.workspace_documents.watchlist import (
     EntriesAddedDocument,
@@ -85,9 +90,10 @@ DOCUMENTS: Final = (
     JsonDocument("instrument-profile.schema.json", InstrumentProfileDocument, ("instrument show",)),
     JsonDocument("company-about.schema.json", CompanyAboutDocument, ("instrument about",)),
     JsonDocument("workspace.schema.json", WorkspaceDocument, ("workspace show", "workspace use")),
-    JsonDocument(
-        "sec-identity.schema.json", SecIdentityDocument, ("sec-identity show", "sec-identity set", "sec-identity clear")
-    ),
+    JsonDocument("user.schema.json", UserDocument, ("user show", "user set")),
+    JsonDocument("client.schema.json", ClientDocument, ("client scopes", "client remove")),
+    JsonDocument("client-list.schema.json", ClientListDocument, ("client list",)),
+    JsonDocument("client-registered.schema.json", ClientRegisteredDocument, ("client add",)),
     JsonDocument("database-status.schema.json", DatabaseStatusDocument, ("db restore", "db erase")),
     JsonDocument("backup.schema.json", BackupDocument, ("db backup",)),
     JsonDocument("backup-list.schema.json", BackupListDocument, ("db backups", "db backup-delete")),

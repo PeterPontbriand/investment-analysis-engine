@@ -151,3 +151,15 @@ def test_reopen_preserves_current_and_superseded_profiles(tmp_path: Path) -> Non
         assert superseded.identity_anchor == "0000021344"
     finally:
         second_database.close()
+
+
+def test_evidence_that_names_a_personal_use_provider_sets_the_mark(migrated_database: SQLiteDatabase) -> None:
+    ids = iter([FIRST_ID, SECOND_ID])
+    repository = SQLiteInstrumentProfileRepository(migrated_database, clock=lambda: NOW, id_factory=lambda: next(ids))
+    repository.put("KO", identity_anchor="0000021344", evidence={"provider_id": "sec_edgar"})
+    with migrated_database.read() as connection:
+        assert connection.exec_driver_sql("SELECT count(*) FROM personal_use_data").scalar_one() == 0
+
+    repository.put("PEP", identity_anchor="0000077476", evidence={"quote": {"quote_provider_id": "yfinance"}})
+    with migrated_database.read() as connection:
+        assert connection.exec_driver_sql("SELECT count(*) FROM personal_use_data").scalar_one() == 1

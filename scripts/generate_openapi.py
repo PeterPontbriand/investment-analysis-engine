@@ -37,10 +37,14 @@ STATUS_DESCRIPTIONS = {
     202: "The refresh job was accepted; its document says where it is and the Location header names its URL.",
     400: "A rejected parameter, or a Host or Origin the server does not allow.",
     401: "No valid bearer token.",
-    404: "No such resource, or, for a request that asks a data provider, no data provider has data for it.",
+    403: "The token does not grant the permission the endpoint needs.",
+    404: (
+        "No such resource or database, or, for a request that asks a data provider, no data provider has data for it."
+    ),
     409: (
         "The stored data or the setup refuses the request: a name already in use, an entry this version cannot read, "
-        "an empty watchlist to refresh, a refresh job already running, or a setup the request needs that is missing."
+        "an empty watchlist to refresh, a refresh job already running, a setup the request needs that is missing, or "
+        "no room for another user."
     ),
     405: "The endpoint does not accept this method.",
     429: "A data provider asked the engine to wait before asking again.",
@@ -59,6 +63,7 @@ COMMON_RESPONSE_HEADERS = {
     "Vary": "Names Accept-Language, and also Origin for a request from an allowed origin.",
     "Cache-Control": "no-store",
     "IAN-Workspace": "The workspace the engine works on: user, or sample while the sample workspace is active.",
+    "IAN-Database": "The name of the database the request used: default.",
 }
 """The headers every response of every operation carries, with their descriptions."""
 
@@ -169,8 +174,10 @@ def openapi_description() -> dict[str, Any]:
             "title": "Investment Analysis Engine local API",
             "version": f"{installed_engine_version()} ({', '.join(API_VERSIONS)})",
             "description": (
-                "The endpoints of `ian serve`. Every request carries the per-launch bearer token. A client "
-                "must tolerate unknown fields, unknown values and a higher schema_version."
+                "The endpoints of `ian serve` and of the engine service. Every request carries a bearer token: the "
+                "per-launch token of `ian serve`, or a registered client's token. A request may name its database "
+                "in the IAN-Database header; the only database is default. A client must tolerate unknown fields, "
+                "unknown values and a higher schema_version."
             ),
         },
         "servers": [{"url": "http://127.0.0.1:{port}", "variables": {"port": {"default": "0"}}}],

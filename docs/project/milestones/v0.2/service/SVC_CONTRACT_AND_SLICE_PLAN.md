@@ -32,8 +32,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | :--- | :--- | :--- | :--- |
 | SVC.1 | [Refresh records and a refresh queue](#svc1--refresh-records-and-a-refresh-queue) | Complete | 2026-12-09 |
 | SVC.2 | [The service process](#svc2--the-service-process) | Complete | 2026-12-10 |
-| SVC.3 | [Users, databases and client tokens](#svc3--users-databases-and-client-tokens) | Next | |
-| SVC.3a | [Durable saved runs and stable references](#svc3a--durable-saved-runs-and-stable-references) | Planned | |
+| SVC.3 | [Users, databases and client tokens](#svc3--users-databases-and-client-tokens) | Complete | 2026-12-10 |
+| SVC.3a | [Durable saved runs and stable references](#svc3a--durable-saved-runs-and-stable-references) | Next | |
 | SVC.4 | [Version rules and the workspace for each client](#svc4--version-rules-and-the-workspace-for-each-client) | Planned | |
 | SVC.5 | [Logs, status and the diagnostic report](#svc5--logs-status-and-the-diagnostic-report) | Planned | |
 | SVC.6 | [One request limiter for each provider](#svc6--one-request-limiter-for-each-provider) | Planned | |
@@ -103,11 +103,26 @@ shape or a document lists the change for the release notes of SVC.8.
   ([SS9](#ss9-scopes)). The SEC identity is the name and email of the user who owns the database. The engine holds
   one user while a provider whose terms allow personal use only is configured, and marks each database that has
   stored such data. A request names its database with `IAN-Database` ([SS12](#ss12-which-user-database-a-request-uses)).
-- **Scope:** `POST /v1/clients`, `ian client list` and `ian client remove`; `/v1/users/me` and `ian user`, which
-  replace `/v1/sec-identity` and `ian sec-identity`; a migration that moves a stored SEC identity to the first user
-  and drops the `sec_identity` table; `scope_not_granted`; the personal-use mark and the one-user check.
+- **Scope:** `POST`, `GET`, `PATCH` and `DELETE` on `/v1/clients` and `ian client`; `/v1/users/me` and `ian user`,
+  which replace `/v1/sec-identity` and `ian sec-identity`; a migration that drops the `sec_identity` table after the
+  upgrade copies a stored SEC identity to the first user; `scope_not_granted`; the personal-use mark and the one-user
+  check. Closes #339.
 - **Branch:** `feat/svc-3-users-and-clients`.
-- **Detail:** ⚠ no slice plan yet.
+- **Detail:** the decisions the plan left open are [SC1 to SC16](#appendix-e-users-and-client-token-decisions). The
+  behavior is described in [Users, clients and scopes](../../../../user/API.md#users-clients-and-scopes).
+- **For the SVC.8 release notes:** `/v1/sec-identity`, its document and `ian sec-identity` are removed, an incompatible
+  change; `GET` and `PUT /v1/users/me`, `ian user show` and `ian user set`, and the `user` document; `POST`, `GET`,
+  `PATCH` and `DELETE /v1/clients`, `ian client add`, `list`, `scopes` and `remove`, and the documents `client`,
+  `client-list` and `client-registered`; the service's credential opens only client registration, `GET /v1/info` and
+  the stop, so every other request to the service needs a client token; each route needs a scope, and every route can
+  answer 403 `scope_not_granted` and 404 `database_not_found`; the codes `scope_not_granted`, `client_not_found`,
+  `database_not_found` and `user_limit_reached`; the `IAN-Database` request and response header; the info document is
+  version 6 without `sec_identity_source`; the database status document is version 2 with `personal_use_data_stored`;
+  servers never read `SEC_USER_AGENT`; migration `0014_users` drops the stored SEC identity, which `ian db upgrade` and
+  `POST /v1/database/upgrade` first copy to the user, and adds the personal-use mark; the settings folder gains
+  `service-store.json`, `service-store.lock` and `service-origins.lock`; a refresh started through the service records
+  the client's name as its origin; the glossary terms `user`, `client` and `scope` are new, and `sec-identity-source`
+  is removed.
 
 ### SVC.3a — Durable saved runs and stable references
 
@@ -646,7 +661,8 @@ list; it states what SVC.2 built where the plan above did not decide it.
   each request that names an origin, and changed with `ian service origins`. In SVC.3 a client's registration can carry
   its origin into the same list. `ian serve` keeps `--allow-origin`.
 - **SV9. Stop.** `POST /v1/service/stop` answers 202 `{"schema_version": 1, "state": "stopping"}` and stops the process
-  with the five-second grace of `ian serve`; it serves under both commands. It needs scope `admin` from SVC.3.
+  with the five-second grace of `ian serve`; it serves under both commands. From SVC.3 it needs scope `engine_admin`, as
+  [SS9](#ss9-scopes) says ([SC6](#appendix-e-users-and-client-token-decisions)).
 - **SV10. Every database state (SS19, #379).** `ian serve` and the service start in every state. `GET /v1/info` and the
   database operations answer; every `database_*` code except `database_backup_failed` answers 503. Unfinished
   refreshes are marked `interrupted` only when the database is ready.
@@ -657,3 +673,61 @@ list; it states what SVC.2 built where the plan above did not decide it.
   pending Mac checks.
 - **SV13. Documents.** `docs/user/API.md` and `docs/user/INSTALLATION.md` describe the service; the release-note items
   are listed in the SVC.2 section.
+
+## Appendix E. Users and client token decisions
+
+Approved by the project owner on 2026-12-10. The text below summarizes the approved list; it states what SVC.3 built
+where the plan above did not decide it.
+
+- **SC1. Service store.** One JSON file, `service-store.json`, in the settings folder: `schema_version` 1, the users,
+  the database registry and the clients. It is written whole in one replace, readable only by the user. A lock file,
+  `service-store.lock`, serializes writers. The service reads the file again only when it changes. It has no published
+  schema, because clients use the API.
+- **SC2. Users.** A user has `user_id`, `name`, `email`, `administrator` and `created_at`. The engine creates the first
+  user, the administrator, with the store, with no name and no email. A second user is refused with
+  `user_limit_reached` while a configured provider allows personal use only. No API or command adds a user yet.
+- **SC3. Database registry (#339).** One entry: `database_id`, `name` `default`, `owner_user_id` and `created_at`, with
+  no path. `IAN-Database` may name `default`; any other value gets 404 `database_not_found`. Every response carries
+  `IAN-Database: default`, and the preflight allows and exposes the header.
+- **SC4. Client tokens.** `ian_` followed by 43 URL-safe characters (32 random bytes), returned once at registration.
+  The store holds only its SHA-256 hash, compared in constant time.
+- **SC5. Credential and launch token.** The service's credential opens only `POST /v1/clients`, `GET /v1/info` and
+  `POST /v1/service/stop`. The launch token of `ian serve` holds all five scopes for the first user. The command line
+  needs no token.
+- **SC6. Scope of each route.** `read` for every `GET`; `analyze` for analyses, lookups, refreshes and the refresh job
+  stop; `edit` for watchlist changes, `PUT /v1/users/me` and `POST /v1/workspace`; `admin` for the database care actions
+  and the client changes; `engine_admin` for the service stop, as SS9 says (SV9 is corrected). A missing scope gets 403
+  `scope_not_granted`, and the message names the scope.
+- **SC7. Client API and commands.** `POST /v1/clients` answers 201 with the client and its token. `GET`, `PATCH` and
+  `DELETE /v1/clients` list, change and remove clients; an unknown ID gets 404 `client_not_found`. A caller grants only
+  scopes it holds, and only a client of the administrator holds `engine_admin`. Names need not be unique. A client's
+  `origin` joins `service-origins.json` and leaves it with the last client that has it. Commands: `ian client add`,
+  `list`, `scopes` and `remove`.
+- **SC8. The adapter.** The engine has no rule that names an application. The adapter asks for `read` only, and the
+  desktop does not offer it more; both rules go into those applications' plans.
+- **SC9. The user endpoints.** `GET /v1/users/me` and `PUT /v1/users/me` (`name` and `email`, both required), with
+  `ian user show` and `ian user set`. A name has 1 to 100 characters and no control character. An email has one `@`, a
+  dot in the domain, no space or control character, and at most 100 characters. `/v1/sec-identity` and
+  `ian sec-identity` are removed.
+- **SC10. What the engine sends to SEC.** `NAME EMAIL` of the user who owns the database. Servers use only that. The
+  command line puts `SEC_USER_AGENT` first. `GET /v1/info` drops `sec_identity_source`.
+- **SC11. The identity migration.** `0014_users` drops `sec_identity`. The upgrade operation first copies the stored
+  identity to the user, after its backup, when the user has no name and no email; the last word that holds `@` is the
+  email and the words before it the name. The value is never logged. An upgrade fails without change when the store
+  cannot be written.
+- **SC12. Refresh origin.** A refresh started through the service records the client's name; `ian serve` keeps `api`,
+  and the command line keeps `command_line`.
+- **SC13. Personal-use mark.** A table in the data layer maps each `provider_id` to its license class. The mark is a
+  one-row table, `personal_use_data`, in the database file, set in the same transaction as a write of data from a
+  personal-use provider: the input cache, the market data cache, instrument profiles, company details and saved runs.
+  `0014_users` sets it for data already stored. Nothing clears it. `GET /v1/database` shows it as
+  `personal_use_data_stored`.
+- **SC14. Codes and terms.** New codes `scope_not_granted` (403), `client_not_found` (404), `database_not_found` (404)
+  and `user_limit_reached` (409), each with a help term. New glossary terms `user`, `client` and `scope`; the SEC
+  identity entry is reworded, and `sec-identity-source` is removed.
+- **SC15. Documents.** New schemas `user`, `client`, `client-list` and `client-registered`; `sec-identity` is removed;
+  the info and database status documents get new versions.
+- **SC16. Desktop and tests.** One desktop issue moves the desktop to `/v1/users/me` before it pins the next engine
+  pre-release. Tests cover each scope rule and route scope, token hashing and once-only display, the store's lock and
+  reload, the migration's split rule, the mark on each write path and in the migration, and a service that serves two
+  clients with different scopes and refuses one.

@@ -70,6 +70,10 @@ class FailureReasonCode(StrEnum):
     SERVICE_ALREADY_RUNNING = "service_already_running"
     SERVICE_START_FAILED = "service_start_failed"
     LOGIN_START_UNAVAILABLE = "login_start_unavailable"
+    SCOPE_NOT_GRANTED = "scope_not_granted"
+    CLIENT_NOT_FOUND = "client_not_found"
+    DATABASE_NOT_FOUND = "database_not_found"
+    USER_LIMIT_REACHED = "user_limit_reached"
 
 
 type FailureStatus = Literal["error", "input_unavailable"]
@@ -164,6 +168,10 @@ FAILURE_REASON_CODE_TERMS: Final[Mapping[str, str]] = MappingProxyType(
         FailureReasonCode.SERVICE_ALREADY_RUNNING.value: "failure-service-already-running",
         FailureReasonCode.SERVICE_START_FAILED.value: "failure-service-start-failed",
         FailureReasonCode.LOGIN_START_UNAVAILABLE.value: "failure-login-start-unavailable",
+        FailureReasonCode.SCOPE_NOT_GRANTED.value: "failure-scope-not-granted",
+        FailureReasonCode.CLIENT_NOT_FOUND.value: "failure-not-found",
+        FailureReasonCode.DATABASE_NOT_FOUND.value: "failure-not-found",
+        FailureReasonCode.USER_LIMIT_REACHED.value: "failure-user-limit-reached",
     }
 )
 """The glossary term that explains each failure code; codes that differ only in detail share one term."""

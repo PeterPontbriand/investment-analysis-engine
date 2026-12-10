@@ -1,6 +1,9 @@
-"""The checks every request passes before routing: Host, Origin, the preflight answer and the bearer token."""
+"""The checks every request passes before routing: Host, Origin, the preflight answer and the bearer token.
 
-import secrets
+The bearer token names the caller: the checks store it in the request state, and each endpoint checks that the
+caller holds the scope its route needs.
+"""
+
 from collections.abc import Callable, Collection
 from typing import Final
 
@@ -8,9 +11,11 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from investment_analysis_engine.api.authentication import Authenticator
 from investment_analysis_engine.api.origins import normalize_origin
 from investment_analysis_engine.api.responses import failure_of
 from investment_analysis_engine.api.routes import ROUTES
+from investment_analysis_engine.application.clients import Caller
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 
 PREFLIGHT_MAX_AGE_SECONDS = 600
@@ -19,11 +24,17 @@ PREFLIGHT_MAX_AGE_SECONDS = 600
 PREFLIGHT_ALLOWED_METHODS = ", ".join(dict.fromkeys(route.method for route in ROUTES))
 """The methods a preflight allows: exactly those the route table declares, in the order it first uses them."""
 
-PREFLIGHT_ALLOWED_HEADERS = "Authorization, Content-Type, Accept-Language"
-"""The request headers a preflight allows: the bearer token, the type of a body and the language wanted."""
+PREFLIGHT_ALLOWED_HEADERS = "Authorization, Content-Type, Accept-Language, IAN-Database"
+"""The request headers a preflight allows: the bearer token, a body's type, the language wanted and the database."""
+
+EXPOSED_HEADERS = "WWW-Authenticate, IAN-Workspace, IAN-Database"
+"""The response headers a page from an allowed origin may read."""
 
 ORIGIN_STATE_KEY: Final = "accepted_origin"
 """The key of the request state under which the origin the checks accepted is stored."""
+
+CALLER_STATE_KEY: Final = "caller"
+"""The key of the request state under which the caller the bearer token names is stored."""
 
 _BEARER_PREFIX = "bearer "
 
@@ -33,17 +44,19 @@ class RequestChecks:
 
     The checks run in a fixed order: the ``Host`` header, then the ``Origin`` header, then the answer to a preflight
     (an ``OPTIONS`` request from an allowed origin that carries ``Access-Control-Request-Method``), then the bearer
-    token. A request that fails none of them is passed on.
+    token. A request that fails none of them is passed on, with its caller in the request state.
     """
 
-    def __init__(self, app: ASGIApp, *, token: str, port: int, allowed_origins: Callable[[], Collection[str]]) -> None:
-        """Keep the token, the exact ``Host`` values of the loopback binding and the source of the allowed origins.
+    def __init__(
+        self, app: ASGIApp, *, authenticate: Authenticator, port: int, allowed_origins: Callable[[], Collection[str]]
+    ) -> None:
+        """Keep the authenticator, the exact ``Host`` values of the loopback binding and the source of the origins.
 
         ``allowed_origins`` returns the normalized origins; it is called for each request that carries an ``Origin``,
         so a service picks up a change to its list without a restart.
         """
         self._app = app
-        self._token = token.encode("utf-8")
+        self._authenticate = authenticate
         self._hosts = frozenset({f"127.0.0.1:{port}", f"localhost:{port}"})
         self._origins = allowed_origins
 
@@ -87,7 +100,8 @@ class RequestChecks:
             )
             await preflight(scope, receive, reply)
             return
-        if not self._token_matches(headers.get("authorization")):
+        caller = self._caller(headers.get("authorization"))
+        if caller is None:
             response = failure_of(
                 FailureReasonCode.NOT_AUTHENTICATED,
                 "A valid bearer token is required.",
@@ -95,21 +109,22 @@ class RequestChecks:
             )
             await response(scope, receive, reply)
             return
+        scope.setdefault("state", {})[CALLER_STATE_KEY] = caller
         await self._app(scope, receive, reply)
 
-    def _token_matches(self, authorization: str | None) -> bool:
-        """Return whether the ``Authorization`` header carries this launch's token as a bearer credential."""
+    def _caller(self, authorization: str | None) -> Caller | None:
+        """Return the caller the ``Authorization`` header's bearer token stands for, or ``None``."""
         if authorization is None or not authorization.lower().startswith(_BEARER_PREFIX):
-            return False
-        presented = authorization[len(_BEARER_PREFIX) :].strip().encode("utf-8")
-        return secrets.compare_digest(presented, self._token)
+            return None
+        presented = authorization[len(_BEARER_PREFIX) :].strip()
+        return self._authenticate(presented) if presented else None
 
 
 def add_cors_headers(headers: MutableHeaders, origin: str) -> None:
     """Add the headers an allowed origin needs: the origin echoed, ``Origin`` added to ``Vary``, the exposed headers."""
     headers["Access-Control-Allow-Origin"] = origin
     headers.append("Vary", "Origin")
-    headers["Access-Control-Expose-Headers"] = "WWW-Authenticate, IAN-Workspace"
+    headers["Access-Control-Expose-Headers"] = EXPOSED_HEADERS
 
 
 def _with_cors_headers(send: Send, origin: str) -> Send:
@@ -124,6 +139,8 @@ def _with_cors_headers(send: Send, origin: str) -> Send:
 
 
 __all__ = [
+    "CALLER_STATE_KEY",
+    "EXPOSED_HEADERS",
     "ORIGIN_STATE_KEY",
     "PREFLIGHT_ALLOWED_HEADERS",
     "PREFLIGHT_ALLOWED_METHODS",

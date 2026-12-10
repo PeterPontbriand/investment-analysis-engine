@@ -1,29 +1,24 @@
-"""The SEC identity the user declared through the engine, kept in the user's own database.
+"""The SEC identity an older user database stores, read once so the upgrade can move it to the engine's user.
 
-The identity is one row of the ``sec_identity`` table of the user's database, which is the database the settings name
-and never the sample workspace's files, so switching workspaces never hides or copies it. No row means nothing is
-stored, and the engine then falls back to the environment and the settings folder. The identity is read without
-creating or changing anything, as the active workspace is. Nothing here logs, prints or puts the value in an error.
+Databases before revision ``0014_users`` keep the identity the user declared in one row of the ``sec_identity`` table.
+Revision ``0014_users`` drops that table, because the SEC identity is now the name and email of the user who owns the
+database. Before it runs that revision, the upgrade operation reads the row here and copies it into the user. The value
+is read without creating or changing anything. Nothing here logs, prints or puts the value in an error.
 """
 
 import sqlite3
 
-import sqlalchemy as sa
-
 from investment_analysis_engine.config import ProjectSettings
-from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.data.repositories.database_errors import DatabaseError, storage_reason
-from investment_analysis_engine.data.repositories.schema import sec_identity
-from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from investment_analysis_engine.data.repositories.workspaces import database_file, read_only_connection
 
 
 def read_stored_identity(settings: ProjectSettings) -> str | None:
-    """Return the identity stored in the user's database, or ``None`` when none is stored.
+    """Return the identity an older user database stores, or ``None`` when it stores none.
 
-    A database that does not exist, or that has no ``sec_identity`` table (one not yet upgraded to the revision that
-    adds it), stores nothing. A storage problem (busy, unreadable or invalid file) is raised, never read as "nothing
-    stored".
+    A database that does not exist, or that has no ``sec_identity`` table (one older than the revision that added it,
+    or one upgraded past the revision that dropped it), stores nothing. A storage problem (busy, unreadable or invalid
+    file) is raised, never read as "nothing stored".
 
     Raises:
         DatabaseError: If the user's database cannot be read because of a storage problem.
@@ -45,21 +40,4 @@ def read_stored_identity(settings: ProjectSettings) -> str | None:
     return None if row is None else str(row[0])
 
 
-def store_identity(database: SQLiteDatabase, identity: str) -> None:
-    """Store ``identity``, replacing any stored one.
-
-    The caller has validated the identity and checked the database's readiness.
-    """
-    stamp = utc_now().isoformat(timespec="microseconds").replace("+00:00", "Z")
-    with database.transaction() as connection:
-        connection.execute(sa.delete(sec_identity))
-        connection.execute(sa.insert(sec_identity).values(singleton=1, identity=identity, set_at=stamp))
-
-
-def clear_identity(database: SQLiteDatabase) -> None:
-    """Remove the stored identity; nothing happens when none is stored."""
-    with database.transaction() as connection:
-        connection.execute(sa.delete(sec_identity))
-
-
-__all__ = ["clear_identity", "read_stored_identity", "store_identity"]
+__all__ = ["read_stored_identity"]

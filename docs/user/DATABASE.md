@@ -39,7 +39,7 @@ The command initializes fresh storage, upgrades a structurally valid recognized
 ancestor, or succeeds without changes when already ready. It does not prompt for
 confirmation. Unknown/newer revisions, unversioned nonempty storage and schema
 drift require inspection with matching application code, not a blind upgrade.
-The bundle holds thirteen revisions, `0001_persistence` to `0013_refresh_records`,
+The bundle holds fourteen revisions, `0001_persistence` to `0014_users`,
 and a database at any earlier one upgrades in place. The fifth rebuilds the
 run table without the `cancelled` outcome that no run ever had; it stops and changes
 nothing if a stored run somehow holds that outcome. The sixth adds the watchlist's ID
@@ -47,8 +47,8 @@ and name to the run table, copied from each stored run's record, so that refresh
 be listed; a run that names no watchlist keeps them empty. The last adds a table of
 company details, one row per ticker, which a lookup replaces whole; it holds no data
 an earlier revision needs, so a downgrade drops it. The eighth adds the record of the active workspace, and the
-ninth the SEC identity stored through `ian sec-identity set` or the API, each at most one row in your own database and
-never in the sample workspace's files; a downgrade drops them. The tenth adds the record of each ticker's link to a US listing, with the earlier answers kept and marked superseded; a downgrade drops it. The eleventh adds the daily exchange rates a currency conversion has read, one row for each date, which are never changed once stored; a downgrade drops it. The twelfth drops the table of run telemetry, with the events it holds, because the engine no longer records any. The backup that `ian db upgrade` makes first keeps the events. A downgrade creates the table again, empty. The thirteenth adds the record of each refresh: where it is, how it ended and how many entries it held. A refresh from before it has no record, and nothing is filled in for it; a downgrade drops the table. Upgrade behavior is tested with
+ninth the SEC identity that earlier versions stored, each at most one row in your own database and
+never in the sample workspace's files; a downgrade drops them. The tenth adds the record of each ticker's link to a US listing, with the earlier answers kept and marked superseded; a downgrade drops it. The eleventh adds the daily exchange rates a currency conversion has read, one row for each date, which are never changed once stored; a downgrade drops it. The twelfth drops the table of run telemetry, with the events it holds, because the engine no longer records any. The backup that `ian db upgrade` makes first keeps the events. A downgrade creates the table again, empty. The thirteenth adds the record of each refresh: where it is, how it ended and how many entries it held. A refresh from before it has no record, and nothing is filled in for it; a downgrade drops the table. The fourteenth drops the stored SEC identity, because your name and email now hold it: `ian db upgrade` first gives a stored identity to you as your name and email when you have not set them, and its backup keeps the row. It also adds the personal-use mark: one row, set when the database stores data whose terms allow personal use only, such as Yahoo Finance prices, and never cleared. The upgrade sets it when the database already holds such data. A downgrade drops the mark and creates the identity table again, empty. Upgrade behavior is tested with
 synthetic migration history.
 
 Both maintenance commands accept `--database-url` and `--json`. An override is

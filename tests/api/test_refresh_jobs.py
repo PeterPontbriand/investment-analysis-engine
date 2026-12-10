@@ -624,9 +624,9 @@ def test_the_refresh_routes_declare_their_statuses_and_the_codes_map_to_them() -
     routes = {route.operation_id: route for route in ROUTES}
     start = routes["start_refresh"]
     assert (start.method, start.path, start.success_status) == ("POST", "/v1/refreshes", 202)
-    assert {status for status, _ in start.responses} == {202, 400, 401, 404, 405, 409, 500, 503}
+    assert {status for status, _ in start.responses} == {202, 400, 401, 403, 404, 405, 409, 500, 503}
     for name in ("get_refresh_job", "get_latest_refresh_job", "stop_refresh_job"):
-        assert {status for status, _ in routes[name].responses} == {200, 400, 401, 404, 405, 500}
+        assert {status for status, _ in routes[name].responses} == {200, 400, 401, 403, 404, 405, 500}
     assert routes["get_latest_refresh_job"].path == "/v1/refreshes/job"
     assert routes["stop_refresh_job"].method == "POST"
     assert STATUS_BY_CODE[next(code for code in STATUS_BY_CODE if code.value == "refresh_job_not_found")] == 404

@@ -116,17 +116,31 @@ Related terms: [sample workspace](#sample-workspace).
 
 <a id="sec-identity"></a>
 ### SEC Identity
-A name and an email address that tell the SEC who is asking for its company filings. The SEC asks everyone who downloads filings automatically to declare one.
+Your name and email address, which tell the SEC who is asking for its company filings. The SEC asks everyone who downloads filings automatically to declare them.
 
-You enter it once. It is kept with your own workspace and sent only to the SEC, with each request for filing data. Nothing that reads filings works until one is set. A real name and a working email address are what the SEC expects.
+You enter them once, as your name and email. They are sent only to the SEC, with each request for filing data. Nothing that reads filings works until both are set. A real name and a working email address are what the SEC expects.
 
-Related terms: [SEC identity source](#sec-identity-source), [own workspace](#own-workspace).
+Related terms: [user](#user), [own workspace](#own-workspace).
 
-<a id="sec-identity-source"></a>
-### SEC Identity Source
-Where the SEC identity in use comes from: entered in this application, set up outside it before it started, or none. One entered here always takes precedence over one set up outside.
+<a id="user"></a>
+### User
+The person this application works for, with a name and an email address. The user owns the saved data and every connected application.
 
-An identity set up outside the application is never shown here. Removing the one you entered makes the one set up outside apply again, if there is one. See [SEC identity](#sec-identity).
+The name and the email are the [SEC identity](#sec-identity) of the user's saved data. This application holds one user only, because the terms of the default price source allow personal use only: its data is for the person who fetched it, on that person's own devices.
+
+Related terms: [connected application](#client), [permission](#scope).
+
+<a id="client"></a>
+### Connected Application
+An application that works with your saved data on your behalf, such as the desktop application or an assistant. Each one has its own key and its own permissions.
+
+You can see the connected applications, change their permissions and remove one. A removed application cannot work with your data until it connects again. See [permission](#scope).
+
+<a id="scope"></a>
+### Permission
+What a connected application may do: read your data, run analyses and refreshes, change watchlists and your name and email, care for your saved data, or care for this application itself.
+
+Each connected application has only the permissions it was given. A request for anything else is refused, and nothing changes. Only the user can give a permission, and only one the user holds. See [connected application](#client).
 
 <a id="database-state"></a>
 ### Database State
@@ -1497,7 +1511,7 @@ The run stays in the database and is refused by its version; it is never read as
 
 <a id="failure-not-found"></a>
 ### Not Found
-The watchlist, entry, saved run, refresh job, help term, help document or address that was asked for does not exist.
+The watchlist, entry, saved run, refresh job, help item, connected application, database or address asked for does not exist.
 
 Check the identifier. A refresh job exists only while the server that started it runs.
 
@@ -1596,6 +1610,18 @@ The application's log says why. Try again, or restart the computer.
 This application could not change whether it starts when you log in. The computer's own way to start programs at login is missing or refused the change.
 
 Start the application yourself when you need it, or check the computer's settings for programs that start at login.
+
+<a id="failure-scope-not-granted"></a>
+### Permission Not Granted
+The application that made the request lacks the permission this action needs, so nothing was done.
+
+Give the application that permission in the list of connected applications, or use an application that has it. See [permission](#scope).
+
+<a id="failure-user-limit-reached"></a>
+### User Limit Reached
+This application already has its one user, so a second person cannot be added.
+
+The default price source allows personal use only, so its data is for one person. See [user](#user).
 
 <a id="failure-category-error"></a>
 ### Error Category

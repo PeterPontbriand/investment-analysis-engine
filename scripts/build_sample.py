@@ -5,8 +5,8 @@ A maintainer runs this from the repository root when the sample must be refreshe
     uv run python -m scripts.build_sample
 
 It builds the sample in a temporary folder with the real data providers and the maintainer's SEC identity (taken from
-``--sec-identity``, the ``SEC_USER_AGENT`` variable, ``.env``, or the identity stored in the maintainer's own engine
-database, in that order of the settings loader's precedence), runs every entry of the sample definition independently,
+``--sec-identity``, the ``SEC_USER_AGENT`` variable, ``.env``, or the name and email of the maintainer's own engine
+user, in that order of precedence), runs every entry of the sample definition independently,
 and prints one line per entry: ticker, strategy alias, as-of date, outcome, reason and message. It writes the bundle
 only when every entry completed; otherwise it exits non-zero and writes nothing. The bundle is two files in
 ``investment_analysis_engine/sample_data/``: ``sample.sqlite3`` and ``sample.json`` (definition version, date prepared,
@@ -77,6 +77,13 @@ CACHE_TABLES: Final = (
     "market_price_observations",
 )
 """The tables that only cache provider answers; they are emptied before the file is written."""
+
+PERSONAL_USE_MARK_TABLE: Final = "personal_use_data"
+"""The table of the personal-use mark, which the build's cached Yahoo Finance prices set.
+
+The build empties the caches that held those prices, and the audit refuses a file that still holds Yahoo Finance data,
+so the shipped file carries no such data and the mark is removed with the caches.
+"""
 
 NOT_COMPLETED_MESSAGE: Final = "no sample was written"
 
@@ -353,7 +360,7 @@ def finish_database(database: Path, definition_version: int) -> None:
     """Empty the cache tables, stamp the definition version and make the file a single, plain file."""
     connection = sqlite3.connect(database)
     try:
-        for name in CACHE_TABLES:
+        for name in (*CACHE_TABLES, PERSONAL_USE_MARK_TABLE):
             connection.execute(f'DELETE FROM "{name}"')
         connection.execute(f"PRAGMA user_version = {int(definition_version)}")
         connection.commit()
@@ -468,7 +475,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if identity is None or not identity.strip():
         print(
             "build_sample: no SEC identity. Pass --sec-identity, set SEC_USER_AGENT, "
-            "or store one with `ian sec-identity set`.",
+            "or set your name and email with `ian user set --name NAME --email EMAIL`.",
             file=sys.stderr,
         )
         return 1

@@ -123,7 +123,7 @@ def test_the_database_is_finished_without_caches_or_sidecar_files(tmp_path: Path
     try:
         connection.execute("CREATE TABLE market_price_observations (x)")
         connection.execute("INSERT INTO market_price_observations VALUES (1)")
-        for name in ("resolved_input_cache", "market_data_cache_entries"):
+        for name in ("resolved_input_cache", "market_data_cache_entries", "personal_use_data"):
             connection.execute(f"CREATE TABLE {name} (x)")
             connection.execute(f"INSERT INTO {name} VALUES (1)")
         connection.execute("CREATE TABLE keep (x)")
@@ -139,7 +139,7 @@ def test_the_database_is_finished_without_caches_or_sidecar_files(tmp_path: Path
     assert _lines(database, "PRAGMA user_version") == [(7,)]
     assert _lines(database, "PRAGMA journal_mode") == [("delete",)]
     assert _lines(database, "SELECT COUNT(*) FROM keep") == [(1,)]
-    for name in ("resolved_input_cache", "market_data_cache_entries", "market_price_observations"):
+    for name in ("resolved_input_cache", "market_data_cache_entries", "market_price_observations", "personal_use_data"):
         assert _lines(database, f"SELECT COUNT(*) FROM {name}") == [(0,)]
 
 

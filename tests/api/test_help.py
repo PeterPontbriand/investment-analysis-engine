@@ -271,7 +271,7 @@ def test_an_exception_outside_an_endpoint_still_states_the_locale_and_the_accept
     def explode(_presented: bytes, _expected: bytes) -> bool:
         raise RuntimeError("the checks failed")
 
-    monkeypatch.setattr("investment_analysis_engine.api.checks.secrets.compare_digest", explode)
+    monkeypatch.setattr("investment_analysis_engine.api.authentication.secrets.compare_digest", explode)
     headers = {} if origin is None else {"Origin": origin}
     with client_for(isolated_cli_settings, origins=[ALLOWED], raise_server_exceptions=False) as client:
         response = _get(client, "/v1/help", **headers)
@@ -283,7 +283,7 @@ def test_an_exception_outside_an_endpoint_still_states_the_locale_and_the_accept
     else:
         assert response.headers["vary"] == "Origin, Accept-Language"
         assert response.headers["access-control-allow-origin"] == origin
-        assert response.headers["access-control-expose-headers"] == "WWW-Authenticate, IAN-Workspace"
+        assert response.headers["access-control-expose-headers"] == "WWW-Authenticate, IAN-Workspace, IAN-Database"
 
 
 def test_a_500_before_the_origin_check_claims_no_origin(
