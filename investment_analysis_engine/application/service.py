@@ -24,7 +24,11 @@ from typing import IO, ClassVar, Final
 from pydantic import ValidationError
 
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
-from investment_analysis_engine.workspace_documents.service import ServiceFileDocument, ServiceOriginsDocument
+from investment_analysis_engine.workspace_documents.service import (
+    EngineStatusDocument,
+    ServiceFileDocument,
+    ServiceOriginsDocument,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -267,6 +271,23 @@ def _request(document: ServiceFileDocument, credential: str, method: str, path: 
             return int(error.code)
 
 
+def _fetch(document: ServiceFileDocument, credential: str, path: str) -> bytes | None:
+    """Send ``GET path`` to the service; return the body of a 200 answer, or ``None`` for any other status.
+
+    Raises:
+        OSError: If nothing answers.
+    """
+    request = urllib.request.Request(  # noqa: S310 - a fixed loopback URL
+        service_url(document, path), method="GET", headers={"Authorization": f"Bearer {credential}"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=PROBE_TIMEOUT_SECONDS) as response:  # noqa: S310 - loopback
+            return bytes(response.read()) if int(response.status) == 200 else None  # noqa: PLR2004 - success
+    except urllib.error.HTTPError as error:
+        with error:
+            return None
+
+
 def running_service(folder: Path) -> ServiceFileDocument | None:
     """Return the service file of the service that runs for ``folder``, or ``None`` when none answers.
 
@@ -298,6 +319,18 @@ def ask_service_to_stop(folder: Path, document: ServiceFileDocument) -> bool:
     return status == 202  # noqa: PLR2004 - the accepted status
 
 
+def engine_status_of(folder: Path, document: ServiceFileDocument) -> EngineStatusDocument | None:
+    """Ask the running service what it reports about itself (``GET /v1/service``); ``None`` when it does not answer."""
+    credential = read_credential(folder)
+    if credential is None:
+        return None
+    try:
+        body = _fetch(document, credential, "/v1/service")
+        return None if body is None else EngineStatusDocument.model_validate_json(body)
+    except (OSError, ValidationError):
+        return None
+
+
 __all__ = [
     "ALREADY_RUNNING_MESSAGE",
     "CREDENTIAL_FILE_NAME",
@@ -314,6 +347,7 @@ __all__ = [
     "administrator_credential",
     "allowed_origins_of",
     "ask_service_to_stop",
+    "engine_status_of",
     "file_lock",
     "lock_is_held",
     "read_credential",

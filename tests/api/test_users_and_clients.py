@@ -231,8 +231,13 @@ def test_the_workspace_header_names_a_workspace_of_the_user_and_refuses_any_othe
 
 def test_every_route_names_the_scope_of_its_kind() -> None:
     by_scope = {route.operation_id: route.scope for route in ROUTES}
-    assert all(scope is Scope.READ for operation, scope in by_scope.items() if operation.startswith(("get_", "list_")))
-    assert {route.scope for route in ROUTES if route.method == "GET"} == {Scope.READ}
+    # The diagnostic report holds the engine's log, so it needs the engine administrator's scope although it is a read.
+    reads = {operation: scope for operation, scope in by_scope.items() if operation != "get_diagnostics"}
+    assert all(scope is Scope.READ for operation, scope in reads.items() if operation.startswith(("get_", "list_")))
+    assert {route.scope for route in ROUTES if route.method == "GET" and route.operation_id != "get_diagnostics"} == {
+        Scope.READ
+    }
+    assert by_scope["get_diagnostics"] is Scope.ENGINE_ADMIN
     assert by_scope["stop_service"] is Scope.ENGINE_ADMIN
     assert by_scope["register_client"] is Scope.ADMIN
     assert by_scope["set_user"] is Scope.EDIT

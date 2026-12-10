@@ -26,7 +26,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   [Appendix C](#appendix-c-saved-run-durability-decisions) (RD1 to RD10) and
   [Appendix D](#appendix-d-service-process-decisions) (SV1 to SV13),
   [Appendix E](#appendix-e-users-and-client-token-decisions) (SC1 to SC16) and
-  [Appendix F](#appendix-f-version-rules-and-workspace-decisions) (VW1 to VW9).
+  [Appendix F](#appendix-f-version-rules-and-workspace-decisions) (VW1 to VW9) and
+  [Appendix G](#appendix-g-logs-status-and-diagnostic-report-decisions) (OB1 to OB8).
 
 ## 2. Sequence and status
 
@@ -37,8 +38,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | SVC.3 | [Users, databases and client tokens](#svc3--users-databases-and-client-tokens) | Complete | 2026-12-10 |
 | SVC.3a | [Durable saved runs and stable references](#svc3a--durable-saved-runs-and-stable-references) | Complete | 2026-12-10 |
 | SVC.4 | [Version rules and workspaces](#svc4--version-rules-and-workspaces) | Complete | 2026-12-10 |
-| SVC.5 | [Logs, status and the diagnostic report](#svc5--logs-status-and-the-diagnostic-report) | Next | |
-| SVC.6 | [One request limiter for each provider](#svc6--one-request-limiter-for-each-provider) | Planned | |
+| SVC.5 | [Logs, status and the diagnostic report](#svc5--logs-status-and-the-diagnostic-report) | Complete | 2026-12-10 |
+| SVC.6 | [One request limiter for each provider](#svc6--one-request-limiter-for-each-provider) | Next | |
 | SVC.7 | [Schedules](#svc7--schedules) | Planned | |
 | SVC.8 | [Engine pre-release](#svc8--engine-pre-release) | Planned | |
 | SVC.9 | [Remote access](#svc9--remote-access) | Deferred | |
@@ -185,8 +186,16 @@ shape or a document lists the change for the release notes of SVC.8.
   ([SS25](#ss25-health-and-status)); a diagnostic report made on request and never sent
   ([SS26](#ss26-diagnostic-report)).
 - **Scope:** the log format, the status document, `ian service diagnostics` and `GET /v1/service/diagnostics`.
-- **Branch:** `feat/svc-5-observability`.
-- **Detail:** ⚠ no slice plan yet.
+- **Branch:** `feat/svc-5`.
+- **Detail:** [OB1 to OB8](#appendix-g-logs-status-and-diagnostic-report-decisions), which settle the points that
+  SS24 to SS26 left open. The behavior is described in
+  [Status, logs and the diagnostic report](../../../../user/API.md#status-logs-and-the-diagnostic-report).
+- **For the SVC.8 release notes:** the failure document is version 17 and gains `request_id`; every response gains
+  `IAN-Request-Id`, which a browser page may read; `GET /v1/service` and `GET /v1/service/diagnostics` and the documents
+  `engine-status` and `diagnostic-report` (version 1) are new, with the features `diagnostics`, `request_ids` and
+  `service_status`; the service status document is version 2 with `engine`; `ian service diagnostics` is new and
+  `ian service status` shows the engine's report; the administrator credential now also opens `GET /v1/service`; the
+  engine logs one INFO line for each request.
 
 ### SVC.6 — One request limiter for each provider
 
@@ -809,3 +818,41 @@ workspace).
   `/v1/users/me` before it pins the next pre-release, and its exact-version check for its managed engine becomes a
   minimum-version check (SS14). The new code `workspace_not_found` replaces `database_not_found`; the plan's SVC.3
   notes above name the old one as they were written.
+
+## Appendix G. Logs, status and diagnostic report decisions
+
+The points that SVC.5 settled on 2026-12-10 where [SS24](#ss24-logs-and-request-identifiers),
+[SS25](#ss25-health-and-status) and [SS26](#ss26-diagnostic-report) left a choice. Where this appendix and those
+records differ, this appendix wins: it amends SS26 (the report needs `engine_admin`, as [SS9](#ss9-scopes) names it, and
+not `admin`).
+
+- **OB1. The request ID.** 16 random lowercase hexadecimal characters, made by the engine for each request. The engine
+  ignores an ID that a client sends, so a client cannot choose what appears in the log. The ID is on every response
+  as `IAN-Request-Id` (a rejected request, a preflight answer and an unexpected failure included), and a browser page
+  may read the header.
+- **OB2. The failure document.** `request_id` joins the failure document, which becomes version 17. It is set on every
+  failure an API response carries. It is `null` in a document a command writes and in the failure of one entry inside
+  a refresh job's event, because those are not answers to one request.
+- **OB3. The log line.** One INFO line when a request ends, in `ian serve` and in the service alike: the request ID, the
+  name the token was registered under, the application named by `IAN-Client`, the user's ID, the method, the route's
+  path template, the status and the milliseconds. A path value, a query, a body, a token, a name and an email never
+  reach the line, and a control character in a value a client chose is replaced, so a client cannot start a new line.
+- **OB4. The status.** `GET /v1/service` has scope `read`. `running_refresh_id` and `queued_refresh_ids` come from the
+  refresh queue, and `next_scheduled_run` is always `null` until SVC.7 fills it. The latest error is the latest
+  request that answered with status 500 or more, kept in memory with its code, its time and its request ID. It resets
+  at a restart. A refresh that failed inside a job is not a request and is not here: the refresh record holds it.
+- **OB5. The credential and the command line.** The administrator credential also opens `GET /v1/service`, so that
+  `ian service status` can show a running service's report without a registered client. It still opens no data.
+- **OB6. The report.** The report holds the versions, the folders (a folder under the home folder written with `~`),
+  the user's workspaces, the state of the user's own database, the running service's status and the last 1,000 lines of
+  the log file that is open now. It does not read the older log files. The scrubbing replaces every bearer token, the
+  credential, every email address and every user's name matched whole, without regard to case. It does not remove
+  a part of a name that stands alone. A test pins that no token, name or email is in a report made from a log that
+  holds them.
+- **OB7. The command.** `ian service diagnostics` makes the report with no running service, so it helps when the
+  service does not start; it asks a running service for its status through the credential. It writes a new file in the
+  log folder and prints its path, unless `--output` names a file or `--json` writes the report to standard output.
+  `ian service status` shows the status of a running service, and its document is version 2 with `engine`.
+- **OB8. Scope of other work.** The report lists the workspaces and the state of the user's own database only. The
+  state of a sample workspace's copy and of older periods of a workspace comes with SVC.10. The desktop shows the
+  status and offers the report in its own unit.

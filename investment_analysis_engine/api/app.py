@@ -21,6 +21,8 @@ from investment_analysis_engine.api.handlers import (
 )
 from investment_analysis_engine.api.locale_negotiation import LocaleNegotiation, add_locale_headers, locale_of
 from investment_analysis_engine.api.refresh_documents import event_recorder
+from investment_analysis_engine.api.request_context import REQUEST_ID_HEADER, record_of, serving
+from investment_analysis_engine.api.request_log import RequestLog, ServiceActivity
 from investment_analysis_engine.api.responses import failure_of
 from investment_analysis_engine.api.routes import ROUTES, RouteSpec
 from investment_analysis_engine.api.workspace_header import WorkspaceHeader, add_workspace_headers
@@ -43,7 +45,13 @@ def _unexpected_of() -> Callable[[Request, Exception], Response]:
     """Return the handler of an exception raised outside an endpoint handler, which states the workspace too."""
 
     def handler(request: Request, exception: Exception) -> Response:
-        response = _unexpected(request, exception)
+        record = record_of(request.scope)
+        if record is None:
+            response = _unexpected(request, exception)
+        else:
+            with serving(record):
+                response = _unexpected(request, exception)
+            response.headers[REQUEST_ID_HEADER] = record.request_id
         add_workspace_headers(response.headers, request.scope)
         return response
 
@@ -112,10 +120,12 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
     folder = context.settings.config_dir
     authenticate = service_authenticator(token, folder) if clients else launch_token_authenticator(token, folder)
     refresh_jobs: RefreshJobsOfServer = RefreshJobs(event_recorder())
-    handlers = operations(refresh_jobs, stop_server)
+    activity = ServiceActivity()
+    handlers = operations(refresh_jobs, stop_server, activity)
     app = Starlette(
         routes=[_route(route, endpoint_for(route, handlers[route.operation_id], context)) for route in ROUTES],
         middleware=[
+            Middleware(RequestLog, activity=activity),
             Middleware(WorkspaceHeader),
             Middleware(LocaleNegotiation),
             Middleware(

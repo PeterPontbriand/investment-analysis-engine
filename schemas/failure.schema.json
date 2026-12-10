@@ -421,6 +421,19 @@
     "reason_code": {
       "$ref": "#/$defs/FailureReasonCode"
     },
+    "request_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The ID the engine gave the API request that failed, which the engine's log and the response header IAN-Request-Id carry too; null for a command and for a failure inside a refresh job's event.",
+      "title": "Request Id"
+    },
     "result": {
       "default": null,
       "description": "Always null, so success and failure share top-level keys.",
@@ -428,8 +441,8 @@
       "type": "null"
     },
     "schema_version": {
-      "const": 16,
-      "default": 16,
+      "const": 17,
+      "default": 17,
       "title": "Schema Version",
       "type": "integer"
     },

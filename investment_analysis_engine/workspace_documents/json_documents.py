@@ -32,6 +32,8 @@ from investment_analysis_engine.workspace_documents.runs import RunsListDocument
 from investment_analysis_engine.workspace_documents.runs_compare import RunsCompareDocument
 from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceDocument, WorkspacesDocument
 from investment_analysis_engine.workspace_documents.service import (
+    DiagnosticReportDocument,
+    EngineStatusDocument,
     ServiceFileDocument,
     ServiceOriginsDocument,
     ServiceStatusDocument,
@@ -106,6 +108,8 @@ DOCUMENTS: Final = (
         ("service start", "service stop", "service status", "service enable", "service disable"),
     ),
     JsonDocument("service-file.schema.json", ServiceFileDocument, ()),
+    JsonDocument("engine-status.schema.json", EngineStatusDocument, ()),
+    JsonDocument("diagnostic-report.schema.json", DiagnosticReportDocument, ("service diagnostics",)),
     JsonDocument(
         "service-origins.schema.json",
         ServiceOriginsDocument,

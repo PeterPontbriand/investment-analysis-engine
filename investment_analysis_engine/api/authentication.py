@@ -2,8 +2,8 @@
 
 Two servers serve the API. ``ian serve`` prints one token at each launch; it stands for the administrator with every
 scope, under the name ``api``. The engine service keeps an administrator credential in its settings folder and accepts
-the tokens of registered clients. The credential opens only client registration, the engine description and the
-service stop, so an application registers once and then uses its own token, which records its name.
+the tokens of registered clients. The credential opens only client registration, the engine description, the
+status and the service stop, so an application registers once and then uses its own token, which records its name.
 """
 
 import secrets
@@ -21,8 +21,9 @@ type Authenticator = Callable[[str], Caller | None]
 CREDENTIAL_CALLER_NAME: Final = "administrator credential"
 """The name of the caller that presents the service's administrator credential."""
 
-CREDENTIAL_OPERATIONS: Final = frozenset({"register_client", "get_info", "stop_service"})
-"""The operations the service's administrator credential opens: client registration, the description and the stop."""
+CREDENTIAL_OPERATIONS: Final = frozenset({"register_client", "get_info", "get_service_status", "stop_service"})
+"""The operations the service's administrator credential opens: client registration, the description, the status and
+the stop."""
 
 
 def launch_token_authenticator(token: str, folder: Path) -> Authenticator:

@@ -418,6 +418,12 @@ class RefreshJobs[EventT]:
         with self._lock:
             return self._running is not None or bool(self._queue)
 
+    def queue(self) -> tuple[UUID | None, tuple[UUID, ...]]:
+        """Return the ID of the job that runs or stops, or ``None``, and the IDs of the queued jobs in running order."""
+        with self._lock:
+            running = None if self._running is None else self._running.refresh_id
+            return running, tuple(job.refresh_id for job in self._queue)
+
     def begin_shutdown(self) -> None:
         """Stop the running job from admitting more jobs and end every queued job unstarted; the server is stopping."""
         with self._lock:

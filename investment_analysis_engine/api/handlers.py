@@ -62,6 +62,7 @@ from investment_analysis_engine.api.request_bodies import (
     read_json_object,
     read_request,
 )
+from investment_analysis_engine.api.request_log import ServiceActivity
 from investment_analysis_engine.api.responses import (
     DescribedFailure,
     document_response,
@@ -75,6 +76,7 @@ from investment_analysis_engine.api.routes import (
     RouteSpec,
 )
 from investment_analysis_engine.api.selection_forms import build_selection_form_document
+from investment_analysis_engine.api.service_documents import build_engine_status
 from investment_analysis_engine.api.workspace_header import WORKSPACE_HEADER, record_workspace
 from investment_analysis_engine.application.analysis import analyze
 from investment_analysis_engine.application.clients import (
@@ -106,6 +108,7 @@ from investment_analysis_engine.application.database_care import (
     upgrade,
 )
 from investment_analysis_engine.application.database_identity import follow_database_identity
+from investment_analysis_engine.application.diagnostics import build_diagnostic_report
 from investment_analysis_engine.application.entry_check import add_watchlist_entries_checked
 from investment_analysis_engine.application.failures import SavingFailureError, describe_failure
 from investment_analysis_engine.application.instrument_profiles import (
@@ -184,6 +187,7 @@ from investment_analysis_engine.workspace_documents.refreshes import (
     build_stored_refresh_document,
 )
 from investment_analysis_engine.workspace_documents.runs import build_runs_list_document
+from investment_analysis_engine.workspace_documents.service import EngineStatusDocument
 from investment_analysis_engine.workspace_documents.watchlist import (
     build_delete_document,
     build_entries_added_document,
@@ -289,7 +293,8 @@ def error_response(exception: Exception) -> Response:
 
 
 CREDENTIAL_REFUSED_MESSAGE = (
-    "The administrator credential opens only client registration, the engine description and the service stop. "
+    "The administrator credential opens only client registration, the engine description, the service status and the "
+    "service stop. "
     "Register a client with POST /v1/clients and use its token."
 )
 """The message of a request the service's administrator credential does not open."""
@@ -873,13 +878,35 @@ def _stop_service(stop_server: Callable[[], None]) -> Operation:
     return operation
 
 
-def operations(refresh_jobs: RefreshJobsOfServer, stop_server: Callable[[], None]) -> Mapping[str, Operation]:
+def _engine_status(jobs: RefreshJobsOfServer, activity: ServiceActivity) -> EngineStatusDocument:
+    """Return what this engine reports about itself."""
+    running, queued = jobs.queue()
+    return build_engine_status(running, queued, activity)
+
+
+def _get_service_status(jobs: RefreshJobsOfServer, activity: ServiceActivity) -> Operation:
+    def operation(_context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+        return _engine_status(jobs, activity)
+
+    return operation
+
+
+def _get_diagnostics(jobs: RefreshJobsOfServer, activity: ServiceActivity) -> Operation:
+    def operation(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+        return build_diagnostic_report(context, _caller(parameters).user_id, _engine_status(jobs, activity))
+
+    return operation
+
+
+def operations(
+    refresh_jobs: RefreshJobsOfServer, stop_server: Callable[[], None], activity: ServiceActivity
+) -> Mapping[str, Operation]:
     """Return the operation of each route in the table, keyed by the route's operation ID.
 
     ``refresh_jobs`` is the server's one latest refresh job, which the four refresh routes share. One lock makes the
     check of a running refresh and the start of a refresh or a workspace switch one step, so they never overlap.
     ``stop_server`` asks the server to stop; the server finishes the requests in flight, so the stop request still
-    gets its answer.
+    gets its answer. ``activity`` is what the request log learned, which the status and the diagnostic report state.
     """
     gate = threading.Lock()
     return {
@@ -933,6 +960,8 @@ def operations(refresh_jobs: RefreshJobsOfServer, stop_server: Callable[[], None
         "list_clients": _list_clients,
         "change_client_scopes": _change_client_scopes,
         "remove_client": _remove_client,
+        "get_service_status": _get_service_status(refresh_jobs, activity),
+        "get_diagnostics": _get_diagnostics(refresh_jobs, activity),
         "stop_service": _stop_service(stop_server),
     }
 

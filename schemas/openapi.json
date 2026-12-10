@@ -1257,6 +1257,141 @@
         "title": "DiagnosticPart",
         "type": "object"
       },
+      "DiagnosticReportDocument": {
+        "additionalProperties": false,
+        "description": "The diagnostic report: what a person attaches to a problem report, made on request and never sent.\n\nIt holds no token, no user name and no email address. A folder under the user's home folder is written with ``~``\nin place of the home folder, and the log lines have every token, name and email address replaced.",
+        "properties": {
+          "data_folder": {
+            "description": "The folder that holds the engine's data.",
+            "title": "Data Folder",
+            "type": "string"
+          },
+          "database": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatabaseStatusDocument"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The state of the user's own database; null when it could not be read."
+          },
+          "database_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reason code of the failure that stopped the database's state from being read; else null.",
+            "title": "Database Problem"
+          },
+          "engine_version": {
+            "description": "The version of the engine package that made the report.",
+            "title": "Engine Version",
+            "type": "string"
+          },
+          "generated_at": {
+            "description": "When the report was made, in UTC.",
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "log_folder": {
+            "description": "The folder that holds the engine's log.",
+            "title": "Log Folder",
+            "type": "string"
+          },
+          "log_lines": {
+            "description": "The last lines of the engine's log, oldest first, at most 1,000, with secrets and names removed.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Log Lines",
+            "type": "array"
+          },
+          "platform": {
+            "description": "The operating system, its release and the processor architecture.",
+            "title": "Platform",
+            "type": "string"
+          },
+          "python_version": {
+            "description": "The version of the Python interpreter that runs the engine.",
+            "title": "Python Version",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineStatusDocument"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the running service reports about itself; null when no service answered."
+          },
+          "settings_folder": {
+            "description": "The engine's settings folder.",
+            "title": "Settings Folder",
+            "type": "string"
+          },
+          "workspaces": {
+            "description": "The workspaces of the user the report was made for.",
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticWorkspaceDocument"
+            },
+            "title": "Workspaces",
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated_at",
+          "engine_version",
+          "python_version",
+          "platform",
+          "settings_folder",
+          "data_folder",
+          "log_folder",
+          "service",
+          "workspaces",
+          "database",
+          "database_problem",
+          "log_lines"
+        ],
+        "title": "DiagnosticReportDocument",
+        "type": "object"
+      },
+      "DiagnosticWorkspaceDocument": {
+        "additionalProperties": false,
+        "description": "One workspace of the user, as the diagnostic report lists it.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/WorkspaceKindName",
+            "description": "Whether the workspace is the user's own or a sample."
+          },
+          "name": {
+            "description": "The workspace's name.",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind"
+        ],
+        "title": "DiagnosticWorkspaceDocument",
+        "type": "object"
+      },
       "EndStateField": {
         "anyOf": [
           {
@@ -1280,6 +1415,86 @@
           }
         ],
         "description": "When the refresh ended; null while it is queued or running, and without a record."
+      },
+      "EngineStatusDocument": {
+        "additionalProperties": false,
+        "description": "What a running engine reports about itself: ``GET /v1/service``.\n\nIt holds no name, email, token or path.",
+        "properties": {
+          "engine_version": {
+            "description": "The version of the engine package that answers.",
+            "title": "Engine Version",
+            "type": "string"
+          },
+          "latest_error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestErrorDocument"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest request that failed because of a problem on the engine's side; null when none has."
+          },
+          "next_scheduled_run": {
+            "anyOf": [
+              {
+                "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the next scheduled refresh is due, in UTC; null when none is scheduled.",
+            "title": "Next Scheduled Run"
+          },
+          "queued_refresh_ids": {
+            "description": "The refreshes that wait behind the running one, in the order they will run; empty when none waits.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Queued Refresh Ids",
+            "type": "array"
+          },
+          "running_refresh_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The refresh that runs or is stopping; null when no refresh runs.",
+            "title": "Running Refresh Id"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "started_at": {
+            "description": "When this engine process started to serve, in UTC.",
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "engine_version",
+          "started_at",
+          "running_refresh_id",
+          "queued_refresh_ids",
+          "next_scheduled_run",
+          "latest_error"
+        ],
+        "title": "EngineStatusDocument",
+        "type": "object"
       },
       "EntriesAddedDocument": {
         "additionalProperties": false,
@@ -2836,6 +3051,19 @@
           "reason_code": {
             "$ref": "#/components/schemas/FailureReasonCode"
           },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The ID the engine gave the API request that failed, which the engine's log and the response header IAN-Request-Id carry too; null for a command and for a failure inside a refresh job's event.",
+            "title": "Request Id"
+          },
           "result": {
             "default": null,
             "description": "Always null, so success and failure share top-level keys.",
@@ -2843,8 +3071,8 @@
             "type": "null"
           },
           "schema_version": {
-            "const": 16,
-            "default": 16,
+            "const": 17,
+            "default": 17,
             "title": "Schema Version",
             "type": "integer"
           },
@@ -4389,6 +4617,35 @@
         "type": "object"
       },
       "JsonValue": {},
+      "LatestErrorDocument": {
+        "additionalProperties": false,
+        "description": "The latest request the engine could not serve because of a problem on its side, with the request's ID.",
+        "properties": {
+          "occurred_at": {
+            "description": "When the request ended, in UTC.",
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "reason_code": {
+            "description": "The reason code of the failure document the request answered with.",
+            "title": "Reason Code",
+            "type": "string"
+          },
+          "request_id": {
+            "description": "The request's ID, which names the line in the engine's log and the failure document's request_id.",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason_code",
+          "occurred_at",
+          "request_id"
+        ],
+        "title": "LatestErrorDocument",
+        "type": "object"
+      },
       "LeftOutYearPart": {
         "additionalProperties": false,
         "description": "One fiscal year of one field left out of a series, with the reason.",
@@ -20659,6 +20916,624 @@
           }
         },
         "summary": "Show one saved run as text in one presentation mode."
+      }
+    },
+    "/v1/service": {
+      "get": {
+        "operationId": "get_service_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineStatusDocument"
+                }
+              }
+            },
+            "description": "The document.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "A rejected parameter, or a Host or Origin the server does not allow.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No valid bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "The challenge: Bearer.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The token does not grant the permission the endpoint needs.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No such resource or workspace, or, for a request that asks a data provider, no data provider has data for it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The endpoint does not accept this method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Report the engine's own state: its version, when it started, the refresh that runs and the refreshes that wait, the next scheduled run and the latest request that failed because of a problem on the engine's side."
+      }
+    },
+    "/v1/service/diagnostics": {
+      "get": {
+        "operationId": "get_diagnostics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosticReportDocument"
+                }
+              }
+            },
+            "description": "The document.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "A rejected parameter, or a Host or Origin the server does not allow.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No valid bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "The challenge: Bearer.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The token does not grant the permission the endpoint needs.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No such resource or workspace, or, for a request that asks a data provider, no data provider has data for it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The endpoint does not accept this method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Make the diagnostic report: the versions, the user's workspaces, the state of the user's own database, the engine's status and the last 1,000 lines of its log, with every token, user name and email address removed. The engine sends the report nowhere; the person attaches it to a problem report."
       }
     },
     "/v1/service/stop": {

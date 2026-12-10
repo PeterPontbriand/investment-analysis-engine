@@ -7,6 +7,7 @@ from types import MappingProxyType
 from pydantic import BaseModel
 from starlette.responses import Response
 
+from investment_analysis_engine.api.request_context import current_record
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.failure_envelope import failure_envelope
@@ -102,6 +103,10 @@ def failure_response(
 ) -> Response:
     """Return a failure envelope as a response; the status follows from its code unless ``status`` is given."""
     chosen = STATUS_BY_CODE.get(envelope.reason_code, DEFAULT_FAILURE_STATUS) if status is None else status
+    record = current_record()
+    if record is not None:
+        record.reason_code = envelope.reason_code
+        envelope = envelope.model_copy(update={"request_id": record.request_id})
     return document_response(envelope, status=chosen, headers=headers)
 
 

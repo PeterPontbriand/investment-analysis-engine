@@ -1,5 +1,114 @@
 {
   "$defs": {
+    "EngineStatusDocument": {
+      "additionalProperties": false,
+      "description": "What a running engine reports about itself: ``GET /v1/service``.\n\nIt holds no name, email, token or path.",
+      "properties": {
+        "engine_version": {
+          "description": "The version of the engine package that answers.",
+          "title": "Engine Version",
+          "type": "string"
+        },
+        "latest_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LatestErrorDocument"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The latest request that failed because of a problem on the engine's side; null when none has."
+        },
+        "next_scheduled_run": {
+          "anyOf": [
+            {
+              "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the next scheduled refresh is due, in UTC; null when none is scheduled.",
+          "title": "Next Scheduled Run"
+        },
+        "queued_refresh_ids": {
+          "description": "The refreshes that wait behind the running one, in the order they will run; empty when none waits.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Queued Refresh Ids",
+          "type": "array"
+        },
+        "running_refresh_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The refresh that runs or is stopping; null when no refresh runs.",
+          "title": "Running Refresh Id"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "started_at": {
+          "description": "When this engine process started to serve, in UTC.",
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engine_version",
+        "started_at",
+        "running_refresh_id",
+        "queued_refresh_ids",
+        "next_scheduled_run",
+        "latest_error"
+      ],
+      "title": "EngineStatusDocument",
+      "type": "object"
+    },
+    "LatestErrorDocument": {
+      "additionalProperties": false,
+      "description": "The latest request the engine could not serve because of a problem on its side, with the request's ID.",
+      "properties": {
+        "occurred_at": {
+          "description": "When the request ended, in UTC.",
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "reason_code": {
+          "description": "The reason code of the failure document the request answered with.",
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "request_id": {
+          "description": "The request's ID, which names the line in the engine's log and the failure document's request_id.",
+          "title": "Request Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason_code",
+        "occurred_at",
+        "request_id"
+      ],
+      "title": "LatestErrorDocument",
+      "type": "object"
+    },
     "ServiceFileDocument": {
       "additionalProperties": false,
       "description": "Where the running engine service listens, and which engine it is.\n\nThe service writes it to its settings folder once it listens, and deletes it when it stops normally. A file whose\nengine does not answer ``GET /v1/info`` is left over from a process that ended without cleanup.",
@@ -55,8 +164,20 @@
     }
   },
   "additionalProperties": false,
-  "description": "Whether the engine service runs on this computer, and whether it starts at login.",
+  "description": "Whether the engine service runs on this computer, whether it starts at login, and what it reports.",
   "properties": {
+    "engine": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EngineStatusDocument"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "What the running service reports about itself; null when no service runs or it did not answer."
+    },
     "login_start": {
       "description": "Whether the operating system starts the service when the user logs in (ian service enable).",
       "title": "Login Start",
@@ -68,8 +189,8 @@
       "type": "boolean"
     },
     "schema_version": {
-      "const": 1,
-      "default": 1,
+      "const": 2,
+      "default": 2,
       "title": "Schema Version",
       "type": "integer"
     },
