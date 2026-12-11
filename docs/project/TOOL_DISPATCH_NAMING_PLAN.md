@@ -10,7 +10,7 @@
 
 | # | Scope | Status | Completed |
 | :--- | :--- | :--- | :--- |
-| TDN.1 | [Rename the tool-dispatch package and update current guidance](#tdn1--rename-the-tool-dispatch-package-and-update-current-guidance) | In progress | |
+| TDN.1 | [Rename the tool-dispatch package and update current guidance](#tdn1-rename-the-tool-dispatch-package-and-update-current-guidance) | In progress | |
 
 ## TDN.1: Rename the tool-dispatch package and update current guidance
 
@@ -24,7 +24,7 @@
 
 - Keep analysis calculations, commands, stored result shapes and HTTP API behavior unchanged.
 - Keep the retired source snapshot and the Assistant's reference paths unchanged.
-- Keep historical milestone records unchanged.
+- Keep historical milestone text unchanged. Repair any path link that the package move breaks.
 - Ensure active Python code and current strategy guidance use `tool_dispatch`.
 - Ensure current architecture guidance names the Assistant as the owner of model-based question work and planned multi-step work.
 - Ensure current Engine guidance identifies the Suite repository as the source for cross-application direction.

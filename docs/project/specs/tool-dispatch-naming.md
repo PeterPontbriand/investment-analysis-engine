@@ -1,6 +1,6 @@
 # Spec tool-dispatch-naming: rename the retired orchestration package
 
-- **Owning plan:** [Tool dispatch naming and current ownership](../TOOL_DISPATCH_NAMING_PLAN.md#tdn1--rename-the-tool-dispatch-package-and-update-current-guidance).
+- **Owning plan:** [Tool dispatch naming and current ownership](../TOOL_DISPATCH_NAMING_PLAN.md#tdn1-rename-the-tool-dispatch-package-and-update-current-guidance).
 - **Branch:** `docs/tool-dispatch-naming`, from `main` at `3db1f114fb0a72dd7053958b78a7181923dfe116`.
 - **Decisions approved:** 2026-12-10; see [D1–D6](../TOOL_DISPATCH_NAMING_DECISION_LIST.md#decisions).
 - **Lane:** normal.
@@ -23,7 +23,7 @@ The Engine names its deterministic tool-dispatch package `tool_dispatch`. Curren
 - Any change to strategy calculations, handler behavior, CLI commands, stored shapes, or HTTP API routes.
 - A compatibility alias for `investment_analysis_engine.orchestrator`.
 - Changes to the `model-loop-snapshot` tag or the Assistant's archived loop files.
-- Rewording completed milestone records solely to replace historical package names.
+- Rewriting completed milestone text, except to repair a path link broken by this package move.
 - Changes to the Assistant or Suite repositories.
 - General uses of orchestration to mean composition or coordination outside the renamed package.
 
@@ -36,6 +36,7 @@ The Engine names its deterministic tool-dispatch package `tool_dispatch`. Curren
 - `docs/project/README.md`: identify Suite documentation as the source for cross-application direction; remove the moved deployment index entry.
 - `docs/project/ARCHITECTURE.md`: rename the package, state current model-work ownership, link Suite authority, and correct strategy-settings wording.
 - `docs/project/STRATEGY_DEVELOPMENT.md`: update active package paths.
+- `docs/project/milestones/v0.2/p2-profiles/P2_PROFILES_SLICE_D_INVENTORY.md`: update the source link broken by the package move.
 - `docs/project/DISCOVERY_WORKBOOK.md`: label the old package outline as historical and link to the current architecture and Suite direction.
 - `docs/project/deploy/ollama/Modelfile.cline-step-2.5`: delete; the project owner moved this historical artifact to the Assistant.
 - `docs/project/deploy/ollama/README.md`: delete; the project owner moved this historical record to the Assistant.
@@ -144,3 +145,4 @@ Decision list: `docs/project/TOOL_DISPATCH_NAMING_DECISION_LIST.md`.
 
 - 2026-12-10: initial spec from the approved decision list.
 - 2026-12-10: added the Discovery Workbook package outline after the active source search found an obsolete section labeled current.
+- 2026-12-10: allowed one milestone source-link repair after the package move broke its target.
