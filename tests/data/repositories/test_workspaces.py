@@ -88,6 +88,19 @@ def test_a_sample_workspaces_database_is_its_working_copy_and_never_the_bundled_
     assert _watchlist_names(settings, None) == []
 
 
+def test_a_working_copy_is_made_when_the_database_folder_does_not_exist_yet(
+    tmp_path: Path, bundled_sample_directory: Path
+) -> None:
+    folder = tmp_path / "fresh" / "data"
+    settings = ProjectSettings(database_url=f"sqlite:///{(folder / 'user.sqlite3').as_posix()}")
+    _build_sample(bundled_sample_directory, tmp_path, "Sample one")
+    workspace = uuid4()
+    make_working_copy(settings, workspace)
+    copy = working_copy_path(settings, workspace)
+    assert copy is not None
+    assert copy.is_file()
+
+
 def test_each_sample_workspace_has_its_own_copy(tmp_path: Path, bundled_sample_directory: Path) -> None:
     settings = _settings(tmp_path)
     _ready(settings)

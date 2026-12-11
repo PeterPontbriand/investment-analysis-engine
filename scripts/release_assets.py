@@ -277,22 +277,37 @@ def install_check(directory: Path) -> None:
         serve_check(ian, folder, env, version)
 
 
+SAMPLE_CHECK_NAME = "release-check"
+
+
 def sample_check(ian: Path, folder: Path, env: Mapping[str, str]) -> None:
-    """Open the sample the installed engine ships, check it is the active workspace, and switch back."""
-    opened = json.loads(
+    """Create a sample workspace from the shipped sample, check it is listed, and delete it."""
+    listed = json.loads(
+        run_command([ian, "workspace", "list", "--json"], cwd=folder, env=env, what="listing workspaces")
+    )
+    if not listed.get("sample", {}).get("available"):
+        raise ReleaseError(f"the release files do not ship an available sample: {listed}")
+    created = json.loads(
         run_command(
-            [ian, "workspace", "use", "sample", "--yes", "--json"], cwd=folder, env=env, what="opening the sample"
+            [ian, "workspace", "create", SAMPLE_CHECK_NAME, "--json"],
+            cwd=folder,
+            env=env,
+            what="creating a sample workspace",
         )
     )
-    if opened.get("active") != "sample" or not opened.get("sample", {}).get("available"):
-        raise ReleaseError(f"opening the sample did not make it the active workspace: {opened}")
-    back = json.loads(
-        run_command(
-            [ian, "workspace", "use", "mine", "--yes", "--json"], cwd=folder, env=env, what="leaving the sample"
-        )
+    if created.get("name") != SAMPLE_CHECK_NAME or created.get("kind") != "sample":
+        raise ReleaseError(f"creating a sample workspace returned an unexpected document: {created}")
+    after = json.loads(
+        run_command([ian, "workspace", "list", "--json"], cwd=folder, env=env, what="listing workspaces")
     )
-    if back.get("active") != "user":
-        raise ReleaseError(f"leaving the sample did not restore the user's workspace: {back}")
+    if (SAMPLE_CHECK_NAME, "sample") not in {(item.get("name"), item.get("kind")) for item in after.get("items", [])}:
+        raise ReleaseError(f"the new sample workspace is not listed: {after}")
+    run_command(
+        [ian, "workspace", "delete", SAMPLE_CHECK_NAME, "--yes", "--json"],
+        cwd=folder,
+        env=env,
+        what="deleting the sample workspace",
+    )
 
 
 def serve_check(ian: Path, folder: Path, env: Mapping[str, str], version: str) -> None:
