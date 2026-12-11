@@ -444,7 +444,7 @@ class _Affirming:
 
 def test_with_as_of_the_price_is_the_split_adjusted_close_of_the_last_session_on_or_before_it() -> None:
     inputs, splits = _nvidia(datetime(2024, 4, 30, 15, 0, tzinfo=UTC))
-    assert inputs.price == pytest.approx(86.402)
+    assert inputs.price == pytest.approx(102.0)
     assert inputs.price_date == date(2024, 4, 30)
     assert inputs.quote_currency == "USD"
     assert splits.calls == [
@@ -461,10 +461,10 @@ def test_with_as_of_the_price_is_the_split_adjusted_close_of_the_last_session_on
 @pytest.mark.parametrize(
     ("as_of", "session", "close"),
     [
-        (datetime(2024, 5, 2, tzinfo=UTC), date(2024, 5, 2), 85.817),  # a date-only boundary includes that day's close
-        (datetime(2024, 5, 2, 23, 59, 59, tzinfo=UTC), date(2024, 5, 2), 85.817),
-        (datetime(2024, 5, 4, 12, tzinfo=UTC), date(2024, 5, 2), 85.817),  # a Saturday: the last session before it
-        (datetime(2024, 6, 7, tzinfo=UTC), date(2024, 6, 7), 120.888),
+        (datetime(2024, 5, 2, tzinfo=UTC), date(2024, 5, 2), 104.0),  # a date-only boundary includes that day's close
+        (datetime(2024, 5, 2, 23, 59, 59, tzinfo=UTC), date(2024, 5, 2), 104.0),
+        (datetime(2024, 5, 4, 12, tzinfo=UTC), date(2024, 5, 2), 104.0),  # a Saturday: the last session before it
+        (datetime(2024, 6, 7, tzinfo=UTC), date(2024, 6, 7), 106.0),
     ],
 )
 def test_a_date_only_boundary_includes_that_days_close_and_a_closed_day_takes_the_last_session(
@@ -483,8 +483,8 @@ def test_nvidias_split_after_the_count_scales_it_to_the_price_basis() -> None:
     assert evidence.provider_adjustments == (
         AppliedAdjustment(date(2024, 6, 10), 10.0, AdjustmentWindow.PRICE_TO_ADJUSTMENT),
     )
-    assert evidence.result.value == pytest.approx(86.402 * 24_640_000_000.0)
-    assert evidence.result.value == pytest.approx(864.02 * 2_464_000_000.0)  # the unadjusted close of the day
+    assert evidence.result.value == pytest.approx(102.0 * 24_640_000_000.0)
+    assert evidence.result.value == pytest.approx(1_020.0 * 2_464_000_000.0)  # the unadjusted close of the day
 
 
 def test_a_response_that_ends_before_as_of_is_refused() -> None:
@@ -524,7 +524,7 @@ def test_the_margin_keeps_the_last_session_before_a_weekend_filing_date_in_range
     assert isinstance(result, MarketCapInputs)
     assert SPLIT_HISTORY_MARGIN_DAYS == 10
     assert splits.calls[0]["start"] == (saturday - timedelta(days=10)).isoformat() == "2024-03-06"
-    assert result.price == pytest.approx(60.68)  # Friday's close
+    assert result.price == pytest.approx(106.0)  # Friday's close
     assert result.price_date == date(2024, 3, 15)
 
 

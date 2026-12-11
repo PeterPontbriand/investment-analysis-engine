@@ -104,7 +104,7 @@ def test_the_close_is_the_last_session_on_or_before_the_requested_day() -> None:
     history = _history()
     session, close = split_adjusted_close_on_or_before(history, date(2024, 4, 30))
     assert session == date(2024, 4, 30)
-    assert close == pytest.approx(86.402, abs=1e-3)
+    assert close == pytest.approx(102.0, abs=1e-3)
     assert split_adjusted_close_on_or_before(history, date(2024, 4, 28))[0] == date(2024, 4, 26)
     assert split_adjusted_close_on_or_before(history, date(2026, 10, 26))[0] == date(2024, 6, 11)
     with pytest.raises(NoEligibleObservationsError, match="No close exists on or before 2024-04-25"):

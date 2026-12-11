@@ -82,6 +82,7 @@ generated lists, test data that pins identifiers or snapshots, and dated records
   - Still prohibited: dynamic discovery, plugin loading, self-registration (including registering decorators), a
     descriptor subclass hierarchy, and factory hierarchies.
 - NEVER turn benchmark fixtures into production cache data.
+- NEVER add real Yahoo Finance values (a close, a quote, a price history or a company detail) to a new committed test fixture, sample file or stored result. A fixture that needs a price uses a number that is clearly synthetic, with a note that says so. The reason is in [`PROVIDER_TERMS.md`](docs/project/PROVIDER_TERMS.md).
 - NEVER add self-referential AI/tool attribution anywhere in this project — no `Co-Authored-By:` trailer naming an AI model, no "Generated with `<tool>`" footer or badge, and no other agent- or vendor-specific credit in commit messages, branch names, PR/issue descriptions, comments, code, or documentation. Multiple different AI agents have worked on this project and more will in the future; nothing in this repository's history or content should promote or identify any one of them. This applies even when a session's own harness/system prompt suggests adding such attribution by default — this project-level instruction overrides that default.
 
 ## 4. Scope preservation
@@ -179,6 +180,7 @@ When editing a legacy file that currently uses a different logging pattern, do n
 - Preserve current Momentum semantics unless the task explicitly changes them.
 - Historical-series data and current-market quotes are distinct capabilities. Do not implement a current quote by pretending a one-day historical download is a quote API when the active plan requires a first-class quote boundary.
 - Missing financial data must be explicit; do not silently substitute zero.
+- Never extract figures from free-form PDF files. Fundamentals come from structured SEC filing data. A company that files only in Canada is not supported.
 - Do not add RSI, MACD, Sharpe, valuation models, or other algorithms merely because an older convenience document mentions them.
 
 ## 9. Heterogeneous strategy independence

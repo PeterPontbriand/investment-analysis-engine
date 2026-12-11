@@ -153,11 +153,11 @@ def test_nvidia_the_fiscal_2024_count_scaled_by_the_june_split_gives_the_same_ma
     ).count
     assert count == 24_640_000_000
     adjusted_close = _close("nvda", "2024-04-30")
-    assert adjusted_close == pytest.approx(86.402, abs=1e-3)
+    assert adjusted_close == pytest.approx(102.0, abs=1e-3)
     traded = adjusted_close * 10
-    assert traded == pytest.approx(864.02, abs=1e-2)
+    assert traded == pytest.approx(1_020.0, abs=1e-2)
     assert adjusted_close * count == pytest.approx(traded * 2_464_000_000, rel=1e-9)
-    assert adjusted_close * count == pytest.approx(2_128_945_280_000, rel=1e-6)
+    assert adjusted_close * count == pytest.approx(2_513_280_000_000, rel=1e-6)
 
 
 def test_walmart_fiscal_2024_the_count_from_the_filing_after_the_split_is_not_scaled_again() -> None:
