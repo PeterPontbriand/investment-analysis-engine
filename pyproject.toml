@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "investment-analysis-engine"
-version = "0.2.0a10"
+version = "0.2.0a11"
 description = "Deterministic, provenance-aware investment analysis engine with a command line and a versioned local HTTP API"
 readme = "README.md"
 requires-python = ">=3.12"
