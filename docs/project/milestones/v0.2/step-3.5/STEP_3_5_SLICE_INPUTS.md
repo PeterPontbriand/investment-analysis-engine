@@ -22,8 +22,15 @@ Definitions live in [Shared definitions](STEP_3_5_SHARED_DEFINITIONS.md) (SD) an
   calculator disabled, and unchanged output of the four existing strategies.
 - **Candidate mappings are hypotheses.** A concept named here becomes a production mapping only
   after captured filings show its meaning, units, period behavior and the filers it holds for.
-- **No open decisions.** Decisions and their reasons are in the contract's
-  [Appendix A](STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#appendix-a-decision-records-and-history).
+- **Finished prerequisites.** These are built and complete, so a strategy slice does not plan them: the as-filed SIC
+  code, the industry class and the `not_applicable` result for a financial issuer (3.5.1a); the balance-sheet instants
+  (3.5.1b); the annual period fields (3.5.1c); the split history and the market-cap price basis (3.5.1d); the shared
+  metrics, the listing check and the shared input assembly (3.5.2). The status of each is in the contract's
+  [sequence table](STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status).
+- **Decisions made, and decisions left.** Decisions already made, and their reasons, are in the contract's
+  [Appendix A](STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#appendix-a-decision-records-and-history). A slice section
+  below lists what its slice plan must still decide under "Left to the slice plan". A slice with no such list
+  has no open decision known today.
 
 ## 2. 3.5.0 — Side-by-side refresh table
 
@@ -275,6 +282,14 @@ Two sub-slices: 3.5.4a Altman, 3.5.4b the accrual ratio.
   its tests, edge cases and decisions are settled in its slice plan.
 
 **Non-goals:** no imputation; Z′ (the private-firm model) is not offered.
+
+**Left to the slice plan**
+
+- The definition of working capital for Altman's X₁. The shared metric in [Shared definitions §7](STEP_3_5_SHARED_DEFINITIONS.md#7-invested-capital) removes cash, so it is not Altman's term.
+- The basis of book equity for Z″'s X₄: the parent's equity, or equity that includes noncontrolling interest.
+- The source of the Z″ coefficients, and whether the model has a constant term. [Strategy specifications §2](STEP_3_5_STRATEGY_SPECIFICATIONS.md#2-altman-z-score) states none.
+- The accrual ratio's operands, edge cases, tests, headline cells and applicability row ([A.16](STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#a16-strategy-set-revised-2026-11-02)).
+- The issuers of the fixtures and the Golden case.
 
 ## 7. 3.5.5 — Valuation multiples, Interest Coverage and ROIC
 

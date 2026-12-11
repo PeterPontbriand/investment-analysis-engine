@@ -439,6 +439,9 @@ Tangible capital employed:
 
 - **Net working capital:** (current assets − cash − short-term investments) − (current liabilities
   − short-term borrowings − current portion of long-term debt).
+  This term serves invested capital only. It differs from the working capital in Altman's X₁ (current
+  assets − current liabilities), which keeps cash and debt; the 3.5.4 slice plan defines that one. Do not use this
+  term for Altman.
 - Goodwill and intangibles are excluded.
 - Net PP&E is taken as reported; see [lease liabilities](#lease-liabilities) for right-of-use
   assets.

@@ -80,7 +80,8 @@ next begins.
 | Issue 245 | [Graham strategies: align input years to the shared anchor and report the anchor filing](#a19-graham-input-years-follow-the-shared-anchor-issue-245-2026-11-09) ([issue 245](https://github.com/PeterPontbriand/investment-analysis-engine/issues/245)) | Complete | 2026-11-10 |
 | Issue 250 | [Graham strategies: serve a reason code with every non-OK status](https://github.com/PeterPontbriand/investment-analysis-engine/issues/250) | Complete | 2026-11-12 |
 | 3.5.5 | [Valuation multiples, Interest Coverage and ROIC](#355--valuation-multiples-interest-coverage-and-roic) | Next | |
-| 3.5.4 | [Altman Z-Score and accrual ratio](#354--altman-z-score-and-accrual-ratio) | Planned | |
+| 3.5.4a | [Altman Z-Score](#354--altman-z-score-and-accrual-ratio) | Planned | |
+| 3.5.4b | [Accrual ratio](#354--altman-z-score-and-accrual-ratio) | Planned | |
 | 3.5.6 | [Shareholder Yield](#356--shareholder-yield) | Planned | |
 | 3.5.7 | [Golden suite and cross-cutting docs](#357--golden-suite-and-cross-cutting-docs) | Planned | |
 
@@ -93,6 +94,8 @@ Once Step 3.5 closes, a person, not an AI agent, reviews [`docs/project/STRATEGY
 3.5.5 starts after work package API's API.8 merges ([API plan](../api/API_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status)),
 and 3.5.4 follows 3.5.5 ([A.15](#a15-355-before-354-2026-11-02)).
 3.5.5 waits for the engine order recorded in the implementation plan's `CAN` entry (2026-11-25).
+
+**What starts the next slice.** 3.5.5 is next. Its prerequisites are complete, including the `CAN` order above, so nothing technical blocks it. The project owner decides when it starts, and its spec is not written yet. 3.5.4a and 3.5.4b follow 3.5.5 ([A.15](#a15-355-before-354-2026-11-02)). An outside proposal for a slice in this table goes through the route in [`CONTRIBUTING.md`](../../../../../CONTRIBUTING.md#contribute-a-strategy).
 3.5.5 is handed off through the [spec workflow](../../../SPEC_WORKFLOW.md), adopted on 2026-11-28 ([A.21](#a21-spec-workflow-pilot-on-355-2026-11-18), [A.22](#a22-spec-workflow-widened-and-ci-as-the-full-check-2026-11-23), [A.26](#a26-spec-workflow-adopted-with-usage-rules-2026-11-28)).
 From 3.5.5 on, "the same completeness as 3.5.3" also covers the glossary-terms edit site that API.6 adds: an
 investor glossary entry for each term the strategy's headline cells, statuses and selection fields name
