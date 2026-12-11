@@ -34,6 +34,7 @@ This route applies once the project accepts code pull requests.
 
 - **Title.** `main` is squash-merged, so the pull request's title becomes the commit message. Write it as `type(scope): description`, with `type` one of `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `build` or `perf`, a short lowercase `scope`, and a lowercase description with no trailing period. For example: `docs(contributing): state the pull request rules`.
 - **No attribution.** Commit messages, pull request and issue descriptions, comments and documentation carry no credit for any AI model or tool: no `Co-Authored-By:` line naming one and no "Generated with" footer. This applies to agent-assisted work too.
+- **AI tools.** You may use an AI tool. You are the author of what you send, and you answer for it. Check every claim and every number yourself. Set your own name and email as the commit author, and leave any tool's default footer or trailer out.
 - **Keep it out of the repository.** Never commit secrets, `.env` files, database files or raw logs.
 - **Merging.** The project owner reviews and merges every pull request.
 

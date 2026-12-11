@@ -7,6 +7,7 @@ How to add a deterministic financial analysis strategy to the engine, and how th
 ## At a glance
 
 - **What this is:** the one contributor guide for adding an analysis strategy. It is the only place the workflow, the list of edit sites and the settings convention are written down.
+- **Review status:** a person has not yet reviewed this guide. That review follows the close of Step 3.5. Report an error of fact now. Comments on wording wait for the review.
 - **What the tooling does:** a generator writes the typed wiring and leaves every unfilled body failing the test suite; a status command lists which edit sites are done and which are missing; conformance tests and the quality gate fail, naming the missing site, if any is left out.
 - **What stays yours:** the financial rules. A strategy owns its configuration, its inputs, its calculation and its result type. The generator writes no formula, classification, presentation text or settings file, and copies nothing from another strategy.
 - **What no strategy does:** register itself, load as a plugin or be discovered at run time. The set of strategies is one closed, statically declared tuple that the generator extends and a reviewer reads (`investment_analysis_engine/strategy_wiring.py`).

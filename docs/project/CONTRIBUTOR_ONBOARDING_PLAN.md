@@ -6,6 +6,10 @@
 - **Approach:** connect newcomers to the project's existing documentation and appropriately scoped work.
 - **Boundary:** this plan records the initiative; the linked GitHub issues own implementation detail.
 
+## Status
+
+Complete on 2026-12-02. The parent issue and the five work-package issues are closed. The route they built is in [Contributing](../../CONTRIBUTING.md), [Developer Setup](DEVELOPER_SETUP.md) and the [Contributor Architectural Walkthrough](CONTRIBUTOR_WALKTHROUGH.md).
+
 ## Purpose and motivation
 
 IAN has substantial user documentation, technical references, architecture material, strategy-development guidance, and coding-agent instructions. A newcomer may still be unsure where to begin, what to read first, or how to progress toward a first contribution. This initiative improves the path through that material rather than creating a competing body of technical documentation.
