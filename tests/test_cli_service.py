@@ -125,6 +125,16 @@ def test_one_service_runs_refuses_a_second_allows_added_origins_and_stops_throug
         assert (engine["running_refresh_id"], engine["queued_refresh_ids"], engine["latest_error"]) == (None, [], None)
         text = _ian(tmp_path, "service", "status")
         assert "No refresh runs. It has had no error." in text.stdout
+        assert "next scheduled refresh" not in text.stdout
+
+        assert _ian(tmp_path, "watchlist", "create", "Core").returncode == 0
+        scheduled = _ian(
+            tmp_path, "schedule", "set", "Core", "--days", "mon", "--local-time", "09:30", "--time-zone", "UTC"
+        )
+        assert scheduled.returncode == 0, scheduled.stderr
+        planned = _ian(tmp_path, "service", "status")
+        assert "Its next scheduled refresh starts at " in planned.stdout
+        assert planned.stdout.rstrip().endswith("09:30 UTC.")
 
         by_credential, report, headers = _request(config, "GET", "/v1/service")
         assert by_credential == 200

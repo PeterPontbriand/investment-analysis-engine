@@ -26,6 +26,7 @@ STATUS_BY_CODE: Mapping[FailureReasonCode, int] = MappingProxyType(
         FailureReasonCode.WORKSPACE_NOT_FOUND: 404,
         FailureReasonCode.WORKSPACE_NAME_CONFLICT: 409,
         FailureReasonCode.USER_LIMIT_REACHED: 409,
+        FailureReasonCode.SCHEDULE_NOT_FOUND: 404,
         FailureReasonCode.ANALYSIS_RUN_NOT_FOUND: 404,
         FailureReasonCode.WATCHLIST_NOT_FOUND: 404,
         FailureReasonCode.WATCHLIST_ENTRY_NOT_FOUND: 404,

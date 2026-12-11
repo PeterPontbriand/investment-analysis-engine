@@ -119,7 +119,12 @@ def _text(status: ServiceStatusDocument) -> str:
             f"(request {latest.request_id})."
         )
     )
-    return f"{text}\n{refresh} {error}"
+    scheduled = (
+        ""
+        if engine.next_scheduled_run is None
+        else f" Its next scheduled refresh starts at {engine.next_scheduled_run:%Y-%m-%d %H:%M} UTC."
+    )
+    return f"{text}\n{refresh} {error}{scheduled}"
 
 
 def _report(status: ServiceStatusDocument, *, json_output: bool) -> None:

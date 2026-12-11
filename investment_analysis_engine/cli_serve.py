@@ -24,7 +24,7 @@ from typing import Annotated, NoReturn, Protocol
 import typer
 import uvicorn
 
-from investment_analysis_engine.api.app import create_app, refresh_jobs_of
+from investment_analysis_engine.api.app import create_app, refresh_jobs_of, scheduler_of
 from investment_analysis_engine.api.origins import normalize_origin
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.database import open_database
@@ -289,6 +289,7 @@ def run_server(  # noqa: PLR0913 - each argument is one independent part of a la
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,
     )
     jobs = refresh_jobs_of(app)
+    scheduler = scheduler_of(app)
     shutdown = _ShutdownClock(jobs)
     server = _AnnouncingServer(config, on_started=on_started, on_stopping=shutdown.begin)
     shutdown_holder.append(shutdown)
@@ -297,11 +298,15 @@ def run_server(  # noqa: PLR0913 - each argument is one independent part of a la
         threading.Thread(
             target=_stop_when_stdin_closes, args=(server, shutdown.begin), name="serve-stdin", daemon=True
         ).start()
+    if scheduler is not None:
+        scheduler.start()
     try:
         server.run(sockets=[listener])
     except KeyboardInterrupt:
         logger.info("Interrupted; the server has stopped.")
     finally:
+        if scheduler is not None:
+            scheduler.stop()
         listener.close()
         on_stopped()
     shutdown.begin()

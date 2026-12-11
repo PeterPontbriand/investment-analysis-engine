@@ -56,7 +56,8 @@
         "client_not_found",
         "workspace_not_found",
         "workspace_name_conflict",
-        "user_limit_reached"
+        "user_limit_reached",
+        "schedule_not_found"
       ],
       "title": "FailureReasonCode",
       "type": "string"

@@ -20,6 +20,7 @@ from investment_analysis_engine.cli_health import register as register_health_co
 from investment_analysis_engine.cli_instrument import register as register_instrument_commands
 from investment_analysis_engine.cli_sample_workspace import print_sample_notice
 from investment_analysis_engine.cli_sample_workspace import register as register_sample_workspace_commands
+from investment_analysis_engine.cli_schedule import register as register_schedule_commands
 from investment_analysis_engine.cli_serve import register as register_serve_command
 from investment_analysis_engine.cli_service import register as register_service_commands
 from investment_analysis_engine.cli_strategy_wiring import add_strategy_commands
@@ -47,6 +48,7 @@ app.add_typer(database_app, name="db", hidden=True)
 register_workspace_commands(app)
 register_sample_workspace_commands(app)
 register_user_commands(app)
+register_schedule_commands(app)
 register_instrument_commands(app)
 register_about_command(app)
 register_health_command(app)

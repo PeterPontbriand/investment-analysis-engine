@@ -1,0 +1,57 @@
+{
+  "additionalProperties": false,
+  "description": "The schedule of one watchlist.",
+  "properties": {
+    "days": {
+      "description": "The days of the week on which the engine refreshes the watchlist, in week order, Monday first: each one of mon, tue, wed, thu, fri, sat and sun.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Days",
+      "type": "array"
+    },
+    "local_time": {
+      "description": "The time of day of the refresh in the time zone, written HH:MM on a 24-hour clock.",
+      "title": "Local Time",
+      "type": "string"
+    },
+    "next_run_at": {
+      "description": "The next instant at which the engine service starts the refresh, in UTC. The service starts it only while the service runs; a run missed while it was off runs once at the next start when it is less than 24 hours late.",
+      "format": "date-time",
+      "title": "Next Run At",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "time_zone": {
+      "description": "The name of the time zone that local_time is read in, such as America/Toronto.",
+      "title": "Time Zone",
+      "type": "string"
+    },
+    "watchlist_id": {
+      "description": "The watchlist the schedule refreshes.",
+      "format": "uuid",
+      "title": "Watchlist Id",
+      "type": "string"
+    },
+    "watchlist_name": {
+      "description": "The watchlist's display name now.",
+      "title": "Watchlist Name",
+      "type": "string"
+    }
+  },
+  "required": [
+    "watchlist_id",
+    "watchlist_name",
+    "days",
+    "local_time",
+    "time_zone",
+    "next_run_at"
+  ],
+  "title": "ScheduleDocument",
+  "type": "object"
+}

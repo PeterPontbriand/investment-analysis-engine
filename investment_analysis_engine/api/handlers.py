@@ -10,6 +10,7 @@ import threading
 from collections.abc import Awaitable, Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, JsonValue
@@ -55,6 +56,7 @@ from investment_analysis_engine.api.request_bodies import (
     RemoveTickersRequest,
     RequestBody,
     RestoreRequest,
+    ScheduleRequest,
     UserRequest,
     WatchlistNameRequest,
     WorkspaceRequest,
@@ -144,6 +146,12 @@ from investment_analysis_engine.application.runs import (
     replay_run_text,
 )
 from investment_analysis_engine.application.sample_documents import build_workspace_document, build_workspaces_document
+from investment_analysis_engine.application.schedules import (
+    get_schedule,
+    list_schedules,
+    remove_schedule,
+    set_schedule,
+)
 from investment_analysis_engine.application.sec_identity import sec_identity_configured
 from investment_analysis_engine.application.selections import build_selection
 from investment_analysis_engine.application.service_store import ServiceStoreUnreadableError, load_store
@@ -165,6 +173,7 @@ from investment_analysis_engine.application.workspaces import (
     resolve_workspace,
     workspace_status,
 )
+from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.failure_classification import classify_failure
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
@@ -187,6 +196,10 @@ from investment_analysis_engine.workspace_documents.refreshes import (
     build_stored_refresh_document,
 )
 from investment_analysis_engine.workspace_documents.runs import build_runs_list_document
+from investment_analysis_engine.workspace_documents.schedules import (
+    build_schedule_document,
+    build_schedule_list_document,
+)
 from investment_analysis_engine.workspace_documents.service import EngineStatusDocument
 from investment_analysis_engine.workspace_documents.watchlist import (
     build_delete_document,
@@ -633,6 +646,26 @@ def _delete(context: ApplicationContext, parameters: RequestParameters) -> BaseM
     return build_delete_document(delete_watchlist(context, _watchlist_ref(parameters)))
 
 
+def _schedules(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+    return build_schedule_list_document(list_schedules(context), utc_now())
+
+
+def _get_schedule(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    return build_schedule_document(get_schedule(context, _watchlist_ref(parameters)), utc_now())
+
+
+def _set_schedule(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    body = _body(parameters, ScheduleRequest)
+    schedule = set_schedule(
+        context, _watchlist_ref(parameters), days=body.days, local_time=body.local_time, time_zone=body.time_zone
+    )
+    return build_schedule_document(schedule, utc_now())
+
+
+def _remove_schedule(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    return build_schedule_document(remove_schedule(context, _watchlist_ref(parameters)), utc_now())
+
+
 def _add_entries(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
     ref = _watchlist_ref(parameters)
     body = _body(parameters, AddEntriesRequest)
@@ -878,37 +911,45 @@ def _stop_service(stop_server: Callable[[], None]) -> Operation:
     return operation
 
 
-def _engine_status(jobs: RefreshJobsOfServer, activity: ServiceActivity) -> EngineStatusDocument:
+type NextRun = Callable[[], datetime | None]
+"""Returns the instant of the next scheduled refresh, or ``None`` when the engine has none."""
+
+
+def _engine_status(jobs: RefreshJobsOfServer, activity: ServiceActivity, next_run: NextRun) -> EngineStatusDocument:
     """Return what this engine reports about itself."""
     running, queued = jobs.queue()
-    return build_engine_status(running, queued, activity)
+    return build_engine_status(running, queued, activity, next_run())
 
 
-def _get_service_status(jobs: RefreshJobsOfServer, activity: ServiceActivity) -> Operation:
+def _get_service_status(jobs: RefreshJobsOfServer, activity: ServiceActivity, next_run: NextRun) -> Operation:
     def operation(_context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
-        return _engine_status(jobs, activity)
+        return _engine_status(jobs, activity, next_run)
 
     return operation
 
 
-def _get_diagnostics(jobs: RefreshJobsOfServer, activity: ServiceActivity) -> Operation:
+def _get_diagnostics(jobs: RefreshJobsOfServer, activity: ServiceActivity, next_run: NextRun) -> Operation:
     def operation(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
-        return build_diagnostic_report(context, _caller(parameters).user_id, _engine_status(jobs, activity))
+        return build_diagnostic_report(context, _caller(parameters).user_id, _engine_status(jobs, activity, next_run))
 
     return operation
 
 
-def operations(
-    refresh_jobs: RefreshJobsOfServer, stop_server: Callable[[], None], activity: ServiceActivity
+def operations(  # noqa: PLR0913 - each argument is one part of the server the caller built
+    refresh_jobs: RefreshJobsOfServer,
+    stop_server: Callable[[], None],
+    activity: ServiceActivity,
+    gate: threading.Lock,
+    next_run: NextRun,
 ) -> Mapping[str, Operation]:
     """Return the operation of each route in the table, keyed by the route's operation ID.
 
-    ``refresh_jobs`` is the server's one latest refresh job, which the four refresh routes share. One lock makes the
-    check of a running refresh and the start of a refresh or a workspace switch one step, so they never overlap.
+    ``refresh_jobs`` is the server's one latest refresh job, which the four refresh routes share. ``gate`` is one lock
+    that makes the check of a running refresh and the start of a refresh or a workspace switch one step, so they never
+    overlap; the scheduler holds it to start a refresh too. ``next_run`` gives the next scheduled run for the status.
     ``stop_server`` asks the server to stop; the server finishes the requests in flight, so the stop request still
     gets its answer. ``activity`` is what the request log learned, which the status and the diagnostic report state.
     """
-    gate = threading.Lock()
     return {
         "get_info": _info(),
         "get_openapi": _get_openapi,
@@ -937,6 +978,10 @@ def operations(
         "create_watchlist": _create,
         "rename_watchlist": _rename,
         "delete_watchlist": _delete,
+        "list_schedules": _schedules,
+        "get_schedule": _get_schedule,
+        "set_schedule": _set_schedule,
+        "remove_schedule": _remove_schedule,
         "add_watchlist_entries": _add_entries,
         "remove_watchlist_entry": _remove_entry,
         "remove_watchlist_tickers": _remove_tickers,
@@ -960,8 +1005,8 @@ def operations(
         "list_clients": _list_clients,
         "change_client_scopes": _change_client_scopes,
         "remove_client": _remove_client,
-        "get_service_status": _get_service_status(refresh_jobs, activity),
-        "get_diagnostics": _get_diagnostics(refresh_jobs, activity),
+        "get_service_status": _get_service_status(refresh_jobs, activity, next_run),
+        "get_diagnostics": _get_diagnostics(refresh_jobs, activity, next_run),
         "stop_service": _stop_service(stop_server),
     }
 

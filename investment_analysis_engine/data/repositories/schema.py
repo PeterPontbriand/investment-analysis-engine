@@ -711,3 +711,33 @@ sa.Index("ix_analysis_runs_refresh", analysis_runs.c.refresh_id, analysis_runs.c
 sa.Index("ix_analysis_runs_watchlist", analysis_runs.c.watchlist_id)
 sa.Index("ix_refresh_records_watchlist", refresh_records.c.watchlist_id)
 sa.Index("ix_instrument_profiles_ticker", instrument_profiles.c.ticker)
+
+schedules = sa.Table(
+    "schedules",
+    metadata,
+    sa.Column("watchlist_id", sa.TEXT(), nullable=False),
+    sa.Column("days", sa.TEXT(), nullable=False),
+    sa.Column("local_time", sa.TEXT(), nullable=False),
+    sa.Column("time_zone", sa.TEXT(), nullable=False),
+    sa.Column("last_handled_at", sa.TEXT(), nullable=False),
+    sa.Column("schema_version", sa.INTEGER(), nullable=False),
+    sa.PrimaryKeyConstraint("watchlist_id", name="pk_schedules"),
+    sa.ForeignKeyConstraint(
+        ["watchlist_id"], ["watchlists.watchlist_id"], ondelete="CASCADE", name="fk_schedules_watchlist_id"
+    ),
+    sa.CheckConstraint("length(trim(days)) > 0", name="ck_schedules_days_nonempty"),
+    sa.CheckConstraint(
+        "length(local_time) = 5 AND local_time GLOB '[0-2][0-9]:[0-5][0-9]' AND time(local_time) IS NOT NULL",
+        name="ck_schedules_local_time_hhmm",
+    ),
+    sa.CheckConstraint("length(trim(time_zone)) > 0", name="ck_schedules_time_zone_nonempty"),
+    sa.CheckConstraint(
+        "length(last_handled_at) = 27 AND last_handled_at GLOB "
+        "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]."
+        "[0-9][0-9][0-9][0-9][0-9][0-9]Z' AND datetime(last_handled_at) IS NOT NULL",
+        name="ck_schedules_last_handled_at_utc",
+    ),
+    sa.CheckConstraint(
+        "typeof(schema_version) = 'integer' AND schema_version >= 1", name="ck_schedules_schema_version_range"
+    ),
+)

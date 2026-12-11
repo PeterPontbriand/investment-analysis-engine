@@ -28,7 +28,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   [Appendix E](#appendix-e-users-and-client-token-decisions) (SC1 to SC16) and
   [Appendix F](#appendix-f-version-rules-and-workspace-decisions) (VW1 to VW9),
   [Appendix G](#appendix-g-logs-status-and-diagnostic-report-decisions) (OB1 to OB8) and
-  [Appendix H](#appendix-h-request-limiter-decisions) (RL1 to RL8).
+  [Appendix H](#appendix-h-request-limiter-decisions) (RL1 to RL8) and
+  [Appendix I](#appendix-i-schedule-decisions) (SD1 to SD8).
 
 ## 2. Sequence and status
 
@@ -41,8 +42,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | SVC.4 | [Version rules and workspaces](#svc4--version-rules-and-workspaces) | Complete | 2026-12-10 |
 | SVC.5 | [Logs, status and the diagnostic report](#svc5--logs-status-and-the-diagnostic-report) | Complete | 2026-12-10 |
 | SVC.6 | [One request limiter for each provider](#svc6--one-request-limiter-for-each-provider) | Complete | 2026-12-10 |
-| SVC.7 | [Schedules](#svc7--schedules) | Next | |
-| SVC.8 | [Engine pre-release](#svc8--engine-pre-release) | Planned | |
+| SVC.7 | [Schedules](#svc7--schedules) | Complete | 2026-12-10 |
+| SVC.8 | [Engine pre-release](#svc8--engine-pre-release) | Next | |
 | SVC.9 | [Remote access](#svc9--remote-access) | Deferred | |
 | SVC.10 | [Several workspaces for one user](#svc10--several-workspaces-for-one-user) | Deferred | |
 | SVC.10a | [Start a new period](#svc10a--start-a-new-period) | Deferred | |
@@ -222,7 +223,14 @@ shape or a document lists the change for the release notes of SVC.8.
 - **Scope:** the schedule table and its migration; the schedule endpoints and commands (scope `edit`); at most one run a
   day for each watchlist.
 - **Branch:** `feat/svc-7-schedules`.
-- **Detail:** ⚠ no slice plan yet.
+- **Detail:** the decisions the plan left open are [SD1 to SD8](#appendix-i-schedule-decisions). The behavior is
+  described in [Schedules](../../../../user/API.md#schedules).
+- **For the SVC.8 release notes:** migration `0016_schedules` adds the `schedules` table (no existing row changes; the
+  downgrade drops it). New endpoints: `GET /v1/schedules` and `GET`, `PUT` and `DELETE`
+  `/v1/watchlists/{watchlist_id}/schedule`, with the documents `schedule` and `schedule-list` (version 1) and the code
+  `schedule_not_found` (404). The feature `schedules` joins `GET /v1/info`. `ian schedule list`, `show`, `set` and
+  `remove` are new. `next_scheduled_run` of `GET /v1/service` now holds the next scheduled run, and a scheduled
+  refresh's record has the origin `schedule`. The engine service looks at the schedules every 30 seconds.
 
 ### SVC.8 — Engine pre-release
 
@@ -889,3 +897,58 @@ choice. Before this slice the engine had no request limiter, so this slice adds 
 - **RL8. Other providers.** OpenFIGI, the Bank of Canada and Yahoo Finance get no limiter in this slice. The limit of
   OpenFIGI (25 mapping requests a minute without a key) is a gap that the provider-terms unit that checks the code
   against each provider's limits closes. It needs only a new constant and a call to the same class.
+
+## Appendix I. Schedule decisions
+
+The points that SVC.7 settled on 2026-12-10 where [SS18](#ss18-schedules) left a choice. SS18 stands for everything this
+appendix does not change.
+
+- **SD1. What a schedule is.** One schedule for each watchlist, so a watchlist is refreshed at most once a day. It holds
+  the days of the week (`mon` to `sun`, each once), a local time written `HH:MM`, and the name of an IANA time zone. It
+  is stored in the table `schedules` of the workspace's database (migration `0016_schedules`), and the row is deleted
+  with its watchlist. A watchlist that has no entries may have a schedule; the refresh then cannot start, and the
+  scheduler logs that (SD3). The engine adds no switch to pause a schedule: a client removes it and sets it again.
+- **SD2. Daylight saving time.** The time is a wall-clock time in the named zone, so it keeps its local value through a
+  change. A local time that a change skips is read with the offset in force before the change, so the refresh starts an
+  hour later by the wall clock. A local time that happens twice is read at its first occurrence. The engine needs the
+  zone database to read a zone; the `tzdata` package that `pandas` already requires supplies it on Windows.
+- **SD3. Due instants and progress.** A due instant is an instant at which a schedule says a refresh starts. Each schedule
+  stores `last_handled_at`, the latest due instant that the scheduler dealt with, or the instant the schedule was set.
+  Only a due instant after it can start a run, so setting or replacing a schedule never runs a time already past. At each
+  look the scheduler takes the latest due instant that has passed, within eight days. If it is less than 24 hours late,
+  the scheduler starts the refresh. Otherwise it skips the instant and logs it. Either way it stores the instant, so an
+  instant is dealt with once and several missed days run once. A full queue ([MAX_QUEUED_REFRESHES](
+  ../../../../../investment_analysis_engine/application/refresh_jobs.py)) is the one case where the scheduler stores
+  nothing: it logs a warning and tries again at the next look, until the refresh is 24 hours late. Any other failure to
+  start (an empty watchlist, a watchlist that cannot be read) is logged with its traceback and the instant is stored,
+  because the same failure would repeat at every look. If the scheduler cannot store its progress after a refresh
+  started, the next look starts one more refresh for the same instant; this needs a database write to fail between two
+  steps and is accepted.
+- **SD4. The scheduler.** `Scheduler` in `application/scheduler.py` runs on its own daemon thread inside the engine
+  service and nowhere else: the application factory builds it when the registered clients are accepted (`clients`), and
+  `run_server` starts it just before the server runs and stops it first when the server stops. It looks at the schedules
+  every 30 seconds, and once at once when it starts. It starts a refresh through the same function path as a client's
+  request: it takes the one gate that guards refresh starts and database care, prepares the refresh and starts the job,
+  with the origin `schedule`, the default number of workers, `save` true and the provider-check choice of the service's
+  launch. A scheduled refresh therefore queues behind a running one, shows in the status and gets a refresh record.
+  `ian serve` has no scheduler, as SS18 says.
+- **SD5. Which workspace.** The scheduler works on the context of the service, which is the user's own database: the
+  workspace `default` ([VW3](#appendix-f-version-rules-and-workspace-decisions)). The schedule endpoints and commands
+  work in the workspace a request or command names, as the watchlist endpoints do. A schedule set in a sample workspace
+  is therefore stored and never runs; the documentation says so. The engine does not refuse it, because a sample
+  workspace is a copy that a client may use to try the feature. When several users exist (SVC.11), the scheduler will
+  need one context for each user's default workspace; this slice serves the one administrator.
+- **SD6. The status.** `next_scheduled_run` of `GET /v1/service` is the earliest next due instant of the schedules of the
+  user's own database, read from the database at each request. It is `null` when no schedule exists, when the database
+  is not ready and in `ian serve`. The status document keeps its version 1, because the field was already there.
+- **SD7. The API and the command line.** `GET /v1/schedules` and `GET /v1/watchlists/{watchlist_id}/schedule` have scope
+  `read`. `PUT` and `DELETE` on the schedule of a watchlist have scope `edit`, as SS9 names. `PUT` sets or replaces and
+  answers 200. A rejected value is `invalid_parameter` with the rules `schedule.days_empty`, `schedule.day_unknown`,
+  `schedule.local_time_format` and `schedule.time_zone_unknown`. A watchlist with no schedule is 404 `schedule_not_found`.
+  The documents `schedule` and `schedule-list` have version 1 and hold `days` as text values, so no code set needs a
+  help term. `ian schedule list`, `show`, `set` and `remove` work on the database directly and take `--json`. The
+  feature `schedules` joins `GET /v1/info`.
+- **SD8. What this slice leaves out.** Several times a day, a schedule for a list of entries that belongs to no watchlist,
+  a per-schedule worker count or provider choice, a pause switch, a push message when a scheduled refresh ends and a
+  record of skipped runs. A client reads the outcome of a scheduled refresh from the refresh record, as for any refresh.
+
