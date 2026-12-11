@@ -32,8 +32,6 @@ from investment_analysis_engine.core.package_root import PACKAGE_ROOT
 from investment_analysis_engine.core.settings_error import ComponentSettingsError
 from investment_analysis_engine.core.strategy_errors import UndeclaredStrategyError
 from investment_analysis_engine.evaluation.strategy_fixtures import EVALUATION_STRATEGIES, EvaluationStrategy
-from investment_analysis_engine.tool_dispatch.tool_names import ToolName
-from investment_analysis_engine.tool_dispatch.tool_runtime import ToolRuntime
 from investment_analysis_engine.strategy_wiring import (
     GRAHAM_GROWTH,
     GRAHAM_NUMBER,
@@ -44,6 +42,8 @@ from investment_analysis_engine.strategy_wiring import (
     evidence_by_key,
     replays_by_key,
 )
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_runtime import ToolRuntime
 from investment_analysis_engine.workspace.strategy_types import SelectionMember
 from scripts import strategy_conformance as conformance
 from scripts import strategy_status

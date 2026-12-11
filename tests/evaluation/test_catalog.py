@@ -30,13 +30,13 @@ from investment_analysis_engine.evaluation.models import (
 )
 from investment_analysis_engine.evaluation.reporting import CaseEvaluationResult, CaseOutcome
 from investment_analysis_engine.evaluation.runner import DeterministicCaseRequest, run_deterministic_suite
-from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
-from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 from investment_analysis_engine.strategies.fcf_growth.tool import FCFEarningsGrowthToolArguments
 from investment_analysis_engine.strategies.graham_growth.tool import GrahamGrowthValueToolArguments
 from investment_analysis_engine.strategies.graham_number.tool import GrahamNumberToolArguments
 from investment_analysis_engine.strategies.momentum.tool import MomentumToolArguments
 from investment_analysis_engine.strategies.piotroski.tool import PiotroskiToolArguments
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 
 EXECUTED_AT = datetime(2026, 8, 31, 18, 30, tzinfo=UTC)
 

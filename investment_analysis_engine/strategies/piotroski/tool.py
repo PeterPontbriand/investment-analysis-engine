@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
-from investment_analysis_engine.tool_dispatch.tool_runtime import ToolRuntime
 from investment_analysis_engine.strategies._shared.tool import tool_context
 from investment_analysis_engine.strategies.piotroski.analyzer import PiotroskiAnalyzer, PiotroskiResult
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
+from investment_analysis_engine.tool_dispatch.tool_runtime import ToolRuntime
 
 
 class PiotroskiToolArguments(AnalysisToolArguments):

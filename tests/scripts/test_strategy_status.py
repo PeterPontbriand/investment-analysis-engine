@@ -7,8 +7,8 @@ from types import ModuleType
 
 import pytest
 
-from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 from investment_analysis_engine.strategy_wiring import STRATEGIES
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 from scripts import strategy_status
 from scripts.repository_root import REPOSITORY_ROOT
 from scripts.strategy_sites import load_sites, strategy_names

@@ -24,7 +24,6 @@ from investment_analysis_engine.core.strategy_stub import UnfilledStubError, unf
 from investment_analysis_engine.evaluation.composition import FixtureDependencies, compose_fixture_dependencies
 from investment_analysis_engine.evaluation.models import Case
 from investment_analysis_engine.evaluation.strategy_fixtures import EVALUATION_STRATEGIES, EvaluationStrategy
-from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
 from investment_analysis_engine.strategy_wiring import (
     BY_ALIAS,
     BY_ARGUMENTS,
@@ -40,6 +39,7 @@ from investment_analysis_engine.strategy_wiring import (
     build_indexes,
     run_specs_by_key,
 )
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
 from investment_analysis_engine.workspace_documents.json_documents import JSON_DOCUMENTS, STRATEGY_REPLAY_COMMANDS
 from scripts import generate_strategy_docs
 from scripts import strategy_conformance as conformance

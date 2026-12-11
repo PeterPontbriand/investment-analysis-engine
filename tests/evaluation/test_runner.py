@@ -28,10 +28,10 @@ from investment_analysis_engine.evaluation.models import (
 )
 from investment_analysis_engine.evaluation.reporting import CaseOutcome, EvaluationReport
 from investment_analysis_engine.evaluation.runner import DeterministicCaseRequest, run_deterministic_suite
-from investment_analysis_engine.tool_dispatch.tool_names import ToolName
-from investment_analysis_engine.tool_dispatch.types import ToolCallResult
 from investment_analysis_engine.strategies.momentum.analyzer import MomentumRun
 from investment_analysis_engine.strategies.momentum.tool import MomentumToolArguments
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.types import ToolCallResult
 
 EXECUTED_AT = datetime(2026, 8, 31, 18, 30, tzinfo=UTC)
 

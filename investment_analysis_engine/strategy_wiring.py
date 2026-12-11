@@ -20,9 +20,6 @@ from investment_analysis_engine.analysis.run_models import StrictJsonMapping
 from investment_analysis_engine.analysis.selection_base import FrozenSelection
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.strategy_errors import require, undeclared
-from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
-from investment_analysis_engine.tool_dispatch.tool_names import ToolName
-from investment_analysis_engine.tool_dispatch.tool_runtime import AnalysisToolHandler, ToolHandlerBinder, ToolRuntime
 from investment_analysis_engine.reporting.headline import Headline
 from investment_analysis_engine.reporting.replay_inputs import (
     ReplayDocumentProjector,
@@ -177,6 +174,9 @@ from investment_analysis_engine.strategies.piotroski.vocabulary import (
 )
 from investment_analysis_engine.strategies.piotroski.vocabulary import HEADLINE_TERMS as PIOTROSKI_HEADLINE_TERMS
 from investment_analysis_engine.strategies.piotroski.vocabulary import METHOD_ID as PIOTROSKI_METHOD_ID
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_runtime import AnalysisToolHandler, ToolHandlerBinder, ToolRuntime
 from investment_analysis_engine.workspace.codecs import EvidenceCodec, encode_with
 from investment_analysis_engine.workspace.execution import RunSpec
 from investment_analysis_engine.workspace.strategy_types import NativeEvidence, SelectionMember

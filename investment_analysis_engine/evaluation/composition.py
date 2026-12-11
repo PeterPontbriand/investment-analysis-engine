@@ -23,12 +23,6 @@ from investment_analysis_engine.evaluation.strategy_fixtures import (
     build_case_context,
     evaluation_by_tool,
 )
-from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
-from investment_analysis_engine.tool_dispatch.analysis_tools import register_analysis_tools
-from investment_analysis_engine.tool_dispatch.dispatcher import AsyncToolDispatcher
-from investment_analysis_engine.tool_dispatch.tool_names import ToolName
-from investment_analysis_engine.tool_dispatch.tool_runtime import ToolRuntime
-from investment_analysis_engine.tool_dispatch.types import ToolCallRequest, ToolCallResult
 from investment_analysis_engine.strategy_wiring import (
     STRATEGIES,
     StrategyDescriptor,
@@ -36,6 +30,12 @@ from investment_analysis_engine.strategy_wiring import (
     build_indexes,
     tool_for_arguments,
 )
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
+from investment_analysis_engine.tool_dispatch.analysis_tools import register_analysis_tools
+from investment_analysis_engine.tool_dispatch.dispatcher import AsyncToolDispatcher
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_runtime import ToolRuntime
+from investment_analysis_engine.tool_dispatch.types import ToolCallRequest, ToolCallResult
 
 
 @dataclass(frozen=True)

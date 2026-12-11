@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from investment_analysis_engine.strategies._shared.tool import tool_context
+from investment_analysis_engine.strategies.graham_growth.analyzer import GrahamGrowthAnalyzer
+from investment_analysis_engine.strategies.graham_growth.config import GrahamGrowthConfig, GrahamGrowthEPSBasis
+from investment_analysis_engine.strategies.graham_growth.service import GrahamGrowthAnalysis
 from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import (
     AnalysisToolArguments,
     FiniteFloat,
     PositiveFiniteFloat,
 )
 from investment_analysis_engine.tool_dispatch.tool_runtime import ToolRuntime
-from investment_analysis_engine.strategies._shared.tool import tool_context
-from investment_analysis_engine.strategies.graham_growth.analyzer import GrahamGrowthAnalyzer
-from investment_analysis_engine.strategies.graham_growth.config import GrahamGrowthConfig, GrahamGrowthEPSBasis
-from investment_analysis_engine.strategies.graham_growth.service import GrahamGrowthAnalysis
 
 
 class GrahamGrowthValueToolArguments(AnalysisToolArguments):

@@ -70,11 +70,6 @@ from investment_analysis_engine.evaluation.strategy_fixtures import (
     EvalComposition,
     EvaluationStrategy,
 )
-from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
-from investment_analysis_engine.tool_dispatch.analysis_tools import register_analysis_tools
-from investment_analysis_engine.tool_dispatch.dispatcher import AsyncToolDispatcher
-from investment_analysis_engine.tool_dispatch.tool_names import ToolName
-from investment_analysis_engine.tool_dispatch.tool_runtime import AnalysisToolHandler
 from investment_analysis_engine.reporting.documents.strategy_document import strategy_document_json
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import (
@@ -99,6 +94,11 @@ from investment_analysis_engine.strategy_wiring import (
     run_specs_by_key,
     tool_for_arguments,
 )
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
+from investment_analysis_engine.tool_dispatch.analysis_tools import register_analysis_tools
+from investment_analysis_engine.tool_dispatch.dispatcher import AsyncToolDispatcher
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_runtime import AnalysisToolHandler
 from investment_analysis_engine.workspace.capture import ExecutionCapture
 from investment_analysis_engine.workspace.codecs import EvidenceCodec, UnsupportedRunVersionError, decode_evidence
 from investment_analysis_engine.workspace.execution import execute

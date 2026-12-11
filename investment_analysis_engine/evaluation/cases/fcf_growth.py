@@ -18,9 +18,9 @@ from investment_analysis_engine.evaluation.models import (
     Expectation,
     NumericalExpectation,
 )
-from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 from investment_analysis_engine.strategies.fcf_growth.tool import FCFEarningsGrowthToolArguments
 from investment_analysis_engine.strategies.fcf_growth.vocabulary import HistoricalHorizon
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 
 FCF_01: Final = Case(
     case_id="FCF-01",
