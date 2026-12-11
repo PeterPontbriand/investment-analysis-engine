@@ -411,7 +411,7 @@ Follow the repository's established static checks and pytest practices described
 
 - **Fundamentals come from SEC EDGAR only.** Use the structured filing data (XBRL Company Facts and the filing headers). A strategy does not read figures out of free-form PDF files, and the project does not plan to add that. A company that files only in Canada is not supported.
 - **Prices come from Yahoo Finance, read through `yfinance`.** The Yahoo terms allow personal use only. [Data-provider terms](PROVIDER_TERMS.md) records what each provider allows and the four kinds of use. A strategy that needs a price reaches it through the shared quote and market-data boundaries, never through a provider of its own.
-- **No real Yahoo Finance values in a new committed file.** A new test fixture, sample file or stored result holds no real Yahoo close, quote, price history or company detail. A fixture that needs a price uses a number that is clearly synthetic, such as `100.0` with a note that says so. The shipped sample database follows the same rule. [`AGENTS.md` §3](../../AGENTS.md#3-absolute-forbidden-actions) states it.
+- **No real Yahoo Finance values in a committed file.** A test fixture, sample file or stored result holds no real Yahoo close, quote, price history or company detail. A fixture that needs a price uses a number that is clearly synthetic, such as `100.0` with a note that says so. The shipped sample database follows the same rule. [`AGENTS.md` §3](../../AGENTS.md#3-absolute-forbidden-actions) states it.
 - **Filing data may be committed.** Trimmed SEC documents are public data. The captured folders in the table above are the model.
 
 ### Capturing evidence for a fixture

@@ -272,10 +272,10 @@ def test_nvidia_the_count_scaled_by_the_june_split_gives_the_market_cap_of_the_u
     assert evidence.provider_adjustments == (
         AppliedAdjustment(date(2024, 6, 10), 10.0, AdjustmentWindow.PRICE_TO_ADJUSTMENT),
     )
-    assert adjusted_close == pytest.approx(86.402, abs=1e-3)
-    # 86.402 x 24,640,000,000 equals 864.02 x 2,464,000,000.
-    assert _ok(evidence) == pytest.approx(864.02 * 2_464_000_000, rel=1e-6)
-    assert _ok(evidence) == pytest.approx(2_128_945_280_000, rel=1e-6)
+    assert adjusted_close == pytest.approx(102.0, abs=1e-3)
+    # 102.0 x 24,640,000,000 equals 1,020.0 x 2,464,000,000.
+    assert _ok(evidence) == pytest.approx(1_020.0 * 2_464_000_000, rel=1e-6)
+    assert _ok(evidence) == pytest.approx(2_513_280_000_000, rel=1e-6)
 
 
 def test_walmart_fiscal_2024_a_count_from_a_filing_after_its_split_is_not_scaled_again() -> None:
