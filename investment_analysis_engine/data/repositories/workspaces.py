@@ -214,6 +214,7 @@ def make_working_copy(settings: ProjectSettings, workspace_id: UUID) -> None:
         raise SampleUnavailableError("This engine installation lacks its sample. Reinstall the engine.")
     stem = target.name.removesuffix(f"{WORKING_INFIX}{workspace_id}.sqlite3")
     staging = target.parent / f"{stem}{COPY_MARKER}{uuid4().hex}.sqlite3"
+    target.parent.mkdir(parents=True, exist_ok=True)
     try:
         # The bundled file may sit in a folder the user cannot write to, so it is read as immutable.
         source = sqlite3.connect(bundled_sample_path().as_uri() + "?mode=ro&immutable=1", uri=True)
