@@ -12,6 +12,19 @@ How to add a deterministic financial analysis strategy to the engine, and how th
 - **What no strategy does:** register itself, load as a plugin or be discovered at run time. The set of strategies is one closed, statically declared tuple that the generator extends and a reviewer reads (`investment_analysis_engine/strategy_wiring.py`).
 - **Commands run from the repository root** through `uv run`, as [`AGENTS.md`](../../AGENTS.md) describes.
 
+### Which document answers what
+
+A strategy has two kinds of source. This guide says how to add a strategy. The plan for the strategy's slice says what it computes.
+
+| You need | Read | It wins over |
+| :--- | :--- | :--- |
+| The workflow, the edit sites, the tests and the generator | This guide | Nothing about the strategy's formulas |
+| The formulas, the scope and the applicability of a Step 3.5 strategy | The Step 3.5 [contract](milestones/v0.2/step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md), [shared definitions](milestones/v0.2/step-3.5/STEP_3_5_SHARED_DEFINITIONS.md), [strategy specifications](milestones/v0.2/step-3.5/STEP_3_5_STRATEGY_SPECIFICATIONS.md) and [slice inputs](milestones/v0.2/step-3.5/STEP_3_5_SLICE_INPUTS.md) | The examples in this guide |
+| The rules that no change may break | [`AGENTS.md`](../../AGENTS.md) and [Architecture §2](ARCHITECTURE.md#2-architectural-invariants) | Every other document |
+| One unit's steps and allowed files | The unit's spec, once the maintainer has written it | The slice plan's general text, for that unit only |
+
+When two documents differ, [`AGENTS.md` §2](../../AGENTS.md#2-documentation-precedence) says which one wins. Tell the maintainer about the difference. Do not settle it in code.
+
 ## Quick orientation
 
 ### Words this guide uses
@@ -394,6 +407,31 @@ Follow the repository's established static checks and pytest practices described
 - **Which to use:** use the captured folders for a regression test of a shared metric or a strategy over real filings, and the frozen foreign-private-issuer documents when the case is the foreign-filer boundary itself (Form 20-F or 40-F, IFRS, the security unit).
 - **Merging:** a test that needs both the balance-sheet and the annual concepts of an issuer has to merge the two documents. `fixture_statements_adapter(fixture_id, clock_at=...)` in `evaluation/fixtures/sec_edgar_statements.py` does it: it merges the two Company Facts documents and the filings of both, serves the issuer's filing header, and returns the real SEC adapter, so Golden cases and tests run its own year-end discovery and series resolution with no network access.
 - **Point-in-time trimming:** a capture as of a past boundary keeps only the filings accepted by that boundary. Apple's keeps its fiscal 2024 report and the two before it, and its tests use the boundary 2024-11-15 ([input evidence](milestones/v0.2/step-3.5/STEP_3_5_3_INPUT_EVIDENCE.md#2-sources)).
+### Data you may use
+
+- **Fundamentals come from SEC EDGAR only.** Use the structured filing data (XBRL Company Facts and the filing headers). A strategy does not read figures out of free-form PDF files, and the project does not plan to add that. A company that files only in Canada is not supported.
+- **Prices come from Yahoo Finance, read through `yfinance`.** The Yahoo terms allow personal use only. [Data-provider terms](PROVIDER_TERMS.md) records what each provider allows and the four kinds of use. A strategy that needs a price reaches it through the shared quote and market-data boundaries, never through a provider of its own.
+- **No real Yahoo Finance values in a new committed file.** A new test fixture, sample file or stored result holds no real Yahoo close, quote, price history or company detail. A fixture that needs a price uses a number that is clearly synthetic, such as `100.0` with a note that says so. The shipped sample database follows the same rule. [`AGENTS.md` §3](../../AGENTS.md#3-absolute-forbidden-actions) states it.
+- **Filing data may be committed.** Trimmed SEC documents are public data. The captured folders in the table above are the model.
+
+### Capturing evidence for a fixture
+
+A capture records what a provider answered, so that tests run offline. The unit's spec says which captures it needs. Do not capture before the spec exists.
+
+- **Follow an existing capture script.** [`scripts/can_fx_capture.py`](../../scripts/can_fx_capture.py) is a small model. It uses the standard library, sends no personal contact, waits between requests, and records a failed request as an error instead of stopping.
+- **Use your own SEC identity.** A request to the SEC declares a real name and email address in `SEC_USER_AGENT`. Never use another person's identity, and never write it into a file. The SEC allows 10 requests a second in total; [Data-provider terms](PROVIDER_TERMS.md#request-limits) gives the project's own limit.
+- **Keep the request count small and pause between requests.** The evidence records of Step 3.5 state how many requests a capture made, the pause between them, and the status of each answer. Write the same facts in the unit's evidence record, as [the Piotroski evidence record](milestones/v0.2/step-3.5/STEP_3_5_PIOTROSKI_EVIDENCE.md) does.
+- **Trim, then list the sum.** Keep only the concepts and filings the tests need, and add the file to the folder's `SHA256SUMS`.
+- **A test never calls the network.** Only a test marked `live_network` does, with at most three requests, and it asserts the shape of the answer, never its values ([`AGENTS.md` §3](../../AGENTS.md#3-absolute-forbidden-actions)).
+
+### How much fixture a strategy slice needs
+
+- **The slice supplies the fixtures its own tests need, and at least one Golden case that requires its tool.** The list of required tests is in [Slice inputs §1](milestones/v0.2/step-3.5/STEP_3_5_SLICE_INPUTS.md#1-at-a-glance): a financial issuer, an unknown industry class, a missing critical input, a boundary before the filing, and a stored-run replay.
+- **The wider Golden suite is not part of the slice.** Slice 3.5.7 adds the rest of the Golden cases for every new strategy.
+- **Use captured filings for SEC inputs.** Reuse an issuer from the captured folders when it fits. Add a new issuer only when a case needs one, and name it in the spec.
+- **Use a synthetic number for a price** ([Data you may use](#data-you-may-use)).
+- **The spec names the issuers.** It states how many and which, so a contributor's decision list needs to propose only the cases that matter, not a full set.
+
 ## Background: how a strategy fits into the code
 
 **You are here:** past the workflow. Nothing below is needed to add an ordinary strategy; each section explains code a workflow step relies on, for when you want to understand it or a check fails in a way the diagnostic does not explain. [Shared metrics and SEC inputs](#shared-metrics-and-sec-inputs) is the exception: read it before writing the analyzer. The [Architecture](ARCHITECTURE.md) documents the boundaries and the rationale.
