@@ -169,9 +169,9 @@ def test_separate_processes_share_one_rate(tmp_path: Path) -> None:
     queue.close()
     queue.join_thread()
 
-    gaps = [later - earlier for earlier, later in zip(stamps, stamps[1:], strict=False)]
     assert all(process.exitcode == 0 for process in processes)
-    assert min(gaps) >= spacing * 0.5  # stamps are taken after the wait, so scheduling jitter shortens single gaps
+    # A single gap is not checked: stamps are taken after the wait, so a process that wakes late can stamp within
+    # microseconds of the next one on a loaded runner. The span of all stamps shows that the processes share one rate.
     assert stamps[-1] - stamps[0] >= spacing * 17 * 0.8
 
 

@@ -111,7 +111,11 @@ def test_one_service_runs_refuses_a_second_allows_added_origins_and_stops_throug
         assert (status, info["api_versions"]) == (200, ["v1"])
         service = read_service_file(config)
         assert service is not None
-        assert service.pid == process.pid
+        # On Windows a virtual environment's interpreter starts the real one as a child, so the process this test
+        # started is not the service's own process.
+        assert service.pid > 0
+        if sys.platform != "win32":
+            assert service.pid == process.pid
 
         second = _ian(tmp_path, "service", "run")
         assert second.returncode == 1

@@ -1,9 +1,11 @@
 """The refresh record through the API: one refresh by its ID, a watchlist's latest refresh and a refresh with no run."""
 
 import threading
+import time
 from uuid import UUID, uuid4
 
 import pytest
+from starlette.testclient import TestClient
 
 from investment_analysis_engine.application.watchlists import create_watchlist, get_watchlist_summary, list_watchlists
 from investment_analysis_engine.config import ProjectSettings
@@ -147,6 +149,16 @@ def test_each_watchlist_carries_its_latest_refresh_or_null(isolated_cli_settings
     }
 
 
+def _record_ended(client: TestClient, refresh_id: object) -> None:
+    """Poll the refresh's record until it has an end state."""
+    for _ in range(1500):
+        record = client.get(f"/v1/refreshes/{refresh_id}", headers=AUTH).json()["refresh"]
+        if record["end_state"] is not None:
+            return
+        time.sleep(0.01)
+    raise AssertionError("the refresh did not end")
+
+
 def test_a_refresh_started_while_one_runs_answers_queued_and_leaves_its_records(
     isolated_cli_settings: ProjectSettings,
 ) -> None:
@@ -159,7 +171,9 @@ def test_a_refresh_started_while_one_runs_answers_queued_and_leaves_its_records(
         waiting = client.get(f"/v1/refreshes/{second.json()['refresh_id']}", headers=AUTH).json()["refresh"]
         running = client.get(f"/v1/refreshes/{first['refresh_id']}", headers=AUTH).json()["refresh"]
         gate.set()
-        _ended(client, first["refresh_id"])
+        # The server keeps only the latest ended job, so the first job may already be gone once the second ends; its
+        # record stays, so the test waits on the record.
+        _record_ended(client, first["refresh_id"])
         _ended(client, second.json()["refresh_id"])
         done = client.get(f"/v1/refreshes/{second.json()['refresh_id']}", headers=AUTH).json()["refresh"]
 
