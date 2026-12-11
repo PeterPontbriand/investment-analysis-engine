@@ -41,7 +41,7 @@ from investment_analysis_engine.evaluation.cases.piotroski import PIO_01, PIO_02
 from investment_analysis_engine.evaluation.models import Case
 from investment_analysis_engine.evaluation.reporting import EvaluationReport
 from investment_analysis_engine.evaluation.runner import DeterministicCaseRequest, run_deterministic_suite
-from investment_analysis_engine.orchestrator.analysis_tool_arguments import AnalysisToolArguments
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
 
 DETERMINISTIC_SUITE_ID: Final = "step-2.5-golden-minimum"
 DETERMINISTIC_SUITE_VERSION: Final = "h1-v9"

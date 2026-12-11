@@ -17,8 +17,8 @@ from investment_analysis_engine.evaluation.models import (
     Expectation,
     NumericalExpectation,
 )
-from investment_analysis_engine.orchestrator.tool_names import ToolName
 from investment_analysis_engine.strategies.graham_growth.tool import GrahamGrowthValueToolArguments
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 
 GRG_01: Final = Case(
     case_id="GRG-01",

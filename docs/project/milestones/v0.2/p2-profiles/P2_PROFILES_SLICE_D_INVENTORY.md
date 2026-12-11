@@ -50,7 +50,7 @@ initial four-site count was complete.
 
 ## 4. Out of scope: the orchestrator/evaluation seam
 
-[`src/orchestrator/analysis_tools.py`](../../../../../investment_analysis_engine/orchestrator/analysis_tools.py)'s
+[`src/orchestrator/analysis_tools.py`](../../../../../investment_analysis_engine/tool_dispatch/analysis_tools.py)'s
 `AnalysisToolDependencies.profile_resolver: Callable[[str], InstrumentProfile] | None`
 is an already-built injection seam used by all four `analyze_*` tool handlers.
 It is **not a production call site today**: `AnalysisToolDependencies(` is

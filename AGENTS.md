@@ -469,6 +469,7 @@ Each subject below is written down in exactly one place; anything else that ment
   table only when a parent's status actually changes.
 - Active milestone implementation → `docs/project/milestones/v0.2/IMPLEMENTATION_PLAN.md`
 - Roadmap → `docs/project/MASTER_PLAN.md`
+- Cross-application boundaries and shared direction → the [Investment Analysis Suite](https://github.com/PeterPontbriand/investment-analysis-suite), especially its [Direction](https://github.com/PeterPontbriand/investment-analysis-suite/blob/main/docs/DIRECTION.md) and [Product Boundaries](https://github.com/PeterPontbriand/investment-analysis-suite/blob/main/docs/PRODUCT_BOUNDARIES.md) documents.
 - Rationale / decision history → `docs/project/DISCOVERY_WORKBOOK.md`
 - Architecture → `docs/project/ARCHITECTURE.md`
 - Architectural invariants → `docs/project/ARCHITECTURE.md` §2

@@ -50,9 +50,6 @@ from investment_analysis_engine.evaluation.strategy_fixtures import (
     EvaluationStrategy,
     supported_fixture_ids,
 )
-from investment_analysis_engine.orchestrator.analysis_tool_arguments import AnalysisToolArguments
-from investment_analysis_engine.orchestrator.tool_names import ToolName
-from investment_analysis_engine.orchestrator.types import ToolCallRequest
 from investment_analysis_engine.strategies.fcf_growth.models import FCFEarningsGrowthResult
 from investment_analysis_engine.strategies.fcf_growth.tool import FCFEarningsGrowthToolArguments
 from investment_analysis_engine.strategies.graham_growth.service import GrahamGrowthAnalysis
@@ -62,6 +59,9 @@ from investment_analysis_engine.strategies.graham_number.tool import GrahamNumbe
 from investment_analysis_engine.strategies.momentum.analyzer import MomentumRun
 from investment_analysis_engine.strategies.momentum.tool import MomentumToolArguments
 from investment_analysis_engine.strategy_wiring import BY_TOOL, STRATEGIES
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.types import ToolCallRequest
 
 EXECUTION_TIME = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
 

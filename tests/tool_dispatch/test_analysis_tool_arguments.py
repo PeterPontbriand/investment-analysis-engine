@@ -5,8 +5,8 @@ import inspect
 import pytest
 from pydantic import ValidationError
 
-from investment_analysis_engine.orchestrator.analysis_tool_arguments import AnalysisToolArguments
 from investment_analysis_engine.strategy_wiring import STRATEGIES, StrategyDescriptor
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
 
 
 @pytest.mark.parametrize("descriptor", STRATEGIES, ids=lambda descriptor: descriptor.alias)

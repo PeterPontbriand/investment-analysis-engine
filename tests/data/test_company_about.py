@@ -250,10 +250,10 @@ def test_client_library_defect_propagates() -> None:
 
 
 def test_no_analysis_strategy_or_orchestration_module_imports_the_company_details() -> None:
-    """The details are not evidence: nothing under ``strategies``, ``orchestrator`` or ``analysis`` may import them."""
+    """The details are not evidence: nothing under ``strategies``, ``tool_dispatch`` or ``analysis`` may import them."""
     root = REPOSITORY_ROOT / "investment_analysis_engine"
     offenders: list[str] = []
-    for folder in ("strategies", "orchestrator", "analysis"):
+    for folder in ("strategies", "tool_dispatch", "analysis"):
         for path in sorted((root / folder).rglob("*.py")):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 names = (

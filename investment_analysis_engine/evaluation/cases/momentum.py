@@ -18,8 +18,8 @@ from investment_analysis_engine.evaluation.models import (
     Expectation,
     NumericalExpectation,
 )
-from investment_analysis_engine.orchestrator.tool_names import ToolName
 from investment_analysis_engine.strategies.momentum.tool import MomentumToolArguments
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 
 MOMENTUM_SUCCESS_CASE: Final = Case(
     case_id="MOM-01",

@@ -70,9 +70,8 @@ class DataQualityError(ValueError):
 
     Distinct from :class:`~investment_analysis_engine.data.base_client.DataFetchError`, which means a
     provider/network call itself could not produce a value: this means a
-    value WAS produced but failed an explicit quality/freshness rule, so an
-    orchestrator can distinguish "the provider is unreachable" from "the
-    provider answered, but the answer was rejected" (Issue #33).
+    value WAS produced but failed an explicit quality/freshness rule, so the dispatcher can
+    distinguish "the provider is unreachable" from "the provider answered, but the answer was rejected" (Issue #33).
     """
 
 

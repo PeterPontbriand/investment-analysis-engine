@@ -1,8 +1,8 @@
 """The run context of an analysis-tool call, shared by every strategy's tool handler."""
 
 from investment_analysis_engine.analysis.base_analyzer import AnalysisContext
-from investment_analysis_engine.orchestrator.analysis_tool_arguments import AnalysisToolArguments
-from investment_analysis_engine.orchestrator.tool_runtime import ToolRuntime
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
+from investment_analysis_engine.tool_dispatch.tool_runtime import ToolRuntime
 
 
 def tool_context(runtime: ToolRuntime, arguments: AnalysisToolArguments) -> AnalysisContext:

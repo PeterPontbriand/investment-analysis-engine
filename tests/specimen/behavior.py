@@ -12,9 +12,9 @@ from investment_analysis_engine.analysis.run_models import StrictJsonMapping
 from investment_analysis_engine.analysis.selection_base import FrozenSelection
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.strategy_errors import undeclared
-from investment_analysis_engine.orchestrator.tool_runtime import AnalysisToolHandler, ToolRuntime
 from investment_analysis_engine.reporting.headline import Headline
 from investment_analysis_engine.reporting.replay_inputs import ReplayInputs, ReplayOptions
+from investment_analysis_engine.tool_dispatch.tool_runtime import AnalysisToolHandler, ToolRuntime
 from investment_analysis_engine.workspace.strategy_types import NativeEvidence
 from tests.specimen.analyzer import SpecimenResult
 from tests.specimen.closed_types import (

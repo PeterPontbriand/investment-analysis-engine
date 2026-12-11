@@ -12,8 +12,8 @@ strategy to a temporary copy of the repository through the real declarations, wi
 
 from typing import cast
 
-from investment_analysis_engine.orchestrator.tool_names import ToolName
-from investment_analysis_engine.orchestrator.tool_runtime import AnalysisToolHandler
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_runtime import AnalysisToolHandler
 from investment_analysis_engine.workspace.strategy_types import NativeEvidence, SelectionMember
 from tests.specimen.analyzer import SpecimenResult
 from tests.specimen.selection import SpecimenSelection

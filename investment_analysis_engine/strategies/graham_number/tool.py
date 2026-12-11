@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from investment_analysis_engine.orchestrator.analysis_tool_arguments import AnalysisToolArguments, FiniteFloat
-from investment_analysis_engine.orchestrator.tool_runtime import ToolRuntime
 from investment_analysis_engine.strategies._shared.tool import tool_context
 from investment_analysis_engine.strategies.graham_number.analyzer import GrahamNumberAnalyzer
 from investment_analysis_engine.strategies.graham_number.config import GrahamNumberConfig
 from investment_analysis_engine.strategies.graham_number.service import GrahamNumberAnalysis
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments, FiniteFloat
+from investment_analysis_engine.tool_dispatch.tool_runtime import ToolRuntime
 
 
 class GrahamNumberToolArguments(AnalysisToolArguments):

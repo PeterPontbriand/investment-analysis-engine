@@ -2,6 +2,8 @@
 
 This section is for implementation, architectural review, project planning, and engineering evaluation.
 
+Cross-application boundaries and shared direction live in the [Investment Analysis Suite](https://github.com/PeterPontbriand/investment-analysis-suite). This repository owns Engine-specific guidance and plans.
+
 If you want to install or use Investment Analysis Engine, start with the [Investor & User Documentation](../user/README.md).
 
 ## Recommended reading paths
@@ -47,7 +49,6 @@ history. Update the owner instead of copying status into indexes or other guides
 - [Discovery Workbook](DISCOVERY_WORKBOOK.md) — rationale, alternatives, decisions, and product/engineering context.
 - [Evaluations & Golden Suite](../EVALUATIONS.md) — benchmark purpose, execution modes, scoring boundaries, fixtures, and maintenance rules.
 - [Milestone plans and supporting records](milestones/README.md) — active and draft plans, detailed designs, reviews, evidence, and closeout records by work area.
-- [`deploy/`](deploy) — deployment/configuration artifacts intended for project development and review.
 
 User-facing financial semantics remain authoritative in:
 
