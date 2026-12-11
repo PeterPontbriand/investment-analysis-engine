@@ -14,7 +14,7 @@ The Engine names its deterministic tool-dispatch package `tool_dispatch`. Curren
 - **D1:** Rename `orchestrator` to `tool_dispatch` ([decision list](../TOOL_DISPATCH_NAMING_DECISION_LIST.md#decisions)).
 - **D2:** Keep the active tool-dispatch names.
 - **D3:** Remove the old Python import path without an alias.
-- **D4:** Update current architecture and strategy guidance, including the stale local-model settings sentence.
+- **D4:** Update current architecture and strategy guidance, including the stale local-model settings wording.
 - **D5:** Keep historical loop and Assistant archive paths unchanged. State where the loop's planned function belongs.
 - **D6:** Name the Suite repository as authoritative for cross-application direction.
 

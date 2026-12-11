@@ -5,8 +5,8 @@ from types import MappingProxyType
 from typing import Final
 
 from investment_analysis_engine.evaluation.models import Case, DomainOutcomeExpectation, Expectation
-from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 from investment_analysis_engine.strategies.ci_probe.tool import CiProbeToolArguments
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 
 CIP_01: Final = Case(
     case_id="CIP-01",
