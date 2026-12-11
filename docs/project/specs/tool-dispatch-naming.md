@@ -33,6 +33,7 @@ The Engine names its deterministic tool-dispatch package `tool_dispatch`. Curren
 - `docs/project/TOOL_DISPATCH_NAMING_DECISION_LIST.md`: record approval and D6.
 - `docs/project/TOOL_DISPATCH_NAMING_PLAN.md`: this unit's scope, status and decision record.
 - `docs/project/specs/tool-dispatch-naming.md`: this spec.
+- `docs/EVALUATIONS.md`: update package paths broken by the rename.
 - `docs/project/README.md`: identify Suite documentation as the source for cross-application direction; remove the moved deployment index entry.
 - `docs/project/ARCHITECTURE.md`: rename the package, state current model-work ownership, link Suite authority, and correct strategy-settings wording.
 - `docs/project/STRATEGY_DEVELOPMENT.md`: update active package paths.
