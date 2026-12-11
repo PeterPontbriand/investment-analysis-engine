@@ -36,6 +36,7 @@ The Engine names its deterministic tool-dispatch package `tool_dispatch`. Curren
 - `docs/project/README.md`: identify Suite documentation as the source for cross-application direction; remove the moved deployment index entry.
 - `docs/project/ARCHITECTURE.md`: rename the package, state current model-work ownership, link Suite authority, and correct strategy-settings wording.
 - `docs/project/STRATEGY_DEVELOPMENT.md`: update active package paths.
+- `docs/project/DISCOVERY_WORKBOOK.md`: label the old package outline as historical and link to the current architecture and Suite direction.
 - `docs/project/deploy/ollama/Modelfile.cline-step-2.5`: delete; the project owner moved this historical artifact to the Assistant.
 - `docs/project/deploy/ollama/README.md`: delete; the project owner moved this historical record to the Assistant.
 - `investment_analysis_engine/orchestrator/`: rename the package directory to `investment_analysis_engine/tool_dispatch/` without changing module behavior.
@@ -142,3 +143,4 @@ Decision list: `docs/project/TOOL_DISPATCH_NAMING_DECISION_LIST.md`.
 ## Change log
 
 - 2026-12-10: initial spec from the approved decision list.
+- 2026-12-10: added the Discovery Workbook package outline after the active source search found an obsolete section labeled current.
