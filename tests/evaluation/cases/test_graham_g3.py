@@ -28,7 +28,7 @@ from investment_analysis_engine.evaluation.fixtures.graham import NOW as EFFECTI
 from investment_analysis_engine.evaluation.models import Case, ComponentKind, ComponentOutcome, ComponentResult
 from investment_analysis_engine.evaluation.reporting import CaseEvaluationResult, CaseOutcome
 from investment_analysis_engine.evaluation.runner import DeterministicCaseRequest, run_deterministic_suite
-from investment_analysis_engine.orchestrator.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 from investment_analysis_engine.strategies.graham_growth.service import GrahamGrowthAnalysis
 from investment_analysis_engine.strategies.graham_number.calculation import GrahamNumberInputResolver
 from investment_analysis_engine.strategies.graham_number.service import GrahamNumberAnalysis, run_graham_number_analysis

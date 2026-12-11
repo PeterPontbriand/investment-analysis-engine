@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from investment_analysis_engine.analysis.base_analyzer import AnalysisContext
-from investment_analysis_engine.orchestrator.analysis_tool_arguments import AnalysisToolArguments, FiniteFloat
-from investment_analysis_engine.orchestrator.tool_runtime import ToolRuntime
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments, FiniteFloat
+from investment_analysis_engine.tool_dispatch.tool_runtime import ToolRuntime
 from tests.specimen.analyzer import SpecimenAnalyzer, SpecimenConfig, SpecimenResult
 
 

@@ -26,11 +26,11 @@ from investment_analysis_engine.evaluation.fixtures.market_data import (
     FixtureMarketDataProvider,
 )
 from investment_analysis_engine.evaluation.models import Case
-from investment_analysis_engine.orchestrator.analysis_tools import register_analysis_tools
-from investment_analysis_engine.orchestrator.dispatcher import AsyncToolDispatcher
-from investment_analysis_engine.orchestrator.tool_names import ToolName
-from investment_analysis_engine.orchestrator.tool_runtime import AnalysisToolHandler, ToolRuntime
-from investment_analysis_engine.orchestrator.types import ToolCallRequest
+from investment_analysis_engine.tool_dispatch.analysis_tools import register_analysis_tools
+from investment_analysis_engine.tool_dispatch.dispatcher import AsyncToolDispatcher
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_runtime import AnalysisToolHandler, ToolRuntime
+from investment_analysis_engine.tool_dispatch.types import ToolCallRequest
 from investment_analysis_engine.strategies.fcf_growth.models import FCFEarningsGrowthResult
 from investment_analysis_engine.strategies.graham_growth.service import GrahamGrowthAnalysis
 from investment_analysis_engine.strategies.graham_number.service import GrahamNumberAnalysis

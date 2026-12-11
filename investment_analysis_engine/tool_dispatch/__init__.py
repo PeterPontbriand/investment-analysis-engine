@@ -5,8 +5,7 @@ strategy's analyzer and returns its native typed result. This package holds the 
 classifies its failure, the registration of the strategies' handlers on it, and the request and result shapes of one
 call. Direct commands, the application layer and the Golden Suite all go through it.
 
-The package once also held the loop that let a language model choose tools. The engine has no interaction with models
-any more (a model reaches it only through its HTTP API), so that code was removed; it is kept at the tag
-``model-loop-snapshot`` of the engine repository and in the Investment Analysis Assistant repository. The package name
-no longer describes what it holds, and renaming it is a separate, later unit.
+The Engine retired its model-selection loop on 2026-12-06. The Assistant owns the planned model-based question flow and
+multi-step loop. The retired source remains at the ``model-loop-snapshot`` tag and in the Assistant repository for
+study. The Suite repository owns cross-application direction.
 """

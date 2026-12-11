@@ -18,7 +18,7 @@ from investment_analysis_engine.evaluation.models import (
     Expectation,
     NumericalExpectation,
 )
-from investment_analysis_engine.orchestrator.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 from investment_analysis_engine.strategies.piotroski.tool import PiotroskiToolArguments
 
 PIOTROSKI_APPLE_AS_OF: Final = datetime(2025, 1, 15, tzinfo=UTC)

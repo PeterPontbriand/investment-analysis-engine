@@ -25,7 +25,7 @@ from investment_analysis_engine.evaluation.fixture_context import (
     validate_clock,
 )
 from investment_analysis_engine.evaluation.models import Case
-from investment_analysis_engine.orchestrator.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 from investment_analysis_engine.strategies.fcf_growth.evaluation import FIXTURE_IDS as FCF_GROWTH_FIXTURE_IDS
 from investment_analysis_engine.strategies.fcf_growth.evaluation import REQUIREMENT as FCF_GROWTH_REQUIREMENT
 from investment_analysis_engine.strategies.fcf_growth.evaluation import SAMPLE_SELECTION as FCF_GROWTH_SAMPLE_SELECTION

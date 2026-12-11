@@ -8,7 +8,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, field_validator, model_validator
 
-from investment_analysis_engine.orchestrator.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 
 
 class ComponentKind(StrEnum):

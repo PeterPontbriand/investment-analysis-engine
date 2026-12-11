@@ -21,8 +21,8 @@ from investment_analysis_engine.data.quality import (
     QualityContext,
     evaluate_historical_quality,
 )
-from investment_analysis_engine.orchestrator.dispatcher import AsyncToolDispatcher
-from investment_analysis_engine.orchestrator.types import ToolCallRequest, ToolCallResult
+from investment_analysis_engine.tool_dispatch.dispatcher import AsyncToolDispatcher
+from investment_analysis_engine.tool_dispatch.types import ToolCallRequest, ToolCallResult
 from investment_analysis_engine.reporting.failure_envelope import failure_envelope
 
 

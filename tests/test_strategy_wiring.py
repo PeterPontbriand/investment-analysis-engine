@@ -15,8 +15,8 @@ from investment_analysis_engine.evaluation.catalog import build_deterministic_re
 from investment_analysis_engine.evaluation.composition import compose_fixture_dependencies, dispatch_fixture_case
 from investment_analysis_engine.evaluation.fixtures.market_data import GOLDEN_MOMENTUM_SETTINGS
 from investment_analysis_engine.evaluation.runner import DeterministicCaseRequest
-from investment_analysis_engine.orchestrator.tool_names import ToolName
-from investment_analysis_engine.orchestrator.tool_runtime import ToolRuntime
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_runtime import ToolRuntime
 from investment_analysis_engine.strategies.fcf_growth.models import FCFEarningsGrowthResult
 from investment_analysis_engine.strategies.fcf_growth.tool import (
     FCFEarningsGrowthToolDependencies,

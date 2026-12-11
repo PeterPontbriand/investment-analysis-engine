@@ -39,8 +39,8 @@ from investment_analysis_engine.evaluation.fixtures.sec_edgar_fpi import (
     SEC_FPI_SAP_FIXTURE_ID,
 )
 from investment_analysis_engine.evaluation.models import Case, Expectation
-from investment_analysis_engine.orchestrator.tool_names import ToolName
-from investment_analysis_engine.orchestrator.tool_runtime import ToolRuntime
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_runtime import ToolRuntime
 from investment_analysis_engine.strategies._graham.evaluation import graham_inputs
 from investment_analysis_engine.strategies.fcf_growth import evaluation as fcf_growth_evaluation
 from investment_analysis_engine.strategies.fcf_growth.models import FCFEarningsGrowthResult

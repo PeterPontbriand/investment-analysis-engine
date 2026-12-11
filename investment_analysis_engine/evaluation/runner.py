@@ -31,8 +31,8 @@ from investment_analysis_engine.evaluation.reporting import (
     build_case_result,
     build_evaluation_report,
 )
-from investment_analysis_engine.orchestrator.analysis_tool_arguments import AnalysisToolArguments
-from investment_analysis_engine.orchestrator.types import ToolCallResult
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
+from investment_analysis_engine.tool_dispatch.types import ToolCallResult
 from investment_analysis_engine.strategy_wiring import BY_RESULT_TYPE
 from investment_analysis_engine.workspace.strategy_types import NativeEvidence
 

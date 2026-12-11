@@ -6,8 +6,8 @@ import pytest
 
 from investment_analysis_engine.data.instrument_profile import InstrumentKind, InstrumentProfile
 from investment_analysis_engine.evaluation.fixtures.instrument_profiles import fixture_instrument_profile
-from investment_analysis_engine.orchestrator.analysis_tool_arguments import AnalysisToolArguments
-from investment_analysis_engine.orchestrator.tool_runtime import ToolRuntime
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
+from investment_analysis_engine.tool_dispatch.tool_runtime import ToolRuntime
 from investment_analysis_engine.strategies._shared.tool import tool_context
 
 NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)

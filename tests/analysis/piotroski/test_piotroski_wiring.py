@@ -18,7 +18,7 @@ from investment_analysis_engine.evaluation.fixtures.sec_edgar_statements import 
     STATEMENTS_APPLE_FIXTURE_ID,
     STATEMENTS_MONSTER_FIXTURE_ID,
 )
-from investment_analysis_engine.orchestrator.tool_runtime import ToolRuntime
+from investment_analysis_engine.tool_dispatch.tool_runtime import ToolRuntime
 from investment_analysis_engine.strategies.piotroski import application as piotroski_application
 from investment_analysis_engine.strategies.piotroski.analyzer import PIOTROSKI_SECTOR_GATE, PiotroskiAnalyzer
 from investment_analysis_engine.strategies.piotroski.evaluation import compose

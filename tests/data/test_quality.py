@@ -52,7 +52,7 @@ def test_data_quality_error_is_distinct_from_data_fetch_error() -> None:
     ``DataFetchError`` means the provider/network call itself could not
     produce a value; ``DataQualityError`` means a value was produced but
     failed an explicit quality/freshness rule. The two must not share an
-    inheritance relationship in either direction, so an orchestrator that
+    inheritance relationship in either direction, so a dispatcher that
     only catches one is not silently handed the other.
     """
     assert issubclass(DataQualityError, ValueError)

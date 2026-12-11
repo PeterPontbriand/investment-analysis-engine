@@ -20,9 +20,9 @@ from investment_analysis_engine.analysis.run_models import StrictJsonMapping
 from investment_analysis_engine.analysis.selection_base import FrozenSelection
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.strategy_errors import require, undeclared
-from investment_analysis_engine.orchestrator.analysis_tool_arguments import AnalysisToolArguments
-from investment_analysis_engine.orchestrator.tool_names import ToolName
-from investment_analysis_engine.orchestrator.tool_runtime import AnalysisToolHandler, ToolHandlerBinder, ToolRuntime
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_runtime import AnalysisToolHandler, ToolHandlerBinder, ToolRuntime
 from investment_analysis_engine.reporting.headline import Headline
 from investment_analysis_engine.reporting.replay_inputs import (
     ReplayDocumentProjector,

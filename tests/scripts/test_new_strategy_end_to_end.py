@@ -82,7 +82,7 @@ CONFORMANCE_TESTS: Final = (
     "tests/evaluation/test_catalog.py",
     "tests/evaluation/test_composition.py",
     "tests/evaluation/test_models.py",
-    "tests/orchestrator/test_analysis_tools.py",
+    "tests/tool_dispatch/test_analysis_tools.py",
     "tests/reporting/test_strategy_document_shape.py",
     "tests/reporting/test_strategy_documents.py",
     "tests/scripts/test_generate_schemas.py",

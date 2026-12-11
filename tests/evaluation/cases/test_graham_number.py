@@ -20,7 +20,7 @@ from investment_analysis_engine.evaluation.composition import dispatch_fixture_c
 from investment_analysis_engine.evaluation.models import Case, ComponentKind, ComponentOutcome, ComponentResult
 from investment_analysis_engine.evaluation.reporting import CaseEvaluationResult, CaseOutcome
 from investment_analysis_engine.evaluation.runner import DeterministicCaseRequest, run_deterministic_suite
-from investment_analysis_engine.orchestrator.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 from investment_analysis_engine.strategies.graham_number.service import GrahamNumberAnalysis
 
 EXECUTED_AT = datetime(2026, 8, 31, 18, 30, tzinfo=UTC)

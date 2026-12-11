@@ -50,9 +50,9 @@ from investment_analysis_engine.evaluation.strategy_fixtures import (
     EvaluationStrategy,
     supported_fixture_ids,
 )
-from investment_analysis_engine.orchestrator.analysis_tool_arguments import AnalysisToolArguments
-from investment_analysis_engine.orchestrator.tool_names import ToolName
-from investment_analysis_engine.orchestrator.types import ToolCallRequest
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.types import ToolCallRequest
 from investment_analysis_engine.strategies.fcf_growth.models import FCFEarningsGrowthResult
 from investment_analysis_engine.strategies.fcf_growth.tool import FCFEarningsGrowthToolArguments
 from investment_analysis_engine.strategies.graham_growth.service import GrahamGrowthAnalysis

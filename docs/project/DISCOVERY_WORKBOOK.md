@@ -202,7 +202,9 @@ The initial Momentum and Graham pair is deliberately heterogeneous. Their coexis
 
  Step 2.5 consumes their stable strategy contracts. Step 3.5 later adds the deterministic quantitative screening suite (Piotroski, Altman Z, an accrual ratio, valuation multiples, Interest Coverage, ROIC, Shareholder Yield).
 
-### Current package intent
+### Earlier package intent
+
+This outline records the Engine package design before the Engine retired the model loop on 2026-12-06. The current package list is in [Architecture §13](ARCHITECTURE.md#13-module-boundaries). The [Suite Direction](https://github.com/PeterPontbriand/investment-analysis-suite/blob/main/docs/DIRECTION.md) is authoritative for cross-application direction. The Assistant owns the model loop’s planned function. The retired source remains in the [Assistant archive](https://github.com/PeterPontbriand/investment-analysis-assistant/tree/main/reference/ian-loop) for study.
 
 ```text
 investment_analysis_engine/

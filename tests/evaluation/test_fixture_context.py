@@ -34,7 +34,7 @@ from investment_analysis_engine.evaluation.fixtures.sec_edgar_fpi import (
     SEC_FPI_NVO_FIXTURE_ID,
 )
 from investment_analysis_engine.evaluation.models import Case, Expectation
-from investment_analysis_engine.orchestrator.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 
 EXECUTION_TIME = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
 _REQUIREMENT = FixtureRequirement(frozenset({GRAHAM_FACTS_FIXTURE_ID}), "Sample", etf_profile_exempt=True)

@@ -7,7 +7,7 @@ from types import ModuleType
 
 import pytest
 
-from investment_analysis_engine.orchestrator.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 from investment_analysis_engine.strategy_wiring import STRATEGIES
 from scripts import strategy_status
 from scripts.repository_root import REPOSITORY_ROOT
@@ -125,7 +125,7 @@ def test_a_removed_tool_name_member_is_attributed_to_the_tool_name_site(
     except AttributeError as caught:
         error = caught
     lines = _import_fails_with(error, monkeypatch, capsys)
-    assert lines[0] == "missing  tool-name  investment_analysis_engine/orchestrator/tool_names.py"
+    assert lines[0] == "missing  tool-name  investment_analysis_engine/tool_dispatch/tool_names.py"
     assert "AttributeError" in lines[1]
     assert "A_MEMBER_THAT_WAS_REMOVED" in lines[1]
 

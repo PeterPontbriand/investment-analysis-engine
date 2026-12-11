@@ -76,7 +76,7 @@ STUB_ROLES: Final = (
 """The role files written from a template, one per stub site."""
 
 STRATEGY_WIRING: Final = "strategy_wiring.py"
-TOOL_NAMES: Final = "orchestrator/tool_names.py"
+TOOL_NAMES: Final = "tool_dispatch/tool_names.py"
 STRATEGY_TYPES: Final = "workspace/strategy_types.py"
 CLI_TIER: Final = "cli_strategy_wiring.py"
 APPLICATION_TIER: Final = "application/tier.py"

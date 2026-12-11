@@ -13,7 +13,7 @@ from typing import Any
 
 from investment_analysis_engine.core.failure_classification import classify_failure, provider_failure_of_exception
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
-from investment_analysis_engine.orchestrator.types import ToolCallRequest, ToolCallResult
+from investment_analysis_engine.tool_dispatch.types import ToolCallRequest, ToolCallResult
 
 logger = logging.getLogger(__name__)
 

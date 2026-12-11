@@ -70,11 +70,11 @@ from investment_analysis_engine.evaluation.strategy_fixtures import (
     EvalComposition,
     EvaluationStrategy,
 )
-from investment_analysis_engine.orchestrator.analysis_tool_arguments import AnalysisToolArguments
-from investment_analysis_engine.orchestrator.analysis_tools import register_analysis_tools
-from investment_analysis_engine.orchestrator.dispatcher import AsyncToolDispatcher
-from investment_analysis_engine.orchestrator.tool_names import ToolName
-from investment_analysis_engine.orchestrator.tool_runtime import AnalysisToolHandler
+from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
+from investment_analysis_engine.tool_dispatch.analysis_tools import register_analysis_tools
+from investment_analysis_engine.tool_dispatch.dispatcher import AsyncToolDispatcher
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_runtime import AnalysisToolHandler
 from investment_analysis_engine.reporting.documents.strategy_document import strategy_document_json
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import (

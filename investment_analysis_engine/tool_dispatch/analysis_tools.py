@@ -9,9 +9,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from investment_analysis_engine.core.strategy_errors import undeclared
-from investment_analysis_engine.orchestrator.dispatcher import AsyncToolDispatcher
-from investment_analysis_engine.orchestrator.tool_names import ToolName
-from investment_analysis_engine.orchestrator.tool_runtime import AnalysisToolHandler
+from investment_analysis_engine.tool_dispatch.dispatcher import AsyncToolDispatcher
+from investment_analysis_engine.tool_dispatch.tool_names import ToolName
+from investment_analysis_engine.tool_dispatch.tool_runtime import AnalysisToolHandler
 
 
 def register_analysis_tools(
