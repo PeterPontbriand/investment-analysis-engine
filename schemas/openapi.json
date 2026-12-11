@@ -8916,7 +8916,7 @@
   "info": {
     "description": "The endpoints of `ian serve` and of the engine service. Every request carries a bearer token: the per-launch token of `ian serve`, or a registered client's token. A request may name its workspace in the IAN-Workspace header; without it the request uses the workspace default. A client may send an IAN-Client header, name/version, which the engine never refuses. A client must tolerate unknown fields, unknown values and a higher schema_version.",
     "title": "Investment Analysis Engine local API",
-    "version": "0.2.0a10 (v1)"
+    "version": "0.2.0a11 (v1)"
   },
   "openapi": "3.1.0",
   "paths": {

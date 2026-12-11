@@ -43,7 +43,7 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | SVC.5 | [Logs, status and the diagnostic report](#svc5--logs-status-and-the-diagnostic-report) | Complete | 2026-12-10 |
 | SVC.6 | [One request limiter for each provider](#svc6--one-request-limiter-for-each-provider) | Complete | 2026-12-10 |
 | SVC.7 | [Schedules](#svc7--schedules) | Complete | 2026-12-10 |
-| SVC.8 | [Engine pre-release](#svc8--engine-pre-release) | Next | |
+| SVC.8 | [Engine pre-release](#svc8--engine-pre-release) | Complete | 2026-12-11 |
 | SVC.9 | [Remote access](#svc9--remote-access) | Deferred | |
 | SVC.10 | [Several workspaces for one user](#svc10--several-workspaces-for-one-user) | Deferred | |
 | SVC.10a | [Start a new period](#svc10a--start-a-new-period) | Deferred | |
