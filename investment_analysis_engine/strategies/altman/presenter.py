@@ -23,6 +23,7 @@ from investment_analysis_engine.reporting.documents.shared_parts import (
     identity_diagnostic_parts,
     instrument_kind_part_of,
     metric_result_part,
+    price_conversion_part,
     profile_diagnostic_parts,
     resolved_input_part,
     security_identity_part,
@@ -31,6 +32,7 @@ from investment_analysis_engine.reporting.documents.strategy_document import str
 from investment_analysis_engine.reporting.explanations import explanation_lines, explanation_part
 from investment_analysis_engine.reporting.input_provenance import investor_value
 from investment_analysis_engine.reporting.presentation import PresentationMode, format_date
+from investment_analysis_engine.reporting.valuation_presentation import price_conversion_lines
 from investment_analysis_engine.strategies.altman.analyzer import AltmanResult
 from investment_analysis_engine.strategies.altman.calculation import (
     CLASSIC_DISTRESS_BELOW,
@@ -182,6 +184,7 @@ def _details(result: AltmanResult, label: str) -> list[str]:
             f"Market capitalization used the price {market.price:,.2f} {market.quote_currency or ''} "
             f"of {market.price_date.isoformat() if market.price_date else 'an unknown date'}."
         )
+        lines += price_conversion_lines(market.conversion, market.price, market.quote_currency)
     return lines
 
 
@@ -240,6 +243,7 @@ def _market_part(result: AltmanResult) -> AltmanMarketCapPart | None:
         price_date=market.price_date,
         filing_currency=market.filing_currency,
         quote_currency=market.quote_currency,
+        conversion=price_conversion_part(market.conversion),
     )
 
 

@@ -234,7 +234,7 @@ That makes the share-class FIGI a safe way to tell that two ticker symbols on di
 ### Linked Listing
 The connection from a ticker listed outside the United States to the US ticker of the same share class. It lets an analysis find that company's SEC filings.
 
-The link goes through the share class's FIGI, never through the company name. A ticker links only when its share class has exactly one US listing and the SEC lists that US ticker. Otherwise the analysis says why, and a registrant can be named in the settings folder instead. A found link is remembered for 30 days and a failed search for one day. See [share class](#share-class), [FIGI](#figi), [CIK](#cik) and [SEC EDGAR ticker list](#sec-ticker-list).
+The link goes through the share class's FIGI, never through the company name. A ticker links only when its share class has exactly one US listing and the SEC lists that US ticker. Otherwise the analysis says why, and a registrant can be named in the settings folder instead. A found link is remembered for 30 days and a failed search for one day. The filing's cover page lists the US ticker, so the checks that read the cover (the share-unit check and the listing check of [market capitalization](#market-capitalization)) look for the US ticker there. See [share class](#share-class), [FIGI](#figi), [CIK](#cik) and [SEC EDGAR ticker list](#sec-ticker-list).
 
 <a id="cache"></a>
 ### Cache
@@ -524,7 +524,9 @@ It can differ from the reporting currency of the company's statements. A data so
 ### Currency Conversion
 Restating a price in another currency so that it can be compared with figures reported in that currency. Only Canadian and US dollars are converted.
 
-A quote in the other currency is converted with the [Bank of Canada daily average rate](#bank-of-canada-daily-rate) of the day before the quote, because a day's rate is not known until the day after it. If no rate can be read, or the newest one is more than 7 days old, the price comparison is unavailable instead. The converted quote keeps the original price, the rate and its date. See [quote currency](#quote-currency) and [reporting currency](#reporting-currency).
+A quote in the other currency is converted with the [Bank of Canada daily average rate](#bank-of-canada-daily-rate) of the day before the quote, because a day's rate is not known until the day after it. If no rate can be read, or the newest one is more than 7 days old, the price comparison is unavailable instead. The converted quote keeps the original price, the rate and its date.
+
+[Market capitalization](#market-capitalization) converts its price in the same way, with the rate of the day before the price's date. If no usable rate exists, market capitalization is unavailable, and so is every value that uses it. The evidence names the reason: `exchange_rate_unavailable` when no rate was read, `exchange_rate_stale` when the newest rate is more than 7 days old. See [quote currency](#quote-currency) and [reporting currency](#reporting-currency).
 
 <a id="bank-of-canada-daily-rate"></a>
 ### Bank of Canada Daily Average Rate
@@ -602,7 +604,7 @@ It is the price on the same basis as a share count scaled by those splits, and t
 ### Market Capitalization
 Common shares outstanding multiplied by the share price, both on the basis of the same date.
 
-The share count is scaled by every stock split after the date it was taken, and the price is the split-adjusted close. It is available only for an issuer whose annual filing is a 10-K, whose quote currency equals its filing currency, and whose listing on the filing's cover page is a share of the issuer. See [Financial Math](FINANCE_MATH.md#shared-metrics).
+The share count is scaled by every stock split after the date it was taken, and the price is the split-adjusted close. It is available only for an issuer whose annual filing is a 10-K, whose quote currency equals its filing currency or can be converted into it, and whose listing on the filing's cover page is a share of the issuer. A price in Canadian dollars with statements in US dollars, or the other way round, is converted into the statements' currency, so market capitalization is in that currency. See [currency conversion](#currency-conversion). See [Financial Math](FINANCE_MATH.md#shared-metrics).
 
 <a id="ebitda"></a>
 ### EBITDA

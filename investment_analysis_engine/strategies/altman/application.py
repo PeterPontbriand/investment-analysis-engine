@@ -5,7 +5,9 @@ the dependencies of one run, runs it through :func:`execute_altman`, and returns
 document and as text, so a caller never needs Altman's presentation.
 
 The SEC adapter is built once. It serves the analyzer's resolver through the production provider, is the analyzer's
-as-filed SIC source, and supplies the share counts and the cover listing of the classic Z's market capitalization.
+as-filed SIC source, and supplies the share counts and the cover listing of the classic Z's market capitalization. The
+market capitalization converts a price in Canadian or US dollars into the other with the Bank of Canada's rates, kept
+in the run's rate store.
 """
 
 from datetime import datetime, timedelta
@@ -18,6 +20,8 @@ from investment_analysis_engine.application.providers import (
 )
 from investment_analysis_engine.application.strategy_run import StrategyRun
 from investment_analysis_engine.core.provider_check_element import ProviderCheckItem
+from investment_analysis_engine.data.bank_of_canada.client import BankOfCanadaClient
+from investment_analysis_engine.data.exchange_rate import ExchangeRates
 from investment_analysis_engine.data.financial.production import ProductionFinancialFactsProvider
 from investment_analysis_engine.data.financial.quote_freshness import QuoteFreshnessPolicy
 from investment_analysis_engine.data.financial.resolver import InputResolver
@@ -71,6 +75,9 @@ def run(
                     clock=lambda: executed_at,
                     quote_freshness_policy=QuoteFreshnessPolicy(
                         timedelta(seconds=context.settings.quote_cache_ttl_seconds)
+                    ),
+                    exchange_rates=ExchangeRates(
+                        BankOfCanadaClient(), context.exchange_rates, clock=lambda: executed_at
                     ),
                 ),
                 split_history=historical_client,

@@ -2,11 +2,13 @@
 
 import json
 from dataclasses import replace
+from datetime import date
 
 import pytest
 
-from investment_analysis_engine.analysis.shared.market_cap import ListingCheck
+from investment_analysis_engine.analysis.shared.market_cap import ListingCheck, PriceConversion
 from investment_analysis_engine.core.metric_result import MetricResult, MetricStatus, ReasonCode
+from investment_analysis_engine.data.exchange_rate import RateFailure
 from investment_analysis_engine.data.sec_edgar.cover_listing import ListingRename
 from investment_analysis_engine.evaluation.fixtures.fcf_earnings_growth import (
     FCF_GROWTH_ACCESSION,
@@ -114,6 +116,7 @@ def test_the_json_document_holds_the_whole_evidence() -> None:
         "filing_currency",
         "quote_currency",
         "listing_check",
+        "conversion",
     }
     assert part["result"] == {"status": "ok", "value": 1300.0, "reason_code": None, "reason": None}
     assert part["share_count"]["value"] == FCF_GROWTH_SHARE_COUNT
@@ -124,15 +127,17 @@ def test_the_json_document_holds_the_whole_evidence() -> None:
     assert part["provider_adjustments"] == [{"ex_date": "2025-03-03", "ratio": 2.0, "window": "count_to_price"}]
     assert (part["price"], part["price_date"]) == (FCF_GROWTH_PRICE, CLOCK.date().isoformat())
     assert (part["form"], part["filing_currency"], part["quote_currency"]) == ("10-K", "USD", "USD")
+    assert part["conversion"] is None
     assert part["listing_check"] == {
         "affirmed": True,
         "accession": FCF_GROWTH_ACCESSION,
         "reason_code": None,
         "reason": None,
         "rename": None,
+        "linked_us_ticker": None,
     }
     assert document["fcf_yield"]["value"] == pytest.approx(10.0)
-    assert (document["schema_version"], document["result_schema_version"]) == (16, 10)
+    assert (document["schema_version"], document["result_schema_version"]) == (17, 11)
 
 
 def test_the_json_document_holds_both_accessions_of_a_renamed_ticker() -> None:
@@ -146,6 +151,91 @@ def test_the_json_document_holds_both_accessions_of_a_renamed_ticker() -> None:
         "latest_form": "10-K",
         "latest_symbol": "META",
     }
+
+
+_RATE = 1.25
+"""A synthetic rate of Canadian dollars per US dollar."""
+
+
+def _converted() -> FCFEarningsGrowthResult:
+    """Return the success result as if its price had been quoted in Canadian dollars and converted."""
+    result = fcf_result()
+    assert result.market_capitalization is not None
+    conversion = PriceConversion(
+        target_currency="USD",
+        rate=_RATE,
+        rate_date=date(2026, 10, 23),
+        usable_from=date(2026, 10, 24),
+        fetched_at=CLOCK,
+        converted_price=FCF_GROWTH_PRICE,
+    )
+    market = replace(
+        result.market_capitalization, price=FCF_GROWTH_PRICE * _RATE, quote_currency="CAD", conversion=conversion
+    )
+    return replace(result, market_capitalization=market)
+
+
+def test_the_details_view_of_a_converted_price_names_the_rate_and_credits_the_bank() -> None:
+    lines = render_fcf_earnings_growth(_converted(), PresentationMode.DETAILS).splitlines()
+
+    assert "Market capitalization: 1,300.00 USD" in lines
+    assert "  Currencies: filing USD, quote CAD" in lines
+    assert (
+        "  Price converted from 4.06 CAD to 3.25 USD at the Bank of Canada's indicative daily average rate of 1.2500 "
+        "Canadian dollars per US dollar, dated 2026-10-23."
+    ) in lines
+    assert (
+        "  Source: Bank of Canada. The rate is indicative and the converted price is changed from the original."
+    ) in lines
+
+
+def test_the_json_document_and_a_stored_run_hold_the_conversion() -> None:
+    result = _converted()
+    document = json.loads(render_fcf_earnings_growth(result, PresentationMode.JSON))
+
+    assert document["market_capitalization"]["conversion"] == {
+        "target_currency": "USD",
+        "source": "bank_of_canada",
+        "series": "FXUSDCAD",
+        "label": "indicative daily average",
+        "rate": _RATE,
+        "rate_date": "2026-10-23",
+        "usable_from": "2026-10-24",
+        "fetched_at": CLOCK.isoformat(),
+        "converted_price": FCF_GROWTH_PRICE,
+        "failure": None,
+    }
+    assert decode_fcf_growth(encode_fcf_growth(result)) == result
+
+
+def test_a_linked_listing_check_names_the_us_ticker_in_the_details_and_the_document() -> None:
+    result = fcf_result()
+    assert result.market_capitalization is not None
+    check = ListingCheck(affirmed=True, accession=FCF_GROWTH_ACCESSION, linked_us_ticker="ACME")
+    linked = replace(result, market_capitalization=replace(result.market_capitalization, listing_check=check))
+
+    details = render_fcf_earnings_growth(linked, PresentationMode.DETAILS)
+    assert f"  Listing check: affirmed on {FCF_GROWTH_ACCESSION} as ACME, the linked US listing" in details
+    document = json.loads(render_fcf_earnings_growth(linked, PresentationMode.JSON))
+    assert document["market_capitalization"]["listing_check"]["linked_us_ticker"] == "ACME"
+    assert decode_fcf_growth(encode_fcf_growth(linked)) == linked
+
+
+def test_a_failed_conversion_round_trips_in_a_stored_run() -> None:
+    result = fcf_result()
+    assert result.market_capitalization is not None
+    refusal = MetricResult.failure(MetricStatus.UNAVAILABLE, ReasonCode.INCOMPATIBLE_CURRENCY, "No rate.")
+    market = replace(
+        result.market_capitalization,
+        result=refusal,
+        quote_currency="CAD",
+        conversion=PriceConversion(target_currency="USD", failure=RateFailure.STALE),
+    )
+    failed = replace(result, market_capitalization=market, fcf_yield=refusal, warnings=())
+
+    assert decode_fcf_growth(encode_fcf_growth(failed)) == failed
+    document = json.loads(render_fcf_earnings_growth(failed, PresentationMode.JSON))
+    assert document["market_capitalization"]["conversion"]["failure"] == "exchange_rate_stale"
 
 
 def test_a_result_without_market_data_writes_null() -> None:

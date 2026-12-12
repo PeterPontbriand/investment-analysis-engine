@@ -235,6 +235,8 @@ class ListingEvidence:
         rename: Set only when the ticker is not on the anchor cover but is the renamed one share line of the
             registrant's latest annual cover; then ``accession``, ``form``, ``title``, ``accepted_at`` and
             ``source_url`` describe that latest cover, and the rename names the anchor cover too.
+        linked_us_ticker: Set only when the requested ticker is a Canadian listing whose CIK came from its listing
+            link: the US ticker of the same share class, which is the symbol the cover was read for.
     """
 
     ticker: str
@@ -247,6 +249,7 @@ class ListingEvidence:
     source_url: str
     retrieved_at: datetime
     rename: ListingRename | None = None
+    linked_us_ticker: str | None = None
 
     def __post_init__(self) -> None:
         """Require a title exactly when the ticker is listed, and well-formed filing identifiers."""
@@ -318,8 +321,12 @@ _PAR_CLAUSES = (
     r", par value chf [0-9]+(?:\.[0-9]+)? per share",
     r" \(\u20ac[0-9]+(?:\.[0-9]+)? nominal value per share\)",
 )
+# A whole title on a captured cover that no designation and clause above give: Waste Connections' 10-K cover
+# (0001104659-26-013700) registers "Common Shares, no par value", the wording the share-unit check also accepts.
+_SHARE_TITLES = ("common shares, no par value",)
 _SHARE_TITLE = re.compile(
     "(?:" + "|".join(re.escape(item) for item in _SHARE_DESIGNATIONS) + ")(?:" + "|".join(_PAR_CLAUSES) + ")?"
+    "|" + "|".join(re.escape(item) for item in _SHARE_TITLES)
 )
 _DEPOSITARY_PREFIXES = ("depositary shares", "american depositary shares", "dep shs")
 _UNIT_PREFIXES = ("units",)

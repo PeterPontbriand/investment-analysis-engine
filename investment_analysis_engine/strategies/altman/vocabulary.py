@@ -22,7 +22,7 @@ CONFIG_SCHEMA_VERSION: Final[ConfigSchemaVersion] = 1
 METHOD_VERSION: Final = 1
 """The version of the method's semantics: the two models, their coefficients, their zones and the model selection."""
 
-RESULT_SCHEMA_VERSION: Final = 1
+RESULT_SCHEMA_VERSION: Final = 2
 """The version of the stored result's shape."""
 
 

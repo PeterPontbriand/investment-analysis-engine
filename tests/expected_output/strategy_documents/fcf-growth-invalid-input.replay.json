@@ -1,5 +1,5 @@
 {
-  "schema_version": 16,
+  "schema_version": 17,
   "analysis": "fcf_earnings_growth",
   "method": "reported_fcf_eps_cagr",
   "ticker": "KO",
@@ -27,7 +27,7 @@
     "provider_id": "yfinance",
     "resolved_at": "<wall-clock>"
   },
-  "result_schema_version": 10,
+  "result_schema_version": 11,
   "method_version": 3,
   "policy": {
     "historical_horizon": "longest_available",
@@ -121,8 +121,10 @@
       "accession": "0000000000-26-000001",
       "reason_code": null,
       "reason": null,
-      "rename": null
-    }
+      "rename": null,
+      "linked_us_ticker": null
+    },
+    "conversion": null
   },
   "fcf_yield": {
     "status": "ok",

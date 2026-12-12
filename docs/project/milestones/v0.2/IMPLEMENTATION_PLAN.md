@@ -50,8 +50,8 @@ Appendix B explains the codes of the completed rows.
 | 16A | [Telemetry removal (SUITE.4)](#414-telemetry-removal-suite4) | Complete | 2026-12-08 |
 | 15C | [The engine as a shared service (SVC)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-11 |
 | 15 | [Quantitative screens (3.5)](step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-12 |
-| 17 | [Market capitalization across currencies (#415)](#17-market-capitalization-across-currencies) | Next | |
-| 18 | [MCP adapter (MCP)](#18-mcp-adapter) | Planned | |
+| 17 | [Market capitalization across currencies (#415)](#17-market-capitalization-across-currencies) | Complete | 2026-12-12 |
+| 18 | [MCP adapter (MCP)](#18-mcp-adapter) | Next | |
 | 19 | [API review before the freeze (FRZ)](#19-api-review-before-the-freeze) | Planned | |
 | 15D | [Simulated strategy contributor run](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Planned | |
 | 20 | [Release 1.0.0 (REL)](#20-release-100) | Planned | |
@@ -77,13 +77,14 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
 - **Problem:** the shared market capitalization refuses a quote in a currency other than the filing currency
   (`incompatible_currency`). A shipped strategy, the classic Altman Z of a manufacturer quoted in Canadian dollars, is
   therefore unavailable for a linked Canadian ticker. Issue #415.
-- **Decision:** fix it before release 1.0.0, because it is a defect in a shipped strategy (N12). A short decision list
-  settles whether the shared market capitalization converts the quote with the currency conversion of CAN.2, and which
-  strategies' results change.
-- **Scope:** the shared market capitalization, its provenance and tests; the user documents of the strategies whose
-  results change. Closes #415.
-- **Branch:** to be set by the decision list.
-- **Detail:** ⚠ no slice plan yet.
+- **Decision:** fix it before release 1.0.0, because it is a defect in a shipped strategy (N12). The shared market
+  capitalization converts a price in Canadian or US dollars into the filing currency, with the Bank of Canada rate
+  and the rate rule of CAN.2. The Altman classic Z and the FCF yield of FCF Growth change; their result and document
+  versions go up. The listing check reads a linked Canadian ticker's cover under its US ticker (MC1 to MC16).
+- **Scope:** the shared market capitalization, its typed conversion evidence and tests; the Altman and FCF Growth
+  composition, documents and text output; the user documents of both strategies. Closes #415.
+- **Branch:** `claude/project-thread-q2kwa3`.
+- **Detail:** [Appendix C](#appendix-c-market-capitalization-across-currencies-decisions).
 
 ### 18. MCP adapter
 
@@ -735,3 +736,26 @@ All of the following must be true before declaring the milestone complete and st
 ### 8. Design references
 
 Financial semantics live in the strategy designs and [Finance Math](../../../user/FINANCE_MATH.md). Architectural rationale lives in the [Discovery Workbook](../../DISCOVERY_WORKBOOK.md). Scope exclusions remain in the relevant work package; approval history is available in Git.
+
+## Appendix C. Market capitalization across currencies decisions
+
+Decisions MC1 to MC15, approved by the project owner on 2026-12-12 without change. MC16 was approved the same day, after the live check. Tracking issue: #415.
+
+| # | Decision |
+| :--- | :--- |
+| MC1 | The shared market capitalization converts the price into the filing currency with the CAN.2 rate. Statement values are not converted. |
+| MC2 | Every user of the shared market capitalization changes, with no option: the Altman classic Z and the FCF yield of FCF Growth. The Graham strategies stay as they are. |
+| MC3 | Only Canadian dollars to US dollars and US dollars to Canadian dollars. Every other pair stays `incompatible_currency`. |
+| MC4 | The rate rule of CAN.2 (CX4, CX5): the newest `FXUSDCAD` rate dated strictly before the price day, at most 7 calendar days older. The price day is the market capitalization's price date: the session date of the close, or the quote's date in a current run. |
+| MC5 | The market capitalization inputs read the rate through the exchange rates that the resolver carries. `compute_market_cap` stays pure and receives the rate, or why there is none. The split scaling does not change. |
+| MC6 | Without a usable rate, market capitalization is `unavailable` with `incompatible_currency`. The reason names the cause, and the evidence records `exchange_rate_unavailable` or `exchange_rate_stale`. No new reason code. A stored rate that is young enough is still used when the Bank cannot be read (CX10). |
+| MC7 | The evidence keeps `price` and `quote_currency` as quoted and gains a typed `conversion` part: source, series, rate, rate date, first usable day, read time, converted price, target currency and the label "indicative daily average", or the failure. It is null when no conversion was needed. |
+| MC8 | FCF Growth result 10 to 11 and document 16 to 17; Altman result 1 to 2 and document 1 to 2. Method versions unchanged. `schemas/openapi.json` gains the part. Older saved runs of the two strategies are refused by version. No migration. |
+| MC9 | The text output says the price was converted, with the quoted price, the rate and its date, the converted price, "indicative daily average" and "Source: Bank of Canada", in the wording of the CAN.2 price comparison. |
+| MC10 | The Altman and FCF Growth run functions give the market capitalization resolver the Bank of Canada rate source and the run's rate store. The Golden Suite compositions get no rate source. |
+| MC11 | Deterministic tests only, with synthetic prices and rates. No new Golden case. |
+| MC12 | One optional check on the project owner's PC after the push: `ian fcf-growth WCN.TO --details` shows an FCF yield with the converted price and the Bank of Canada credit. |
+| MC13 | Documents: `FINANCE_MATH.md`, the Altman and FCF Growth strategy guides, the glossary entries "Currency Conversion" and "Market Capitalization", `ARCHITECTURE.md`, the help bundle, the schemas and this plan. The next pre-release writes the release notes. |
+| MC14 | One pull request in the engine that closes #415. The full gate runs before the push. The desktop needs no change. |
+| MC15 | Out of scope: other currency pairs, statement values, 20-F and 40-F filers, preferred stock in market capitalization, and a structured rate field for the Graham price comparison. |
+| MC16 | The listing check of market capitalization reads the cover of a linked Canadian ticker under its linked US ticker, as the share-unit check does (CAN.6). The listing evidence and the FCF Growth listing check part name the linked US ticker. MC1 to MC15 had wrongly taken this as built: the live check of `WCN.TO` was refused by the listing check. The share vocabulary of the cover check also accepts the title "Common Shares, no par value", which Waste Connections' 10-K cover registers and the share-unit check already accepts. |

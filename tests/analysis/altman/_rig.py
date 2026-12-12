@@ -14,6 +14,7 @@ import pandas as pd
 from investment_analysis_engine.analysis.base_analyzer import AnalysisContext
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.base_client import DataFetchError
+from investment_analysis_engine.data.exchange_rate import ExchangeRates
 from investment_analysis_engine.data.financial.facts import (
     FinancialFactRequest,
     FinancialField,
@@ -86,8 +87,9 @@ class NoMarketData:
 class IssuerMarketData:
     """Synthetic market data for Duke: a share count, a quote, a close on the fiscal year-end and a share listing."""
 
-    def __init__(self) -> None:
+    def __init__(self, currency: str = "USD") -> None:
         self.price_requests = 0
+        self.currency = currency
 
     def fetch_facts(
         self,
@@ -127,7 +129,7 @@ class IssuerMarketData:
                     provider_field="synthetic.last_price",
                     retrieved_at=CLOCK,
                     basis="latest_provider_quote",
-                    currency="USD",
+                    currency=self.currency,
                 ),
             )
         return ()
@@ -152,7 +154,7 @@ class IssuerMarketData:
                 provider_id="synthetic_market",
                 observation_interval="1d",
                 data_as_of=day,
-                currency="USD",
+                currency=self.currency,
                 observation_count=2,
                 price_adjustment=SPLIT_ADJUSTED_PRICE,
             ),
@@ -192,26 +194,36 @@ def adapter_of(
 
 
 def analyzer_of(
-    adapter: SecEdgarFinancialFactsAdapter, market: IssuerMarketData | NoMarketData | None = None
+    adapter: SecEdgarFinancialFactsAdapter,
+    market: IssuerMarketData | NoMarketData | None = None,
+    rates: ExchangeRates | None = None,
 ) -> AltmanAnalyzer:
-    """Return the analyzer composed as production composes it, with ``market`` for the classic Z's market data."""
+    """Return the analyzer composed as production composes it, with ``market`` for the classic Z's market data.
+
+    ``rates`` is the source of exchange rates the market capitalization converts a price with.
+    """
     source = market or NoMarketData()
     resolver = InputResolver(ProductionFinancialFactsProvider(sec_edgar=adapter), clock=lambda: CLOCK)
-    market_resolver = InputResolver(source, clock=lambda: CLOCK) if isinstance(source, IssuerMarketData) else resolver
+    market_resolver = (
+        InputResolver(source, clock=lambda: CLOCK, exchange_rates=rates)
+        if isinstance(source, IssuerMarketData)
+        else resolver
+    )
     return AltmanAnalyzer(resolver, adapter, MarketCapDependencies(market_resolver, source, source))
 
 
-def run(
+def run(  # noqa: PLR0913
     stem: str,
     *,
     as_of: datetime | None = None,
     profile: InstrumentProfile | None = None,
     adapter: SecEdgarFinancialFactsAdapter | None = None,
     market: IssuerMarketData | NoMarketData | None = None,
+    rates: ExchangeRates | None = None,
 ) -> AltmanResult:
     """Run the analyzer for the issuer ``stem`` and return its result."""
     context = AnalysisContext(as_of=as_of, executed_at=CLOCK, use_cache=True, instrument_profile=profile)
-    return analyzer_of(adapter or adapter_of(stem), market).run_analysis(stem.upper(), context)
+    return analyzer_of(adapter or adapter_of(stem), market, rates).run_analysis(stem.upper(), context)
 
 
 def without_facts(stem: str, *, concepts: set[str], taxonomy: str = "us-gaap") -> StatementsFetcher:

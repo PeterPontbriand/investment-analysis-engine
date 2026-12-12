@@ -897,6 +897,7 @@ def test_a_second_report_table_and_nested_tables_do_not_add_rows() -> None:
         ("Common Stock, par value 1-2/3 cents per share", SecurityKind.SHARE),
         ("Common Shares, par value CHF 0.50 per share", SecurityKind.SHARE),
         ("Ordinary shares (€0.001 nominal value per share)", SecurityKind.SHARE),
+        ("Common Shares, no par value", SecurityKind.SHARE),
         (
             "Dep Shs, represent 1/1,000th interest in a share of 6.250% Noncum Pref Stk, Ser II",
             SecurityKind.DEPOSITARY_SHARE,

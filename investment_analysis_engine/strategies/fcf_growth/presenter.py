@@ -35,6 +35,7 @@ from investment_analysis_engine.reporting.presentation import (
     format_datetime,
     format_money,
 )
+from investment_analysis_engine.reporting.valuation_presentation import price_conversion_lines
 from investment_analysis_engine.strategies.fcf_growth.envelope import (
     DOCUMENT_SCHEMA_VERSION,
     FCFDocument,
@@ -319,6 +320,8 @@ def _listing_detail(check: ListingCheck | None) -> str:
             f"affirmed; {rename.anchor_symbol} on {rename.anchor_form} {rename.anchor_accession}, "
             f"renamed {rename.latest_symbol} on {rename.latest_form} {rename.latest_accession}"
         )
+    if check.affirmed and check.linked_us_ticker is not None:
+        return f"affirmed on {check.accession} as {check.linked_us_ticker}, the linked US listing"
     if check.affirmed:
         return f"affirmed on {check.accession}"
     return f"refused — {check.reason}"
@@ -352,6 +355,10 @@ def _market_cap_detail_lines(market_cap: MarketCapEvidence | None) -> list[str]:
         )
     filing, quote = market_cap.filing_currency or "unknown", market_cap.quote_currency or "unknown"
     lines.append(f"  Currencies: filing {filing}, quote {quote}")
+    lines.extend(
+        f"  {line}"
+        for line in price_conversion_lines(market_cap.conversion, market_cap.price, market_cap.quote_currency)
+    )
     lines.append(f"  Listing check: {_listing_detail(market_cap.listing_check)}")
     return lines
 

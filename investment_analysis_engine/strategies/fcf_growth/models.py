@@ -46,7 +46,7 @@ from investment_analysis_engine.strategies.fcf_growth.vocabulary import (
 # ---------------------------------------------------------------------------
 
 METHOD_VERSION = 3
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 
 
 # ---------------------------------------------------------------------------

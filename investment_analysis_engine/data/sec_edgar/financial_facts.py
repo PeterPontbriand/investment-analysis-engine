@@ -758,7 +758,9 @@ class SecEdgarFinancialFactsAdapter:
         the life of the adapter because a filed cover never changes; the boundary check is made on every call. The
         read works with ``as_of``: the cover of a filing accepted at or before the boundary is historical evidence.
         A cover that is missing or unreadable, or that fails a check, gives the reason none could be read. A
-        transport fault raises the classified ``FinancialProviderError``.
+        transport fault raises the classified ``FinancialProviderError``. A Canadian-listed ticker whose CIK came from
+        its listing link is looked for on the cover under the US ticker that link ties its share class to, as the
+        share-unit check does, and the evidence names both.
         """
         snapshot = _ACTIVE_SNAPSHOT.get()
         if request.provider_id != SEC_PROVIDER_ID or snapshot is None:
@@ -782,9 +784,10 @@ class SecEdgarFinancialFactsAdapter:
         if cached is None:
             return ListingResolution(reason=CoverUnavailableReason.COVER_MISSING)
         text, url, retrieved_at = cached
+        cover_ticker = snapshot.linked_us_ticker or request.ticker
         resolution = read_cover_listing(
             text,
-            ticker=request.ticker,
+            ticker=cover_ticker,
             cik=snapshot.cik,
             accession=accession,
             form=form,
@@ -793,9 +796,15 @@ class SecEdgarFinancialFactsAdapter:
             source_url=url,
             retrieved_at=retrieved_at,
         )
-        if resolution.evidence is None or resolution.evidence.kind is not SecurityKind.NOT_LISTED:
+        if resolution.evidence is not None and resolution.evidence.kind is SecurityKind.NOT_LISTED:
+            resolution = self._renamed_listing(
+                cover_ticker, snapshot, anchor=(accession, form, text), fallback=resolution
+            )
+        if resolution.evidence is None or snapshot.linked_us_ticker is None:
             return resolution
-        return self._renamed_listing(request, snapshot, anchor=(accession, form, text), fallback=resolution)
+        return ListingResolution(
+            evidence=replace(resolution.evidence, ticker=request.ticker, linked_us_ticker=snapshot.linked_us_ticker)
+        )
 
     def _cover_text(self, cik: str, accession: str) -> tuple[str, str, datetime] | None:
         """Return the text, URL and read time of a filing's cover, kept for the life of the adapter; ``None`` on a 404.
@@ -832,7 +841,7 @@ class SecEdgarFinancialFactsAdapter:
 
     def _renamed_listing(
         self,
-        request: CoverListingRequest,
+        ticker: str,
         snapshot: SecEdgarAnalysisSnapshot,
         *,
         anchor: tuple[str, str, str],
@@ -865,7 +874,7 @@ class SecEdgarFinancialFactsAdapter:
         evidence = read_renamed_listing(
             anchor_text,
             latest_text,
-            ticker=request.ticker,
+            ticker=ticker,
             cik=snapshot.cik,
             anchor_accession=anchor_accession,
             anchor_form=anchor_form,

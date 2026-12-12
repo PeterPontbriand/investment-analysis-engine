@@ -14,6 +14,7 @@ from investment_analysis_engine.reporting.documents.shared_parts import (
     DocumentPart,
     ExplanationPart,
     MetricResultPart,
+    PriceConversionPart,
     ResolvedInputPart,
 )
 from investment_analysis_engine.reporting.documents.strategy_document import (
@@ -22,7 +23,7 @@ from investment_analysis_engine.reporting.documents.strategy_document import (
 )
 from investment_analysis_engine.strategies.altman.vocabulary import AltmanModel, AltmanZone, AnalysisId, MethodId
 
-DOCUMENT_SCHEMA_VERSION: Final = 1
+DOCUMENT_SCHEMA_VERSION: Final = 2
 
 
 class AltmanOperandPart(DocumentPart):
@@ -43,13 +44,14 @@ class AltmanVariablePart(DocumentPart):
 
 
 class AltmanMarketCapPart(DocumentPart):
-    """The market capitalization the classic Z used, with the price and the currencies behind it."""
+    """The market capitalization the classic Z used, with the price, the currencies and the conversion behind it."""
 
     result: MetricResultPart
     price: float | None
     price_date: date | None
     filing_currency: str | None
     quote_currency: str | None
+    conversion: PriceConversionPart | None
 
 
 class AltmanUnavailablePart(DocumentPart):

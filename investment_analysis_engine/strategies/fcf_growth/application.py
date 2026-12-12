@@ -17,6 +17,8 @@ from investment_analysis_engine.application.providers import (
 )
 from investment_analysis_engine.application.strategy_run import StrategyRun
 from investment_analysis_engine.core.provider_check_element import ProviderCheckItem
+from investment_analysis_engine.data.bank_of_canada.client import BankOfCanadaClient
+from investment_analysis_engine.data.exchange_rate import ExchangeRates
 from investment_analysis_engine.data.financial.cache import ResolvedInputSeriesCacheProtocol
 from investment_analysis_engine.data.financial.production import ProductionFinancialFactsProvider
 from investment_analysis_engine.data.financial.quote_freshness import QuoteFreshnessPolicy
@@ -48,7 +50,8 @@ def _market_cap_dependencies(
 
     The quote and the share counts come through the production provider and the run's financial cache, with the quote's
     own freshness policy; the split history comes through the cached historical client, as Momentum's prices do; the
-    cover is read through the production provider. No new cache is created.
+    cover is read through the production provider. A price in Canadian or US dollars is converted into the other with
+    the Bank of Canada's rates, kept in the run's rate store. No new cache is created.
     """
     return MarketCapDependencies(
         resolver=InputResolver(
@@ -56,6 +59,7 @@ def _market_cap_dependencies(
             cache=cache,
             clock=clock,
             quote_freshness_policy=QuoteFreshnessPolicy(timedelta(seconds=context.settings.quote_cache_ttl_seconds)),
+            exchange_rates=ExchangeRates(BankOfCanadaClient(), context.exchange_rates, clock=clock),
         ),
         split_history=historical_client,
         listing=provider,

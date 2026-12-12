@@ -97,7 +97,7 @@ X4 of the classic Z divides the company's market capitalization by its total lia
 
 If the market capitalization is unavailable, the classic Z is unavailable with that reason. The strategy does not switch to Z″ for a manufacturer, because the two scores are not comparable.
 
-If the market price is in another currency than the statements, the classic Z is unavailable with the reason `incompatible_currency`. The strategy does not convert currencies. Z″ uses no market price.
+If the market price is in Canadian dollars and the statements in US dollars, or the other way round, the market capitalization converts the price into the statements' currency with the Bank of Canada's daily average rate. The details show the price as quoted, the rate, its date and the converted price. See [currency conversion](../GLOSSARY.md#currency-conversion). If no usable rate exists, or the price is in any other currency than the statements, the classic Z is unavailable with the reason `incompatible_currency`. The strategy converts no statement values. Z″ uses no market price.
 
 ## Presentation modes
 <!-- help:exclude -->

@@ -11,10 +11,11 @@ from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from enum import StrEnum
+from types import MappingProxyType
 from typing import Final, Protocol
 
 from investment_analysis_engine.data.financial.facts import FinancialProviderError
@@ -45,6 +46,15 @@ class RateFailure(StrEnum):
 
     UNAVAILABLE = "exchange_rate_unavailable"
     STALE = "exchange_rate_stale"
+
+
+RATE_FAILURE_TERMS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        RateFailure.UNAVAILABLE.value: "currency-conversion",
+        RateFailure.STALE.value: "currency-conversion",
+    }
+)
+"""The glossary term that explains each reason a conversion could not be made."""
 
 
 @dataclass(frozen=True)
@@ -170,6 +180,7 @@ __all__ = [
     "LOOKBACK",
     "MAX_RATE_AGE",
     "PUBLICATION_DELAY",
+    "RATE_FAILURE_TERMS",
     "USD_CAD_SERIES",
     "ExchangeRate",
     "ExchangeRates",
