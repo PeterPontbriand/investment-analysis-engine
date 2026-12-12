@@ -10,7 +10,7 @@ from investment_analysis_engine.reporting.documents.strategy_document import HEA
 from investment_analysis_engine.strategy_wiring import STRATEGIES
 from tests._strategy_document_output import cases, expected_path
 
-_REPORTING = {"piotroski", "fcf-growth", "graham-number", "graham-growth"}
+_REPORTING = {"piotroski", "fcf-growth", "graham-number", "graham-growth", "altman"}
 
 
 def _documents(alias: str) -> list[tuple[str, dict[str, Any]]]:

@@ -1,5 +1,61 @@
 {
   "$defs": {
+    "AltmanSelection": {
+      "additionalProperties": false,
+      "description": "The Altman Z-Score selection: the shared point-in-time and cache fields.",
+      "properties": {
+        "analysis_id": {
+          "const": "altman",
+          "default": "altman",
+          "title": "Analysis Id",
+          "type": "string"
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "format": "date-time",
+                  "type": "string"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Run the analysis as of this date (the end of that day, UTC) or this moment, which needs a timezone offset; leave empty for the latest data.",
+          "title": "As of",
+          "x-term": "as-of-date"
+        },
+        "config_schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Config Schema Version",
+          "type": "integer"
+        },
+        "method_id": {
+          "const": "altman",
+          "default": "altman",
+          "title": "Method Id",
+          "type": "string"
+        },
+        "use_cache": {
+          "default": true,
+          "description": "Whether the analysis may read and write the local cache of fetched data.",
+          "title": "Use cached data",
+          "type": "boolean",
+          "x-term": "cache"
+        }
+      },
+      "title": "AltmanSelection",
+      "type": "object"
+    },
     "FCFClassificationBasis": {
       "description": "Free-cash-flow measure controlling classification.",
       "enum": [
@@ -581,6 +637,7 @@
           "description": "The stored selection; its method_id says which strategy. Its as_of is a date when a date was given, else an instant with its UTC offset.",
           "discriminator": {
             "mapping": {
+              "altman": "#/$defs/AltmanSelection",
               "graham_growth_value": "#/$defs/GrahamGrowthSelection",
               "graham_number": "#/$defs/GrahamNumberSelection",
               "piotroski": "#/$defs/PiotroskiSelection",
@@ -604,6 +661,9 @@
             },
             {
               "$ref": "#/$defs/PiotroskiSelection"
+            },
+            {
+              "$ref": "#/$defs/AltmanSelection"
             }
           ],
           "title": "Selection"

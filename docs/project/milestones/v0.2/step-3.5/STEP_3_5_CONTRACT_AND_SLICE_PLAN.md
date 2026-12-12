@@ -79,8 +79,8 @@ next begins.
 | Issue 246 | [`sec_edgar` returns no usable EPS facts for NVDA despite Company Facts containing `EarningsPerShareDiluted`](#a18-eps-and-diluted-shares-across-a-restatement-issue-246-2026-11-09) ([issue 246](https://github.com/PeterPontbriand/investment-analysis-engine/issues/246)) | Complete | 2026-11-09 |
 | Issue 245 | [Graham strategies: align input years to the shared anchor and report the anchor filing](#a19-graham-input-years-follow-the-shared-anchor-issue-245-2026-11-09) ([issue 245](https://github.com/PeterPontbriand/investment-analysis-engine/issues/245)) | Complete | 2026-11-10 |
 | Issue 250 | [Graham strategies: serve a reason code with every non-OK status](https://github.com/PeterPontbriand/investment-analysis-engine/issues/250) | Complete | 2026-11-12 |
+| 3.5.4a | [Altman Z-Score](#a27-altman-z-score-before-355-2026-12-12) | Complete | 2026-12-12 |
 | 3.5.5 | [Valuation multiples, Interest Coverage and ROIC](#355--valuation-multiples-interest-coverage-and-roic) | Next | |
-| 3.5.4a | [Altman Z-Score](#354--altman-z-score-and-accrual-ratio) | Planned | |
 | 3.5.4b | [Accrual ratio](#354--altman-z-score-and-accrual-ratio) | Planned | |
 | 3.5.6 | [Shareholder Yield](#356--shareholder-yield) | Planned | |
 | 3.5.7 | [Golden suite and cross-cutting docs](#357--golden-suite-and-cross-cutting-docs) | Planned | |
@@ -92,10 +92,10 @@ Issue 246 follows #204, issue 245 follows issue 246, and issue 250 follows issue
 Once Step 3.5 closes, a person, not an AI agent, reviews [`docs/project/STRATEGY_DEVELOPMENT.md`](../../../STRATEGY_DEVELOPMENT.md); language and readability criticisms of the guide wait for that review.
 
 3.5.5 starts after work package API's API.8 merges ([API plan](../api/API_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status)),
-and 3.5.4 follows 3.5.5 ([A.15](#a15-355-before-354-2026-11-02)).
+and 3.5.4b follows 3.5.5 ([A.15](#a15-355-before-354-2026-11-02)). 3.5.4a ran ahead of 3.5.5 by the project owner's decision ([A.27](#a27-altman-z-score-before-355-2026-12-12)).
 3.5.5 waits for the engine order recorded in the implementation plan's `CAN` entry (2026-11-25).
 
-**What starts the next slice.** 3.5.5 is next. Its prerequisites are complete, including the `CAN` order above, so nothing technical blocks it. The project owner decides when it starts, and its spec is not written yet. 3.5.4a and 3.5.4b follow 3.5.5 ([A.15](#a15-355-before-354-2026-11-02)). An outside proposal for a slice in this table goes through the route in [`CONTRIBUTING.md`](../../../../../CONTRIBUTING.md#contribute-a-strategy).
+**What starts the next slice.** 3.5.5 is next. Its prerequisites are complete, including the `CAN` order above, so nothing technical blocks it. The project owner decides when it starts, and its spec is not written yet. 3.5.4b follows 3.5.5 ([A.15](#a15-355-before-354-2026-11-02)). An outside proposal for a slice in this table goes through the route in [`CONTRIBUTING.md`](../../../../../CONTRIBUTING.md#contribute-a-strategy).
 3.5.5 is handed off through the [spec workflow](../../../SPEC_WORKFLOW.md), adopted on 2026-11-28 ([A.21](#a21-spec-workflow-pilot-on-355-2026-11-18), [A.22](#a22-spec-workflow-widened-and-ci-as-the-full-check-2026-11-23), [A.26](#a26-spec-workflow-adopted-with-usage-rules-2026-11-28)).
 From 3.5.5 on, "the same completeness as 3.5.3" also covers the glossary-terms edit site that API.6 adds: an
 investor glossary entry for each term the strategy's headline cells, statuses and selection fields name
@@ -274,9 +274,11 @@ its own quality gate and authorization.
   accrual core of Beneish's model and complements Piotroski's cash-versus-income test
   ([A.16](#a16-strategy-set-revised-2026-11-02)). Its full specification, edge cases and decisions are
   settled in its slice plan.
-- **Scope:** both analyzers with the same completeness as 3.5.3.
+- **Scope:** both analyzers with the same completeness as 3.5.3. 3.5.4a (Altman) is complete: its decisions
+  AZ1 to AZ21 are in [A.27](#a27-altman-z-score-before-355-2026-12-12), and it added the shared total-equity field.
+  3.5.4b (the accrual ratio) has no slice plan yet.
 - **Detail:** [Strategy specifications §2–§3](STEP_3_5_STRATEGY_SPECIFICATIONS.md#2-altman-z-score)
-  and [Slice inputs §6](STEP_3_5_SLICE_INPUTS.md#6-354--altman-and-the-accrual-ratio). ⚠ no slice plan yet
+  and [Slice inputs §6](STEP_3_5_SLICE_INPUTS.md#6-354--altman-and-the-accrual-ratio). ⚠ no slice plan yet for 3.5.4b
 
 ### 3.5.6 — Shareholder Yield
 
@@ -790,3 +792,47 @@ repository records the same decisions in its charter.
 | W1 | The pilot ends: its measures, the "Pilot measures" report line and the "temporary rule" wording are removed. |
 | W5 | Help-bundle changes from this unit reach the desktop through a desktop issue, picked up after GUI.5a1. |
 | W6 | Piotroski's unlisted-ticker reason, which repeated "annual report filings … from SEC filings" like issue 314, is fixed in the same change. |
+
+### A.27 Altman Z-Score before 3.5.5 (2026-12-12)
+
+Approved by the project owner on 2026-12-12 (AZ1 to AZ21, all as recommended). The decision list replaces the
+draft in pull request 409, which a test scenario wrote to try the contributor path; that pull request is closed as
+superseded (AZ21). The unit is handed off without a separate spec, because one agent wrote the list and the code;
+the decisions below are its record. The formulas are in [`FINANCE_MATH.md`](../../../../user/FINANCE_MATH.md#altman-z-score-strategy).
+The coefficients and the cut-offs in AZ8 and AZ9 are the published values; the sources are named in that entry.
+
+| # | Decision | Approved | Why |
+| :--- | :--- | :--- | :--- |
+| AZ1 | Order: do 3.5.4a before 3.5.5, or keep the plan order? | Do 3.5.4a now, as a plan amendment (a new record in the step plan). 3.5.4a becomes `Next`, 3.5.5 becomes `Planned`. 3.5.4b stays after 3.5.5. | You asked for it. Altman uses no 3.5.5 code, so nothing blocks it. The reason for A.15 (a second valuation view) is unchanged and stays a later slice. |
+| AZ2 | One strategy or two? Z and Z″ as two analyzers, or one analyzer that selects the model? | One analyzer. The SIC code selects the model, and the result names it (`model`: `z` or `z_double_prime`). There is no user option to choose a model. | The user does not choose; the SIC does. A tool argument that picks the model would be an option the data already settles. One result type keeps the side-by-side cells the same. |
+| AZ3 | Which companies get which model? | As specified: SIC 2000 to 3999 (manufacturers) get Z. Every other non-financial class, including utilities, gets Z″. Financial issuers (SIC 6000 to 6799) are `not_applicable`. | This is already the approved rule in Shared definitions §1. Z was fitted on public manufacturers; Z″ was built to drop the sales term, which varies by industry. |
+| AZ4 | Unknown SIC (no as-filed code)? | `unavailable` with reason `industry_class_unknown`. No default model. | The shared sector-gate rule. A guess would give a number the user cannot trust. |
+| AZ5 | X1 working capital? | Current assets minus current liabilities, both from the balance sheet at the anchor year-end. A balance sheet with no current/non-current split (no current assets or no current liabilities) makes X1 `unavailable` with `missing_fact`, so the score is `unavailable`. Do not reuse the invested-capital working capital (it removes cash). | Matches Altman's definition. No stand-in concept ("no neighboring concept stands in", the mapping rule). |
+| AZ6 | Book equity for Z″ X4: parent equity, or equity including noncontrolling interest? | Equity including noncontrolling interest, divided by total liabilities. Name the basis in the result and the user guide. | X1 to X3 use consolidated totals, and total liabilities are consolidated. Using the same scope avoids mixing parent and group figures. PR 409 reached the same answer. |
+| AZ7 | How is that equity read? Option A: add one shared field, total equity (`StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` under US GAAP, `Equity` under IFRS), with captured evidence. Option B: compute total assets minus total liabilities. | Option A. | Option B hides mezzanine (temporary) equity and the engine's own derived liabilities, and it is not a tagged fact. Option A adds a capability another strategy can use, so it belongs in the shared layer ([AGENTS.md §9](https://github.com/PeterPontbriand/investment-analysis-engine/blob/main/AGENTS.md)). It needs a mapping-evidence record from filings that are public SEC data. |
+| AZ8 | Z″ coefficients and constant? | Z″ = 6.56 X1 + 3.26 X2 + 6.72 X3 + 1.05 X4, with no constant, and zones Safe above 2.60, Grey from 1.10 to 2.60 inclusive, Distress below 1.10. The 3.25 constant of the emerging-market form is not used. | The zones above are the published cut-offs for the form without the constant. A constant would move every cut-off (by 3.25), so the two forms must not mix. I cannot read the papers from this environment. The spec step re-checks each coefficient against the primary source (Altman 1968 for Z; Altman, Hartzell and Peck 1995 and Altman 2000 for Z″) and cites it in FINANCE_MATH.md. |
+| AZ9 | Classic Z: coefficient for X5 and the zones? | 1.2, 1.4, 3.3, 0.6 and 0.999, with zones Safe above 2.99, Grey from 1.81 to 2.99 inclusive, Distress below 1.81. Ratios are decimals (0.25, not 25). | The 1968 percent-form coefficients (0.012 and so on) equal these decimal-form values, and 0.999 is the published X5 value that many sources round to 1.0. Same re-check against the source as AZ8. |
+| AZ10 | X4 of the classic Z (market value of equity)? | Use the shared market capitalization (common shares only, point-in-time price rule of 3.5.1d and 3.5.2c) divided by total liabilities. Preferred stock is not added. Say so in the user guide. | One definition per shared metric. Altman's paper adds preferred stock to the numerator. The deviation is small for most issuers, and a second market capitalization would break the shared rule. |
+| AZ11 | Market capitalization unavailable (no price, currency mismatch, no share count)? | Z is `unavailable` and carries the market capitalization's reason code. There is no fall-back to Z″ for a manufacturer. Z″ results are not affected. | The model follows the SIC, not data gaps. A silent switch would make two companies' scores not comparable. |
+| AZ12 | Currency conversion for Canadian cross-listed manufacturers? | Out of scope. Z stays `unavailable` with `incompatible_currency`. File one follow-up issue that carries the CAN.2 converter into market capitalization for every strategy that needs it. | The converter serves price comparisons. Reusing it for market capitalization is a shared-layer change with its own decision list. Z″ already works for these issuers. |
+| AZ13 | Partial scores? | None. Any missing required input makes the whole score `unavailable`, with the first reason and one `MetricResult` for each variable. | A single equation. Imputing a term gives a number no one published. |
+| AZ14 | Edge cases (as in the spec)? | Negative retained earnings and negative book equity are valid inputs. Total assets at or below zero, or total liabilities at or below zero, make the score `unavailable` with `nonpositive_denominator`. | Already in the specification. |
+| AZ15 | Point in time and anchor? | Use the shared anchor annual filing. Balance-sheet values are the anchor year-end instants, annual values are that filing's fiscal year, and the SIC code is the one in that filing. Every input obeys the run's analysis boundary. A stale anchor follows the existing stale-anchor rule. | Same rules as Piotroski and FCF-Growth. No new time logic. |
+| AZ16 | IFRS filers and linked Canadian tickers? | Supported where the concepts are mapped: Z″ needs `Assets`, `Liabilities`, `CurrentAssets`, `CurrentLiabilities`, `RetainedEarnings`, operating income and total equity. A missing IFRS concept gives `unsupported_mapping` or `missing_fact`, never a stand-in. No figure from a PDF. Captured fixtures use one IFRS filer. | Canadian companies that file with the SEC under IFRS are in scope. Canada-only filers are not (CAN.3). |
+| AZ17 | Headline cells and result shape? | Three cells: score (number), zone (text), model (text). The result carries the model, X1 to X5 (X5 only for Z) as `MetricResult`s, the score and the zone as typed fields, the equity basis, and `execution_status`. | Matches Slice inputs §1 and §6. |
+| AZ18 | Configuration? | None. The coefficients and cut-offs are named, typed constants in the strategy module with the source in a comment and in FINANCE_MATH.md. There is no `settings.toml`. | A fixed published model has no tunable value. AGENTS.md §9 forbids an option that holds one value. |
+| AZ19 | Fixtures and the Golden case? | Reuse captured SEC filings where they fit. Needed cases: one manufacturer (Z), one non-manufacturer (Z″), one utility, one financial (`not_applicable`), one unknown SIC, one IFRS filer, and one issuer with noncontrolling interest. The spec names the issuers after a check of the existing capture folders. A new capture follows the strategy guide (own SEC identity, small request count). Prices in tests are synthetic (100.0, marked as such). One Golden case needs the Altman tool. | Strategy guide, data rules and the fixture rule. |
+| AZ20 | Documents and glossary? | The slice ships `FINANCE_MATH.md` (formulas, sources, deviations), the strategy user guide, the help bundle, and glossary entries: Altman Z-Score, Z″ (Z-double-prime), Working Capital, Retained Earnings, Total Liabilities (check what exists), SIC already exists. Investor-facing text avoids internal terms. | Acronym rule (2026-11-28) and "a strategy slice ships complete". |
+| AZ21 | What happens to PR 409? | Close it as superseded after you approve this list. Do not rewrite its branch. The approved decisions go into the step plan as a record, and the spec goes on the unit's branch. | PR 409 was a test of the contributor path. Its content is covered by AZ4 to AZ6, AZ8, AZ13, AZ17 and AZ19, and its 3.5.4a/3.5.4b split is kept. Closing keeps one place for the decisions. |
+
+Not decided here: the accrual ratio (3.5.4b), 3.5.5, 3.5.6, currency conversion inside market capitalization (a
+follow-up issue), adding preferred stock to market capitalization, and the Z′ model for private firms (not offered).
+
+What the unit settled while it ran, within these decisions:
+
+| # | Decision | Why |
+| :--- | :--- | :--- |
+| W1 | A utility is not a manufacturer: SIC 4900 to 4999 gets Z″, as AZ3 says. | One rule for every class that is not a manufacturer or a financial issuer. |
+| W2 | When total liabilities are not tagged, the shared derivation (total assets less total equity) gives them, as for every strategy. | One definition of total liabilities for all strategies. |
+| W3 | The classic Z has no fixture in the captured set that reports every input, so its analyzer tests run a captured filing with a different SIC code and synthetic market data (price 100.0). | A fixture holds no real price (the data rules). |
+| W4 | Golden cases ALT-01 (Duke Energy, Z″, distress), ALT-02 (SAP, IFRS, Z″, safe) and ALT-03 (Prologis, not applicable) use three new captured issuers. They add nine package-data patterns to `pyproject.toml`, with the project owner's approval. | The Golden suite reads packaged files. |

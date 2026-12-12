@@ -4,6 +4,8 @@ from typing import Annotated
 
 from pydantic import Field
 
+from investment_analysis_engine.strategies.altman.analyzer import AltmanResult
+from investment_analysis_engine.strategies.altman.selection import AltmanSelection
 from investment_analysis_engine.strategies.fcf_growth.models import FCFEarningsGrowthResult
 from investment_analysis_engine.strategies.fcf_growth.selection import FCFGrowthSelection
 from investment_analysis_engine.strategies.graham_growth.selection import GrahamGrowthSelection
@@ -15,8 +17,15 @@ from investment_analysis_engine.strategies.momentum.selection import MomentumSel
 from investment_analysis_engine.strategies.piotroski.analyzer import PiotroskiResult
 from investment_analysis_engine.strategies.piotroski.selection import PiotroskiSelection
 
-NativeEvidence = MomentumRun | GrahamNumberAnalysis | GrahamGrowthAnalysis | FCFEarningsGrowthResult | PiotroskiResult
+NativeEvidence = (
+    MomentumRun | GrahamNumberAnalysis | GrahamGrowthAnalysis | FCFEarningsGrowthResult | PiotroskiResult | AltmanResult
+)
 SelectionMember = (
-    MomentumSelection | GrahamNumberSelection | GrahamGrowthSelection | FCFGrowthSelection | PiotroskiSelection
+    MomentumSelection
+    | GrahamNumberSelection
+    | GrahamGrowthSelection
+    | FCFGrowthSelection
+    | PiotroskiSelection
+    | AltmanSelection
 )
 AnalysisSelection = Annotated[SelectionMember, Field(discriminator="method_id")]

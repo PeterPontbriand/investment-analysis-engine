@@ -1313,6 +1313,84 @@ See [Complete Score / Partial Score](#complete-and-partial-score) for the whole 
 
 ---
 
+## Altman Z-Score Strategy terms
+
+<a id="altman-strategy"></a>
+### Altman Z-Score Strategy
+A screen for financial distress that combines a few ratios from a company's latest annual report into one score and a zone. It is not a forecast of failure or an investment recommendation.
+
+The strategy picks one of two models from the company's [industry class](#industry-class). It reads the statements from SEC filings; see [SEC EDGAR ticker list](#sec-ticker-list). A financial issuer is not applicable.
+
+Related terms: [working capital](#working-capital), [retained earnings](#retained-earnings), [EBIT](#ebit), [total liabilities](#total-liabilities), [market capitalization](#market-capitalization).
+
+<a id="altman-z-score"></a>
+### Altman Z-Score
+The number the Altman strategy gives for a company: a weighted sum of four or five ratios from its latest annual report. A lower score means more signs of financial distress.
+
+The strategy names the model it used next to the score, and the zone reads the score against that model's cut-offs. A score that cannot be calculated from every ratio is unavailable. No partial score is shown.
+
+<a id="altman-zone"></a>
+### Altman Zone
+The band that a score falls in: safe, grey or distress. Each model has its own cut-offs.
+
+The values are explained in [Safe Zone](#altman-zone-safe), [Grey Zone](#altman-zone-grey), [Distress Zone](#altman-zone-distress).
+
+<a id="altman-zone-safe"></a>
+### Safe Zone
+A score above the model's upper cut-off: 2.99 for the classic Z, 2.60 for Z″.
+
+See [Altman Zone](#altman-zone) for the whole set of values.
+
+<a id="altman-zone-grey"></a>
+### Grey Zone
+A score from the model's lower cut-off to its upper cut-off, both included: 1.81 to 2.99 for the classic Z, 1.10 to 2.60 for Z″.
+
+See [Altman Zone](#altman-zone) for the whole set of values.
+
+<a id="altman-zone-distress"></a>
+### Distress Zone
+A score below the model's lower cut-off: 1.81 for the classic Z, 1.10 for Z″.
+
+See [Altman Zone](#altman-zone) for the whole set of values.
+
+<a id="altman-model"></a>
+### Altman Model
+The formula that the strategy used for a company: the classic Z or Z″.
+
+An issuer in the manufacturer class gets the classic Z. Every other non-financial issuer, including a utility, gets Z″. The values are explained in [Classic Z](#altman-model-z), [Z″](#altman-model-z-double-prime).
+
+<a id="altman-model-z"></a>
+### Classic Z
+The original formula, fitted on listed manufacturers. It uses five ratios, one of which divides the company's market capitalization by its total liabilities.
+
+It is unavailable when the market capitalization is unavailable. The strategy does not fall back to Z″ in that case. See [Altman Model](#altman-model) for the whole set of values.
+
+<a id="altman-model-z-double-prime"></a>
+### Z″ (Z double prime)
+The later formula for companies that are not manufacturers. It uses four ratios and needs no market price.
+
+Its fourth ratio divides total equity, including the part owned by others, by total liabilities. See [Altman Model](#altman-model) for the whole set of values.
+
+<a id="working-capital"></a>
+### Working Capital
+Current assets less current liabilities at a fiscal year-end. It is negative when current liabilities are larger.
+
+<a id="retained-earnings"></a>
+### Retained Earnings
+The profit a company has kept since it began, as its balance sheet reports it at a fiscal year-end. It is negative for a company with an accumulated deficit.
+
+A negative value is valid in the Altman score.
+
+<a id="ebit"></a>
+### EBIT
+Earnings before interest and taxes, taken here as the operating income that the annual report states.
+
+<a id="total-liabilities"></a>
+### Total Liabilities
+Everything the company owes at a fiscal year-end. Where the filing states no total, the strategy takes total assets less total equity.
+
+---
+
 ## Outcomes, statuses and reasons
 
 These entries explain the words an analysis uses to say how it went: the outcome of a run, the status of a

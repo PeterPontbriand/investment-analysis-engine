@@ -39,6 +39,7 @@ from investment_analysis_engine.evaluation.fixtures.graham import SECURITY_ID
 from investment_analysis_engine.evaluation.fixtures.market_data import FixtureMarketDataProvider, momentum_success_frame
 from investment_analysis_engine.evaluation.fixtures.sec_edgar_statements import (
     STATEMENTS_APPLE_FIXTURE_ID,
+    STATEMENTS_DUKE_FIXTURE_ID,
     fixture_statements_adapter,
 )
 from tests._sec_labeled_graham import sec_labeled_growth_resolver, sec_labeled_number_resolver
@@ -57,6 +58,7 @@ _COMMANDS = {
     ],
     "fcf-growth": ["fcf-growth", "ACME", "--no-cache"],
     "piotroski": ["piotroski", "AAPL", "--no-cache", "--as-of", "2025-01-15"],
+    "altman": ["altman", "DUK", "--no-cache", "--as-of", "2026-04-01"],
 }
 _MODES = {"text": [], "json": ["--json"]}
 
@@ -149,23 +151,39 @@ def enter_fixture_providers(stack: ExitStack, command: str) -> None:
             ),
         )
     )
-    for cached in ("graham_number", "graham_growth", "fcf_growth"):
+    stack.enter_context(
+        patch(
+            "investment_analysis_engine.strategies.altman.application.build_sec_edgar_adapter",
+            side_effect=lambda *_a, **_k: fixture_statements_adapter(STATEMENTS_DUKE_FIXTURE_ID, clock_at=utc_now()),
+        )
+    )
+    stack.enter_context(
+        patch(
+            "investment_analysis_engine.strategies.altman.application.ProductionFinancialFactsProvider",
+            side_effect=lambda *, sec_edgar: ProductionFinancialFactsProvider(
+                sec_edgar=sec_edgar,
+                yfinance=YFinanceFinancialFactsAdapter(client=cast(YFinanceClient, _FixtureYahoo())),
+            ),
+        )
+    )
+    for cached in ("graham_number", "graham_growth", "fcf_growth", "altman"):
         stack.enter_context(
             patch(
                 f"investment_analysis_engine.strategies.{cached}.application.production_financial_cache",
                 side_effect=lambda _context, **_: nullcontext(InMemoryResolvedInputCache(clock=utc_now)),
             )
         )
-    for yahoo in ("momentum", "graham_number", "graham_growth", "fcf_growth"):
+    for yahoo in ("momentum", "graham_number", "graham_growth", "fcf_growth", "altman"):
         stack.enter_context(
             patch(f"investment_analysis_engine.strategies.{yahoo}.application.YFinanceClient", _FixtureYahoo)
         )
-    stack.enter_context(
-        patch(
-            "investment_analysis_engine.strategies.fcf_growth.application.production_historical_client",
-            side_effect=lambda *_a, **_k: nullcontext(FixtureSplitHistoryProvider(utc_now(), with_data=False)),
+    for historical in ("fcf_growth", "altman"):
+        stack.enter_context(
+            patch(
+                f"investment_analysis_engine.strategies.{historical}.application.production_historical_client",
+                side_effect=lambda *_a, **_k: nullcontext(FixtureSplitHistoryProvider(utc_now(), with_data=False)),
+            )
         )
-    )
 
 
 def run_command(command: str, mode: str) -> CommandOutput:

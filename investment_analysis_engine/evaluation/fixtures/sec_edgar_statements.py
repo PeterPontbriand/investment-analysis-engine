@@ -20,11 +20,21 @@ from investment_analysis_engine.data.sec_edgar.financial_facts import SecEdgarFi
 STATEMENTS_APPLE_FIXTURE_ID: Final = "sec_statements_aapl_fy2024"
 STATEMENTS_MONSTER_FIXTURE_ID: Final = "sec_statements_mnst_fy2025"
 STATEMENTS_FIXTURE_IDS: Final = frozenset({STATEMENTS_APPLE_FIXTURE_ID, STATEMENTS_MONSTER_FIXTURE_ID})
+STATEMENTS_DUKE_FIXTURE_ID: Final = "sec_statements_duk_fy2025"
+STATEMENTS_SAP_FIXTURE_ID: Final = "sec_statements_sap_fy2025"
+STATEMENTS_PROLOGIS_FIXTURE_ID: Final = "sec_statements_pld_fy2025"
+ALTMAN_STATEMENTS_FIXTURE_IDS: Final = frozenset(
+    {STATEMENTS_DUKE_FIXTURE_ID, STATEMENTS_SAP_FIXTURE_ID, STATEMENTS_PROLOGIS_FIXTURE_ID}
+)
+"""The issuers the Altman Z-Score reads: a utility, an IFRS filer of a 20-F and a financial issuer."""
 
 _ROOT: Final = PACKAGE_ROOT / "evaluation" / "fixtures" / "sec_edgar"
 _ISSUERS: Final = {
     STATEMENTS_APPLE_FIXTURE_ID: ("aapl", "aapl_fy2024.hdr.sgml"),
     STATEMENTS_MONSTER_FIXTURE_ID: ("mnst", "mnst_fy2025.hdr.sgml"),
+    STATEMENTS_DUKE_FIXTURE_ID: ("duk", "duk_fy2025.hdr.sgml"),
+    STATEMENTS_SAP_FIXTURE_ID: ("sap", "sap_fy2025.hdr.sgml"),
+    STATEMENTS_PROLOGIS_FIXTURE_ID: ("pld", "pld_fy2025.hdr.sgml"),
 }
 """Each fixture's issuer file stem and the filing header of its anchor filing."""
 

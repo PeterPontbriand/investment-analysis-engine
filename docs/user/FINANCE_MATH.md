@@ -433,6 +433,51 @@ The result records one taxonomy, us-gaap or ifrs-full, only when every resolved 
 
 See the [Piotroski F-Score Strategy Guide](strategies/PIOTROSKI.md).
 
+## Altman Z-Score Strategy
+
+The strategy calculates the Altman Z-Score of one company at the fiscal year-end of its anchor annual filing (see [the anchor filing](#the-anchor-filing)). It follows two published models: the classic Z (Altman, 1968) for manufacturers and Z″ (Altman, Hartzell and Peck, 1995) for other non-financial issuers. The coefficients and cut-offs below are the published ones, checked against Altman's own texts (Altman 2000, Altman 2002 and Altman's 2017 slides). They are named constants of the strategy, not settings. Three points of the sources: the classic Z uses 0.999 for X5, and Altman also prints 1.0 in the decimal form, which he says does not change the scores; the Z″ distress cut-off 1.10 is printed in Altman 2002, while the safe cut-off 2.60 is derived as 5.85 − 3.25 from the cut-offs of the form with the emerging-market constant 3.25; and Altman's 1968 paper includes preferred stock in the market value of equity, which this strategy does not (see the shared market capitalization).
+
+### The ratios
+
+```text
+X1 = (current_assets - current_liabilities) / total_assets
+X2 = retained_earnings / total_assets
+X3 = ebit / total_assets
+X4 = market_capitalization / total_liabilities          (classic Z)
+X4 = total_equity / total_liabilities                   (Z'')
+X5 = sales / total_assets                               (classic Z only)
+```
+
+Every balance-sheet value is taken at the anchor filing's fiscal year-end. EBIT is the operating income of that fiscal year and sales is its revenue. Working capital is current assets less current liabilities, not an invested-capital figure. Total equity includes the noncontrolling interest (`StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` in us-gaap, `Equity` in ifrs-full). Total liabilities follow the shared rule of the balance sheet: the tagged total, or total assets less total equity where the filing tags none. The market capitalization is the shared one (see [Market capitalization](#market-capitalization)): common shares only, so preferred shares are not added.
+
+### The models
+
+```text
+classic Z:  Z  = 1.2 X1 + 1.4 X2 + 3.3 X3 + 0.6 X4 + 0.999 X5
+            safe above 2.99, grey 1.81 to 2.99 inclusive, distress below 1.81
+Z'':        Z'' = 6.56 X1 + 3.26 X2 + 6.72 X3 + 1.05 X4   (no constant term)
+            safe above 2.60, grey 1.10 to 2.60 inclusive, distress below 1.10
+```
+
+Each operand is converted to an exact fraction, so a score exactly on a cut-off is in the grey zone and rounding never decides a zone. A reported ratio and score is the float nearest the exact value.
+
+### Model selection
+
+The model follows the industry class of the anchor filing's as-filed SIC code. A manufacturer (SIC 2000 to 3999) gets the classic Z. A financial issuer (SIC 6000 to 6799) is `not_applicable`. Every other issuer, a utility included, gets Z″. An unknown class is `input_unavailable` with the reason `industry_class_unknown`: the strategy has no default model. An ETF is `not_applicable`.
+
+### Outcomes and the score
+
+The score is `ok` only when every ratio of the model is `ok`. A ratio that is not `ok` makes the score `unavailable` with that ratio's reason; the first ratio in the order X1 to X5 decides. No partial score exists.
+
+- Total assets and total liabilities must be positive; otherwise the ratio is unavailable with `nonpositive_denominator`.
+- Negative retained earnings, equity, EBIT and working capital are valid.
+- The monetary operands of one ratio must share one currency; otherwise the ratio is unavailable with `incompatible_currency`. A market capitalization in the quote currency of another currency than the statements makes the classic Z unavailable for that reason. The strategy does not convert currencies.
+- An unavailable market capitalization makes the classic Z unavailable with its reason code. The strategy does not fall back to Z″.
+
+Execution status is `ok` when the score has a zone, `input_unavailable` when it has none, `provider_error` after a data source failure, and `not_applicable` for a financial issuer or an ETF.
+
+See the [Altman Z-Score Strategy Guide](strategies/ALTMAN.md).
+
 ## Shared metrics
 
 These metrics are defined once and used by every strategy that needs them. Each is a pure calculation over resolved inputs; every result is a typed outcome that is either `ok` with a finite number or `unavailable` with a reason code and a reason. Nothing missing becomes zero, neutral or `NaN`, except the absent components named below. Balance-sheet values are instants at the anchor fiscal year-end *t*; annual values are those of the fiscal year ending at *t*. Free cash flow and the FCF yield keep their entries under [Free Cash Flow & Earnings Growth Strategy](#free-cash-flow--earnings-growth-strategy).

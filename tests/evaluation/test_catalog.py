@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 import pytest
 
 from investment_analysis_engine.evaluation import catalog
+from investment_analysis_engine.evaluation.cases.altman import ALTMAN_ARGUMENTS, ALTMAN_CASES
 from investment_analysis_engine.evaluation.cases.fcf_growth import FCF_GROWTH_ARGUMENTS, FCF_GROWTH_CASES
 from investment_analysis_engine.evaluation.cases.graham_growth import GRAHAM_GROWTH_ARGUMENTS, GRAHAM_GROWTH_CASES
 from investment_analysis_engine.evaluation.cases.graham_number import GRAHAM_NUMBER_ARGUMENTS, GRAHAM_NUMBER_CASES
@@ -30,6 +31,7 @@ from investment_analysis_engine.evaluation.models import (
 )
 from investment_analysis_engine.evaluation.reporting import CaseEvaluationResult, CaseOutcome
 from investment_analysis_engine.evaluation.runner import DeterministicCaseRequest, run_deterministic_suite
+from investment_analysis_engine.strategies.altman.tool import AltmanToolArguments
 from investment_analysis_engine.strategies.fcf_growth.tool import FCFEarningsGrowthToolArguments
 from investment_analysis_engine.strategies.graham_growth.tool import GrahamGrowthValueToolArguments
 from investment_analysis_engine.strategies.graham_number.tool import GrahamNumberToolArguments
@@ -46,7 +48,7 @@ def _component(result: CaseEvaluationResult, kind: ComponentKind) -> ComponentRe
     return next(component for component in result.components if component.kind is kind)
 
 
-def test_canonical_catalog_has_exactly_twenty_unique_reviewed_cases() -> None:
+def test_canonical_catalog_has_exactly_the_unique_reviewed_cases() -> None:
     """The Gate M denominator and request builder are explicit and stable."""
     expected_ids = (
         "MOM-01",
@@ -69,24 +71,27 @@ def test_canonical_catalog_has_exactly_twenty_unique_reviewed_cases() -> None:
         "FPI-04",
         "PIO-01",
         "PIO-02",
+        "ALT-01",
+        "ALT-02",
+        "ALT-03",
     )
     assert tuple(case.case_id for case in DETERMINISTIC_CASES) == expected_ids
     requests = build_deterministic_requests()
     assert tuple(request.case.case_id for request in requests) == expected_ids
-    assert len({request.case.case_id for request in requests}) == 20
+    assert len({request.case.case_id for request in requests}) == 23
 
 
 @pytest.mark.asyncio
-async def test_canonical_twenty_case_suite_produces_one_passing_versioned_report() -> None:
+async def test_canonical_suite_produces_one_passing_versioned_report() -> None:
     """One operation executes the complete corrected deterministic Gate M denominator."""
     report = await run_minimum_deterministic_suite(executed_at=EXECUTED_AT)
 
     assert report.suite_id == DETERMINISTIC_SUITE_ID
     assert report.suite_version == DETERMINISTIC_SUITE_VERSION
     assert report.fixture_set_version == DETERMINISTIC_FIXTURE_SET_VERSION
-    assert report.total_cases == 20
-    assert report.executed_cases == 20
-    assert report.passed_cases == 20
+    assert report.total_cases == 23
+    assert report.executed_cases == 23
+    assert report.passed_cases == 23
     assert report.failed_cases == 0
     assert report.overall_pass_rate == 1.0
     assert all(result.outcome is CaseOutcome.PASS for result in report.case_results)
@@ -144,6 +149,7 @@ async def test_canonical_runner_detects_mutated_domain_outcomes(
         (GRAHAM_GROWTH_CASES, GRAHAM_GROWTH_ARGUMENTS, GrahamGrowthValueToolArguments),
         (FCF_GROWTH_CASES, FCF_GROWTH_ARGUMENTS, FCFEarningsGrowthToolArguments),
         (PIOTROSKI_CASES, PIOTROSKI_ARGUMENTS, PiotroskiToolArguments),
+        (ALTMAN_CASES, ALTMAN_ARGUMENTS, AltmanToolArguments),
     ],
 )
 def test_each_case_module_declares_arguments_for_exactly_its_cases_with_its_own_model(
@@ -161,11 +167,18 @@ def test_the_case_modules_together_hold_the_catalog_cases_exactly_once() -> None
     """Every deterministic case is in exactly one case module, and no module holds another case."""
     module_ids = [
         case.case_id
-        for cases in (MOMENTUM_CASES, GRAHAM_NUMBER_CASES, GRAHAM_GROWTH_CASES, FCF_GROWTH_CASES, PIOTROSKI_CASES)
+        for cases in (
+            MOMENTUM_CASES,
+            GRAHAM_NUMBER_CASES,
+            GRAHAM_GROWTH_CASES,
+            FCF_GROWTH_CASES,
+            PIOTROSKI_CASES,
+            ALTMAN_CASES,
+        )
         for case in cases
     ]
     assert sorted(module_ids) == sorted(case.case_id for case in DETERMINISTIC_CASES)
-    assert len(module_ids) == len(set(module_ids)) == 20
+    assert len(module_ids) == len(set(module_ids)) == 23
 
 
 def test_a_case_with_no_reviewed_arguments_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:

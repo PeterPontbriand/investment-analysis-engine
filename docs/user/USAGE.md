@@ -27,6 +27,7 @@ ian graham-number --help
 ian graham-growth --help
 ian fcf-growth --help
 ian piotroski --help
+ian altman --help
 ```
 <!-- END GENERATED strategy-help-commands -->
 

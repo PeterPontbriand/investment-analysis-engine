@@ -1,5 +1,41 @@
 {
   "documents": {
+    "altman": {
+      "introduction": "This implementation follows the Altman Z-Score models of 1968 (the classic Z) and 1995 (Z″, the model for companies that are not manufacturers). The weights and cut-offs are the published ones. The Z″ safe cut-off of 2.60 is derived from the published cut-offs of the form with a constant.\n\nThe Altman Z-Score is a deterministic screen for financial distress. It combines four or five ratios from a company's latest annual report into one score and reads the score as a safe, grey or distress zone. The result is not a forecast of failure, a valuation or an investment recommendation.",
+      "sections": [
+        {
+          "heading": "What the strategy calculates",
+          "id": "what-the-strategy-calculates",
+          "level": 2,
+          "markdown": "The strategy reads the statements from SEC EDGAR, finds the company's latest annual report at the boundary and scores that report's fiscal year-end. It first picks the model from the company's [industry class](help:terms/industry-class):\n\n| Industry class | Result |\n|---|---|\n| Manufacturer (SIC 2000 to 3999) | The classic Z |\n| Any other non-financial issuer, including a utility | Z″ |\n| Financial (SIC 6000 to 6799, which includes REITs) | Not applicable |\n| Unknown | Unavailable. The strategy does not guess a model. |\n\nThe ratios are the same for both models where they overlap. Every figure is a value at the fiscal year-end or for the fiscal year:\n\n| Ratio | Formula |\n|---|---|\n| X1 | working capital ÷ total assets |\n| X2 | retained earnings ÷ total assets |\n| X3 | EBIT ÷ total assets |\n| X4 | Z: market capitalization ÷ total liabilities. Z″: total equity, including noncontrolling interest, ÷ total liabilities |\n| X5 | sales ÷ total assets (classic Z only) |\n\n| Model | Score | Safe | Grey | Distress |\n|---|---|---|---|---|\n| Classic Z | 1.2 X1 + 1.4 X2 + 3.3 X3 + 0.6 X4 + 0.999 X5 | above 2.99 | 1.81 to 2.99 | below 1.81 |\n| Z″ | 6.56 X1 + 3.26 X2 + 6.72 X3 + 1.05 X4 | above 2.60 | 1.10 to 2.60 | below 1.10 |\n\nA score exactly on a cut-off is in the grey zone. The calculation uses exact fractions, so a cut-off is never decided by rounding. See [Financial Math & Data Conventions](help:documents/finance-math#altman-z-score-strategy) for the normative definitions and the edge-case rules."
+        },
+        {
+          "heading": "Reading the result",
+          "id": "reading-the-result",
+          "level": 2,
+          "markdown": "```text\nDuke Energy CORP (DUK) — Altman Z-Score: 0.45 (distress zone, Z″)\nFiscal year-end: 2025-12-31 · 10-K 0001326160-26-000014\nIndustry class: utility (SIC code as filed)\nModel: Z″ — Z″ = 6.56 X1 + 3.26 X2 + 6.72 X3 + 1.05 X4\n\n  X1 Working capital to total assets                                      -0.0482\n  X2 Retained earnings to total assets                                    0.0258\n  X3 EBIT to total assets                                                 0.0441\n  X4 Book equity including noncontrolling interest to total liabilities   0.3715\n\nZone: distress (safe above 2.6, grey from 1.1 to 2.6, distress below 1.1)\nSource: SEC EDGAR; latest evidence available 2026-02-26\nLimitation: A screen for financial distress that was fitted on past data. It is not a forecast of failure and not an investment recommendation.\n```\n\nThe score is one number or none. If any ratio of the model cannot be calculated, the whole score is unavailable and the result names the first ratio that failed and why. A missing value is never replaced by zero, and a ratio is never left out.\n\nA negative retained-earnings or equity value is valid input and lowers the score. A total-assets or total-liabilities value of zero or less makes the score unavailable with the reason `nonpositive_denominator`.\n\nIn a side-by-side comparison of runs the strategy offers three cells. The **Score** cell shows the number. The **Zone** cell shows safe, grey or distress. The **Model** cell shows the classic Z or Z″. Scores of different models are not comparable with one another.\n\nThe strategy scores only the latest annual report at the boundary. If that year's inputs are missing, the score is unavailable; an older year is never scored in its place."
+        },
+        {
+          "heading": "The classic Z needs a market price",
+          "id": "the-classic-z-needs-a-market-price",
+          "level": 2,
+          "markdown": "X4 of the classic Z divides the company's market capitalization by its total liabilities. The market capitalization is the shared one: common shares only, at the price on the fiscal year-end. Preferred shares are not added. See [Market Capitalization](help:terms/market-capitalization) for when it is available.\n\nIf the market capitalization is unavailable, the classic Z is unavailable with that reason. The strategy does not switch to Z″ for a manufacturer, because the two scores are not comparable.\n\nIf the market price is in another currency than the statements, the classic Z is unavailable with the reason `incompatible_currency`. The strategy does not convert currencies. Z″ uses no market price."
+        },
+        {
+          "heading": "Data sources",
+          "id": "data-sources",
+          "level": 2,
+          "markdown": "The balance-sheet and income figures come from SEC EDGAR structured filings, at the anchor annual report's fiscal year-end. The classic Z also reads sales, the common share count, the split history and the closing price. An IFRS filer of a 20-F is supported where the statements carry the needed concepts; its figures stay in its reporting currency."
+        },
+        {
+          "heading": "Limitations",
+          "id": "limitations",
+          "level": 2,
+          "markdown": "- **A fitted screen.** The weights come from statistical studies of past companies. The score says how a company's ratios compare with that history, not whether it will fail.\n- **Equity includes noncontrolling interest.** Z″ divides total equity, with the part owned by others, by total liabilities. The published paper does not state this choice. The strategy states it in each result.\n- **Common shares only.** The classic Z uses the market value of common shares and leaves out preferred shares.\n- **No financial issuers.** The ratios do not describe a bank, an insurer or a REIT, so those issuers are not applicable.\n- **No conversion of currencies.** See above."
+        }
+      ],
+      "title": "Altman Z-Score Strategy"
+    },
     "beginner-guide": {
       "introduction": "You do not need a background in finance to start exploring this application. This guide introduces the basic ideas behind the numbers it works with, shows how those numbers become an analysis, and points to deeper explanations. It is an orientation, not an investing course.",
       "sections": [
@@ -386,6 +422,36 @@
           "id": "execution-status-and-applicability",
           "level": 3,
           "markdown": "The status is one of these:\n\n- `ok` for a complete or partial score.\n- `input_unavailable` below six available tests.\n- `provider_error` after a data source failure other than an absent answer while the application assembled the inputs. The result then holds the failure and no tests.\n- `input_unavailable` with the reason code `provider_no_data`, when the data source answered with nothing for a required input. The result then holds the failure and no tests.\n- `not_applicable` for an ETF that the data source confirms as one.\n\nA financial issuer is applicable with a warning, because the gross-margin and current-ratio tests are typically unavailable for it. The industry class is that of the SIC code on the anchor filing, as filed; an unknown class runs and says so.\n\nThe result records one taxonomy, us-gaap or ifrs-full, only when every resolved operand states the same one; otherwise it records none.\n\nSee the [Piotroski F-Score Strategy Guide](help:documents/piotroski)."
+        },
+        {
+          "heading": "Altman Z-Score Strategy",
+          "id": "altman-z-score-strategy",
+          "level": 2,
+          "markdown": "The strategy calculates the Altman Z-Score of one company at the fiscal year-end of its anchor annual filing (see [the anchor filing](help:documents/finance-math#the-anchor-filing)). It follows two published models: the classic Z (Altman, 1968) for manufacturers and Z″ (Altman, Hartzell and Peck, 1995) for other non-financial issuers. The coefficients and cut-offs below are the published ones, checked against Altman's own texts (Altman 2000, Altman 2002 and Altman's 2017 slides). They are named constants of the strategy, not settings. Three points of the sources: the classic Z uses 0.999 for X5, and Altman also prints 1.0 in the decimal form, which he says does not change the scores; the Z″ distress cut-off 1.10 is printed in Altman 2002, while the safe cut-off 2.60 is derived as 5.85 − 3.25 from the cut-offs of the form with the emerging-market constant 3.25; and Altman's 1968 paper includes preferred stock in the market value of equity, which this strategy does not (see the shared market capitalization)."
+        },
+        {
+          "heading": "The ratios",
+          "id": "the-ratios",
+          "level": 3,
+          "markdown": "```text\nX1 = (current_assets - current_liabilities) / total_assets\nX2 = retained_earnings / total_assets\nX3 = ebit / total_assets\nX4 = market_capitalization / total_liabilities          (classic Z)\nX4 = total_equity / total_liabilities                   (Z'')\nX5 = sales / total_assets                               (classic Z only)\n```\n\nEvery balance-sheet value is taken at the anchor filing's fiscal year-end. EBIT is the operating income of that fiscal year and sales is its revenue. Working capital is current assets less current liabilities, not an invested-capital figure. Total equity includes the noncontrolling interest (`StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` in us-gaap, `Equity` in ifrs-full). Total liabilities follow the shared rule of the balance sheet: the tagged total, or total assets less total equity where the filing tags none. The market capitalization is the shared one (see [Market capitalization](help:documents/finance-math#market-capitalization)): common shares only, so preferred shares are not added."
+        },
+        {
+          "heading": "The models",
+          "id": "the-models",
+          "level": 3,
+          "markdown": "```text\nclassic Z:  Z  = 1.2 X1 + 1.4 X2 + 3.3 X3 + 0.6 X4 + 0.999 X5\n            safe above 2.99, grey 1.81 to 2.99 inclusive, distress below 1.81\nZ'':        Z'' = 6.56 X1 + 3.26 X2 + 6.72 X3 + 1.05 X4   (no constant term)\n            safe above 2.60, grey 1.10 to 2.60 inclusive, distress below 1.10\n```\n\nEach operand is converted to an exact fraction, so a score exactly on a cut-off is in the grey zone and rounding never decides a zone. A reported ratio and score is the float nearest the exact value."
+        },
+        {
+          "heading": "Model selection",
+          "id": "model-selection",
+          "level": 3,
+          "markdown": "The model follows the industry class of the anchor filing's as-filed SIC code. A manufacturer (SIC 2000 to 3999) gets the classic Z. A financial issuer (SIC 6000 to 6799) is `not_applicable`. Every other issuer, a utility included, gets Z″. An unknown class is `input_unavailable` with the reason `industry_class_unknown`: the strategy has no default model. An ETF is `not_applicable`."
+        },
+        {
+          "heading": "Outcomes and the score",
+          "id": "outcomes-and-the-score-1",
+          "level": 3,
+          "markdown": "The score is `ok` only when every ratio of the model is `ok`. A ratio that is not `ok` makes the score `unavailable` with that ratio's reason; the first ratio in the order X1 to X5 decides. No partial score exists.\n\n- Total assets and total liabilities must be positive; otherwise the ratio is unavailable with `nonpositive_denominator`.\n- Negative retained earnings, equity, EBIT and working capital are valid.\n- The monetary operands of one ratio must share one currency; otherwise the ratio is unavailable with `incompatible_currency`. A market capitalization in the quote currency of another currency than the statements makes the classic Z unavailable for that reason. The strategy does not convert currencies.\n- An unavailable market capitalization makes the classic Z unavailable with its reason code. The strategy does not fall back to Z″.\n\nExecution status is `ok` when the score has a zone, `input_unavailable` when it has none, `provider_error` after a data source failure, and `not_applicable` for a financial issuer or an ETF.\n\nSee the [Altman Z-Score Strategy Guide](help:documents/altman)."
         },
         {
           "heading": "Shared metrics",
@@ -1068,6 +1134,25 @@
       "title": "Piotroski F-Score Strategy terms"
     },
     {
+      "id": "altman-z-score-strategy-terms",
+      "terms": [
+        "altman-strategy",
+        "altman-z-score",
+        "altman-zone",
+        "altman-zone-safe",
+        "altman-zone-grey",
+        "altman-zone-distress",
+        "altman-model",
+        "altman-model-z",
+        "altman-model-z-double-prime",
+        "working-capital",
+        "retained-earnings",
+        "ebit",
+        "total-liabilities"
+      ],
+      "title": "Altman Z-Score Strategy terms"
+    },
+    {
       "id": "outcomes-statuses-and-reasons",
       "terms": [
         "outcome-completed",
@@ -1169,6 +1254,60 @@
       "definition": "Whether a financial figure covers the whole consolidated group, the parent company alone, or one segment of the business.",
       "group": "market-data-and-timing",
       "name": "Accounting Scope"
+    },
+    "altman-model": {
+      "body": "An issuer in the manufacturer class gets the classic Z. Every other non-financial issuer, including a utility, gets Z″. The values are explained in [Classic Z](help:terms/altman-model-z), [Z″](help:terms/altman-model-z-double-prime).",
+      "definition": "The formula that the strategy used for a company: the classic Z or Z″.",
+      "group": "altman-z-score-strategy-terms",
+      "name": "Altman Model"
+    },
+    "altman-model-z": {
+      "body": "It is unavailable when the market capitalization is unavailable. The strategy does not fall back to Z″ in that case. See [Altman Model](help:terms/altman-model) for the whole set of values.",
+      "definition": "The original formula, fitted on listed manufacturers. It uses five ratios, one of which divides the company's market capitalization by its total liabilities.",
+      "group": "altman-z-score-strategy-terms",
+      "name": "Classic Z"
+    },
+    "altman-model-z-double-prime": {
+      "body": "Its fourth ratio divides total equity, including the part owned by others, by total liabilities. See [Altman Model](help:terms/altman-model) for the whole set of values.",
+      "definition": "The later formula for companies that are not manufacturers. It uses four ratios and needs no market price.",
+      "group": "altman-z-score-strategy-terms",
+      "name": "Z″ (Z double prime)"
+    },
+    "altman-strategy": {
+      "body": "The strategy picks one of two models from the company's [industry class](help:terms/industry-class). It reads the statements from SEC filings; see [SEC EDGAR ticker list](help:terms/sec-ticker-list). A financial issuer is not applicable.\n\nRelated terms: [working capital](help:terms/working-capital), [retained earnings](help:terms/retained-earnings), [EBIT](help:terms/ebit), [total liabilities](help:terms/total-liabilities), [market capitalization](help:terms/market-capitalization).",
+      "definition": "A screen for financial distress that combines a few ratios from a company's latest annual report into one score and a zone. It is not a forecast of failure or an investment recommendation.",
+      "group": "altman-z-score-strategy-terms",
+      "name": "Altman Z-Score Strategy"
+    },
+    "altman-z-score": {
+      "body": "The strategy names the model it used next to the score, and the zone reads the score against that model's cut-offs. A score that cannot be calculated from every ratio is unavailable. No partial score is shown.",
+      "definition": "The number the Altman strategy gives for a company: a weighted sum of four or five ratios from its latest annual report. A lower score means more signs of financial distress.",
+      "group": "altman-z-score-strategy-terms",
+      "name": "Altman Z-Score"
+    },
+    "altman-zone": {
+      "body": "The values are explained in [Safe Zone](help:terms/altman-zone-safe), [Grey Zone](help:terms/altman-zone-grey), [Distress Zone](help:terms/altman-zone-distress).",
+      "definition": "The band that a score falls in: safe, grey or distress. Each model has its own cut-offs.",
+      "group": "altman-z-score-strategy-terms",
+      "name": "Altman Zone"
+    },
+    "altman-zone-distress": {
+      "body": "See [Altman Zone](help:terms/altman-zone) for the whole set of values.",
+      "definition": "A score below the model's lower cut-off: 1.81 for the classic Z, 1.10 for Z″.",
+      "group": "altman-z-score-strategy-terms",
+      "name": "Distress Zone"
+    },
+    "altman-zone-grey": {
+      "body": "See [Altman Zone](help:terms/altman-zone) for the whole set of values.",
+      "definition": "A score from the model's lower cut-off to its upper cut-off, both included: 1.81 to 2.99 for the classic Z, 1.10 to 2.60 for Z″.",
+      "group": "altman-z-score-strategy-terms",
+      "name": "Grey Zone"
+    },
+    "altman-zone-safe": {
+      "body": "See [Altman Zone](help:terms/altman-zone) for the whole set of values.",
+      "definition": "A score above the model's upper cut-off: 2.99 for the classic Z, 2.60 for Z″.",
+      "group": "altman-z-score-strategy-terms",
+      "name": "Safe Zone"
     },
     "analysis-limitation": {
       "body": "Most limitations come with every result of a strategy, and a few appear only when the data the method used calls for them. A limitation is not a sign of a problem with the run.\n\nRelated terms: [analysis warning](help:terms/analysis-warning).",
@@ -1445,6 +1584,12 @@
       "definition": "A neutral description of the same price comparison as margin of safety. A discount means the price is below the reference value; a premium means it is above it.",
       "group": "valuation-and-price-comparison",
       "name": "Discount / Premium to Reference Value"
+    },
+    "ebit": {
+      "body": "",
+      "definition": "Earnings before interest and taxes, taken here as the operating income that the annual report states.",
+      "group": "altman-z-score-strategy-terms",
+      "name": "EBIT"
     },
     "ebitda": {
       "body": "The amortization and depreciation come from the cash-flow statement. Lease cost sits above or below EBITDA according to the accounting framework, so a [US GAAP](help:terms/us-gaap) and an [IFRS](help:terms/ifrs) filer are not fully comparable.",
@@ -2526,6 +2671,12 @@
       "group": "market-data-and-timing",
       "name": "Source Order"
     },
+    "retained-earnings": {
+      "body": "A negative value is valid in the Altman score.",
+      "definition": "The profit a company has kept since it began, as its balance sheet reports it at a fiscal year-end. It is negative for a company with an accumulated deficit.",
+      "group": "altman-z-score-strategy-terms",
+      "name": "Retained Earnings"
+    },
     "retrieved-at": {
       "body": "",
       "definition": "The time the application obtained a value. It differs from the as-of date: an old financial statement can be retrieved today and still keep its historical reporting date.",
@@ -2730,6 +2881,12 @@
       "group": "company-financial-measures",
       "name": "Total Debt"
     },
+    "total-liabilities": {
+      "body": "",
+      "definition": "Everything the company owes at a fiscal year-end. Where the filing states no total, the strategy takes total assets less total equity.",
+      "group": "altman-z-score-strategy-terms",
+      "name": "Total Liabilities"
+    },
     "trend-bearish": {
       "body": "The averages can be equal, which is also read as bearish. See [Bullish / Bearish / Unknown](help:terms/momentum-states) for the whole set of values.",
       "definition": "The short moving average is not above the long one at the latest observation, so the trend is read as bearish.",
@@ -2813,6 +2970,12 @@
       "definition": "The average diluted share count for an earnings period, including the effect of potentially dilutive securities under the reported accounting basis.",
       "group": "company-financial-measures",
       "name": "Weighted-Average Diluted Shares"
+    },
+    "working-capital": {
+      "body": "",
+      "definition": "Current assets less current liabilities at a fiscal year-end. It is negative when current liabilities are larger.",
+      "group": "altman-z-score-strategy-terms",
+      "name": "Working Capital"
     },
     "yield": {
       "body": "",

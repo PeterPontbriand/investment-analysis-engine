@@ -1,0 +1,437 @@
+{
+  "schema_version": 1,
+  "analysis": "altman",
+  "method": "altman",
+  "ticker": "DUK",
+  "status": "ok",
+  "provider_failure": null,
+  "provider_check": null,
+  "requested_as_of": "2026-04-01",
+  "effective_as_of": "<wall-clock>",
+  "anchor_filing": {
+    "year_end": "2025-12-31",
+    "form": "10-K",
+    "accession": "0001326160-26-000014",
+    "filing_date": "2026-02-26",
+    "next_report_due": "2027-04-22",
+    "stale": false
+  },
+  "security_identity": {
+    "ticker": "DUK",
+    "instrument_name": "Duke Energy CORP",
+    "listing_venue": null,
+    "issuer_identifier": "0001326160",
+    "instrument_identifier": null,
+    "provider_id": "sec_edgar",
+    "resolved_at": "<wall-clock>"
+  },
+  "instrument_kind": null,
+  "result_schema_version": 1,
+  "method_version": 1,
+  "reason_code": null,
+  "reason": null,
+  "explanation": null,
+  "industry_class": "utility",
+  "industry_class_unknown": null,
+  "model": "z_double_prime",
+  "score": {
+    "status": "ok",
+    "value": 0.4542518180282133,
+    "reason_code": null,
+    "reason": null
+  },
+  "zone": "distress",
+  "variables": [
+    {
+      "name": "x1",
+      "label": "Working capital to total assets",
+      "ratio": {
+        "status": "ok",
+        "value": -0.04819757224016022,
+        "reason_code": null,
+        "reason": null
+      },
+      "operands": [
+        {
+          "name": "current_assets",
+          "input": {
+            "field_name": "current_assets",
+            "value": 11613000000.0,
+            "source_kind": "provider",
+            "origin_source_kind": null,
+            "basis": "fiscal_year_end",
+            "units": "currency",
+            "currency": "USD",
+            "provider_id": "sec_edgar",
+            "provider_field": "us-gaap:AssetsCurrent",
+            "observation_period_start": null,
+            "observation_period_end": "2025-12-31T23:59:59.999999+00:00",
+            "observed_at": null,
+            "available_at": "2026-02-26T18:07:42+00:00",
+            "as_of": "2026-04-01",
+            "retrieved_at": "<wall-clock>",
+            "resolved_at": "<wall-clock>",
+            "cache_schema_version": null,
+            "notes": [
+              "accession=0001326160-26-000014",
+              "form=10-K",
+              "concept_priority=AssetsCurrent",
+              "available_at uses EDGAR acceptanceDateTime"
+            ],
+            "lineage": null
+          }
+        },
+        {
+          "name": "current_liabilities",
+          "input": {
+            "field_name": "current_liabilities",
+            "value": 21047000000.0,
+            "source_kind": "provider",
+            "origin_source_kind": null,
+            "basis": "fiscal_year_end",
+            "units": "currency",
+            "currency": "USD",
+            "provider_id": "sec_edgar",
+            "provider_field": "us-gaap:LiabilitiesCurrent",
+            "observation_period_start": null,
+            "observation_period_end": "2025-12-31T23:59:59.999999+00:00",
+            "observed_at": null,
+            "available_at": "2026-02-26T18:07:42+00:00",
+            "as_of": "2026-04-01",
+            "retrieved_at": "<wall-clock>",
+            "resolved_at": "<wall-clock>",
+            "cache_schema_version": null,
+            "notes": [
+              "accession=0001326160-26-000014",
+              "form=10-K",
+              "concept_priority=LiabilitiesCurrent",
+              "available_at uses EDGAR acceptanceDateTime"
+            ],
+            "lineage": null
+          }
+        },
+        {
+          "name": "total_assets",
+          "input": {
+            "field_name": "total_assets",
+            "value": 195736000000.0,
+            "source_kind": "provider",
+            "origin_source_kind": null,
+            "basis": "fiscal_year_end",
+            "units": "currency",
+            "currency": "USD",
+            "provider_id": "sec_edgar",
+            "provider_field": "us-gaap:Assets",
+            "observation_period_start": null,
+            "observation_period_end": "2025-12-31T23:59:59.999999+00:00",
+            "observed_at": null,
+            "available_at": "2026-02-26T18:07:42+00:00",
+            "as_of": "2026-04-01",
+            "retrieved_at": "<wall-clock>",
+            "resolved_at": "<wall-clock>",
+            "cache_schema_version": null,
+            "notes": [
+              "accession=0001326160-26-000014",
+              "form=10-K",
+              "concept_priority=Assets",
+              "available_at uses EDGAR acceptanceDateTime"
+            ],
+            "lineage": null
+          }
+        }
+      ],
+      "diagnostics": [
+        "Working capital is current assets minus current liabilities."
+      ]
+    },
+    {
+      "name": "x2",
+      "label": "Retained earnings to total assets",
+      "ratio": {
+        "status": "ok",
+        "value": 0.025830710753259493,
+        "reason_code": null,
+        "reason": null
+      },
+      "operands": [
+        {
+          "name": "retained_earnings",
+          "input": {
+            "field_name": "retained_earnings",
+            "value": 5056000000.0,
+            "source_kind": "provider",
+            "origin_source_kind": null,
+            "basis": "fiscal_year_end",
+            "units": "currency",
+            "currency": "USD",
+            "provider_id": "sec_edgar",
+            "provider_field": "us-gaap:RetainedEarningsAccumulatedDeficit",
+            "observation_period_start": null,
+            "observation_period_end": "2025-12-31T23:59:59.999999+00:00",
+            "observed_at": null,
+            "available_at": "2026-02-26T18:07:42+00:00",
+            "as_of": "2026-04-01",
+            "retrieved_at": "<wall-clock>",
+            "resolved_at": "<wall-clock>",
+            "cache_schema_version": null,
+            "notes": [
+              "accession=0001326160-26-000014",
+              "form=10-K",
+              "concept_priority=RetainedEarningsAccumulatedDeficit",
+              "available_at uses EDGAR acceptanceDateTime"
+            ],
+            "lineage": null
+          }
+        },
+        {
+          "name": "total_assets",
+          "input": {
+            "field_name": "total_assets",
+            "value": 195736000000.0,
+            "source_kind": "provider",
+            "origin_source_kind": null,
+            "basis": "fiscal_year_end",
+            "units": "currency",
+            "currency": "USD",
+            "provider_id": "sec_edgar",
+            "provider_field": "us-gaap:Assets",
+            "observation_period_start": null,
+            "observation_period_end": "2025-12-31T23:59:59.999999+00:00",
+            "observed_at": null,
+            "available_at": "2026-02-26T18:07:42+00:00",
+            "as_of": "2026-04-01",
+            "retrieved_at": "<wall-clock>",
+            "resolved_at": "<wall-clock>",
+            "cache_schema_version": null,
+            "notes": [
+              "accession=0001326160-26-000014",
+              "form=10-K",
+              "concept_priority=Assets",
+              "available_at uses EDGAR acceptanceDateTime"
+            ],
+            "lineage": null
+          }
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "name": "x3",
+      "label": "EBIT to total assets",
+      "ratio": {
+        "status": "ok",
+        "value": 0.04406956308497159,
+        "reason_code": null,
+        "reason": null
+      },
+      "operands": [
+        {
+          "name": "ebit:operating_income",
+          "input": {
+            "field_name": "operating_income",
+            "value": 8626000000.0,
+            "source_kind": "provider",
+            "origin_source_kind": null,
+            "basis": "fiscal_year",
+            "units": "currency",
+            "currency": "USD",
+            "provider_id": "sec_edgar",
+            "provider_field": "us-gaap:OperatingIncomeLoss",
+            "observation_period_start": "2025-01-01T00:00:00+00:00",
+            "observation_period_end": "2025-12-31T23:59:59.999999+00:00",
+            "observed_at": null,
+            "available_at": "2026-02-26T18:07:42+00:00",
+            "as_of": "2026-04-01",
+            "retrieved_at": "<wall-clock>",
+            "resolved_at": "<wall-clock>",
+            "cache_schema_version": null,
+            "notes": [
+              "cik=0001326160",
+              "accession=0001326160-26-000014",
+              "form=10-K",
+              "provider_fiscal_year=2025",
+              "fiscal_year_source=calendar year containing exact SEC period end",
+              "concept_priority=OperatingIncomeLoss",
+              "availability_source=SEC submissions acceptanceDateTime, normalized to UTC"
+            ],
+            "lineage": null
+          }
+        },
+        {
+          "name": "total_assets",
+          "input": {
+            "field_name": "total_assets",
+            "value": 195736000000.0,
+            "source_kind": "provider",
+            "origin_source_kind": null,
+            "basis": "fiscal_year_end",
+            "units": "currency",
+            "currency": "USD",
+            "provider_id": "sec_edgar",
+            "provider_field": "us-gaap:Assets",
+            "observation_period_start": null,
+            "observation_period_end": "2025-12-31T23:59:59.999999+00:00",
+            "observed_at": null,
+            "available_at": "2026-02-26T18:07:42+00:00",
+            "as_of": "2026-04-01",
+            "retrieved_at": "<wall-clock>",
+            "resolved_at": "<wall-clock>",
+            "cache_schema_version": null,
+            "notes": [
+              "accession=0001326160-26-000014",
+              "form=10-K",
+              "concept_priority=Assets",
+              "available_at uses EDGAR acceptanceDateTime"
+            ],
+            "lineage": null
+          }
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "name": "x4",
+      "label": "Book equity including noncontrolling interest to total liabilities",
+      "ratio": {
+        "status": "ok",
+        "value": 0.37149743898764687,
+        "reason_code": null,
+        "reason": null
+      },
+      "operands": [
+        {
+          "name": "total_equity",
+          "input": {
+            "field_name": "total_equity",
+            "value": 53019000000.0,
+            "source_kind": "provider",
+            "origin_source_kind": null,
+            "basis": "fiscal_year_end",
+            "units": "currency",
+            "currency": "USD",
+            "provider_id": "sec_edgar",
+            "provider_field": "us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+            "observation_period_start": null,
+            "observation_period_end": "2025-12-31T23:59:59.999999+00:00",
+            "observed_at": null,
+            "available_at": "2026-02-26T18:07:42+00:00",
+            "as_of": "2026-04-01",
+            "retrieved_at": "<wall-clock>",
+            "resolved_at": "<wall-clock>",
+            "cache_schema_version": null,
+            "notes": [
+              "accession=0001326160-26-000014",
+              "form=10-K",
+              "concept_priority=StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+              "available_at uses EDGAR acceptanceDateTime"
+            ],
+            "lineage": null
+          }
+        },
+        {
+          "name": "total_liabilities",
+          "input": {
+            "field_name": "total_liabilities",
+            "value": 142717000000.0,
+            "source_kind": "derived",
+            "origin_source_kind": null,
+            "basis": "fiscal_year_end",
+            "units": "currency",
+            "currency": "USD",
+            "provider_id": "sec_edgar",
+            "provider_field": "derived:us-gaap:LiabilitiesAndStockholdersEquity-us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+            "observation_period_start": null,
+            "observation_period_end": "2025-12-31T23:59:59.999999+00:00",
+            "observed_at": null,
+            "available_at": "2026-02-26T18:07:42+00:00",
+            "as_of": "2026-04-01",
+            "retrieved_at": "<wall-clock>",
+            "resolved_at": "<wall-clock>",
+            "cache_schema_version": null,
+            "notes": [
+              "accession=0001326160-26-000014",
+              "derivation=total liabilities and equity - equity including noncontrolling interest - temporary equity",
+              "every term tagged at the same date in the same filing"
+            ],
+            "lineage": {
+              "transformation": "total liabilities and equity - equity including noncontrolling interest - temporary equity",
+              "components": [
+                {
+                  "field_name": "us-gaap:LiabilitiesAndStockholdersEquity",
+                  "value": 195736000000.0,
+                  "source_kind": "provider",
+                  "origin_source_kind": null,
+                  "basis": "fiscal_year_end",
+                  "units": "currency",
+                  "currency": "USD",
+                  "provider_id": "sec_edgar",
+                  "provider_field": "us-gaap:LiabilitiesAndStockholdersEquity",
+                  "observation_period_start": null,
+                  "observation_period_end": "2025-12-31T23:59:59.999999+00:00",
+                  "observed_at": null,
+                  "available_at": "2026-02-26T18:07:42+00:00",
+                  "as_of": "2026-04-01",
+                  "retrieved_at": "<wall-clock>",
+                  "resolved_at": "<wall-clock>",
+                  "cache_schema_version": null,
+                  "notes": [],
+                  "lineage": null
+                },
+                {
+                  "field_name": "us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+                  "value": 53019000000.0,
+                  "source_kind": "provider",
+                  "origin_source_kind": null,
+                  "basis": "fiscal_year_end",
+                  "units": "currency",
+                  "currency": "USD",
+                  "provider_id": "sec_edgar",
+                  "provider_field": "us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+                  "observation_period_start": null,
+                  "observation_period_end": "2025-12-31T23:59:59.999999+00:00",
+                  "observed_at": null,
+                  "available_at": "2026-02-26T18:07:42+00:00",
+                  "as_of": "2026-04-01",
+                  "retrieved_at": "<wall-clock>",
+                  "resolved_at": "<wall-clock>",
+                  "cache_schema_version": null,
+                  "notes": [],
+                  "lineage": null
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "diagnostics": []
+    }
+  ],
+  "market_capitalization": null,
+  "input_failure": null,
+  "warnings": [],
+  "limitations": [
+    "A screen for financial distress that was fitted on past data. It is not a forecast of failure and not an investment recommendation."
+  ],
+  "diagnostics": [
+    {
+      "field_name": "assembly",
+      "stage": "inputs",
+      "outcome": "note",
+      "message": "Model z_double_prime was selected for the industry class utility."
+    },
+    {
+      "field_name": "security_identity",
+      "stage": "provider",
+      "outcome": "resolved",
+      "message": "Resolved current descriptive security identity via 'sec_edgar'.",
+      "provider_id": "sec_edgar"
+    },
+    {
+      "field_name": "instrument_kind",
+      "stage": "provider",
+      "outcome": "unavailable",
+      "message": "Provider 'yfinance' returned no instrument-kind metadata.",
+      "provider_id": "yfinance"
+    }
+  ]
+}

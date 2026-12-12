@@ -1,0 +1,1377 @@
+{
+  "$defs": {
+    "AltmanInputFailurePart": {
+      "additionalProperties": false,
+      "description": "The input whose provider failure stopped the assembly, and the explanation.",
+      "properties": {
+        "input_name": {
+          "title": "Input Name",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input_name",
+        "reason"
+      ],
+      "title": "AltmanInputFailurePart",
+      "type": "object"
+    },
+    "AltmanMarketCapPart": {
+      "additionalProperties": false,
+      "description": "The market capitalization the classic Z used, with the price and the currencies behind it.",
+      "properties": {
+        "filing_currency": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Filing Currency"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Price"
+        },
+        "price_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Price Date"
+        },
+        "quote_currency": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Quote Currency"
+        },
+        "result": {
+          "$ref": "#/$defs/MetricResultPart"
+        }
+      },
+      "required": [
+        "result",
+        "price",
+        "price_date",
+        "filing_currency",
+        "quote_currency"
+      ],
+      "title": "AltmanMarketCapPart",
+      "type": "object"
+    },
+    "AltmanModel": {
+      "description": "The model that scored the issuer, chosen from its industry class and never by the user.",
+      "enum": [
+        "z",
+        "z_double_prime"
+      ],
+      "title": "AltmanModel",
+      "type": "string"
+    },
+    "AltmanOperandPart": {
+      "additionalProperties": false,
+      "description": "One input a variable used, under the name the calculation gives it, with its provenance.",
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/ResolvedInputPart"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "input"
+      ],
+      "title": "AltmanOperandPart",
+      "type": "object"
+    },
+    "AltmanUnavailablePart": {
+      "additionalProperties": false,
+      "description": "Why a value is unavailable.",
+      "properties": {
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "reason_code": {
+          "$ref": "#/$defs/ReasonCode"
+        }
+      },
+      "required": [
+        "reason_code",
+        "reason"
+      ],
+      "title": "AltmanUnavailablePart",
+      "type": "object"
+    },
+    "AltmanVariablePart": {
+      "additionalProperties": false,
+      "description": "One variable of the score: its ratio and the operands and notes behind it.",
+      "properties": {
+        "diagnostics": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Diagnostics",
+          "type": "array"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "operands": {
+          "items": {
+            "$ref": "#/$defs/AltmanOperandPart"
+          },
+          "title": "Operands",
+          "type": "array"
+        },
+        "ratio": {
+          "$ref": "#/$defs/MetricResultPart"
+        }
+      },
+      "required": [
+        "name",
+        "label",
+        "ratio",
+        "operands",
+        "diagnostics"
+      ],
+      "title": "AltmanVariablePart",
+      "type": "object"
+    },
+    "AltmanZone": {
+      "description": "The zone a score falls in. The cut-offs belong to the model.",
+      "enum": [
+        "safe",
+        "grey",
+        "distress"
+      ],
+      "title": "AltmanZone",
+      "type": "string"
+    },
+    "AnchorFilingPart": {
+      "additionalProperties": false,
+      "description": "The anchor annual filing, the date its next annual report was due and whether it is stale at the boundary.",
+      "properties": {
+        "accession": {
+          "title": "Accession",
+          "type": "string"
+        },
+        "filing_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Filing Date"
+        },
+        "form": {
+          "title": "Form",
+          "type": "string"
+        },
+        "next_report_due": {
+          "format": "date",
+          "title": "Next Report Due",
+          "type": "string"
+        },
+        "stale": {
+          "title": "Stale",
+          "type": "boolean"
+        },
+        "year_end": {
+          "format": "date",
+          "title": "Year End",
+          "type": "string"
+        }
+      },
+      "required": [
+        "year_end",
+        "form",
+        "accession",
+        "filing_date",
+        "next_report_due",
+        "stale"
+      ],
+      "title": "AnchorFilingPart",
+      "type": "object"
+    },
+    "CalculationStatus": {
+      "description": "Machine-readable outcome of a calculation attempt.\n\nPure calculators (Slice B) may return:\n\n- ``OK`` — required inputs resolved and calculation completed.\n- ``NOT_APPLICABLE`` — inputs are valid but the selected method is\n  inapplicable (e.g. non-positive EPS or BVPS for the Graham Number).\n- ``INVALID_INPUT`` — supplied value, unit, basis, or method/flag\n  combination is invalid.\n\nResolver/provider layers (Slice C and later) will additionally return:\n\n- ``INPUT_UNAVAILABLE`` — a required input could not be resolved under\n  the requested time boundary.\n- ``PROVIDER_ERROR`` — the configured provider failed in a way that\n  should be distinguished from an absent fact.",
+      "enum": [
+        "ok",
+        "not_applicable",
+        "invalid_input",
+        "input_unavailable",
+        "provider_error"
+      ],
+      "title": "CalculationStatus",
+      "type": "string"
+    },
+    "DiagnosticPart": {
+      "additionalProperties": false,
+      "description": "One diagnostics entry that names no provider: a resolver event or the legacy identity entry.",
+      "properties": {
+        "field_name": {
+          "title": "Field Name",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "outcome": {
+          "title": "Outcome",
+          "type": "string"
+        },
+        "stage": {
+          "title": "Stage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field_name",
+        "stage",
+        "outcome",
+        "message"
+      ],
+      "title": "DiagnosticPart",
+      "type": "object"
+    },
+    "ExplanationPart": {
+      "additionalProperties": false,
+      "description": "Why a run has no result: what the analysis needs, what was found, why no result is right, what to do.\n\nIt is built from stored structure only. A part is null where there is nothing to say.",
+      "properties": {
+        "found": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the data source gave this analysis, never what the filings contain.",
+          "title": "Found"
+        },
+        "needs": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the analysis needs, in words for an investor.",
+          "title": "Needs"
+        },
+        "term": {
+          "const": "unavailable-by-design",
+          "description": "The glossary term that explains the four parts.",
+          "title": "Term",
+          "type": "string"
+        },
+        "why_no_number": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why giving no result is the right outcome.",
+          "title": "Why No Number"
+        },
+        "you_can": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the investor can do, or null when nothing can be done.",
+          "title": "You Can"
+        }
+      },
+      "required": [
+        "needs",
+        "found",
+        "why_no_number",
+        "you_can",
+        "term"
+      ],
+      "title": "ExplanationPart",
+      "type": "object"
+    },
+    "FailureReasonCode": {
+      "description": "Stable failure categories a caller may branch on.\n\nA value is never renamed, repurposed or removed within the public contract. New values may be\nadded, so a caller must treat an unrecognized value as a generic failure and use ``status`` for the\ncategory.",
+      "enum": [
+        "execution_error",
+        "historical_quality",
+        "provider_error",
+        "provider_unreachable",
+        "provider_rate_limited",
+        "provider_unexpected_response",
+        "provider_no_data",
+        "configuration_error",
+        "no_eligible_observations",
+        "invalid_input",
+        "invalid_parameter",
+        "database_upgrade_required",
+        "database_incompatible_schema",
+        "database_busy",
+        "database_permission_denied",
+        "database_invalid_file",
+        "database_io_error",
+        "database_resources_unavailable",
+        "database_initialization_failed",
+        "database_migration_failed",
+        "invalid_stored_run",
+        "unsupported_run_version",
+        "watchlist_not_found",
+        "watchlist_entry_not_found",
+        "watchlist_empty",
+        "watchlist_name_conflict",
+        "analysis_run_not_found",
+        "stored_selection_unreadable",
+        "unsupported_projection",
+        "not_authenticated",
+        "host_not_allowed",
+        "origin_not_allowed",
+        "endpoint_not_found",
+        "refresh_job_not_found",
+        "refresh_job_running",
+        "port_unavailable",
+        "help_term_not_found",
+        "help_document_not_found",
+        "instrument_profile_not_found",
+        "company_about_not_found",
+        "sample_unavailable",
+        "workspace_switch_refused",
+        "backup_not_found",
+        "backup_incompatible",
+        "database_backup_failed",
+        "operation_in_progress",
+        "service_already_running",
+        "service_start_failed",
+        "login_start_unavailable",
+        "scope_not_granted",
+        "client_not_found",
+        "workspace_not_found",
+        "workspace_name_conflict",
+        "user_limit_reached",
+        "schedule_not_found"
+      ],
+      "title": "FailureReasonCode",
+      "type": "string"
+    },
+    "IndustryClass": {
+      "description": "Industry class of an issuer. An unknown class is the absence of a value, never a member.",
+      "enum": [
+        "financial",
+        "utility",
+        "manufacturer",
+        "other"
+      ],
+      "title": "IndustryClass",
+      "type": "string"
+    },
+    "InstrumentKind": {
+      "description": "Reviewed provider-neutral instrument classifications.",
+      "enum": [
+        "equity",
+        "etf",
+        "cryptocurrency"
+      ],
+      "title": "InstrumentKind",
+      "type": "string"
+    },
+    "InstrumentKindPart": {
+      "additionalProperties": false,
+      "description": "The instrument-kind evidence a provider returned: the raw provider value and the reviewed kind it maps to.",
+      "properties": {
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstrumentKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provider_id": {
+          "title": "Provider Id",
+          "type": "string"
+        },
+        "provider_value": {
+          "title": "Provider Value",
+          "type": "string"
+        },
+        "resolved_at": {
+          "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+          "format": "date-time",
+          "title": "Resolved At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "provider_value",
+        "provider_id",
+        "resolved_at"
+      ],
+      "title": "InstrumentKindPart",
+      "type": "object"
+    },
+    "LineagePart": {
+      "additionalProperties": false,
+      "description": "How a derived input was composed from other inputs.",
+      "properties": {
+        "components": {
+          "items": {
+            "$ref": "#/$defs/ResolvedInputPart"
+          },
+          "title": "Components",
+          "type": "array"
+        },
+        "transformation": {
+          "title": "Transformation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "transformation",
+        "components"
+      ],
+      "title": "LineagePart",
+      "type": "object"
+    },
+    "ListingVenue": {
+      "description": "A reviewed listing venue: one exchange, a group of exchanges or the over-the-counter market.",
+      "enum": [
+        "nasdaq",
+        "nyse",
+        "nyse_group",
+        "nyse_arca",
+        "nyse_american",
+        "cboe",
+        "cboe_bzx",
+        "txse",
+        "otc",
+        "tsx",
+        "tsxv",
+        "cboe_canada",
+        "cse"
+      ],
+      "title": "ListingVenue",
+      "type": "string"
+    },
+    "ListingVenuePart": {
+      "additionalProperties": false,
+      "description": "A listing venue: the provider's own wording and the reviewed code it maps to.\n\nThe code is null when no reviewed table lists the provider's wording; the wording is always served.",
+      "properties": {
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListingVenue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provider_value": {
+          "title": "Provider Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "provider_value"
+      ],
+      "title": "ListingVenuePart",
+      "type": "object"
+    },
+    "MetricResultPart": {
+      "additionalProperties": false,
+      "description": "One metric: its status, its value when the status is ok, and the reason it has none otherwise.",
+      "properties": {
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "reason_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReasonCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/MetricStatus"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "status",
+        "value",
+        "reason_code",
+        "reason"
+      ],
+      "title": "MetricResultPart",
+      "type": "object"
+    },
+    "MetricStatus": {
+      "description": "Outcome of one calculated metric.",
+      "enum": [
+        "ok",
+        "unavailable",
+        "not_applicable"
+      ],
+      "title": "MetricStatus",
+      "type": "string"
+    },
+    "ProviderCheckItem": {
+      "additionalProperties": false,
+      "description": "The verdict for one provider.",
+      "properties": {
+        "provider_id": {
+          "description": "The provider the test request went to.",
+          "title": "Provider Id",
+          "type": "string"
+        },
+        "verdict": {
+          "$ref": "#/$defs/ProviderCheckVerdict"
+        }
+      },
+      "required": [
+        "provider_id",
+        "verdict"
+      ],
+      "title": "ProviderCheckItem",
+      "type": "object"
+    },
+    "ProviderCheckVerdict": {
+      "description": "What a test request to a provider found: five provider conditions, or that nothing was checked.",
+      "enum": [
+        "healthy",
+        "unreachable",
+        "rate_limited",
+        "unexpected_response",
+        "no_data",
+        "not_checked"
+      ],
+      "title": "ProviderCheckVerdict",
+      "type": "string"
+    },
+    "ProviderDiagnosticPart": {
+      "additionalProperties": false,
+      "description": "One diagnostics entry for an instrument-profile capability, which names the provider consulted.",
+      "properties": {
+        "field_name": {
+          "title": "Field Name",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "outcome": {
+          "title": "Outcome",
+          "type": "string"
+        },
+        "provider_id": {
+          "title": "Provider Id",
+          "type": "string"
+        },
+        "stage": {
+          "title": "Stage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field_name",
+        "stage",
+        "outcome",
+        "message",
+        "provider_id"
+      ],
+      "title": "ProviderDiagnosticPart",
+      "type": "object"
+    },
+    "ProviderFailure": {
+      "additionalProperties": false,
+      "description": "Why an analysis outcome is a provider failure: one of four codes and the inputs that caused it.\n\nThe same element is carried by the failure envelope and by every document that reports an analysis\noutcome. ``reason_code`` is the single code derived from the kinds in ``inputs``.",
+      "properties": {
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/ProviderFailureInput"
+          },
+          "minItems": 1,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "reason_code": {
+          "$ref": "#/$defs/FailureReasonCode"
+        }
+      },
+      "required": [
+        "reason_code",
+        "inputs"
+      ],
+      "title": "ProviderFailure",
+      "type": "object"
+    },
+    "ProviderFailureInput": {
+      "additionalProperties": false,
+      "description": "One failed input: which provider failed it and what the adapter observed.",
+      "properties": {
+        "input": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The strategy input the failure was recorded against; null when the provider failed before the failure could be tied to one input.",
+          "title": "Input"
+        },
+        "kind": {
+          "$ref": "#/$defs/ProviderFailureKind"
+        },
+        "provider_id": {
+          "description": "The provider that failed.",
+          "title": "Provider Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input",
+        "provider_id",
+        "kind"
+      ],
+      "title": "ProviderFailureInput",
+      "type": "object"
+    },
+    "ProviderFailureKind": {
+      "description": "What a provider failure was, as observed by the adapter.\n\n``UNREACHABLE``: the service did not serve the request (DNS, connection, timeout, blocking, server errors).\n``RATE_LIMITED``: the service refused the request because it is limiting requests (HTTP 429, or the library's\nrate-limit error). ``UNEXPECTED_RESPONSE``: the service answered, but not in the form the adapter reads.\n``NO_DATA``: the service answered correctly and has nothing for this request.",
+      "enum": [
+        "unreachable",
+        "rate_limited",
+        "unexpected_response",
+        "no_data"
+      ],
+      "title": "ProviderFailureKind",
+      "type": "string"
+    },
+    "ReasonCode": {
+      "description": "Machine-readable reasons shared by deterministic metric results.",
+      "enum": [
+        "insufficient_history",
+        "non_contiguous_history",
+        "missing_fact",
+        "incompatible_period",
+        "incompatible_units",
+        "incompatible_currency",
+        "incompatible_scope",
+        "ambiguous_fact",
+        "not_available_as_of",
+        "quote_timing_unusable",
+        "stale_anchor",
+        "earlier_basis",
+        "nonpositive_beginning",
+        "nonpositive_ending",
+        "sign_change",
+        "fcf_not_growing",
+        "eps_not_growing",
+        "fcf_and_eps_not_growing",
+        "forward_growth_not_confirmed",
+        "consensus_unavailable",
+        "market_cap_unavailable",
+        "provider_error",
+        "provider_no_data",
+        "invalid_request",
+        "instrument_kind_not_applicable",
+        "industry_class_not_applicable",
+        "industry_class_unknown",
+        "unsupported_mapping",
+        "debt_not_visible",
+        "nonpositive_denominator",
+        "insufficient_tests",
+        "nonpositive_input",
+        "override_only"
+      ],
+      "title": "ReasonCode",
+      "type": "string"
+    },
+    "ResolvedInputPart": {
+      "additionalProperties": false,
+      "description": "One method input and where it came from, as the Graham documents write it.",
+      "properties": {
+        "as_of": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "format": "date-time",
+                  "type": "string"
+                }
+              ],
+              "description": "A date (YYYY-MM-DD) when the boundary was given as a date, else an ISO 8601 instant with its UTC offset."
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "As Of"
+        },
+        "available_at": {
+          "anyOf": [
+            {
+              "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Available At"
+        },
+        "basis": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Basis"
+        },
+        "cache_schema_version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cache Schema Version"
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Currency"
+        },
+        "field_name": {
+          "title": "Field Name",
+          "type": "string"
+        },
+        "lineage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LineagePart"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "observation_period_end": {
+          "anyOf": [
+            {
+              "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Observation Period End"
+        },
+        "observation_period_start": {
+          "anyOf": [
+            {
+              "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Observation Period Start"
+        },
+        "observed_at": {
+          "anyOf": [
+            {
+              "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Observed At"
+        },
+        "origin_source_kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provider_field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Provider Field"
+        },
+        "provider_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Provider Id"
+        },
+        "resolved_at": {
+          "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+          "format": "date-time",
+          "title": "Resolved At",
+          "type": "string"
+        },
+        "retrieved_at": {
+          "anyOf": [
+            {
+              "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Retrieved At"
+        },
+        "source_kind": {
+          "$ref": "#/$defs/SourceKind"
+        },
+        "units": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Units"
+        },
+        "value": {
+          "description": "A finite number, written as the source value was.",
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "field_name",
+        "value",
+        "source_kind",
+        "origin_source_kind",
+        "basis",
+        "units",
+        "currency",
+        "provider_id",
+        "provider_field",
+        "observation_period_start",
+        "observation_period_end",
+        "observed_at",
+        "available_at",
+        "as_of",
+        "retrieved_at",
+        "resolved_at",
+        "cache_schema_version",
+        "notes",
+        "lineage"
+      ],
+      "title": "ResolvedInputPart",
+      "type": "object"
+    },
+    "SecurityIdentityPart": {
+      "additionalProperties": false,
+      "description": "The identity snapshot a run retains; every descriptive field is null when the provider returned none.",
+      "properties": {
+        "instrument_identifier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Instrument Identifier"
+        },
+        "instrument_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Instrument Name"
+        },
+        "issuer_identifier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Issuer Identifier"
+        },
+        "listing_venue": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListingVenuePart"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provider_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Provider Id"
+        },
+        "resolved_at": {
+          "anyOf": [
+            {
+              "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Resolved At"
+        },
+        "ticker": {
+          "title": "Ticker",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticker",
+        "instrument_name",
+        "listing_venue",
+        "issuer_identifier",
+        "instrument_identifier",
+        "provider_id",
+        "resolved_at"
+      ],
+      "title": "SecurityIdentityPart",
+      "type": "object"
+    },
+    "SourceKind": {
+      "description": "How a resolved input value was obtained.",
+      "enum": [
+        "override",
+        "cache",
+        "provider",
+        "derived"
+      ],
+      "title": "SourceKind",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The Altman Z-Score document.\n\n``altman --json`` and a replay write it.",
+  "properties": {
+    "analysis": {
+      "const": "altman",
+      "title": "Analysis",
+      "type": "string"
+    },
+    "anchor_filing": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AnchorFilingPart"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "diagnostics": {
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DiagnosticPart"
+          },
+          {
+            "$ref": "#/$defs/ProviderDiagnosticPart"
+          }
+        ]
+      },
+      "title": "Diagnostics",
+      "type": "array"
+    },
+    "effective_as_of": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "format": "date-time",
+          "type": "string"
+        }
+      ],
+      "description": "A date (YYYY-MM-DD) when the boundary was given as a date, else an ISO 8601 instant with its UTC offset.",
+      "title": "Effective As Of"
+    },
+    "explanation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExplanationPart"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "industry_class": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/IndustryClass"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "industry_class_unknown": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AltmanUnavailablePart"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "input_failure": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AltmanInputFailurePart"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "instrument_kind": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/InstrumentKindPart"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "market_capitalization": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AltmanMarketCapPart"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "method": {
+      "const": "altman",
+      "title": "Method",
+      "type": "string"
+    },
+    "method_version": {
+      "title": "Method Version",
+      "type": "integer"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AltmanModel"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "provider_check": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/ProviderCheckItem"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Provider Check"
+    },
+    "provider_failure": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProviderFailure"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Reason"
+    },
+    "reason_code": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReasonCode"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "requested_as_of": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "format": "date-time",
+              "type": "string"
+            }
+          ],
+          "description": "A date (YYYY-MM-DD) when the boundary was given as a date, else an ISO 8601 instant with its UTC offset."
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Requested As Of"
+    },
+    "result_schema_version": {
+      "title": "Result Schema Version",
+      "type": "integer"
+    },
+    "schema_version": {
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "score": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MetricResultPart"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "security_identity": {
+      "$ref": "#/$defs/SecurityIdentityPart"
+    },
+    "status": {
+      "$ref": "#/$defs/CalculationStatus"
+    },
+    "ticker": {
+      "title": "Ticker",
+      "type": "string"
+    },
+    "variables": {
+      "items": {
+        "$ref": "#/$defs/AltmanVariablePart"
+      },
+      "title": "Variables",
+      "type": "array"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "zone": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AltmanZone"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "analysis",
+    "method",
+    "ticker",
+    "status",
+    "provider_failure",
+    "provider_check",
+    "requested_as_of",
+    "effective_as_of",
+    "anchor_filing",
+    "security_identity",
+    "instrument_kind",
+    "result_schema_version",
+    "method_version",
+    "reason_code",
+    "reason",
+    "explanation",
+    "industry_class",
+    "industry_class_unknown",
+    "model",
+    "score",
+    "zone",
+    "variables",
+    "market_capitalization",
+    "input_failure",
+    "warnings",
+    "limitations",
+    "diagnostics"
+  ],
+  "title": "AltmanDocument",
+  "type": "object"
+}

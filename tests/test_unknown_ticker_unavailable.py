@@ -39,6 +39,7 @@ _FIRST_INPUT = {
     "graham-growth": "the company's financial statements",
     "fcf-growth": "operating cash flow",
     "piotroski": "the company's financial statements",
+    "altman": "the company's financial statements",
 }
 """The input each strategy's message names: the first the run reads, which needed the company identifier."""
 
