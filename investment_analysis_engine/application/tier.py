@@ -21,12 +21,14 @@ from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.strategy_run import StrategyRun
 from investment_analysis_engine.core.strategy_errors import UndeclaredStrategyError, describe, require, undeclared
 from investment_analysis_engine.data.instrument_profile_cache import InstrumentProfileResolver
+from investment_analysis_engine.strategies.altman.application import run as run_altman
 from investment_analysis_engine.strategies.fcf_growth.application import run as run_fcf_growth
 from investment_analysis_engine.strategies.graham_growth.application import run as run_graham_growth
 from investment_analysis_engine.strategies.graham_number.application import run as run_graham_number
 from investment_analysis_engine.strategies.momentum.application import run as run_momentum
 from investment_analysis_engine.strategies.piotroski.application import run as run_piotroski
 from investment_analysis_engine.strategy_wiring import (
+    ALTMAN_BEHAVIOR,
     FCF_GROWTH_BEHAVIOR,
     GRAHAM_GROWTH_BEHAVIOR,
     GRAHAM_NUMBER_BEHAVIOR,
@@ -107,6 +109,10 @@ APPLICATION_STRATEGIES: Final = (
     pair_application(GRAHAM_GROWTH_BEHAVIOR, ApplicationComposition(run=run_graham_growth)),
     pair_application(FCF_GROWTH_BEHAVIOR, ApplicationComposition(run=run_fcf_growth)),
     pair_application(PIOTROSKI_BEHAVIOR, ApplicationComposition(run=run_piotroski)),
+    pair_application(
+        ALTMAN_BEHAVIOR,
+        ApplicationComposition(run=run_altman),
+    ),
 )
 
 

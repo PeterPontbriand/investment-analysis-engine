@@ -25,6 +25,7 @@ from investment_analysis_engine.core.provider_failure_kind import ProviderFailur
 from investment_analysis_engine.core.strategy_errors import UndeclaredStrategyError
 from investment_analysis_engine.data.financial.facts import FinancialProviderError
 from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PROVIDER_ID, SecEdgarFinancialFactsAdapter
+from investment_analysis_engine.strategies.altman.selection import AltmanSelection
 from investment_analysis_engine.strategies.fcf_growth.selection import FCFGrowthSelection
 from investment_analysis_engine.strategies.graham_growth.selection import GrahamGrowthSelection
 from investment_analysis_engine.strategies.graham_number.selection import GrahamNumberSelection
@@ -79,6 +80,7 @@ CASES = (
     ),
     Case("fcf-growth", (), FCFGrowthSelection(), reads=True),
     Case("piotroski", (), PiotroskiSelection(), reads=True),
+    Case("altman", (), AltmanSelection(), reads=True),
 )
 
 Fetcher = Callable[..., object]

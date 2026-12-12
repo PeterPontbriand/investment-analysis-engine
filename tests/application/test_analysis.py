@@ -41,6 +41,7 @@ from investment_analysis_engine.evaluation.fixtures.graham import SECURITY_ID
 from investment_analysis_engine.reporting.documents.strategy_document import strategy_document_json
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
+from investment_analysis_engine.strategies.altman.selection import AltmanSelection
 from investment_analysis_engine.strategies.fcf_growth.selection import FCFGrowthSelection
 from investment_analysis_engine.strategies.graham_growth.selection import GrahamGrowthSelection
 from investment_analysis_engine.strategies.graham_number.selection import GrahamNumberSelection
@@ -79,6 +80,7 @@ _SELECTIONS: dict[str, SelectionMember] = {
     ),
     "fcf-growth": FCFGrowthSelection(use_cache=False),
     "piotroski": PiotroskiSelection(use_cache=False, as_of=datetime(2025, 1, 15, 23, 59, 59, 999999, tzinfo=UTC)),
+    "altman": AltmanSelection(use_cache=False, as_of=datetime(2026, 4, 1, 23, 59, 59, 999999, tzinfo=UTC)),
 }
 
 

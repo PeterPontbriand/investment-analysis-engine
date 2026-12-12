@@ -7,6 +7,7 @@ from datetime import datetime
 from types import MappingProxyType
 from typing import Final
 
+from investment_analysis_engine.evaluation.cases.altman import ALT_01, ALT_02, ALT_03, ALTMAN_ARGUMENTS
 from investment_analysis_engine.evaluation.cases.fcf_growth import (
     FCF_01,
     FCF_02,
@@ -44,8 +45,8 @@ from investment_analysis_engine.evaluation.runner import DeterministicCaseReques
 from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
 
 DETERMINISTIC_SUITE_ID: Final = "step-2.5-golden-minimum"
-DETERMINISTIC_SUITE_VERSION: Final = "h1-v9"
-DETERMINISTIC_FIXTURE_SET_VERSION: Final = "step-2.5-h1-v5"
+DETERMINISTIC_SUITE_VERSION: Final = "h1-v10"
+DETERMINISTIC_FIXTURE_SET_VERSION: Final = "step-2.5-h1-v6"
 
 DETERMINISTIC_CASES: Final[tuple[Case, ...]] = (
     MOMENTUM_SUCCESS_CASE,
@@ -68,6 +69,9 @@ DETERMINISTIC_CASES: Final[tuple[Case, ...]] = (
     FPI_04,
     PIO_01,
     PIO_02,
+    ALT_01,
+    ALT_02,
+    ALT_03,
 )
 
 
@@ -88,6 +92,7 @@ _REVIEWED_ARGUMENTS: Final = _merge_arguments(
     GRAHAM_GROWTH_ARGUMENTS,
     FCF_GROWTH_ARGUMENTS,
     PIOTROSKI_ARGUMENTS,
+    ALTMAN_ARGUMENTS,
 )
 
 
@@ -100,14 +105,14 @@ def _reviewed_arguments(case: Case) -> AnalysisToolArguments:
 
 
 def build_deterministic_requests() -> tuple[DeterministicCaseRequest, ...]:
-    """Build the exact production arguments for all twenty reviewed cases."""
+    """Build the exact production arguments for all reviewed cases."""
     return tuple(
         DeterministicCaseRequest(case=case, arguments=_reviewed_arguments(case)) for case in DETERMINISTIC_CASES
     )
 
 
 async def run_minimum_deterministic_suite(*, executed_at: datetime) -> EvaluationReport:
-    """Execute the canonical twenty-case deterministic suite and return one report."""
+    """Execute the canonical deterministic suite and return one report."""
     return await run_deterministic_suite(
         build_deterministic_requests(),
         suite_id=DETERMINISTIC_SUITE_ID,

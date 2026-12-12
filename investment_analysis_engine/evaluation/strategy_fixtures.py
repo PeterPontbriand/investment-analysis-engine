@@ -25,6 +25,10 @@ from investment_analysis_engine.evaluation.fixture_context import (
     validate_clock,
 )
 from investment_analysis_engine.evaluation.models import Case
+from investment_analysis_engine.strategies.altman.evaluation import FIXTURE_IDS as ALTMAN_FIXTURE_IDS
+from investment_analysis_engine.strategies.altman.evaluation import REQUIREMENT as ALTMAN_REQUIREMENT
+from investment_analysis_engine.strategies.altman.evaluation import SAMPLE_SELECTION as ALTMAN_SAMPLE_SELECTION
+from investment_analysis_engine.strategies.altman.evaluation import compose as compose_altman
 from investment_analysis_engine.strategies.fcf_growth.evaluation import FIXTURE_IDS as FCF_GROWTH_FIXTURE_IDS
 from investment_analysis_engine.strategies.fcf_growth.evaluation import REQUIREMENT as FCF_GROWTH_REQUIREMENT
 from investment_analysis_engine.strategies.fcf_growth.evaluation import SAMPLE_SELECTION as FCF_GROWTH_SAMPLE_SELECTION
@@ -50,6 +54,7 @@ from investment_analysis_engine.strategies.piotroski.evaluation import REQUIREME
 from investment_analysis_engine.strategies.piotroski.evaluation import SAMPLE_SELECTION as PIOTROSKI_SAMPLE_SELECTION
 from investment_analysis_engine.strategies.piotroski.evaluation import compose as compose_piotroski
 from investment_analysis_engine.strategy_wiring import (
+    ALTMAN_BEHAVIOR,
     FCF_GROWTH_BEHAVIOR,
     GRAHAM_GROWTH_BEHAVIOR,
     GRAHAM_NUMBER_BEHAVIOR,
@@ -153,6 +158,15 @@ EVALUATION_STRATEGIES: Final = (
             fixture_ids=PIOTROSKI_FIXTURE_IDS,
             compose=compose_piotroski,
             sample_selection=PIOTROSKI_SAMPLE_SELECTION,
+        ),
+    ),
+    pair_evaluation(
+        ALTMAN_BEHAVIOR,
+        EvalComposition(
+            requirement=ALTMAN_REQUIREMENT,
+            fixture_ids=ALTMAN_FIXTURE_IDS,
+            compose=compose_altman,
+            sample_selection=ALTMAN_SAMPLE_SELECTION,
         ),
     ),
 )

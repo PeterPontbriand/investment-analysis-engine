@@ -1,0 +1,13 @@
+Duke Energy CORP (DUK) — Altman Z-Score: 0.45 (distress zone, Z″)
+Fiscal year-end: 2025-12-31 · 10-K 0001326160-26-000014
+Industry class: utility (SIC code as filed)
+Model: Z″ — Z″ = 6.56 X1 + 3.26 X2 + 6.72 X3 + 1.05 X4
+
+  X1 Working capital to total assets                                      -0.0482
+  X2 Retained earnings to total assets                                    0.0258
+  X3 EBIT to total assets                                                 0.0441
+  X4 Book equity including noncontrolling interest to total liabilities   0.3715
+
+Zone: distress (safe above 2.6, grey from 1.1 to 2.6, distress below 1.1)
+Source: SEC EDGAR; latest evidence available 2026-02-26
+Limitation: A screen for financial distress that was fitted on past data. It is not a forecast of failure and not an investment recommendation.

@@ -20,6 +20,9 @@ import typer
 
 from investment_analysis_engine.cli_support import SelectionOption
 from investment_analysis_engine.core.strategy_errors import UndeclaredStrategyError, describe, undeclared
+from investment_analysis_engine.strategies.altman.cli import SELECTION_OPTIONS as ALTMAN_OPTIONS
+from investment_analysis_engine.strategies.altman.cli import add_selection as altman_add_selection
+from investment_analysis_engine.strategies.altman.cli import command as altman_command
 from investment_analysis_engine.strategies.fcf_growth.cli import SELECTION_OPTIONS as FCF_GROWTH_OPTIONS
 from investment_analysis_engine.strategies.fcf_growth.cli import add_selection as fcf_growth_add_selection
 from investment_analysis_engine.strategies.fcf_growth.cli import command as fcf_growth_command
@@ -36,6 +39,7 @@ from investment_analysis_engine.strategies.piotroski.cli import SELECTION_OPTION
 from investment_analysis_engine.strategies.piotroski.cli import add_selection as piotroski_add_selection
 from investment_analysis_engine.strategies.piotroski.cli import command as piotroski_command
 from investment_analysis_engine.strategy_wiring import (
+    ALTMAN_BEHAVIOR,
     FCF_GROWTH_BEHAVIOR,
     GRAHAM_GROWTH_BEHAVIOR,
     GRAHAM_NUMBER_BEHAVIOR,
@@ -130,6 +134,14 @@ CLI_STRATEGIES: Final = (
             command=piotroski_command,
             add_selection=piotroski_add_selection,
             selection_options=PIOTROSKI_OPTIONS,
+        ),
+    ),
+    pair_cli(
+        ALTMAN_BEHAVIOR,
+        CliComposition(
+            command=altman_command,
+            add_selection=altman_add_selection,
+            selection_options=ALTMAN_OPTIONS,
         ),
     ),
 )

@@ -169,6 +169,14 @@ ian piotroski KO --details
 
 Expect a heading that names the company, its ticker and the Piotroski F-Score. Expect the score with its completeness, the fiscal year-end and the filing. Expect one line for each test with a pass, fail or unavailable verdict. Under the details heading, each test shows the operands it used, each with its value and year-end. A test that is unavailable carries a classified reason on its line instead of a guessed verdict, and a partial score such as "6 of 8" is a valid result: the score's usual reading applies to complete scores only.
 
+A13. Run the Altman Z-Score with each ratio's operands:
+
+```powershell
+ian altman DUK --details
+```
+
+Expect a heading that names the company, its ticker and the Altman Z-Score, with the score, the zone and the model. Expect the fiscal year-end and the filing, the industry class, and one line for each ratio. Under the details heading, each ratio shows the operands it used, each with its value and year-end. A utility such as Duke Energy uses the Z″ model. A score is a number, or it is unavailable with a classified reason; a partial score does not exist.
+
 ## B. Workspace
 
 These steps save results to the throwaway database. They use a watchlist named `Smoke Test`; [Local Research Workspace](WORKSPACE.md) explains each command in detail.

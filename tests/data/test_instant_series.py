@@ -117,7 +117,7 @@ def _assets(*rows: tuple[str, float, str]) -> dict[str, list[tuple[str, list[dic
 
 
 def test_the_instant_fields_are_currency_fields_and_the_older_routing_is_unchanged() -> None:
-    assert len(INSTANT_SERIES_FIELDS) == 15
+    assert len(INSTANT_SERIES_FIELDS) == 16
     assert all(_expected_unit(field) is FinancialUnit.CURRENCY for field in INSTANT_SERIES_FIELDS)
     assert _expected_unit(FinancialField.EPS) is FinancialUnit.CURRENCY_PER_SHARE
     assert _expected_unit(FinancialField.BVPS) is FinancialUnit.CURRENCY_PER_SHARE

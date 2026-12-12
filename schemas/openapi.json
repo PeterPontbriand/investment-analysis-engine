@@ -53,6 +53,505 @@
         "title": "AdjustmentWindow",
         "type": "string"
       },
+      "AltmanDocument": {
+        "additionalProperties": false,
+        "description": "The Altman Z-Score document.\n\n``altman --json`` and a replay write it.",
+        "properties": {
+          "analysis": {
+            "const": "altman",
+            "title": "Analysis",
+            "type": "string"
+          },
+          "anchor_filing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnchorFilingPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diagnostics": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DiagnosticPart"
+                },
+                {
+                  "$ref": "#/components/schemas/ProviderDiagnosticPart"
+                }
+              ]
+            },
+            "title": "Diagnostics",
+            "type": "array"
+          },
+          "effective_as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "format": "date-time",
+                "type": "string"
+              }
+            ],
+            "description": "A date (YYYY-MM-DD) when the boundary was given as a date, else an ISO 8601 instant with its UTC offset.",
+            "title": "Effective As Of"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplanationPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "industry_class": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IndustryClass"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "industry_class_unknown": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AltmanUnavailablePart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "input_failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AltmanInputFailurePart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "instrument_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstrumentKindPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "market_capitalization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AltmanMarketCapPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "method": {
+            "const": "altman",
+            "title": "Method",
+            "type": "string"
+          },
+          "method_version": {
+            "title": "Method Version",
+            "type": "integer"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AltmanModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provider_check": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProviderCheckItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Check"
+          },
+          "provider_failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requested_as_of": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  }
+                ],
+                "description": "A date (YYYY-MM-DD) when the boundary was given as a date, else an ISO 8601 instant with its UTC offset."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested As Of"
+          },
+          "result_schema_version": {
+            "title": "Result Schema Version",
+            "type": "integer"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MetricResultPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "security_identity": {
+            "$ref": "#/components/schemas/SecurityIdentityPart"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CalculationStatus"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "variables": {
+            "items": {
+              "$ref": "#/components/schemas/AltmanVariablePart"
+            },
+            "title": "Variables",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AltmanZone"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "analysis",
+          "method",
+          "ticker",
+          "status",
+          "provider_failure",
+          "provider_check",
+          "requested_as_of",
+          "effective_as_of",
+          "anchor_filing",
+          "security_identity",
+          "instrument_kind",
+          "result_schema_version",
+          "method_version",
+          "reason_code",
+          "reason",
+          "explanation",
+          "industry_class",
+          "industry_class_unknown",
+          "model",
+          "score",
+          "zone",
+          "variables",
+          "market_capitalization",
+          "input_failure",
+          "warnings",
+          "limitations",
+          "diagnostics"
+        ],
+        "title": "AltmanDocument",
+        "type": "object"
+      },
+      "AltmanInputFailurePart": {
+        "additionalProperties": false,
+        "description": "The input whose provider failure stopped the assembly, and the explanation.",
+        "properties": {
+          "input_name": {
+            "title": "Input Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "input_name",
+          "reason"
+        ],
+        "title": "AltmanInputFailurePart",
+        "type": "object"
+      },
+      "AltmanMarketCapPart": {
+        "additionalProperties": false,
+        "description": "The market capitalization the classic Z used, with the price and the currencies behind it.",
+        "properties": {
+          "filing_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filing Currency"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Date"
+          },
+          "quote_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Currency"
+          },
+          "result": {
+            "$ref": "#/components/schemas/MetricResultPart"
+          }
+        },
+        "required": [
+          "result",
+          "price",
+          "price_date",
+          "filing_currency",
+          "quote_currency"
+        ],
+        "title": "AltmanMarketCapPart",
+        "type": "object"
+      },
+      "AltmanModel": {
+        "description": "The model that scored the issuer, chosen from its industry class and never by the user.",
+        "enum": [
+          "z",
+          "z_double_prime"
+        ],
+        "title": "AltmanModel",
+        "type": "string"
+      },
+      "AltmanOperandPart": {
+        "additionalProperties": false,
+        "description": "One input a variable used, under the name the calculation gives it, with its provenance.",
+        "properties": {
+          "input": {
+            "$ref": "#/components/schemas/ResolvedInputPart"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "input"
+        ],
+        "title": "AltmanOperandPart",
+        "type": "object"
+      },
+      "AltmanSelection": {
+        "additionalProperties": false,
+        "description": "The Altman Z-Score selection: the shared point-in-time and cache fields.",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Run the analysis as of this date (the end of that day, UTC) or this moment, which needs a timezone offset; leave empty for the latest data.",
+            "title": "As of",
+            "x-term": "as-of-date"
+          },
+          "use_cache": {
+            "default": true,
+            "description": "Whether the analysis may read and write the local cache of fetched data.",
+            "title": "Use cached data",
+            "type": "boolean",
+            "x-term": "cache"
+          }
+        },
+        "title": "AltmanSelection",
+        "type": "object"
+      },
+      "AltmanUnavailablePart": {
+        "additionalProperties": false,
+        "description": "Why a value is unavailable.",
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "reason_code": {
+            "$ref": "#/components/schemas/ReasonCode"
+          }
+        },
+        "required": [
+          "reason_code",
+          "reason"
+        ],
+        "title": "AltmanUnavailablePart",
+        "type": "object"
+      },
+      "AltmanVariablePart": {
+        "additionalProperties": false,
+        "description": "One variable of the score: its ratio and the operands and notes behind it.",
+        "properties": {
+          "diagnostics": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Diagnostics",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "operands": {
+            "items": {
+              "$ref": "#/components/schemas/AltmanOperandPart"
+            },
+            "title": "Operands",
+            "type": "array"
+          },
+          "ratio": {
+            "$ref": "#/components/schemas/MetricResultPart"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "ratio",
+          "operands",
+          "diagnostics"
+        ],
+        "title": "AltmanVariablePart",
+        "type": "object"
+      },
+      "AltmanZone": {
+        "description": "The zone a score falls in. The cut-offs belong to the model.",
+        "enum": [
+          "safe",
+          "grey",
+          "distress"
+        ],
+        "title": "AltmanZone",
+        "type": "string"
+      },
       "AnalysisDocument": {
         "additionalProperties": false,
         "description": "One analysis of one ticker under one selection: the strategy's document and its text.\n\nA run that is unavailable or failed is still an analysis document, because ``document`` reports it.",
@@ -86,6 +585,9 @@
               },
               {
                 "$ref": "#/components/schemas/PiotroskiDocument"
+              },
+              {
+                "$ref": "#/components/schemas/AltmanDocument"
               }
             ],
             "description": "The strategy's document, as its command's --json writes it; its analysis key says which strategy."
@@ -8152,6 +8654,9 @@
               },
               {
                 "$ref": "#/components/schemas/PiotroskiSelection"
+              },
+              {
+                "$ref": "#/components/schemas/AltmanSelection"
               }
             ],
             "description": "The JSON Schema of the selection fields a request may carry, as schemas/selections publishes it."
@@ -8595,6 +9100,7 @@
             "description": "The stored selection; its method_id says which strategy. Its as_of is a date when a date was given, else an instant with its UTC offset.",
             "discriminator": {
               "mapping": {
+                "altman": "#/components/schemas/AltmanSelection",
                 "graham_growth_value": "#/components/schemas/GrahamGrowthSelection",
                 "graham_number": "#/components/schemas/GrahamNumberSelection",
                 "piotroski": "#/components/schemas/PiotroskiSelection",
@@ -8618,6 +9124,9 @@
               },
               {
                 "$ref": "#/components/schemas/PiotroskiSelection"
+              },
+              {
+                "$ref": "#/components/schemas/AltmanSelection"
               }
             ],
             "title": "Selection"
@@ -19589,6 +20098,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/PiotroskiDocument"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AltmanDocument"
                     }
                   ]
                 }
@@ -22634,7 +23146,8 @@
                 "graham_number",
                 "graham_growth_value",
                 "reported_fcf_eps_cagr",
-                "piotroski"
+                "piotroski",
+                "altman"
               ],
               "type": "string"
             }

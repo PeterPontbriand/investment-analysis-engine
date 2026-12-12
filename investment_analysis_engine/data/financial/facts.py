@@ -159,6 +159,7 @@ class FinancialField(StrEnum):
     SHORT_TERM_INVESTMENTS = "short_term_investments"
     NET_PPE = "net_ppe"
     RETAINED_EARNINGS = "retained_earnings"
+    TOTAL_EQUITY = "total_equity"
     SHORT_TERM_BORROWINGS = "short_term_borrowings"
     CURRENT_PORTION_OF_LONG_TERM_DEBT = "current_portion_of_long_term_debt"
     NONCURRENT_LONG_TERM_DEBT = "noncurrent_long_term_debt"
@@ -199,6 +200,7 @@ FINANCIAL_FIELD_LABELS: Final[Mapping[FinancialField, str]] = MappingProxyType(
         FinancialField.SHORT_TERM_INVESTMENTS: "short-term investments",
         FinancialField.NET_PPE: "net property, plant and equipment",
         FinancialField.RETAINED_EARNINGS: "retained earnings",
+        FinancialField.TOTAL_EQUITY: "total equity including noncontrolling interest",
         FinancialField.SHORT_TERM_BORROWINGS: "short-term borrowings",
         FinancialField.CURRENT_PORTION_OF_LONG_TERM_DEBT: "current portion of long-term debt",
         FinancialField.NONCURRENT_LONG_TERM_DEBT: "noncurrent long-term debt",
@@ -243,6 +245,7 @@ INSTANT_SERIES_FIELDS = frozenset(
         FinancialField.SHORT_TERM_INVESTMENTS,
         FinancialField.NET_PPE,
         FinancialField.RETAINED_EARNINGS,
+        FinancialField.TOTAL_EQUITY,
         FinancialField.SHORT_TERM_BORROWINGS,
         FinancialField.CURRENT_PORTION_OF_LONG_TERM_DEBT,
         FinancialField.NONCURRENT_LONG_TERM_DEBT,

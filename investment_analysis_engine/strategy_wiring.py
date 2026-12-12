@@ -27,6 +27,29 @@ from investment_analysis_engine.reporting.replay_inputs import (
     ReplayOptions,
     ReplayProjector,
 )
+from investment_analysis_engine.strategies.altman.analyzer import AltmanResult
+from investment_analysis_engine.strategies.altman.codec import (
+    altman_native_status,
+    altman_ticker,
+    decode_altman,
+    encode_altman,
+)
+from investment_analysis_engine.strategies.altman.envelope import AltmanDocument
+from investment_analysis_engine.strategies.altman.replay import headline_altman, project_altman, project_altman_document
+from investment_analysis_engine.strategies.altman.selection import AltmanSelection
+from investment_analysis_engine.strategies.altman.selection import reads_sec_edgar as altman_reads_sec_edgar
+from investment_analysis_engine.strategies.altman.tool import (
+    AltmanToolArguments,
+    AltmanToolDependencies,
+    AltmanToolHandler,
+)
+from investment_analysis_engine.strategies.altman.vocabulary import ANALYSIS_ID as ALTMAN_ANALYSIS_ID
+from investment_analysis_engine.strategies.altman.vocabulary import CODE_TERMS as ALTMAN_CODE_TERMS
+from investment_analysis_engine.strategies.altman.vocabulary import (
+    CONFIG_SCHEMA_VERSION as ALTMAN_CONFIG_SCHEMA_VERSION,
+)
+from investment_analysis_engine.strategies.altman.vocabulary import HEADLINE_TERMS as ALTMAN_HEADLINE_TERMS
+from investment_analysis_engine.strategies.altman.vocabulary import METHOD_ID as ALTMAN_METHOD_ID
 from investment_analysis_engine.strategies.fcf_growth.codec import (
     decode_fcf_growth,
     encode_fcf_growth,
@@ -511,7 +534,41 @@ PIOTROSKI: Final = StrategyDescriptor(
     code_terms=PIOTROSKI_CODE_TERMS,
 )
 
-STRATEGIES: Final = (MOMENTUM, GRAHAM_NUMBER, GRAHAM_GROWTH, FCF_GROWTH, PIOTROSKI)
+ALTMAN_BEHAVIOR: Final = StrategyBehavior[AltmanSelection, AltmanResult, AltmanToolDependencies](
+    selection_type=AltmanSelection,
+    result_type=AltmanResult,
+    deps_type=AltmanToolDependencies,
+    encode=encode_altman,
+    decode=decode_altman,
+    ticker_of=altman_ticker,
+    handler=AltmanToolHandler,
+    native_status=altman_native_status,
+    headline=headline_altman,
+    project=project_altman,
+    document=project_altman_document,
+    reads_sec_edgar=altman_reads_sec_edgar,
+)
+ALTMAN: Final = StrategyDescriptor(
+    analysis_id=ALTMAN_ANALYSIS_ID,
+    method_id=ALTMAN_METHOD_ID,
+    alias="altman",
+    label="Altman Z-Score",
+    term="altman-strategy",
+    tool=ToolName.ANALYZE_ALTMAN,
+    tool_arguments=AltmanToolArguments,
+    behavior=ALTMAN_BEHAVIOR,
+    config_schema_version=ALTMAN_CONFIG_SCHEMA_VERSION,
+    method_version=1,
+    result_schema_version=1,
+    evidence_codec_version=1,
+    json_envelope=AltmanDocument,
+    settings_type=None,
+    selection_settings_fields=(),
+    headline_terms=ALTMAN_HEADLINE_TERMS,
+    code_terms=ALTMAN_CODE_TERMS,
+)
+
+STRATEGIES: Final = (MOMENTUM, GRAHAM_NUMBER, GRAHAM_GROWTH, FCF_GROWTH, PIOTROSKI, ALTMAN)
 
 
 @dataclass(frozen=True)

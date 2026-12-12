@@ -171,4 +171,4 @@ def test_the_documented_conventions_check_reads_a_config_free_analyzer_as_having
         behavior = descriptor.behavior
         assert isinstance(behavior, StrategyBehavior)
         config = _config_type_of(behavior.deps_type)
-        assert (config is None) == (descriptor.alias == "piotroski")
+        assert (config is None) == (descriptor.alias in {"piotroski", "altman"})

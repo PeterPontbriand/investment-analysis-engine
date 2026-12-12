@@ -1,0 +1,47 @@
+Duke Energy CORP (DUK) — Altman Z-Score: 0.45 (distress zone, Z″)
+Fiscal year-end: 2025-12-31 · 10-K 0001326160-26-000014
+Industry class: utility (SIC code as filed)
+Model: Z″ — Z″ = 6.56 X1 + 3.26 X2 + 6.72 X3 + 1.05 X4
+
+  X1 Working capital to total assets                                      -0.0482
+  X2 Retained earnings to total assets                                    0.0258
+  X3 EBIT to total assets                                                 0.0441
+  X4 Book equity including noncontrolling interest to total liabilities   0.3715
+
+Zone: distress (safe above 2.6, grey from 1.1 to 2.6, distress below 1.1)
+Source: SEC EDGAR; latest evidence available 2026-02-26
+Limitation: A screen for financial distress that was fitted on past data. It is not a forecast of failure and not an investment recommendation.
+
+Details — operands of each variable
+-----------------------------------
+X1 Working capital to total assets
+  current_assets: 11.613 billion USD at 2025-12-31
+  current_liabilities: 21.047 billion USD at 2025-12-31
+  total_assets: 195.736 billion USD at 2025-12-31
+  Note: Working capital is current assets minus current liabilities.
+X2 Retained earnings to total assets
+  retained_earnings: 5.056 billion USD at 2025-12-31
+  total_assets: 195.736 billion USD at 2025-12-31
+X3 EBIT to total assets
+  ebit:operating_income: 8.626 billion USD at 2025-12-31
+  total_assets: 195.736 billion USD at 2025-12-31
+X4 Book equity including noncontrolling interest to total liabilities
+  total_equity: 53.019 billion USD at 2025-12-31
+  total_liabilities: 142.717 billion USD at 2025-12-31
+
+Provenance
+- X1 current_assets: provider field us-gaap:AssetsCurrent; accession 0001326160-26-000014
+- X1 current_liabilities: provider field us-gaap:LiabilitiesCurrent; accession 0001326160-26-000014
+- X1 total_assets: provider field us-gaap:Assets; accession 0001326160-26-000014
+- X2 retained_earnings: provider field us-gaap:RetainedEarningsAccumulatedDeficit; accession 0001326160-26-000014
+- X2 total_assets: provider field us-gaap:Assets; accession 0001326160-26-000014
+- X3 ebit:operating_income: provider field us-gaap:OperatingIncomeLoss; accession 0001326160-26-000014
+- X3 total_assets: provider field us-gaap:Assets; accession 0001326160-26-000014
+- X4 total_equity: provider field us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest; accession 0001326160-26-000014
+- X4 total_liabilities: provider field derived:us-gaap:LiabilitiesAndStockholdersEquity-us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest; accession 0001326160-26-000014
+
+Diagnostics
+Execution status: ok
+- Model z_double_prime was selected for the industry class utility.
+- security_identity: sec_edgar/resolved — Resolved current descriptive security identity via 'sec_edgar'.
+- instrument_kind: yfinance/unavailable — Provider 'yfinance' returned no instrument-kind metadata.
