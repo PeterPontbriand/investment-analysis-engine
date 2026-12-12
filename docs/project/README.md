@@ -42,6 +42,7 @@ history. Update the owner instead of copying status into indexes or other guides
 - [Architecture](ARCHITECTURE.md) — current architectural boundaries and approved target seams.
 - [Analysis Strategy Development Guide](STRATEGY_DEVELOPMENT.md) — strategy-specific contributor workflow and implementation references.
 - [Contributor Onboarding Initiative Plan](CONTRIBUTOR_ONBOARDING_PLAN.md) — initiative goals and links to its work-package issues.
+- [Simulated Strategy Contributor Run](SIMULATED_CONTRIBUTOR_RUN.md) — the planned test of the contributor route, with an AI agent in the role of an outside contributor.
 - [Spec Workflow](SPEC_WORKFLOW.md) — how a unit of work is handed off through a spec and the template used to write it.
 - [Decision List Template](DECISION_LIST_TEMPLATE.md) — the shape and depth of a decision list, with an annotated example; an outside contributor writes this document first.
 - [Data-Provider Terms](PROVIDER_TERMS.md) — what each data provider's terms allow, the four kinds of use, and the request limits.
