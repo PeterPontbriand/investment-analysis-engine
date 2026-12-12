@@ -1,7 +1,7 @@
 {
   "documents": {
     "altman": {
-      "introduction": "This implementation follows the Altman Z-Score models of 1968 (the classic Z) and 1995 (Z″, the model for companies that are not manufacturers). The weights and cut-offs are the published ones.\n\nThe Altman Z-Score is a deterministic screen for financial distress. It combines four or five ratios from a company's latest annual report into one score and reads the score as a safe, grey or distress zone. The result is not a forecast of failure, a valuation or an investment recommendation.",
+      "introduction": "This implementation follows the Altman Z-Score models of 1968 (the classic Z) and 1995 (Z″, the model for companies that are not manufacturers). The weights and cut-offs are the published ones. The Z″ safe cut-off of 2.60 is derived from the published cut-offs of the form with a constant.\n\nThe Altman Z-Score is a deterministic screen for financial distress. It combines four or five ratios from a company's latest annual report into one score and reads the score as a safe, grey or distress zone. The result is not a forecast of failure, a valuation or an investment recommendation.",
       "sections": [
         {
           "heading": "What the strategy calculates",
@@ -427,7 +427,7 @@
           "heading": "Altman Z-Score Strategy",
           "id": "altman-z-score-strategy",
           "level": 2,
-          "markdown": "The strategy calculates the Altman Z-Score of one company at the fiscal year-end of its anchor annual filing (see [the anchor filing](help:documents/finance-math#the-anchor-filing)). It follows two published models: the classic Z (Altman, 1968) for manufacturers and Z″ (Altman, Hartzell and Peck, 1995) for other non-financial issuers. The coefficients and cut-offs below are the published ones. They are named constants of the strategy, not settings."
+          "markdown": "The strategy calculates the Altman Z-Score of one company at the fiscal year-end of its anchor annual filing (see [the anchor filing](help:documents/finance-math#the-anchor-filing)). It follows two published models: the classic Z (Altman, 1968) for manufacturers and Z″ (Altman, Hartzell and Peck, 1995) for other non-financial issuers. The coefficients and cut-offs below are the published ones, checked against Altman's own texts (Altman 2000, Altman 2002 and Altman's 2017 slides). They are named constants of the strategy, not settings. Three points of the sources: the classic Z uses 0.999 for X5, and Altman also prints 1.0 in the decimal form, which he says does not change the scores; the Z″ distress cut-off 1.10 is printed in Altman 2002, while the safe cut-off 2.60 is derived as 5.85 − 3.25 from the cut-offs of the form with the emerging-market constant 3.25; and Altman's 1968 paper includes preferred stock in the market value of equity, which this strategy does not (see the shared market capitalization)."
         },
         {
           "heading": "The ratios",

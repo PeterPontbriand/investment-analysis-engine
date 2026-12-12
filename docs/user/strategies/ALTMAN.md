@@ -1,6 +1,6 @@
 # Altman Z-Score Strategy
 
-This implementation follows the Altman Z-Score models of 1968 (the classic Z) and 1995 (Z″, the model for companies that are not manufacturers). The weights and cut-offs are the published ones.
+This implementation follows the Altman Z-Score models of 1968 (the classic Z) and 1995 (Z″, the model for companies that are not manufacturers). The weights and cut-offs are the published ones. The Z″ safe cut-off of 2.60 is derived from the published cut-offs of the form with a constant.
 
 The Altman Z-Score is a deterministic screen for financial distress. It combines four or five ratios from a company's latest annual report into one score and reads the score as a safe, grey or distress zone. The result is not a forecast of failure, a valuation or an investment recommendation.
 
