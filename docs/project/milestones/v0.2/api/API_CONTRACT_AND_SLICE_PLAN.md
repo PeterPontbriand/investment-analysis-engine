@@ -75,14 +75,14 @@ Implementation starts after Step 3.5's 3.5.3e merges and its slice 3.5.3e1c and 
 | Issue 310 | [Served guides in investor words](#issue-310--served-guides-in-investor-words) | Complete | 2026-11-27 |
 | API.24 | [Explain why a result has no number](#api24--explain-why-a-result-has-no-number) | Complete | 2026-11-28 |
 | Issue 328 | [Result, not number, for an unavailable result](#issue-328--result-not-number-for-an-unavailable-result) | Complete | 2026-11-28 |
+| API.27 | [Company details of a ticker](#api27--company-details-of-a-ticker) | Complete | 2026-11-29 |
+| API.26 | [Engine release production](#api26--engine-release-production) | Complete | 2026-11-30 |
 | API.20 | [Sample workspace](#api20--sample-workspace) | Complete | 2026-12-01 |
 | API.21 | [The SEC identity through the API](#api21--the-sec-identity-through-the-api) | Complete | 2026-12-01 |
-| API.27 | [Company details of a ticker](#api27--company-details-of-a-ticker) | In progress | |
-| API.26 | [Engine release production](#api26--engine-release-production) | In progress | |
-| API.28 | [A sample prepared once and shipped in the engine](#api28--a-sample-prepared-once-and-shipped-in-the-engine) | In progress | |
-| API.25 | [Database care through the API](#api25--database-care-through-the-api) | In progress | |
-| API.29 | [Keep the backups when erasing](#api29--keep-the-backups-when-erasing) | In progress | |
-| API.30 | [The database under concurrent use](#api30--the-database-under-concurrent-use) | In progress | |
+| API.28 | [A sample prepared once and shipped in the engine](#api28--a-sample-prepared-once-and-shipped-in-the-engine) | Complete | 2026-12-03 |
+| API.25 | [Database care through the API](#api25--database-care-through-the-api) | Complete | 2026-12-03 |
+| API.29 | [Keep the backups when erasing](#api29--keep-the-backups-when-erasing) | Complete | 2026-12-04 |
+| API.30 | [The database under concurrent use](#api30--the-database-under-concurrent-use) | Complete | 2026-12-08 |
 
 ## 3. The slices
 

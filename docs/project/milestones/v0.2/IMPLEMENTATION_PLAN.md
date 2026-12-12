@@ -1,13 +1,336 @@
 # Milestone v0.2 Implementation Plan
 
-This plan defines the work, constraints and acceptance criteria for reliable
-financial analysis, local persistence and the investor research workspace.
+Reliable financial analysis, local persistence, the investor research workspace, the local HTTP API and the shared
+service, up to engine release 1.0.0.
+
+## At a glance
+
+- **What this milestone is:** the work that ends with engine release 1.0.0, the first release that is not a
+  pre-release. The remaining work is the MCP adapter, one shared-metric fix, an API review and the release itself.
+- **What it is not:** more strategies (they come after 1.0.0, in the Master Plan's
+  [Strategy growth](../../MASTER_PLAN.md#strategy-growth)), remote access, several users, Parquet/Arrow export, a
+  graphical interface in this repository, or anything that involves a language model.
+- **Rules every work package follows:** the [rules](#rules) below, `AGENTS.md`, and the
+  [local HTTP API rules](../../ARCHITECTURE.md#local-http-api-rules). The desktop application catches up with the
+  engine before the freeze, so that a gap it finds can still change the API.
+- **Where the history lives:** the decisions for release 1.0.0 are in
+  [Appendix A](#appendix-a-path-to-release-100-decisions); the text of this plan before 2026-12-12, with the
+  completed work packages, is in [Appendix B](#appendix-b-the-plan-as-written-before-2026-12-12).
 
 ## Sequence and status
 
-This table owns work-package order and status. Linked companion plans own local
-slice order and review gates; evidence records do not repeat either. Git history
-retains earlier decisions and publication history.
+This table owns work-package order and status. Linked companion plans own local slice order and review gates.
+Appendix B explains the codes of the completed rows.
+
+| Order | Work | Status | Completed |
+| :--- | :--- | :--- | :--- |
+| 1 | [Telemetry and native schema enforcement (2.1–2.2)](#41-step-21--trajectory-logging--telemetry) | Complete | 2026-08-17 |
+| 2 | [Graham, FCF growth, evaluation and SEC FPI/IFRS (2.3–2.5A)](#43-step-23--graham-methods-input-resolution--data-contracts) | Complete | 2026-09-02 |
+| 3 | [Reliability, SQLite, analyzer/CLI separation and package split (2.6, 3.1, R1, R2)](#46-step-26--circuit-breakers--timeout-limits) | Complete | 2026-09-07 |
+| 4 | [Repositories, telemetry verification and data quality (3.2, Issue #17, 3.3)](#48-step-32--dao--repository-layer) | Complete | 2026-09-08 |
+| 5 | [Existing-analysis correctness](existing-strategy-correctness/EXISTING_STRATEGY_CORRECTNESS_PLAN.md#sequence-and-status) | Complete | 2026-09-11 |
+| 6 | [Database readiness (3.3A)](step-3.3a/STEP_3_3A_CONTRACT_AND_SLICE_PLAN.md#sequence-and-status) | Complete | 2026-09-13 |
+| 7 | [Research workspace (3.4)](step-3.4/STEP_3_4_CONTRACT_AND_SLICE_PLAN.md) | Complete | 2026-09-20 |
+| 8 | [Durable instrument profiles (P2-Profiles)](p2-profiles/P2_PROFILES_CONTRACT_AND_SLICE_PLAN.md#sequence-and-status) | Complete | 2026-09-22 |
+| 9 | [Existing-analysis renewal (ESC-D)](existing-strategy-correctness/ESC_D_RENEWAL_PLAN.md) | Complete | 2026-09-23 |
+| 10 | [Integration readiness (IR)](integration-readiness/IR_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-10-01 |
+| 11 | [Repository-wide dead code audit (R3)](r3/R3_DEAD_CODE_AUDIT_PLAN.md) | Complete | 2026-10-01 |
+| 11A | [Massive provider removal (MR)](massive-removal/MR_MASSIVE_REMOVAL_PLAN.md#2-sequence-and-status) | Complete | 2026-10-10 |
+| 11B | [Package dependency map (PD)](package-dependencies/PD_PACKAGE_DEPENDENCIES_PLAN.md#2-sequence-and-status) | Complete | 2026-10-10 |
+| 13 | [Provider health (PH)](provider-health/PH_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-10-11 |
+| 12A | [Package layering (LAY)](layering/LAY_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-10-15 |
+| 12B | [Remove the unreachable TTM EPS basis](existing-strategy-correctness/EXISTING_STRATEGY_CORRECTNESS_PLAN.md#esc-ttm--remove-the-unreachable-ttm-eps-basis) | Complete | 2026-10-15 |
+| 14 | [`src` package rename (PKG)](pkg/PKG_RENAME_PLAN.md) | Complete | 2026-10-17 |
+| 12 | [Strategy wiring consolidation (SWC)](swc/SWC_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-10-19 |
+| 14B | [Pattern cleanup before Step 3.5 (PC)](pattern-cleanup/PC_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-10-21 |
+| 14A | [Gate reliability (GR)](gate-reliability/GR_GATE_RELIABILITY_PLAN.md#2-sequence-and-status) | Complete | 2026-10-21 |
+| 16 | [Model code removal (SUITE.3)](#413-model-code-removal-suite3) | Complete | 2026-12-06 |
+| 15B | [Canadian listings (CAN)](canadian-listings/CAN_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-07 |
+| 15A | [Local HTTP API for the GUI application (API)](api/API_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-08 |
+| 16A | [Telemetry removal (SUITE.4)](#414-telemetry-removal-suite4) | Complete | 2026-12-08 |
+| 15C | [The engine as a shared service (SVC)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-11 |
+| 15 | [Quantitative screens (3.5)](step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-12 |
+| 17 | [Market capitalization across currencies (#415)](#17-market-capitalization-across-currencies) | Next | |
+| 18 | [MCP adapter (MCP)](#18-mcp-adapter) | Planned | |
+| 19 | [API review before the freeze (FRZ)](#19-api-review-before-the-freeze) | Planned | |
+| 15D | [Simulated strategy contributor run](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Planned | |
+| 20 | [Release 1.0.0 (REL)](#20-release-100) | Planned | |
+| Deferred | [Remote access (SVC.9)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc9--remote-access) | Deferred | |
+| Deferred | [Several workspaces and new periods (SVC.10, SVC.10a)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc10--several-workspaces-for-one-user) | Deferred | |
+| Deferred | [Several users (SVC.11)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc11--several-users) | Deferred | |
+| Deferred | [Parquet/Arrow export](deferred/DEFERRED_STANDARD_DELIVERY_SURFACES.md) | Deferred | |
+
+Every deferred note states a **Reconsider at** point that names a work package, and that work package's plan links
+back to it. ETF aggregation (P2-ETF) left this table on 2026-12-12; it is a candidate of
+[Strategy growth](../../MASTER_PLAN.md#strategy-growth).
+
+**Order before row 17.** Three small changes come first, in this order: the fix of the Windows test failure that keeps
+`main` red (issue #384), the reapplied Dependabot bump of issue #388, and a pre-release `0.2.0a13` for the desktop to
+pin. Then one engine thread and one desktop thread run at a time. The engine runs rows 17, 18 and 19. The desktop runs
+its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-to-release-100-decisions), N21). Row
+15D starts on the project owner's word and is not a gate of row 20 (N11).
+
+## Work packages to release 1.0.0
+
+### 17. Market capitalization across currencies
+
+- **Problem:** the shared market capitalization refuses a quote in a currency other than the filing currency
+  (`incompatible_currency`). A shipped strategy, the classic Altman Z of a manufacturer quoted in Canadian dollars, is
+  therefore unavailable for a linked Canadian ticker. Issue #415.
+- **Decision:** fix it before release 1.0.0, because it is a defect in a shipped strategy (N12). A short decision list
+  settles whether the shared market capitalization converts the quote with the currency conversion of CAN.2, and which
+  strategies' results change.
+- **Scope:** the shared market capitalization, its provenance and tests; the user documents of the strategies whose
+  results change. Closes #415.
+- **Branch:** to be set by the decision list.
+- **Detail:** ⚠ no slice plan yet.
+
+### 18. MCP adapter
+
+- **Problem:** the Investment Analysis Assistant, and any other MCP host, needs a standard way to call the engine.
+- **Decision:** a separate Python package and wheel in this repository, released by the engine's tag. It imports
+  nothing from `investment_analysis_engine`, and a check fails if it does. It reaches the engine only through the HTTP
+  API, as an ordinary client with its own token. Its first transport is standard input and output, kept in one thin
+  layer so that a network transport is a later additive unit. It starts in "local models only" mode for personal-use
+  data, which is one setting that the person changes with one command and one confirmation (N6 to N9). The project
+  owner approved the official MCP Python SDK as a new dependency; the unit's decision list names the exact version.
+- **Scope:** set by the unit's own decision list (tool list and names, long documents, the switch of the mode, how the
+  desktop shows the adapter's token). The adapter runs before row 19, because it may find API gaps.
+- **Branch:** to be set by the decision list.
+- **Detail:** ⚠ no slice plan yet. [Master Plan §2.5](../../MASTER_PLAN.md#future-mcp-adapter) states its three rules.
+
+### 19. API review before the freeze
+
+- **Problem:** from release 1.0.0, `/v1` takes only additive changes. Some changes are not additive and are cheaper now.
+- **Decision:** one unit before the first release candidate (N19, N20).
+- **Scope:** page `GET /v1/watchlists` and a watchlist's entries with `limit`, `offset` and `has_more`; describe every
+  document property (493 of 847 had no description on 2026-12-12); give the run overview and the refresh comparison
+  their `effective_as_of` and sources; any gap that the desktop catch-up or the MCP adapter finds.
+- **Branch:** to be set.
+- **Detail:** ⚠ no slice plan yet.
+
+### 20. Release 1.0.0
+
+- **Problem:** the desktop application, the MCP adapter and the assistant need an engine with a stable promise.
+- **Decision:** release candidates `1.0.0rc1` and onward, then `v1.0.0`, as N1 to N5 and N20 state. After rc1 only
+  fixes go in; a change to `/v1` needs the project owner's approval and a new release candidate.
+- **Scope:** the stability promise of N2 to N4 in the user documents; the OpenAPI baseline and the CI check for
+  additive changes; the release checks of N5; release notes for every release candidate.
+- **Branch:** to be set.
+- **Detail:** ⚠ no slice plan yet.
+
+## Scope limits
+
+- No new strategy before release 1.0.0, except one that a simulated contributor run merges before the first release
+  candidate.
+- No interaction with a language model in the engine package. The MCP adapter is a separate client package.
+- No remote access, several users, hosting on the open internet, paid service or paid certificate.
+- No graphical interface in this repository, and no full-screen terminal interface. The command line, the local HTTP
+  API and the MCP adapter are the interfaces.
+- No new dependency without the project owner's approval.
+
+## Acceptance criteria
+
+The milestone is complete when release 1.0.0 is tagged. These must be true on that commit:
+
+- The release checks of N5 pass, including CI green on `main` on Windows, macOS and Linux with Python 3.12, 3.13 and
+  3.14.
+- The canonical Golden Suite passes at its target and exercises every strategy that has Golden cases.
+- A fresh clone that follows the installation guide completes the investor workflow through the command line: direct
+  and watchlist analysis, refresh, a saved Analysis Run, the concise view and the detailed provenance. The same
+  workflow through the local HTTP API is covered by the API work package's acceptance criteria.
+- The desktop application's release candidate passes its clean-machine acceptance against the engine's release
+  candidate, and the MCP adapter's tests pass against it.
+- Rows 17 to 20 are complete, and every other row is complete or deferred with a "Reconsider at" point.
+- The Master Plan and the Discovery Workbook stay consistent with this plan.
+
+## Rules
+
+- Deterministic financial mathematics stays in Python. The engine has no interaction with a language model.
+- Every tool argument and return structure is a typed Pydantic model.
+- Strict typing (`mypy --strict`), Ruff and pytest with coverage are CI gates on every pull request.
+- Outbound network access is cache-first, rate-limited and limited to the named providers.
+- Failures are classified and carry structured diagnostics and reason codes.
+- Each strategy is independently selectable, deterministic and typed, with its own configuration, inputs, calculation
+  and result.
+- A saved Analysis Run is the product record; views are projected from it without provider calls or recalculation.
+- Work runs in branches with a purpose prefix such as `docs/`, `feat/` or `fix/`. A passing quality gate does not grant
+  an approval that is still due.
+- The quality checks of [`docs/project/README.md`](../../README.md#quality-gates) pass on every pull request.
+
+## Background
+
+Milestone v0.2 began as reliability, persistence and an investor workflow on the command line. It grew to include the
+local HTTP API for the desktop application (2026-10-30), Canadian listings (2026-11-25) and the engine as a shared
+service (2026-12-08). The model loop and the telemetry left the engine on 2026-12-06 and 2026-12-08.
+
+On 2026-12-12 the project owner set the order of the suite: ship engine 1.0.0 without more strategies, synchronize the
+desktop application with it and release both together, then start serious work on the Investment Analysis Assistant.
+The MCP adapter moved before 1.0.0, because the assistant uses it. Step 3.5 stopped being a prerequisite, because the
+strategy set should grow with the assistant's real use. Appendix A holds the decisions.
+
+## Appendix A. Path to release 1.0.0 decisions
+
+The approved decision list, word for word. The project owner approved it on 2026-12-12.
+
+
+Status: APPROVED by the project owner on 2026-12-12, with N22 amended (Windows signing is required for `1.0.0`). Each item has a recommendation (**Recommended**). Facts were checked on 2026-12-12 against `main` of all four repositories and their live issues (engine `main` at `1a5afb9`, desktop at `38d4d70`).
+
+### A. What "engine 1.0" means
+
+#### N1. The version number
+
+- **Recommended:** the first release that is not a pre-release is `1.0.0`, not `0.2.0`. Every rule that says "from `v0.2.0`" (API version rules, saved runs are durable, strategy readers) now says "from `v1.0.0`". Milestone v0.2 ends with release `1.0.0`; its folder keeps its name so links still work. Pre-releases stay `0.2.0aN` until the freeze, then `1.0.0rc1`, `1.0.0rc2` and so on (N20). The desktop pins release candidates as it pins pre-releases today.
+- Alternative: release `0.2.0` first and `1.0.0` later. This gives two "stable" promises for one product.
+
+#### N2. What 1.0 promises to keep stable
+
+- **Recommended:** from `1.0.0` these change only by the rules of N4:
+  1. Every `/v1` endpoint, its parameters, its documents and their `schema_version`, its failure codes, and the headers `IAN-Workspace`, `IAN-Request-Id` and `IAN-Client`, as described by `GET /v1/openapi.json` of `1.0.0`.
+  2. The JSON Schemas in `schemas/`.
+  3. The database: every `1.x` engine upgrades a database of any earlier `1.x` and of any `0.2.0` pre-release, with a backup first (API.25).
+  4. Saved runs: run shapes 4 and 5 and every later shape stay readable, and a run keeps its ID ([saved-run durability](https://github.com/PeterPontbriand/investment-analysis-engine/blob/main/docs/project/ARCHITECTURE.md#2-architectural-invariants)).
+  5. The command line: command names, option names, and the documents that `--json` prints.
+  6. Settings: the keys of `settings.toml` and `strategies/<alias>.toml`, and the `IAN_*` environment variables.
+  7. The service: `ian service` and `ian client` commands, the discovery file and client tokens with their five scopes.
+
+#### N3. What 1.0 does not promise
+
+- **Recommended:** these may change in any release, and the documents say so: Python imports from `investment_analysis_engine`; the terminal text of a command (not its `--json`); `ian serve` (a developer and test tool once the desktop uses the service); the content of the diagnostic report and the log lines; the Golden Suite report; the help bundle's wording. No `/v1` endpoint is marked "experimental" at `1.0.0`: an endpoint that is not ready is left out, not shipped with a weaker promise.
+
+#### N4. Change rules after 1.0
+
+- **Recommended:** `1.y.z` numbering. `z` = fixes only. `y` = additive changes (a new endpoint, optional parameter, field, code value or strategy). A change that is not additive goes to a new endpoint or `/v2`; the old one is marked deprecated and stays for at least two feature releases and six months (the existing SS14 rule). Removing it is a `2.0.0`. At `1.0.0` the release commits an OpenAPI baseline, and a CI check fails on a change to `/v1` that is not additive against it (already planned in the SVC plan for "the `v0.2.0` release").
+
+#### N5. The release checks for 1.0.0
+
+- **Recommended:** `v1.0.0` is tagged only when all of these hold on the same commit:
+  1. CI green on `main` on Windows, macOS and Linux with Python 3.12, 3.13 and 3.14 (today `main-red` #384 is open, see N18).
+  2. The canonical Golden Suite passes (it already runs inside pytest on every pull request).
+  3. The release workflow's clean install check passes on the three systems.
+  4. A clean clone that follows the installation guide completes the command-line workflow (exit criterion 3).
+  5. A database written by the last pre-release upgrades, and its saved runs open in detail.
+  6. The desktop's release candidate passes its clean-machine acceptance against the same engine release candidate (N21).
+  7. The MCP adapter's tests pass against the same release candidate (N7 to N9).
+  8. The sample file is less than 180 days old, and the latest provider-health run is green.
+
+### B. The MCP server
+
+#### N6. MCP leaves Deferred; Parquet/Arrow stays
+
+- **Recommended:** the MCP adapter becomes a work package of its own, done before `1.0.0`, with a row in the v0.2 table. Parquet/Arrow export stays Deferred. Its "Reconsider at" becomes the start of the evaluator application's planning, because cross-sectional batches are what the evaluator needs. The deferred note is rewritten to cover only Parquet/Arrow.
+
+#### N7. Where the MCP adapter lives (amends SS23)
+
+- **Recommended:** in the engine repository, as a separate Python package and a separate wheel (`investment-analysis-mcp`), built and released by the same tag as the engine. It imports nothing from `investment_analysis_engine`, and a check script fails if it does (like the existing package checks). It reaches the engine only through the HTTP API, as an ordinary client with its own token. The engine package itself still has no interaction with a model, so the 2026-12-06 ruling holds.
+- **Why here and not in the assistant repository (SS23):** each tool is one API operation, so the adapter changes with every API change and should be tested in the same CI against the real service. It is open under Apache-2.0 like the engine, so any MCP host can use it. The assistant's license is not chosen yet, and no app code may go into its repository until it is (licensing L4).
+- Alternative A: the assistant repository, as SS23 said. Alternative B: the engine serves MCP at `/mcp`; rejected, because it puts a model-facing surface into the engine.
+
+#### N8. What the first MCP adapter does
+
+- **Recommended:** standard input and output only (no remote). One tool for each read operation, plus analyze, refresh and watchlist edits, which run only after the host confirms (Master Plan §2.5 rules). It finds the local service through the discovery file and uses a token made by `ian client add`, with scope `read` by default (SS9, SS10). It starts in "local models only" mode for personal-use-only data (PT6, SS31). The mode is one setting of the adapter, and the person changes it with one command and one confirmation; the transport plays no part in it. The adapter keeps its transport in one thin layer, so that a network transport (streamable HTTP) is a later additive unit, not a rewrite. It needs a new dependency, the official MCP Python SDK: this list asks for that approval, and the adapter's own decision list names the exact version.
+
+#### N9. The MCP unit's own decision list
+
+- **Recommended:** before code, one short decision list (Opus) settles the tool list and names, how a tool shows a long document, how PT6's mode is switched, and how the desktop shows the adapter's token. The adapter is a client that may find API gaps, so it runs before the API freeze (N20). Remote access (SS20 to SS22, SVC.9) stays undecided and Deferred; it is not part of 1.0.
+
+### C. Strategies
+
+#### N10. Step 3.5 is no longer a 1.0 prerequisite
+
+- **Recommended:** Step 3.5 closes with the strategies that exist (Piotroski, Altman) and the part of 3.5.7 that concerns them (index pages and the README). Rows 3.5.5, 3.5.4b and 3.5.6, and P2-ETF, move to a new post-1.0 work package "Strategy growth" in the Master Plan, with no fixed order: the assistant's real use decides it. Success item 4, exit criterion 1 and the quality-gate line "once Step 3.5 lands" are rewritten to match.
+
+#### N11. The simulated contributor run
+
+- **Recommended:** it is not a 1.0 gate. It starts on the project owner's "go", as planned. Its strategy ships in `1.0.0` only if it merges before `1.0.0rc1`; otherwise it ships in `1.1.0` (an additive change). The run plan's link to "the plan's unbuilt rows" (SC3) moves to the Strategy growth plan.
+
+#### N12. Open strategy issues
+
+- **Recommended:** #415 (market capitalization with a quote in another currency) is done before `1.0.0`, because it makes a shipped strategy unavailable for linked Canadian tickers; it gets a short decision list. #313 (explain each unavailable test inside a scored run) is additive and waits until after 1.0. #248, #199, #291 and #362 stay open after 1.0.
+
+### D. The roadmap after 1.0
+
+#### N13. Master Plan §8
+
+- **Recommended:** the v0.2 row says it ends with release `1.0.0`. The milestone "v1.0 — continuous verification" is retired: its only step, 6.3 (a continuous Golden Suite gate), is met by the canonical suite in every CI run, and the record says so. Milestones v0.3 and v0.4 lose their version numbers and become unscheduled post-1.0 work packages ("Filing evidence and filters", "Localization"), beside "Strategy growth" and Parquet/Arrow. Their order is set after the assistant starts.
+
+### E. Loose ends in the v0.2 plan and the repositories
+
+#### N14. Stale statuses
+
+- **Recommended:** in one documentation pull request:
+  - API plan: API.25 to API.30 from "In progress" to "Complete" with their merge dates.
+  - Row 15B (CAN): "Complete", 2026-12-07 (every slice is complete or retired).
+  - Row 15C (SVC): "Complete", 2026-12-11. SVC.9, SVC.10 with SVC.10a, and SVC.11 become Deferred rows of the v0.2 table, each with a "Reconsider at" point.
+  - Row 15 (3.5): "Complete" with the date of that pull request (N10).
+  - New rows: MCP adapter (Next), #415, API freeze review, Release 1.0.0 (Planned).
+
+#### N15. Stale text in the v0.2 plan
+
+- **Recommended:** fix §1 (out of scope still lists unattended scheduling, which SVC.7 built), §2 (the "Bounded Concurrent Workflow" row), §4.1, §4.2 and §4.7 (telemetry, Ollama and JSONL in the present tense), §4.10 ("C2 is the next slice"), the line "Step 3.5 is in progress" under the codes list, and §6 ("trajectory outputs"). Because the pull request touches the plan, it converts it to the standard planning structure (AGENTS.md §4): At a glance, the table, short units, then completed work in an appendix word for word.
+
+#### N16. "v0.2.0" in current documents
+
+- **Recommended:** the same pull request changes "`v0.2.0`" to "`v1.0.0`" in current text: AGENTS.md §4, ARCHITECTURE.md §2, STRATEGY_DEVELOPMENT.md, docs/user/API.md, docs/user/USAGE.md and the SVC plan's current sections. Decision records and appendices stay as written.
+
+#### N17. The suite repository
+
+- **Recommended:** one pull request to `DIRECTION.md`: the MCP adapter's home (N7), and the order 1.0 engine and desktop, then the assistant (N23, N24).
+
+#### N18. Engine CI and issues
+
+- **Recommended:**
+  - Fix `main-red` #384 first, in its own pull request. `test_diagnostics_writes_a_report_file_when_no_service_runs_and_sends_nothing` fails on all three Windows jobs in three of the last five `main` runs: the report writes the settings folder with the home folder shortened to `~`, and the test expects the full path.
+  - Reapply Dependabot #388 (`astral-sh/setup-uv` 10.4.0 to 10.4.2) on a project branch.
+  - Close #414 by hand: PR #416 merged, but the issue stayed open.
+
+### F. The API freeze
+
+#### N19. An API review before the first release candidate
+
+- **Recommended:** one engine unit before `1.0.0rc1` fixes what the additive rule would make expensive later:
+  - Page `GET /v1/watchlists` and a watchlist's entries (`limit`, `offset`, `has_more`). This is not additive, so it must come before 1.0.
+  - Describe every document property: 493 of 847 have no description today. The MCP tools read these descriptions.
+  - Give the run overview and the refresh comparison `effective_as_of` and sources (the deferred note's gap).
+  - Any gap that the desktop catch-up or the MCP adapter finds.
+
+#### N20. The freeze
+
+- **Recommended:** after N19, the engine releases `1.0.0rc1`. From then on, only fixes go in. A change to `/v1` after rc1 needs the project owner's approval and a new release candidate.
+
+### G. The desktop catch-up
+
+#### N21. Order of desktop units
+
+- **Recommended:** the desktop syncs before the freeze, in this order:
+  1. Pin the next engine pre-release (Altman, #384 fix) and fix the stale "In progress" rows of the GUI.5 plan (GUI.5b, 5c, 5d, 5g, 5h, 5i, 5k).
+  2. GUI.7 "Shared engine" (stage 4): the engine in its own folder (SS7), the service with start at login (SS5, SS6) instead of a child `ian serve`, a minimum-version check (SS14), an Engine section in Settings (status, diagnostic report, the client list with the MCP adapter's token and scopes), and schedule controls. A decision list first (Opus).
+  3. GUI.5j Overview (#45), after schedules (SS27), with OV1 to OV13 checked against the refresh records that SVC.1 built.
+  4. #87 (a default "As of" date), a short decision.
+  5. Fix flaky `main` #96.
+  6. Release units: GUI.5e (release automation and clean-machine acceptance), GUI.5f (app updates; the updater's own signing key is free), and one Mac test round on the release candidate (#85).
+
+#### N22. The desktop release
+
+- **Recommended:** the desktop releases as `1.0.0` together with engine `1.0.0`, pinned to it. GUI.6 "Preview release" becomes the release-candidate test round, with a temporary `test-build-*` pre-release as the tester rule says. macOS stays unsigned ($0 budget). Windows signing (#73, SignPath Foundation) must be complete before `1.0.0` ships (amended by the project owner on 2026-12-12).
+
+### H. Order and the assistant
+
+#### N23. Overall order
+
+- **Recommended:**
+  1. This planning: engine plan pull request (N10, N13 to N16), suite pull request (N17).
+  2. Engine: #384 fix, #388, then pre-release `0.2.0a13`.
+  3. At most two threads at a time, one engine and one desktop. Engine: #415, then MCP (N9), then the API review (N19). Desktop: N21 items 1 to 5.
+  4. Freeze: engine `1.0.0rc1`; desktop pins it; acceptance; fix rounds; then both `v1.0.0` tags.
+
+#### N24. When the assistant starts
+
+- **Recommended:** serious assistant work starts after both `1.0.0` tags. During the release-candidate round, two documents only are prepared so that coding starts at once: the assistant's license choice (licensing L4) and its first decision list.
+
+## Appendix B. The plan as written before 2026-12-12
+
+The text below is the plan as it stood on 2026-12-12, before release 1.0.0 was planned, word for word except that its headings are one level lower and its sequence table is left out. It is history: the sections above are current.
 
 **Work-package identifiers.** The `Order` column mixes numbered Steps/Slices in the roadmap's own
 decimal sequence (`2.3`, `3.3A`, `3.5`, ...) with short lettered work-package codes, per the
@@ -82,41 +405,7 @@ this milestone's `R1`/`R2`/`R3` codes above — that document's own status line 
 evidence already folded into the Existing Strategy Correctness audit, so it carries no current
 sequencing meaning.
 
-| Order | Work | Status | Completed |
-| :--- | :--- | :--- | :--- |
-| 1 | [Telemetry and native schema enforcement (2.1–2.2)](#41-step-21--trajectory-logging--telemetry) | Complete | 2026-08-17 |
-| 2 | [Graham, FCF growth, evaluation and SEC FPI/IFRS (2.3–2.5A)](#43-step-23--graham-methods-input-resolution--data-contracts) | Complete | 2026-09-02 |
-| 3 | [Reliability, SQLite, analyzer/CLI separation and package split (2.6, 3.1, R1, R2)](#46-step-26--circuit-breakers--timeout-limits) | Complete | 2026-09-07 |
-| 4 | [Repositories, telemetry verification and data quality (3.2, Issue #17, 3.3)](#48-step-32--dao--repository-layer) | Complete | 2026-09-08 |
-| 5 | [Existing-analysis correctness](existing-strategy-correctness/EXISTING_STRATEGY_CORRECTNESS_PLAN.md#sequence-and-status) | Complete | 2026-09-11 |
-| 6 | [Database readiness (3.3A)](step-3.3a/STEP_3_3A_CONTRACT_AND_SLICE_PLAN.md#sequence-and-status) | Complete | 2026-09-13 |
-| 7 | [Research workspace (3.4)](step-3.4/STEP_3_4_CONTRACT_AND_SLICE_PLAN.md) | Complete | 2026-09-20 |
-| 8 | [Durable instrument profiles (P2-Profiles)](p2-profiles/P2_PROFILES_CONTRACT_AND_SLICE_PLAN.md#sequence-and-status) | Complete | 2026-09-22 |
-| 9 | [Existing-analysis renewal (ESC-D)](existing-strategy-correctness/ESC_D_RENEWAL_PLAN.md) | Complete | 2026-09-23 |
-| 10 | [Integration readiness (IR)](integration-readiness/IR_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-10-01 |
-| 11 | [Repository-wide dead code audit (R3)](r3/R3_DEAD_CODE_AUDIT_PLAN.md) | Complete | 2026-10-01 |
-| 11A | [Massive provider removal (MR)](massive-removal/MR_MASSIVE_REMOVAL_PLAN.md#2-sequence-and-status) | Complete | 2026-10-10 |
-| 11B | [Package dependency map (PD)](package-dependencies/PD_PACKAGE_DEPENDENCIES_PLAN.md#2-sequence-and-status) | Complete | 2026-10-10 |
-| 13 | [Provider health (PH)](provider-health/PH_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-10-11 |
-| 12A | [Package layering (LAY)](layering/LAY_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-10-15 |
-| 12B | [Remove the unreachable TTM EPS basis](existing-strategy-correctness/EXISTING_STRATEGY_CORRECTNESS_PLAN.md#esc-ttm--remove-the-unreachable-ttm-eps-basis) | Complete | 2026-10-15 |
-| 14 | [`src` package rename (PKG)](pkg/PKG_RENAME_PLAN.md) | Complete | 2026-10-17 |
-| 12 | [Strategy wiring consolidation (SWC)](swc/SWC_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-10-19 |
-| 14B | [Pattern cleanup before Step 3.5 (PC)](pattern-cleanup/PC_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-10-21 |
-| 14A | [Gate reliability (GR)](gate-reliability/GR_GATE_RELIABILITY_PLAN.md#2-sequence-and-status) | Complete | 2026-10-21 |
-| 15A | [Local HTTP API for the GUI application (API)](api/API_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-11-10 |
-| 16 | [Model code removal (SUITE.3)](#413-model-code-removal-suite3) | Complete | 2026-12-06 |
-| 16A | [Telemetry removal (SUITE.4)](#414-telemetry-removal-suite4) | Complete | 2026-12-08 |
-| 15 | [Quantitative screens (3.5)](step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
-| 15B | [Canadian listings (CAN)](canadian-listings/CAN_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
-| 15C | [The engine as a shared service (SVC)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Next | |
-| 15D | [Simulated strategy contributor run](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Planned | |
-| Deferred | [ETF aggregation (P2-ETF)](#47a-p2--durable-instrument-profiles--etf-aggregate-fcf-growth) | Deferred | |
-| Deferred | [Standard delivery surfaces (MCP server, Parquet/Arrow export)](deferred/DEFERRED_STANDARD_DELIVERY_SURFACES.md) | Deferred | |
-
-Every deferred note states a **Reconsider at** point that names a work package, and that work package's plan links back to it.
-
-## 1. Purpose & Scope
+### 1. Purpose & Scope
 
 This plan turns the high-level Master Plan steps for Milestone v0.2 into an actionable, sequenced work package that the development team can organize around **before** writing production code.
 
@@ -145,7 +434,7 @@ The end-to-end new-user workflow through the desktop application is the desktop 
 
 ---
 
-## 2. Guiding Constraints
+### 2. Guiding Constraints
 
 The following core principles govern all technical decisions across Milestone v0.2.
 
@@ -167,63 +456,63 @@ The following core principles govern all technical decisions across Milestone v0
 
 ---
 
-## 3. Branch and review practice
+### 3. Branch and review practice
 
 Use a branch for a coherent unit of work and a purpose-specific prefix such as
 `docs/`, `feat/` or `fix/`. A passing quality gate does not grant an outstanding
 approval. Follow the linked contract for local gates and scope changes.
 
-## 4. Detailed Work Packages
+### 4. Detailed Work Packages
 
-### 4.1 Step 2.1 – Trajectory Logging & Telemetry
+#### 4.1 Step 2.1 – Trajectory Logging & Telemetry
 
 Trajectory logging separates typed, fail-open execution telemetry from operational logging. Retain provider-reported metrics, sanitize payloads before hashing/persistence, and preserve ordered span linkage.
 
 See [Architecture](../../ARCHITECTURE.md#logging-boundary) and the [telemetry verification contract](issue-17/ISSUE_17_TELEMETRY_CLOSEOUT_PLAN.md).
 
-### 4.2 Step 2.2 – Native Schema Enforcement
+#### 4.2 Step 2.2 – Native Schema Enforcement
 
 Use native Ollama JSON-schema constraints where supported, followed by Pydantic validation and bounded recovery. Unknown native capability uses the configured conservative fallback.
 
 Light Mode verification must record the actual Ollama/model versions, constrained request, observed response and pass/fail result. See [reliability contracts](step-2.6/STEP_2_6_RELIABILITY_SLICE_PLAN.md).
 
-### 4.3 Step 2.3 – Graham Methods, Input Resolution & Data Contracts
+#### 4.3 Step 2.3 – Graham Methods, Input Resolution & Data Contracts
 
 Provide separately typed Graham Number and growth-value methods, field-level input resolution, provenance and progressive disclosure. Preserve explicit growth assumptions and first-class quote retrieval.
 
 The [Graham design](step-2.3/STEP_2_3_GRAHAM_DESIGN.md) owns detailed semantics; the [slice plan](step-2.3/STEP_2_3_GRAHAM_SLICE_PLAN.md) owns local delivery detail.
 
-### 4.4 Step 2.4 – Free Cash Flow & Earnings Growth Analysis
+#### 4.4 Step 2.4 – Free Cash Flow & Earnings Growth Analysis
 
 Provide historical total/per-share FCF and diluted-EPS growth with explicit classification, period alignment, availability and provider-evidence rules. Preserve the heterogeneous strategy boundary.
 
 The [FCF design](step-2.4/STEP_2_4_FCF_EARNINGS_GROWTH_DESIGN.md) owns semantics; the [provider mapping](step-2.4/STEP_2_4_PROVIDER_MAPPING_RECORD.md) owns source evidence.
 
-### 4.5 Step 2.5 – Golden-Test Suite & Strategy Evaluation
+#### 4.5 Step 2.5 – Golden-Test Suite & Strategy Evaluation
 
 Evaluate tool/method selection and deterministic numerical correctness over provider-free fixtures, including applicability, historical boundaries and unavailable outcomes. Require the heterogeneous minimum catalog, evaluator self-tests and separate empirical reporting.
 
 See the [evaluation contract](../../../EVALUATIONS.md), [slice plan](step-2.5/STEP_2_5_GOLDEN_SUITE_SLICE_PLAN.md), and [independent expected values](step-2.5/STEP_2_5_EXPECTED_VALUES.md).
 
-### 4.5A Step 2.5A – SEC EDGAR Foreign-Private-Issuer Annual-Filing Coverage
+#### 4.5A Step 2.5A – SEC EDGAR Foreign-Private-Issuer Annual-Filing Coverage
 
 Support reviewed foreign annual forms and exact IFRS duration concepts with one analysis-scoped snapshot, taxonomy lock and affirmative security-unit compatibility. Do not infer missing preferred equity as zero or introduce ADR/FX conversion.
 
 See the [mapping contract](step-2.5a/SEC_EDGAR_FPI_IFRS_D0_MAPPING_RECORD.md) and [slice plan](step-2.5a/SEC_EDGAR_FPI_IFRS_SLICE_PLAN.md).
 
-### 4.6 Step 2.6 – Circuit Breakers & Timeout Limits
+#### 4.6 Step 2.6 – Circuit Breakers & Timeout Limits
 
 Enforce bounded retries, execution deadlines and circuit-breaker limits with structured terminal outcomes and fail-open telemetry.
 
 See the [reliability contract, verification and slice plan](step-2.6/STEP_2_6_RELIABILITY_SLICE_PLAN.md).
 
-### 4.7 Step 3.1 – SQLite DB & Migration Infrastructure
+#### 4.7 Step 3.1 – SQLite DB & Migration Infrastructure
 
 Use Alembic-controlled SQLite, typed transactions, WAL, durable financial/historical caches and optional SQLite telemetry. Keep JSONL telemetry as the default.
 
 See the [SQLite plan](step-3.1/STEP_3_1_SQLITE_SLICE_PLAN.md) and [field-level mapping](step-3.1/STEP_3_1_D0_PERSISTENCE_MAPPING.md).
 
-### 4.7A P2 – Durable Instrument Profiles & ETF Aggregate FCF Growth
+#### 4.7A P2 – Durable Instrument Profiles & ETF Aggregate FCF Growth
 
 **P2-Profiles — durable instrument profiles:** Owns items 1–2, 8, and 9 below
 and the profile-specific fixtures in item 6. Before
@@ -261,43 +550,43 @@ not a Milestone v0.2 validation prerequisite.
 
 **P2 non-goals:** treating an ETF as an operating company, deriving holdings from an instrument name, hiding incomplete constituent coverage, using an LLM for aggregation mathematics, silently substituting the ETF strategy, or coupling strategy calculators directly to SQLite.
 
-### 4.7B R1 – Graham Analyzer Separation & Shared CLI Plumbing Extraction
+#### 4.7B R1 – Graham Analyzer Separation & Shared CLI Plumbing Extraction
 
 Separate method-specific Graham analyzers/configuration and shared CLI support while preserving financial semantics and heterogeneous interfaces.
 
 See the [R1 contract](r1/R1_CONTRACT_AND_SLICE_PLAN.md).
 
-### 4.7b R2 – Analysis Strategy Package Split
+#### 4.7b R2 – Analysis Strategy Package Split
 
 Separate analysis packages and extract only demonstrably equivalent shared helpers. Preserve Momentum/FCF behavior and use explicit dependency injection without a registry or auto-discovery framework.
 
 See the [R2 contract](r2/R2_CONTRACT_AND_SLICE_PLAN.md) and [migration inventory](r2/R2_MIGRATION_INVENTORY.md).
 
-### 4.8 Step 3.2 – DAO & Repository Layer
+#### 4.8 Step 3.2 – DAO & Repository Layer
 
 Provide bounded cache-key enumeration, stored-fact inspection and trajectory SQL ownership behind typed repositories. Preserve storage representation, eligibility and public telemetry interfaces.
 
 See the [repository contract](step-3.2/STEP_3_2_CONTRACT_AND_SLICE_PLAN.md).
 
-### 4.9 Step 3.3 – Data Quality & Cache Invalidation Pipeline
+#### 4.9 Step 3.3 – Data Quality & Cache Invalidation Pipeline
 
 Validate incoming data and control cache refresh/invalidation while preserving financial semantics and provenance; do not turn telemetry into execution control.
 
 See the [data-quality contract](step-3.3/STEP_3_3_CONTRACT_AND_SLICE_PLAN.md).
 
-### 4.9R Existing Strategy Correctness Audit and Repair
+#### 4.9R Existing Strategy Correctness Audit and Repair
 
 Require independent arithmetic, realistic provider-shaped tests, complete output/consumer coverage and a defect ledger. Missing financial values and freshness limitations must be explicit.
 
 See the [correctness contract](existing-strategy-correctness/EXISTING_STRATEGY_CORRECTNESS_PLAN.md).
 
-### 4.9A Step 3.3A – Fresh Database Initialization & Schema Readiness
+#### 4.9A Step 3.3A – Fresh Database Initialization & Schema Readiness
 
 Initialize only verified fresh storage through bundled Alembic; reject incompatible storage, keep existing-schema upgrades explicit and expose sanitized actionable errors. No repair, fallback database or new business tables.
 
 See the [readiness contract](step-3.3a/STEP_3_3A_CONTRACT_AND_SLICE_PLAN.md) and [final evidence](step-3.3a/SLICE_D_FINAL_ACCEPTANCE.md).
 
-### 4.10 Step 3.4 – Local Research Workspace & Analysis Run Library
+#### 4.10 Step 3.4 – Local Research Workspace & Analysis Run Library
 
 The [approved contract and 25 Cline slices](step-3.4/STEP_3_4_CONTRACT_AND_SLICE_PLAN.md) define request/storage/replay/refresh interfaces, file scopes and focused verification. Gate A and Slice B1 were accepted on 2026-09-13, with [completion evidence](step-3.4/SLICE_B1_COMPLETION_EVIDENCE.md). Slices B2–B4 are also accepted; B4 acceptance and B5 implementation authorization were granted on 2026-09-15. B5 was accepted on 2026-09-15 against its [completion evidence](step-3.4/SLICE_B5_COMPLETION_EVIDENCE.md). B6 was accepted on 2026-09-15 against its [completion evidence](step-3.4/SLICE_B6_COMPLETION_EVIDENCE.md). C1 was accepted on 2026-09-16 against its [completion evidence](step-3.4/SLICE_C1_COMPLETION_EVIDENCE.md); C2 is the next slice and has not been started.
 
@@ -359,14 +648,14 @@ no speculative plugin framework or ETF schema is authorized here.
 - Analysis Run identity is distinct from, but linkable to, execution telemetry identity.
 - No daemon, unattended scheduler, proactive monitoring, notifications, full-screen TUI, or executive report generator is introduced.
 
-### 4.11 Step 3.5 – Deterministic Quantitative Screening Strategies
+#### 4.11 Step 3.5 – Deterministic Quantitative Screening Strategies
 
 Implement independently typed Piotroski, Altman, accrual-ratio, valuation-multiple,
 Interest Coverage, ROIC and Shareholder Yield analyses using public data, explicit applicability and provenance.
 The [screening contract](step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md) owns
 component scope and local delivery detail.
 
-### 4.11A API – Local HTTP API for the GUI application
+#### 4.11A API – Local HTTP API for the GUI application
 
 An application layer that the CLI and a versioned local HTTP API (`ian serve`) both call, so that a separate GUI
 application can use watchlists, refreshes, stored runs and direct analysis. A strategy appears in the API through its
@@ -375,11 +664,11 @@ status and code it returns to the term that explains it. No GUI is built in this
 
 The [API contract](api/API_CONTRACT_AND_SLICE_PLAN.md) owns slice order, scope and acceptance criteria.
 
-### 4.12 Step 3.6 – removed
+#### 4.12 Step 3.6 – removed
 
 Step 3.6 ("Light Mode Support") was never built. It was removed from the engine on 2026-12-06; see the [decision record](#decision-record-light-mode-and-model-work-left-the-engine-2026-12-06). Its plan text is kept word for word in the Investment Analysis Assistant's [inherited document](https://github.com/PeterPontbriand/investment-analysis-assistant/blob/main/docs/inherited/LIGHT_MODE_AND_V0_2_CRITERIA.md) and at the tag [`model-loop-snapshot`](https://github.com/PeterPontbriand/investment-analysis-engine/tree/model-loop-snapshot).
 
-### 4.13 Model code removal (SUITE.3)
+#### 4.13 Model code removal (SUITE.3)
 
 - **Problem:** the engine still held the model loop, and the plans no longer ask for it.
 - **Decision:** remove all of the loop's code: the orchestration loop, its prompts and runtime guardrails file, its message context and reliability circuit, the model client and the model-output schema code, the parsing of tool calls from model output and the tool-schema generator, the Ollama mode of `ian evaluate` and the Golden Suite's strategy-selection scoring, the model and reliability settings, and the `ollama` dependency. Keep the tool-dispatch layer that every strategy uses, and the deterministic Golden Suite.
@@ -387,7 +676,7 @@ Step 3.6 ("Light Mode Support") was never built. It was removed from the engine 
 - **Branch:** `feat/remove-model-code`.
 - **Detail:** ⚠ no slice plan; the [release notes](../../../releases/0.2.0a7.md) and the [Evaluations guide](../../../EVALUATIONS.md) describe the result.
 
-### 4.14 Telemetry removal (SUITE.4)
+#### 4.14 Telemetry removal (SUITE.4)
 
 - **Problem:** after the model loop left, the engine still held its trajectory telemetry: the recorder, its JSONL and
   SQLite sinks, the `trajectory_events` table and five settings. Only the Golden Suite runner and the command line's
@@ -406,7 +695,7 @@ Step 3.6 ("Light Mode Support") was never built. It was removed from the engine 
 - **Detail:** ⚠ no slice plan; the decision is recorded here and the release notes of the next pre-release describe
   the change.
 
-### Decision record: Light Mode and model work left the engine (2026-12-06)
+#### Decision record: Light Mode and model work left the engine (2026-12-06)
 
 The project owner ruled on 2026-12-06 that the engine has no interaction with language models; a model reaches it only through the versioned local HTTP API or an MCP adapter over it ([Master Plan section 2.5](../../MASTER_PLAN.md#models-stay-outside-the-engine); suite [direction record](https://github.com/PeterPontbriand/investment-analysis-suite/blob/main/docs/DIRECTION.md)). For this plan:
 
@@ -416,7 +705,7 @@ The project owner ruled on 2026-12-06 that the engine has no interaction with la
 - **Milestone v0.3, v1.0 Steps 6 and 7** were revised in the [Master Plan](../../MASTER_PLAN.md#8-ordered-implementation-steps--release-milestones) and the [v0.3 plan](../v0.3/IMPLEMENTATION_PLAN.md).
 - The earlier text is unchanged at the tag [`model-loop-snapshot`](https://github.com/PeterPontbriand/investment-analysis-engine/tree/model-loop-snapshot) (commit `f2c38ae`).
 
-## 6. Quality Gates
+### 6. Quality Gates
 
 The following quality checks must pass on every pull request within this milestone:
 
@@ -430,7 +719,7 @@ The following quality checks must pass on every pull request within this milesto
 
 ---
 
-## 7. Exit Criteria for Milestone v0.2
+### 7. Exit Criteria for Milestone v0.2
 
 All of the following must be true before declaring the milestone complete and starting Milestone v0.3:
 
@@ -443,6 +732,6 @@ All of the following must be true before declaring the milestone complete and st
 
 ---
 
-## 8. Design references
+### 8. Design references
 
 Financial semantics live in the strategy designs and [Finance Math](../../../user/FINANCE_MATH.md). Architectural rationale lives in the [Discovery Workbook](../../DISCOVERY_WORKBOOK.md). Scope exclusions remain in the relevant work package; approval history is available in Git.

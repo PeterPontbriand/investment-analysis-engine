@@ -17,7 +17,7 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 - **What it is not:** a hosted engine for the open internet, a change to any calculation, a paid service, or an
   installer for several applications. The desktop application's own changes are planned in its repository.
 - **Rules every slice follows:** the applications reach the engine only through the versioned local HTTP API; every API
-  function is also a command-line function, except the service process itself; until `v0.2.0` an incompatible change
+  function is also a command-line function, except the service process itself; until `v1.0.0` an incompatible change
   to a document is allowed when it is recorded and the document's `schema_version` is raised; the engine sends nothing
   from the computer except its requests to data providers.
 - **Where the history lives:** why this work package exists is in [Background](#6-background); the approved decisions
@@ -51,8 +51,11 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 
 Stages SVC.1 to SVC.8 match stages 1 to 3 of [SS2](#ss2-stages). After SVC.8, the desktop application connects to the
 service (stage 4) in its own unit, and then builds its Overview screen
-([SS27](#ss27-the-paused-overview)). The assistant's MCP adapter (stage 5) and remote access (stage 6) wait for
-decisions SS20 to SS23, which are not yet made. SVC.10 and SVC.11 are stages 7 and 8. SVC.3a and SVC.10a come from
+([SS27](#ss27-the-paused-overview)). The MCP adapter (stage 5) is its own work package in the
+[milestone plan](../IMPLEMENTATION_PLAN.md#sequence-and-status), before release 1.0.0; it lives in the engine
+repository, which amends SS23 ([Appendix J](#appendix-j-release-100-and-the-mcp-adapter)). Remote access (stage 6)
+waits for decisions SS20 to SS22, which are not yet made, and is not part of release 1.0.0. SVC.10 and SVC.11 are
+stages 7 and 8. SVC.3a and SVC.10a come from
 [Appendix C](#appendix-c-saved-run-durability-decisions): SVC.3a follows the slice that adds the registry and lands
 before SVC.8, and SVC.10a follows SVC.10.
 
@@ -135,7 +138,7 @@ shape or a document lists the change for the release notes of SVC.8.
   run in a way that survives an erase, a restore or a second database. The assistant's Answer Records and the future
   evaluator need a run that stays readable and keeps its ID. Scheduled refreshes will create the only honest history
   of data the providers do not keep point in time.
-- **Decision:** [RD1 to RD10](#appendix-c-saved-run-durability-decisions). From `v0.2.0` the engine keeps reading every
+- **Decision:** [RD1 to RD10](#appendix-c-saved-run-durability-decisions). From `v1.0.0` the engine keeps reading every
   shape of a saved run released since then (RD1, RD10). Run IDs never change and the engine never deletes a run on its
   own (RD3, RD5). A reference to a run is the database ID with the run ID (RD4).
 - **Scope:** `GET /v1/runs/{id}/record`, which returns the stored record of any run, and the versions in the
@@ -244,8 +247,10 @@ shape or a document lists the change for the release notes of SVC.8.
 ### SVC.9 — Remote access
 
 - **Problem:** an application on another computer of the same user cannot reach the engine.
-- **Decision:** not yet made. Decisions SS20 to SS23 (listening address, encryption without a paid certificate,
-  pairing, and the assistant's MCP adapter) are decided before this slice starts.
+- **Decision:** not yet made. Decisions SS20 to SS22 (listening address, encryption without a paid certificate and
+  pairing) are decided before this slice starts. The MCP adapter (SS23) no longer waits for them
+  ([Appendix J](#appendix-j-release-100-and-the-mcp-adapter)).
+- **Reconsider at:** the first planning of the Investment Analysis Assistant after release 1.0.0, which decides whether it needs the engine from another computer.
 - **Scope:** to be set by those decisions.
 - **Branch:** to be set.
 - **Detail:** ⚠ no slice plan yet.
@@ -952,3 +957,18 @@ appendix does not change.
   a per-schedule worker count or provider choice, a pause switch, a push message when a scheduled refresh ends and a
   record of skipped runs. A client reads the outcome of a scheduled refresh from the refresh record, as for any refresh.
 
+## Appendix J. Release 1.0.0 and the MCP adapter
+
+The project owner approved the path to engine release 1.0.0 on 2026-12-12 (decisions N1 to N24; the
+[milestone plan](../IMPLEMENTATION_PLAN.md#appendix-a-path-to-release-100-decisions) records them). For this plan:
+
+- The first release that is not a pre-release is `1.0.0`, not `v0.2.0`. Every rule here that starts "from `v0.2.0`"
+  or "until `v0.2.0`" now starts at `v1.0.0`; the appendices keep their original wording.
+- The OpenAPI baseline and the check for additive changes that VW decisions planned for "the `v0.2.0` release" come
+  with release `1.0.0`.
+- SS23 is amended: the MCP adapter lives in the engine repository as a separate package and a separate wheel, built
+  and released by the engine's tag. It imports nothing from `investment_analysis_engine`, and it reaches the engine only
+  through the HTTP API, as an ordinary client with its own token. It is a work package of the milestone plan before
+  release 1.0.0. Its first transport is standard input and output.
+- SS20 to SS22 (remote access, SVC.9) stay undecided and are not part of release 1.0.0. SVC.10, SVC.10a and SVC.11 stay
+  Deferred.

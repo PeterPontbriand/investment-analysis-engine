@@ -119,13 +119,13 @@ Its user interface and whether a saved Analysis Run of evidence computed from ho
 
 ### Future MCP adapter
 
-An MCP (Model Context Protocol) adapter would let an assistant the investor already uses call the engine. It is the route a model takes into the engine. It is planned for after v1.0, is unscheduled, and is recorded in the [deferred delivery-surfaces record](milestones/v0.2/deferred/DEFERRED_STANDARD_DELIVERY_SURFACES.md). Three rules bind it:
+An MCP (Model Context Protocol) adapter would let an assistant the investor already uses call the engine. It is the route a model takes into the engine. It is built before release 1.0.0, as a work package of the [v0.2 plan](milestones/v0.2/IMPLEMENTATION_PLAN.md#sequence-and-status). It is a separate package in this repository, with its own wheel that the engine's release tag builds. It imports nothing from `investment_analysis_engine`, so the engine package itself still has no interaction with a model. Three rules bind it:
 
 1. Its only route into IAN is the versioned local HTTP API, started and authenticated as any client starts `ian serve`: no database reads and no Python imports.
 2. Each tool it offers is one API operation, with that operation's inputs, documents and reason codes. It adds no calculation, ranking or wording of its own.
 3. It offers reads freely. An operation that changes stored data or starts a refresh runs only after the assistant's host confirms it with the investor.
 
-Until it is built, changes to the API follow the [local HTTP API rules](ARCHITECTURE.md#local-http-api-rules), which keep the adapter a thin layer. Where its code lives is not decided.
+Changes to the API follow the [local HTTP API rules](ARCHITECTURE.md#local-http-api-rules), which keep the adapter a thin layer.
 
 ### Decision records
 
@@ -212,10 +212,13 @@ System settings are managed through the project's centralized `ProjectSettings` 
 | Order | Release | Status | Completed |
 | :--- | :--- | :--- | :--- |
 | 1 | [v0.1 — orchestration](#milestone-v01-core-orchestration-engine) | Complete | 2026-07-31 |
-| 2 | [v0.2 — analysis and research workspace](milestones/v0.2/IMPLEMENTATION_PLAN.md#sequence-and-status) | In progress | |
-| 3 | [v0.3 — deterministic filing evidence and filters](#milestone-v03-deterministic-filing-evidence-and-filters) | Planned | |
-| 4 | [v0.4 — analytical expansion and localization](#milestone-v04-analytics-expansion--canadian-localization) | Planned | |
-| 5 | [v1.0 — continuous verification](#milestone-v10-continuous-verification) | Planned | |
+| 2 | [v0.2 — analysis and research workspace, ends with release 1.0.0](milestones/v0.2/IMPLEMENTATION_PLAN.md#sequence-and-status) | In progress | |
+| 3 | [Strategy growth, after release 1.0.0](#strategy-growth) | Planned | |
+| 4 | [Filing evidence and filters, after release 1.0.0](#milestone-v03-deterministic-filing-evidence-and-filters) | Planned | |
+| 5 | [Analytics expansion and localization, after release 1.0.0](#milestone-v04-analytics-expansion--canadian-localization) | Planned | |
+| 6 | [v1.0 — continuous verification](#milestone-v10-continuous-verification) | Retired | |
+
+**Release 1.0.0.** Milestone v0.2 ends with engine release 1.0.0, the first release that is not a pre-release. The project owner decided this on 2026-12-12; the decisions are in the [v0.2 plan](milestones/v0.2/IMPLEMENTATION_PLAN.md#appendix-a-path-to-release-100-decisions). The work after 1.0.0 has no milestone numbers: the packages above are released as `1.x` versions, and the use of the Investment Analysis Assistant sets their order. The headings v0.3 and v0.4 below keep their names so that links to them still work. The milestone "v1.0 — continuous verification" is retired, because its only step is already met.
 
 **Work-package identifiers.** Within an active milestone's own implementation plan, most
 work-package rows follow the roadmap's own decimal Step/Slice numbering (`2.3`, `3.3A`, ...).
@@ -253,7 +256,7 @@ The [research-workspace contract](milestones/v0.2/step-3.4/STEP_3_4_CONTRACT_AND
 The [local HTTP API](milestones/v0.2/api/API_CONTRACT_AND_SLICE_PLAN.md) lets a separate GUI application use the engine. A new user installs the GUI application, which installs the engine behind the scenes; the CLI remains supported.
 
 ### **Milestone v0.3: Deterministic Filing Evidence and Filters**
-**Entry condition:** Milestone v0.2 is complete and the project owner approves the items.
+**Entry condition:** release 1.0.0 is out and the project owner approves the items. This work has no milestone number of its own any more; it is released in `1.x` versions.
 
 Candidate additions to the engine's deterministic evidence. The [v0.3 plan](milestones/v0.3/IMPLEMENTATION_PLAN.md) owns work-package scope and order; it is a draft, and no item is scheduled.
 
@@ -267,10 +270,10 @@ Candidate additions to the engine's deterministic evidence. The [v0.3 plan](mile
 **Not in this milestone:** advice; any score, rank or probability about an instrument; anything that involves a model. The plain-English question work this milestone once held moved to the [Investment Analysis Assistant](https://github.com/PeterPontbriand/investment-analysis-assistant/blob/main/docs/inherited/V0_3_PLAN.md) on 2026-12-06.
 
 ### **Milestone v0.4: Analytics Expansion & Canadian Localization**
-**Entry condition:** Milestone v0.3 is complete.
+**Entry condition:** release 1.0.0 is out. Its order against the other work after 1.0.0 is set later. This work has no milestone number of its own any more; it is released in `1.x` versions.
 
 #### Step 4: Analytical Expansion & Quantitative Modeling
-Momentum, Graham, Free Cash Flow & Earnings Growth, and the Step 3.5 quantitative screening suite (Piotroski F-Score, Altman Z-Score, the accrual ratio, EV/EBITDA & FCF Yield, Shareholder Yield) are already established. Step 4 expands the analytical library rather than introducing the first fundamental screens. New strategies remain independently specified, deterministic, and strongly typed; the roadmap does not treat a broad named-investor philosophy as an implementable strategy unless it is decomposed into explicit, testable analytical rules.
+Momentum, Graham, Free Cash Flow & Earnings Growth, the Piotroski F-Score and the Altman Z-Score are already established, and the other Step 3.5 screens are planned in [Strategy growth](#strategy-growth). Step 4 expands the analytical library rather than introducing the first fundamental screens. New strategies remain independently specified, deterministic, and strongly typed; the roadmap does not treat a broad named-investor philosophy as an implementable strategy unless it is decomposed into explicit, testable analytical rules.
 
 * **Step 4.1: Additional Fundamental Valuation Multiples & Screening Analyzers:** Add deterministic fundamental and relative-valuation screens using the existing typed analysis and financial-fact boundaries.
   * **Price-to-Cash-Flow and Price-to-Free-Cash-Flow Screens (`P/CF` & `P/FCF`):** Implement analyzers evaluating market capitalization against operating cash flow (`P/CF = Market Cap / Operating Cash Flow`) and free cash flow (`P/FCF = Market Cap / FCF`). These are valuation multiples/screens rather than intrinsic-value models.
@@ -286,8 +289,18 @@ Momentum, Graham, Free Cash Flow & Earnings Growth, and the Step 3.5 quantitativ
 * **Step 5.3:** Locale-aware reporting text and compliance disclaimers.
 * Canadian market data (Canadian tickers, SEC filer links, currency conversion) is the v0.2 work package [CAN](milestones/v0.2/canadian-listings/CAN_CONTRACT_AND_SLICE_PLAN.md), not this step.
 
+### Strategy growth
+
+Work after release 1.0.0. It adds strategies one at a time, and the use of the Investment Analysis Assistant sets their order. The project owner decided on 2026-12-12 that Step 3.5 ends with release 1.0.0 ([Step 3.5 plan A.28](milestones/v0.2/step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#a28-step-35-ends-at-release-100-2026-12-12)). The candidates are:
+
+- the Step 3.5 rows not built before 1.0.0: valuation multiples, Interest Coverage and ROIC (3.5.5), the accrual ratio (3.5.4b) and Shareholder Yield (3.5.6), with their Golden Suite cases (3.5.7). Their specifications stay in the [Step 3.5 plan](milestones/v0.2/step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status);
+- ETF aggregation ([P2-ETF](milestones/v0.2/IMPLEMENTATION_PLAN.md#47a-p2--durable-instrument-profiles--etf-aggregate-fcf-growth)), which still needs its own provider-evidence and product-policy decision;
+- the candidates of Step 4.1 below.
+
+A new strategy is an additive change, so it ships in a `1.x` release. A strategy that a [simulated contributor run](SIMULATED_CONTRIBUTOR_RUN.md) adds ships in 1.0.0 only if it merges before the first release candidate.
+
 ### **Milestone v1.0: Continuous Verification**
-**Entry condition:** Milestone v0.4 is complete.
+**Retired on 2026-12-12.** Its only step, 6.3, is met: the canonical Golden Suite runs inside pytest on every pull request and every push to `main`. The text below is kept as history.
 
 #### Step 6.3: Continuous Golden-Suite Evaluation Gate
 * A continuous gate that runs the deterministic Golden Suite (numerical correctness against independently reviewed expected values) using the Step 2.5 benchmark infrastructure.

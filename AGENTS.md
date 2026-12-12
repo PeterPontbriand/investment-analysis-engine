@@ -125,7 +125,7 @@ Use [`IR_CONTRACT_AND_SLICE_PLAN.md`](docs/project/milestones/v0.2/integration-r
   workaround also needs approval before it is used.
 - A change to a persisted selection, evidence or result shape bumps that shape's version field. Runs stored under an
   older version stay in the database and are refused by version when read (`UnsupportedRunVersionError`), never
-  misread. No migration or compatibility decoder is written unless the active plan requires one. From `v0.2.0`, the
+  misread. No migration or compatibility decoder is written unless the active plan requires one. From `v1.0.0`, the
   run record rules in [Architecture §2](docs/project/ARCHITECTURE.md#2-architectural-invariants) (saved runs are
   durable) apply instead: the change keeps a reader for the older shape. The pull request lists such a change among
   its user-visible changes.
