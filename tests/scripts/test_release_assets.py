@@ -15,6 +15,7 @@ from scripts.release_assets import (
     is_prerelease,
     main,
     normalize_version,
+    read_project_version,
     verify_tag,
     write_checksums,
 )
@@ -104,6 +105,12 @@ def write_notes(repository: Path, version: str, headings: tuple[str, ...]) -> No
 def test_check_notes_present(tmp_path: Path) -> None:
     write_notes(tmp_path, "0.2.0a1", REQUIRED_HEADINGS)
     assert check_notes("0.2.0a1", tmp_path).name == "0.2.0a1.md"
+
+
+def test_the_notes_of_the_project_version_have_every_required_heading() -> None:
+    root = Path(__file__).resolve().parents[2]
+    version = normalize_version(read_project_version(root / "pyproject.toml"))
+    assert check_notes(version, root).is_file()
 
 
 def test_check_notes_missing_file(tmp_path: Path) -> None:
