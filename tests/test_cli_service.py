@@ -229,8 +229,10 @@ def test_status_and_stop_with_no_service_running_are_not_failures() -> None:
 
 
 def test_diagnostics_writes_a_report_file_when_no_service_runs_and_sends_nothing(
-    service_settings: Path, tmp_path: Path
+    service_settings: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # On Windows the temporary folder lies inside the home folder, which the report writes as "~".
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "other-home")
     log = tmp_path / "logs" / "app.log"
     log.parent.mkdir(parents=True)
     log.write_text("one\nBearer abc.def-123 was used\nmail ada@example.test\n", encoding="utf-8")
@@ -244,7 +246,7 @@ def test_diagnostics_writes_a_report_file_when_no_service_runs_and_sends_nothing
     assert report["service"] is None
     assert report["log_lines"] == ["one", "Bearer [token removed] was used", "mail [email removed]"]
     assert [item["name"] for item in report["workspaces"]] == ["default"]
-    assert report["settings_folder"] == str(service_settings)  # under the temporary folder, not the home folder
+    assert report["settings_folder"] == str(service_settings)  # outside the home folder, so not shortened
 
 
 def test_diagnostics_json_writes_the_report_to_standard_output_and_no_file(
