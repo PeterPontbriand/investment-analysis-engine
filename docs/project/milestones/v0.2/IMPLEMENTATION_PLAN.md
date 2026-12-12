@@ -80,7 +80,7 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
 - **Decision:** fix it before release 1.0.0, because it is a defect in a shipped strategy (N12). The shared market
   capitalization converts a price in Canadian or US dollars into the filing currency, with the Bank of Canada rate
   and the rate rule of CAN.2. The Altman classic Z and the FCF yield of FCF Growth change; their result and document
-  versions go up (MC1 to MC15).
+  versions go up. The listing check reads a linked Canadian ticker's cover under its US ticker (MC1 to MC16).
 - **Scope:** the shared market capitalization, its typed conversion evidence and tests; the Altman and FCF Growth
   composition, documents and text output; the user documents of both strategies. Closes #415.
 - **Branch:** `claude/project-thread-q2kwa3`.
@@ -739,7 +739,7 @@ Financial semantics live in the strategy designs and [Finance Math](../../../use
 
 ## Appendix C. Market capitalization across currencies decisions
 
-Decisions MC1 to MC15, approved by the project owner on 2026-12-12 without change. Tracking issue: #415.
+Decisions MC1 to MC15, approved by the project owner on 2026-12-12 without change. MC16 was approved the same day, after the live check. Tracking issue: #415.
 
 | # | Decision |
 | :--- | :--- |
@@ -758,3 +758,4 @@ Decisions MC1 to MC15, approved by the project owner on 2026-12-12 without chang
 | MC13 | Documents: `FINANCE_MATH.md`, the Altman and FCF Growth strategy guides, the glossary entries "Currency Conversion" and "Market Capitalization", `ARCHITECTURE.md`, the help bundle, the schemas and this plan. The next pre-release writes the release notes. |
 | MC14 | One pull request in the engine that closes #415. The full gate runs before the push. The desktop needs no change. |
 | MC15 | Out of scope: other currency pairs, statement values, 20-F and 40-F filers, preferred stock in market capitalization, and a structured rate field for the Graham price comparison. |
+| MC16 | The listing check of market capitalization reads the cover of a linked Canadian ticker under its linked US ticker, as the share-unit check does (CAN.6). The listing evidence and the FCF Growth listing check part name the linked US ticker. MC1 to MC15 had wrongly taken this as built: the live check of `WCN.TO` was refused by the listing check. |

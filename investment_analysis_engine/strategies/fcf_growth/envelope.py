@@ -152,6 +152,7 @@ class FCFListingCheckPart(DocumentPart):
     reason_code: ReasonCode | None
     reason: str | None
     rename: FCFListingRenamePart | None
+    linked_us_ticker: str | None
 
 
 class FCFMarketCapPart(DocumentPart):

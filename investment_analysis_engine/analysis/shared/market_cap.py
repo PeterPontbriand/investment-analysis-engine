@@ -78,6 +78,8 @@ class ListingCheck:
         reason: For a refusal, a non-empty explanation; ``None`` when affirmed.
         rename: Set when the ticker is not on the anchor cover but is the renamed one share line of the registrant's
             latest annual cover; it records both accessions and both symbols as filed.
+        linked_us_ticker: Set when the ticker is a Canadian listing linked to a US listing of the same share class: the
+            US ticker the cover was read for.
     """
 
     affirmed: bool
@@ -85,6 +87,7 @@ class ListingCheck:
     reason_code: ReasonCode | None = None
     reason: str | None = None
     rename: ListingRename | None = None
+    linked_us_ticker: str | None = None
 
     def __post_init__(self) -> None:
         """Require an accession when affirmed, and a code and a reason when refused."""
@@ -142,22 +145,26 @@ def listing_check_from_resolution(resolution: ListingResolution) -> ListingCheck
 
 def _check_listed_security(evidence: ListingEvidence) -> ListingCheck:
     """Return the listing check for a cover that was read."""
+    linked = evidence.linked_us_ticker
     if evidence.kind is SecurityKind.SHARE and evidence.rename is not None:
-        return ListingCheck(affirmed=True, accession=evidence.rename.anchor_accession, rename=evidence.rename)
+        return ListingCheck(
+            affirmed=True, accession=evidence.rename.anchor_accession, rename=evidence.rename, linked_us_ticker=linked
+        )
     if evidence.kind is SecurityKind.SHARE:
-        return ListingCheck(affirmed=True, accession=evidence.accession)
+        return ListingCheck(affirmed=True, accession=evidence.accession, linked_us_ticker=linked)
+    symbol = evidence.ticker if linked is None else f"{linked}, the linked US listing of {evidence.ticker},"
     if evidence.kind in _REFUSED_KINDS:
         return ListingCheck(
             affirmed=False,
             accession=evidence.accession,
             reason_code=ReasonCode.INCOMPATIBLE_UNITS,
-            reason=f"{evidence.ticker} is registered as {_REFUSED_KINDS[evidence.kind]} ({evidence.title!r}), "
+            reason=f"{symbol} is registered as {_REFUSED_KINDS[evidence.kind]} ({evidence.title!r}), "
             "not as a share of the issuer.",
         )
     if evidence.kind is SecurityKind.NOT_LISTED:
-        reason = f"The cover of {evidence.accession} does not list {evidence.ticker} under this CIK."
+        reason = f"The cover of {evidence.accession} does not list {symbol} under this CIK."
     else:
-        reason = f"{evidence.ticker} is registered under a title outside the share vocabulary ({evidence.title!r})."
+        reason = f"{symbol} is registered under a title outside the share vocabulary ({evidence.title!r})."
     return ListingCheck(
         affirmed=False, accession=evidence.accession, reason_code=ReasonCode.MISSING_FACT, reason=reason
     )

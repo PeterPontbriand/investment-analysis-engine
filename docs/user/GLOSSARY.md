@@ -234,7 +234,7 @@ That makes the share-class FIGI a safe way to tell that two ticker symbols on di
 ### Linked Listing
 The connection from a ticker listed outside the United States to the US ticker of the same share class. It lets an analysis find that company's SEC filings.
 
-The link goes through the share class's FIGI, never through the company name. A ticker links only when its share class has exactly one US listing and the SEC lists that US ticker. Otherwise the analysis says why, and a registrant can be named in the settings folder instead. A found link is remembered for 30 days and a failed search for one day. See [share class](#share-class), [FIGI](#figi), [CIK](#cik) and [SEC EDGAR ticker list](#sec-ticker-list).
+The link goes through the share class's FIGI, never through the company name. A ticker links only when its share class has exactly one US listing and the SEC lists that US ticker. Otherwise the analysis says why, and a registrant can be named in the settings folder instead. A found link is remembered for 30 days and a failed search for one day. The filing's cover page lists the US ticker, so the checks that read the cover (the share-unit check and the listing check of [market capitalization](#market-capitalization)) look for the US ticker there. See [share class](#share-class), [FIGI](#figi), [CIK](#cik) and [SEC EDGAR ticker list](#sec-ticker-list).
 
 <a id="cache"></a>
 ### Cache

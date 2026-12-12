@@ -134,6 +134,7 @@ def test_the_json_document_holds_the_whole_evidence() -> None:
         "reason_code": None,
         "reason": None,
         "rename": None,
+        "linked_us_ticker": None,
     }
     assert document["fcf_yield"]["value"] == pytest.approx(10.0)
     assert (document["schema_version"], document["result_schema_version"]) == (17, 11)
@@ -205,6 +206,19 @@ def test_the_json_document_and_a_stored_run_hold_the_conversion() -> None:
         "failure": None,
     }
     assert decode_fcf_growth(encode_fcf_growth(result)) == result
+
+
+def test_a_linked_listing_check_names_the_us_ticker_in_the_details_and_the_document() -> None:
+    result = fcf_result()
+    assert result.market_capitalization is not None
+    check = ListingCheck(affirmed=True, accession=FCF_GROWTH_ACCESSION, linked_us_ticker="ACME")
+    linked = replace(result, market_capitalization=replace(result.market_capitalization, listing_check=check))
+
+    details = render_fcf_earnings_growth(linked, PresentationMode.DETAILS)
+    assert f"  Listing check: affirmed on {FCF_GROWTH_ACCESSION} as ACME, the linked US listing" in details
+    document = json.loads(render_fcf_earnings_growth(linked, PresentationMode.JSON))
+    assert document["market_capitalization"]["listing_check"]["linked_us_ticker"] == "ACME"
+    assert decode_fcf_growth(encode_fcf_growth(linked)) == linked
 
 
 def test_a_failed_conversion_round_trips_in_a_stored_run() -> None:

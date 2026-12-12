@@ -2729,6 +2729,17 @@
             "title": "Affirmed",
             "type": "boolean"
           },
+          "linked_us_ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Us Ticker"
+          },
           "reason": {
             "anyOf": [
               {
@@ -2766,7 +2777,8 @@
           "accession",
           "reason_code",
           "reason",
-          "rename"
+          "rename",
+          "linked_us_ticker"
         ],
         "title": "FCFListingCheckPart",
         "type": "object"

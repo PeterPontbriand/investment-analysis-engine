@@ -377,7 +377,7 @@ def test_a_latest_10_k_not_accepted_after_the_anchor_leaves_the_ticker_not_liste
     fallback = ListingResolution(reason=CoverUnavailableReason.COVER_UNREADABLE)
 
     result = adapter._renamed_listing(  # noqa: SLF001
-        CoverListingRequest("META", SEC_PROVIDER_ID),
+        "META",
         snapshot,
         anchor=(lower, "10-K", _read("meta_fy2020")),
         fallback=fallback,

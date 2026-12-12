@@ -320,6 +320,8 @@ def _listing_detail(check: ListingCheck | None) -> str:
             f"affirmed; {rename.anchor_symbol} on {rename.anchor_form} {rename.anchor_accession}, "
             f"renamed {rename.latest_symbol} on {rename.latest_form} {rename.latest_accession}"
         )
+    if check.affirmed and check.linked_us_ticker is not None:
+        return f"affirmed on {check.accession} as {check.linked_us_ticker}, the linked US listing"
     if check.affirmed:
         return f"affirmed on {check.accession}"
     return f"refused — {check.reason}"

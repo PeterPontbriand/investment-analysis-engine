@@ -95,7 +95,7 @@ When the price was converted, two more lines follow the currencies, for example:
   Source: Bank of Canada. The rate is indicative and the converted price is changed from the original.
 ```
 
-The market capitalization is then in the currency of the annual figures. The share count line names its basis (`year end` or `cover page`), the date of the count and the date the filing it came from was filed. A ticker renamed since the annual report is shown with both reports: `affirmed; FB on 10-K <accession>, renamed META on 10-K <accession>`.
+The market capitalization is then in the currency of the annual figures. The share count line names its basis (`year end` or `cover page`), the date of the count and the date the filing it came from was filed. A linked Canadian ticker is checked under its US ticker, and the line says so: `affirmed on <accession> as WCN, the linked US listing`. A ticker renamed since the annual report is shown with both reports: `affirmed; FB on 10-K <accession>, renamed META on 10-K <accession>`.
 
 ### Limits of the yield
 
