@@ -321,8 +321,12 @@ _PAR_CLAUSES = (
     r", par value chf [0-9]+(?:\.[0-9]+)? per share",
     r" \(\u20ac[0-9]+(?:\.[0-9]+)? nominal value per share\)",
 )
+# A whole title on a captured cover that no designation and clause above give: Waste Connections' 10-K cover
+# (0001104659-26-013700) registers "Common Shares, no par value", the wording the share-unit check also accepts.
+_SHARE_TITLES = ("common shares, no par value",)
 _SHARE_TITLE = re.compile(
     "(?:" + "|".join(re.escape(item) for item in _SHARE_DESIGNATIONS) + ")(?:" + "|".join(_PAR_CLAUSES) + ")?"
+    "|" + "|".join(re.escape(item) for item in _SHARE_TITLES)
 )
 _DEPOSITARY_PREFIXES = ("depositary shares", "american depositary shares", "dep shs")
 _UNIT_PREFIXES = ("units",)
