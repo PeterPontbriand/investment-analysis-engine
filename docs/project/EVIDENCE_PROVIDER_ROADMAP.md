@@ -96,7 +96,7 @@ differentiators.
   vs. Yahoo-via-yfinance) so downstream products can filter to what they may show clients.
   The terms are recorded in [Data-Provider Terms](PROVIDER_TERMS.md). The class is derived from each
   input's `provider_id` when a run is read, so this item needs no saved-run format change.
-- **Standard delivery surfaces — decided, deferred.** An MCP server over the local HTTP API (after v1.0, [Master Plan §2.5](MASTER_PLAN.md#future-mcp-adapter)),
+- **Standard delivery surfaces — decided, deferred.** An MCP server over the local HTTP API ([Master Plan §2.5](MASTER_PLAN.md#future-mcp-adapter)),
   an HTTP API with an OpenAPI spec, and Parquet/Arrow export for cross-sectional batches (published
   JSON Schemas are already [IR](milestones/v0.2/integration-readiness/IR_CONTRACT_AND_SLICE_PLAN.md)
   item 7, not part of this candidate). The project owner confirmed this becomes its own scoped
@@ -104,7 +104,8 @@ differentiators.
   [Step 3.5](milestones/v0.2/step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) —
   see [the deferred-item record](milestones/v0.2/deferred/DEFERRED_STANDARD_DELIVERY_SURFACES.md).
   The HTTP API was taken up on 2026-10-30 as [API](milestones/v0.2/api/API_CONTRACT_AND_SLICE_PLAN.md), for a
-  separate GUI application; the MCP server and Parquet/Arrow export stay deferred.
+  separate GUI application. On 2026-12-12 the MCP adapter became a work package before release 1.0.0; Parquet/Arrow
+  export stays deferred.
 - **Published conformance suite.** Release Golden Suite fixtures as test vectors so other
   implementations can prove they compute the same results.
 

@@ -11,6 +11,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   Multiples, Interest Coverage, ROIC / Incremental ROIC and Shareholder Yield; one shared
   definition each for market cap, EBIT, EBITDA, EV, invested capital and FCF; and a side-by-side
   view over the runs of one watchlist refresh.
+- **Where it ended:** with release 1.0.0 of the engine, after Piotroski and Altman. The other strategies are
+  deferred to the post-1.0 Strategy growth work package ([A.28](#a28-step-35-ends-at-release-100-2026-12-12)).
 - **What it does not do:** composite scores, cross-strategy weighting, ranking companies against each
   other (a separate evaluator application does that, [A.16](#a16-strategy-set-revised-2026-11-02)),
   user-defined filter expressions or trading signals. Full list: [Out of scope](#4-out-of-scope).
@@ -80,10 +82,10 @@ next begins.
 | Issue 245 | [Graham strategies: align input years to the shared anchor and report the anchor filing](#a19-graham-input-years-follow-the-shared-anchor-issue-245-2026-11-09) ([issue 245](https://github.com/PeterPontbriand/investment-analysis-engine/issues/245)) | Complete | 2026-11-10 |
 | Issue 250 | [Graham strategies: serve a reason code with every non-OK status](https://github.com/PeterPontbriand/investment-analysis-engine/issues/250) | Complete | 2026-11-12 |
 | 3.5.4a | [Altman Z-Score](#a27-altman-z-score-before-355-2026-12-12) | Complete | 2026-12-12 |
-| 3.5.5 | [Valuation multiples, Interest Coverage and ROIC](#355--valuation-multiples-interest-coverage-and-roic) | Next | |
-| 3.5.4b | [Accrual ratio](#354--altman-z-score-and-accrual-ratio) | Planned | |
-| 3.5.6 | [Shareholder Yield](#356--shareholder-yield) | Planned | |
-| 3.5.7 | [Golden suite and cross-cutting docs](#357--golden-suite-and-cross-cutting-docs) | Planned | |
+| 3.5.5 | [Valuation multiples, Interest Coverage and ROIC](#355--valuation-multiples-interest-coverage-and-roic) | Deferred | |
+| 3.5.4b | [Accrual ratio](#354--altman-z-score-and-accrual-ratio) | Deferred | |
+| 3.5.6 | [Shareholder Yield](#356--shareholder-yield) | Deferred | |
+| 3.5.7 | [Golden suite and cross-cutting docs](#357--golden-suite-and-cross-cutting-docs) | Deferred | |
 
 Issue 207 and issue 210 finish before API.1 ([A.14](#a14-353-sub-slices-and-scope-2026-10-29)), in that order, after 3.5.3e1c; API.1 starts after them.
 
@@ -91,11 +93,8 @@ Issue 246 follows #204, issue 245 follows issue 246, and issue 250 follows issue
 
 Once Step 3.5 closes, a person, not an AI agent, reviews [`docs/project/STRATEGY_DEVELOPMENT.md`](../../../STRATEGY_DEVELOPMENT.md); language and readability criticisms of the guide wait for that review.
 
-3.5.5 starts after work package API's API.8 merges ([API plan](../api/API_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status)),
-and 3.5.4b follows 3.5.5 ([A.15](#a15-355-before-354-2026-11-02)). 3.5.4a ran ahead of 3.5.5 by the project owner's decision ([A.27](#a27-altman-z-score-before-355-2026-12-12)).
-3.5.5 waits for the engine order recorded in the implementation plan's `CAN` entry (2026-11-25).
+Step 3.5 ended with release 1.0.0 of the engine, by the project owner's decision of 2026-12-12 ([A.28](#a28-step-35-ends-at-release-100-2026-12-12)). The rows marked Deferred are not built before 1.0.0. They move to the post-1.0 [Strategy growth](../../../MASTER_PLAN.md#strategy-growth) work package, which takes its order from the use of the Investment Analysis Assistant. Their specifications stay in this plan and its companion documents, and an outside proposal for one of them still goes through the route in [`CONTRIBUTING.md`](../../../../../CONTRIBUTING.md#contribute-a-strategy). **Reconsider at:** the Strategy growth work package.
 
-**What starts the next slice.** 3.5.5 is next. Its prerequisites are complete, including the `CAN` order above, so nothing technical blocks it. The project owner decides when it starts, and its spec is not written yet. 3.5.4b follows 3.5.5 ([A.15](#a15-355-before-354-2026-11-02)). An outside proposal for a slice in this table goes through the route in [`CONTRIBUTING.md`](../../../../../CONTRIBUTING.md#contribute-a-strategy).
 3.5.5 is handed off through the [spec workflow](../../../SPEC_WORKFLOW.md), adopted on 2026-11-28 ([A.21](#a21-spec-workflow-pilot-on-355-2026-11-18), [A.22](#a22-spec-workflow-widened-and-ci-as-the-full-check-2026-11-23), [A.26](#a26-spec-workflow-adopted-with-usage-rules-2026-11-28)).
 From 3.5.5 on, "the same completeness as 3.5.3" also covers the glossary-terms edit site that API.6 adds: an
 investor glossary entry for each term the strategy's headline cells, statuses and selection fields name
@@ -836,3 +835,16 @@ What the unit settled while it ran, within these decisions:
 | W2 | When total liabilities are not tagged, the shared derivation (total assets less total equity) gives them, as for every strategy. | One definition of total liabilities for all strategies. |
 | W3 | The classic Z has no fixture in the captured set that reports every input, so its analyzer tests run a captured filing with a different SIC code and synthetic market data (price 100.0). | A fixture holds no real price (the data rules). |
 | W4 | Golden cases ALT-01 (Duke Energy, Z″, distress), ALT-02 (SAP, IFRS, Z″, safe) and ALT-03 (Prologis, not applicable) use three new captured issuers. They add nine package-data patterns to `pyproject.toml`, with the project owner's approval. | The Golden suite reads packaged files. |
+
+### A.28 Step 3.5 ends at release 1.0.0 (2026-12-12)
+
+The project owner approved the path to engine release 1.0.0 on 2026-12-12 (decisions N1 to N24). Decision N10 concerns this
+plan:
+
+- Step 3.5 is no longer a prerequisite of release 1.0.0. It ends with the strategies that exist: Piotroski (3.5.3) and Altman
+  (3.5.4a), each with its Golden Suite cases, user guide and entry in the strategy-guide index.
+- 3.5.5, 3.5.4b, 3.5.6 and 3.5.7 are Deferred. They move to the post-1.0 Strategy growth work package in the
+  [Master Plan](../../../MASTER_PLAN.md#strategy-growth), together with ETF aggregation (P2-ETF). The use of the Investment
+  Analysis Assistant decides their order. Their specifications stay in this plan.
+- A strategy that a simulated contributor run adds ships in 1.0.0 only if it merges before the first release candidate
+  (decision N11); otherwise it ships in a later 1.x release.

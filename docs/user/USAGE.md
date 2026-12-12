@@ -37,7 +37,7 @@ Commands work in your own [workspace](GLOSSARY.md#own-workspace) unless you name
 
 ### What may change between versions
 
-The documents and endpoints that other applications read follow the [version rules](API.md#version-rules) of the local API. Until `v0.2.0`, an incompatible change is allowed when it is recorded and the `schema_version` of each document it changes is raised. From `v0.2.0`, a document or endpoint of `v1` takes only additive changes: a new field, a new optional parameter, a new value. A change that is not additive goes into a new endpoint or a new version, and the old one stays for at least two feature releases and six months. A document that is to go away is marked deprecated for that period. An application reads `features` in `GET /v1/info` to find out what an engine can do, and does not compare version numbers. A key you do not know, or a higher `schema_version`, is not an error: ignore what you do not know.
+The documents and endpoints that other applications read follow the [version rules](API.md#version-rules) of the local API. Until `v1.0.0`, an incompatible change is allowed when it is recorded and the `schema_version` of each document it changes is raised. From `v1.0.0`, a document or endpoint of `v1` takes only additive changes: a new field, a new optional parameter, a new value. A change that is not additive goes into a new endpoint or a new version, and the old one stays for at least two feature releases and six months. A document that is to go away is marked deprecated for that period. An application reads `features` in `GET /v1/info` to find out what an engine can do, and does not compare version numbers. A key you do not know, or a higher `schema_version`, is not an error: ignore what you do not know.
 
 ## Available analysis strategies
 
@@ -242,7 +242,7 @@ The same rule covers every published JSON document, whether a command writes it 
   - a new required request parameter, or a changed default;
   - a different HTTP status for an existing condition.
 
-This rule applies from the first engine release that is not a pre-release (`v0.2.0`). Until then a change to a published document may be incompatible when the change is recorded and the document's `schema_version` is raised.
+This rule applies from the first engine release that is not a pre-release (`v1.0.0`). Until then a change to a published document may be incompatible when the change is recorded and the document's `schema_version` is raised.
 
 A program that reads this output must tolerate unknown fields, unknown values and a higher `schema_version`. The published files in `schemas/` are exact (each `schema_version` is a constant and no unknown key is allowed). They describe this engine version. Validate against them in tests, not against the output of a newer engine in production.
 
