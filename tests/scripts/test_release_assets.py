@@ -15,9 +15,11 @@ from scripts.release_assets import (
     is_prerelease,
     main,
     normalize_version,
+    read_project_version,
     verify_tag,
     write_checksums,
 )
+from scripts.repository_root import REPOSITORY_ROOT
 
 
 def project_file(directory: Path, version: str) -> Path:
@@ -104,6 +106,11 @@ def write_notes(repository: Path, version: str, headings: tuple[str, ...]) -> No
 def test_check_notes_present(tmp_path: Path) -> None:
     write_notes(tmp_path, "0.2.0a1", REQUIRED_HEADINGS)
     assert check_notes("0.2.0a1", tmp_path).name == "0.2.0a1.md"
+
+
+def test_the_notes_of_the_project_version_have_every_required_heading() -> None:
+    version = normalize_version(read_project_version(REPOSITORY_ROOT / "pyproject.toml"))
+    assert check_notes(version, REPOSITORY_ROOT).is_file()
 
 
 def test_check_notes_missing_file(tmp_path: Path) -> None:
