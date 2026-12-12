@@ -110,6 +110,7 @@ sequencing meaning.
 | 15 | [Quantitative screens (3.5)](step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
 | 15B | [Canadian listings (CAN)](canadian-listings/CAN_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
 | 15C | [The engine as a shared service (SVC)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Next | |
+| 15D | [Simulated strategy contributor run](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Planned | |
 | Deferred | [ETF aggregation (P2-ETF)](#47a-p2--durable-instrument-profiles--etf-aggregate-fcf-growth) | Deferred | |
 | Deferred | [Standard delivery surfaces (MCP server, Parquet/Arrow export)](deferred/DEFERRED_STANDARD_DELIVERY_SURFACES.md) | Deferred | |
 

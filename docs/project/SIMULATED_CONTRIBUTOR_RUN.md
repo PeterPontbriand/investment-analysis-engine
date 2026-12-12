@@ -16,11 +16,11 @@
 
 ## 2. Sequence and status
 
-One run is active at a time. Run 1 starts when the project owner says "go" in the project chat. The Altman Z-Score decision list is settled first, so that no strategy decision list is under review twice.
+One run is active at a time. Run 1 starts when the project owner says "go" in the project chat. Its phase 1 then becomes Next. The Altman Z-Score decision list is settled first, so that no strategy decision list is under review twice.
 
 | Unit | Scope | Status | Completed |
 | :--- | :--- | :--- | :--- |
-| Run 1, phase 1 | [Issue, decision list, review, revision and approval](#run-1-phase-1--issue-and-decision-list) | Next | |
+| Run 1, phase 1 | [Issue, decision list, review, revision and approval](#run-1-phase-1--issue-and-decision-list) | Planned | |
 | Run 1, phase 2 | [Spec, fork and code pull request](#run-1-phase-2--spec-and-code-pull-request) | Planned | |
 
 ## 3. The units
