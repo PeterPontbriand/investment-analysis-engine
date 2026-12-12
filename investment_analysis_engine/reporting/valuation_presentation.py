@@ -15,6 +15,7 @@ import math
 from typing import Final
 
 from investment_analysis_engine.analysis.shared.financial_resolution import PriceComparison
+from investment_analysis_engine.analysis.shared.market_cap import PriceConversion
 from investment_analysis_engine.analysis.shared.quote_conversion import (
     CONVERSION_LABEL_NOTE,
     CONVERSION_ORIGINAL_CURRENCY_NOTE,
@@ -132,6 +133,23 @@ def conversion_lines(current_price: ResolvedInput) -> list[str]:
         f"{float(notes[CONVERSION_RATE_NOTE]):.4f} Canadian dollars per US dollar, "
         f"dated {notes[CONVERSION_RATE_DATE_NOTE]}.",
         "Source: Bank of Canada. The rate is indicative and the converted quote is changed from the original.",
+    ]
+
+
+def price_conversion_lines(conversion: PriceConversion | None, price: float | None, currency: str | None) -> list[str]:
+    """Return the lines that say a market price was converted, with the rate, its date and its source.
+
+    ``price`` and ``currency`` are the price as quoted. Nothing is returned when no conversion was made.
+    """
+    if conversion is None or conversion.rate is None or price is None or conversion.converted_price is None:
+        return []
+    original = format_money(price, currency)
+    converted = format_money(conversion.converted_price, conversion.target_currency)
+    rate_date = conversion.rate_date.isoformat() if conversion.rate_date is not None else "an unknown date"
+    return [
+        f"Price converted from {original} to {converted} at the Bank of Canada's {conversion.label} rate of "
+        f"{conversion.rate:.4f} Canadian dollars per US dollar, dated {rate_date}.",
+        "Source: Bank of Canada. The rate is indicative and the converted price is changed from the original.",
     ]
 
 

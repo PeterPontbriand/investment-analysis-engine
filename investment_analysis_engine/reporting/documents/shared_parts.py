@@ -2,8 +2,9 @@
 
 A strategy document is one typed model in the strategy's own ``envelope.py``. The sections that several
 strategies write the same way live here once: the security identity and instrument kind, a diagnostics entry,
-a metric result, and the Graham family's resolved input, quote and price comparison. A section only one strategy
-writes (FCF Growth's resolved input is wider than the Graham one) stays with that strategy.
+a metric result, the conversion of a market price, and the Graham family's resolved input, quote and price
+comparison. A section only one strategy writes (FCF Growth's resolved input is wider than the Graham one) stays with
+that strategy.
 
 Every field is required. An absent value is an explicit ``null``, never an omitted key, so a reader can tell "absent"
 from "not written" and the generated schema lists every key. Instants are
@@ -20,11 +21,13 @@ from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
 from investment_analysis_engine.analysis.shared.anchor_filing import AnchorFilingEvidence
 from investment_analysis_engine.analysis.shared.financial_resolution import PriceComparison, PriceComparisonStatus
+from investment_analysis_engine.analysis.shared.market_cap import PriceConversion
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import MetricResult, MetricStatus, ReasonCode
 from investment_analysis_engine.core.provider_failure_element import ProviderFailureInput
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureRecord
 from investment_analysis_engine.core.tickers import normalize_ticker
+from investment_analysis_engine.data.exchange_rate import RateFailure
 from investment_analysis_engine.data.financial.provenance import ResolvedInput, SourceKind
 from investment_analysis_engine.data.financial.quote_freshness import QuoteFreshnessStatus
 from investment_analysis_engine.data.financial.resolution_trace import ResolutionTrace
@@ -152,6 +155,32 @@ class MetricResultPart(DocumentPart):
     value: float | None
     reason_code: ReasonCode | None
     reason: str | None
+
+
+class PriceConversionPart(DocumentPart):
+    """The conversion of a market price into the filing currency, or why a needed conversion could not be made."""
+
+    target_currency: str = Field(description="The filing currency the price is converted into.")
+    source: str = Field(description="The provider of the rate: `bank_of_canada`.")
+    series: str = Field(description="The rate's series: Canadian dollars per one US dollar.")
+    label: str = Field(description="How the rate is described: an indicative daily average.")
+    rate: float | None = Field(description="The rate used, or null when the conversion could not be made.")
+    rate_date: date | None = Field(description="The date the rate describes.")
+    usable_from: date | None = Field(description="The first day a price may use the rate: the day after its date.")
+    fetched_at: DocumentTimestamp | None = Field(description="When the engine read the rate.")
+    converted_price: float | None = Field(
+        description="The price in the filing currency, or null when no price or no rate was available."
+    )
+    failure: RateFailure | None = Field(
+        description="Why a needed conversion could not be made, or null when it was made."
+    )
+
+
+def price_conversion_part(conversion: PriceConversion | None) -> PriceConversionPart | None:
+    """Return the document part of a market price's conversion, or ``None`` when no conversion was needed."""
+    if conversion is None:
+        return None
+    return PriceConversionPart.model_validate(conversion, from_attributes=True)
 
 
 class QuotePart(DocumentPart):

@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "analysis": "altman",
   "method": "altman",
   "ticker": "DUK",
@@ -26,7 +26,7 @@
     "resolved_at": "<wall-clock>"
   },
   "instrument_kind": null,
-  "result_schema_version": 1,
+  "result_schema_version": 2,
   "method_version": 1,
   "reason_code": null,
   "reason": null,

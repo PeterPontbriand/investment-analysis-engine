@@ -4,8 +4,9 @@ Expected values are written here from the raw integers of the captured Company F
 calculation and the analyzer never produce them. Market data is synthetic.
 """
 
+import json
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from fractions import Fraction
 
 import pytest
@@ -15,14 +16,17 @@ from investment_analysis_engine.analysis.shared.applicability import IndustryCla
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import MetricStatus, ReasonCode
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
+from investment_analysis_engine.data.exchange_rate import ExchangeRates, RateFailure
 from investment_analysis_engine.data.financial.facts import FinancialProviderError
 from investment_analysis_engine.evaluation.fixtures.instrument_profiles import (
     GOLDEN_ETF_TICKER,
     fixture_known_etf_profile,
 )
 from investment_analysis_engine.evaluation.fixtures.sec_edgar_statements import HeaderFetcher, StatementsFetcher
+from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.strategies.altman.analyzer import ALTMAN_SECTOR_GATE, AltmanAnalyzer, AltmanResult
 from investment_analysis_engine.strategies.altman.codec import decode_altman, encode_altman
+from investment_analysis_engine.strategies.altman.presenter import render_altman
 from investment_analysis_engine.strategies.altman.vocabulary import AltmanModel, AltmanZone
 from tests.analysis.altman._rig import (
     CLOCK,
@@ -35,6 +39,7 @@ from tests.analysis.altman._rig import (
     run,
     without_facts,
 )
+from tests.data.test_exchange_rate import Source
 
 AS_OF = datetime(2026, 4, 1, tzinfo=UTC)
 MANUFACTURER_AS_OF = datetime(2026, 3, 31, tzinfo=UTC)
@@ -167,6 +172,53 @@ def test_a_manufacturer_is_scored_by_the_classic_z_from_a_synthetic_market_capit
     )
     assert result.altman.score.value == pytest.approx(float(score))
     assert result.altman.zone is not None
+
+
+def test_a_manufacturer_quoted_in_canadian_dollars_is_scored_with_the_converted_market_capitalization() -> None:
+    # A synthetic rate of 1.25 Canadian dollars per US dollar, dated the business day before the price date.
+    rates = ExchangeRates(Source({date(2026, 3, 27): 1.20, date(2026, 3, 30): 1.25}), clock=lambda: CLOCK)
+    adapter = adapter_of("duk", header=header_with_sic("duk", "2000"))
+    result = run("duk", as_of=MANUFACTURER_AS_OF, adapter=adapter, market=IssuerMarketData("CAD"), rates=rates)
+
+    market = result.market_capitalization
+    assert market is not None
+    assert (market.price, market.quote_currency, market.filing_currency) == (PRICE, "CAD", "USD")
+    assert market.conversion is not None
+    assert (market.conversion.rate, market.conversion.rate_date) == (1.25, date(2026, 3, 30))
+    assert market.result.value == pytest.approx(SHARES * PRICE / 1.25)
+    assert result.model is AltmanModel.Z
+    assert result.altman is not None
+    x4 = result.altman.variables[3].ratio.value
+    assert x4 == pytest.approx(SHARES * PRICE / 1.25 / (DUKE["assets"] - DUKE["equity"]))
+    assert result.altman.score.status is MetricStatus.OK
+
+    document = json.loads(render_altman(result, PresentationMode.JSON))
+    assert document["schema_version"] == 2
+    assert document["result_schema_version"] == 2
+    part = document["market_capitalization"]["conversion"]
+    assert (part["rate"], part["rate_date"], part["target_currency"]) == (1.25, "2026-03-30", "USD")
+    assert part["converted_price"] == pytest.approx(PRICE / 1.25)
+    assert part["failure"] is None
+    details = render_altman(result, PresentationMode.DETAILS)
+    assert "Price converted from 100.00 CAD to 80.00 USD at the Bank of Canada's indicative daily average" in details
+    assert "Source: Bank of Canada." in details
+    assert decode_altman(encode_altman(result)) == result
+
+
+def test_a_manufacturer_quoted_in_canadian_dollars_without_a_usable_rate_has_no_classic_z() -> None:
+    rates = ExchangeRates(Source({}), clock=lambda: CLOCK)
+    adapter = adapter_of("duk", header=header_with_sic("duk", "2000"))
+    result = run("duk", as_of=MANUFACTURER_AS_OF, adapter=adapter, market=IssuerMarketData("CAD"), rates=rates)
+
+    market = result.market_capitalization
+    assert market is not None
+    assert market.result.reason_code is ReasonCode.INCOMPATIBLE_CURRENCY
+    assert market.conversion is not None
+    assert market.conversion.failure is RateFailure.UNAVAILABLE
+    assert result.execution_status is CalculationStatus.INPUT_UNAVAILABLE
+    assert result.altman is not None
+    assert result.altman.score.reason_code is ReasonCode.INCOMPATIBLE_CURRENCY
+    assert decode_altman(encode_altman(result)) == result
 
 
 def test_a_manufacturer_without_market_data_has_no_score_and_no_fallback_model() -> None:

@@ -1,4 +1,7 @@
-"""Conversion of a quote into the currency of the financial statements, for a price comparison.
+"""Conversion of a price into the currency of the financial statements.
+
+A price comparison converts its quote here, and the shared market capitalization converts its price with the same
+rate rule.
 
 Only Canadian and US dollars are converted, with the Bank of Canada's daily average rate. The converted quote keeps the
 original quote, the rate, its date, when the rate became usable and when it was read in the quote's notes, so a saved
@@ -18,6 +21,7 @@ from investment_analysis_engine.data.exchange_rate import (
     USD_CAD_SERIES,
     ExchangeRate,
     ExchangeRates,
+    RateFailure,
     RateUnavailableError,
 )
 from investment_analysis_engine.data.financial.provenance import ResolvedInput
@@ -71,6 +75,33 @@ def _notes(price: ResolvedInput, rate: ExchangeRate) -> tuple[str, ...]:
     )
 
 
+def is_convertible(source_currency: str | None, target_currency: str | None) -> bool:
+    """Return whether an amount in ``source_currency`` is converted into ``target_currency``.
+
+    Only Canadian and US dollars are converted: both currencies must be known, differ and be that pair.
+    """
+    if not source_currency or not target_currency:
+        return False
+    source, target = source_currency.strip().upper(), target_currency.strip().upper()
+    return source != target and {source, target} == _PAIR
+
+
+def rate_for_day(day: date, rates: ExchangeRates) -> ExchangeRate | RateFailure:
+    """Return the rate an amount observed on ``day`` uses, or why there is none.
+
+    The rate is the newest Bank of Canada rate dated strictly before ``day``, at most ``MAX_RATE_AGE`` older.
+    """
+    try:
+        return rates.rate_for(USD_CAD_SERIES, day)
+    except RateUnavailableError as error:
+        return error.failure
+
+
+def converted_amount(value: float, source_currency: str, rate: ExchangeRate) -> float:
+    """Return ``value`` in the other currency of the pair, at ``rate`` Canadian dollars per US dollar."""
+    return value / rate.value if source_currency.strip().upper() == "CAD" else value * rate.value
+
+
 def convert_quote(
     price: ResolvedInput | None, valuation_currency: str | None, rates: ExchangeRates | None
 ) -> QuoteConversion:
@@ -79,17 +110,23 @@ def convert_quote(
     A quote that needs no conversion, or whose currencies are not that pair, is returned as it is, as is any quote
     when no source of rates is given. When a rate cannot be found the quote is returned as it is with a ``failure``.
     """
-    if price is None or rates is None or not valuation_currency or not price.currency:
+    if price is None or rates is None or not is_convertible(price.currency, valuation_currency):
         return QuoteConversion(price)
-    target, source = valuation_currency.strip().upper(), price.currency.strip().upper()
-    if target == source or {target, source} != _PAIR:
-        return QuoteConversion(price)
-    try:
-        rate = rates.rate_for(USD_CAD_SERIES, _quote_day(price))
-    except RateUnavailableError as error:
-        return QuoteConversion(price, error.failure.value)
-    value = price.value / rate.value if source == "CAD" else price.value * rate.value
+    assert price.currency is not None  # a convertible quote has a known currency
+    assert valuation_currency is not None  # and so has the valuation
+    rate = rate_for_day(_quote_day(price), rates)
+    if isinstance(rate, RateFailure):
+        return QuoteConversion(price, rate.value)
+    value = converted_amount(price.value, price.currency, rate)
+    target = valuation_currency.strip().upper()
     return QuoteConversion(replace(price, value=value, currency=target, notes=_notes(price, rate)))
 
 
-__all__ = ["CONVERSION_LABEL", "QuoteConversion", "convert_quote"]
+__all__ = [
+    "CONVERSION_LABEL",
+    "QuoteConversion",
+    "convert_quote",
+    "converted_amount",
+    "is_convertible",
+    "rate_for_day",
+]

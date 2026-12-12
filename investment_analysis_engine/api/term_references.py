@@ -23,6 +23,7 @@ from investment_analysis_engine.core.metric_result import METRIC_STATUS_TERMS, R
 from investment_analysis_engine.core.provider_check_element import PROVIDER_CHECK_VERDICT_TERMS
 from investment_analysis_engine.core.provider_failure_kind import PROVIDER_FAILURE_KIND_TERMS
 from investment_analysis_engine.core.scopes import SCOPE_TERMS
+from investment_analysis_engine.data.exchange_rate import RATE_FAILURE_TERMS
 from investment_analysis_engine.data.financial.provenance import (
     ACCOUNTING_SCOPE_TERMS,
     CAPITAL_EXPENDITURE_SIGN_TERMS,
@@ -63,6 +64,7 @@ SHARED_CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = {
     "ProviderCheckVerdict": PROVIDER_CHECK_VERDICT_TERMS,
     "ProviderFailureKind": PROVIDER_FAILURE_KIND_TERMS,
     "QuoteFreshnessStatus": QUOTE_FRESHNESS_STATUS_TERMS,
+    "RateFailure": RATE_FAILURE_TERMS,
     "ReasonCode": REASON_CODE_TERMS,
     "RefreshEndState": REFRESH_END_STATE_TERMS,
     "RefreshEventKind": REFRESH_EVENT_KIND_TERMS,

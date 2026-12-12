@@ -471,7 +471,7 @@ The score is `ok` only when every ratio of the model is `ok`. A ratio that is no
 
 - Total assets and total liabilities must be positive; otherwise the ratio is unavailable with `nonpositive_denominator`.
 - Negative retained earnings, equity, EBIT and working capital are valid.
-- The monetary operands of one ratio must share one currency; otherwise the ratio is unavailable with `incompatible_currency`. A market capitalization in the quote currency of another currency than the statements makes the classic Z unavailable for that reason. The strategy does not convert currencies.
+- The monetary operands of one ratio must share one currency; otherwise the ratio is unavailable with `incompatible_currency`. Market capitalization is in the filing currency: a price in Canadian dollars with statements in US dollars, or the other way round, is converted by the shared market capitalization (see [Market capitalization](#market-capitalization)). A price in any other currency than the statements makes the classic Z unavailable with `incompatible_currency`. The strategy converts no statement values.
 - An unavailable market capitalization makes the classic Z unavailable with its reason code. The strategy does not fall back to Z″.
 
 Execution status is `ok` when the score has a zone, `input_unavailable` when it has none, `provider_error` after a data source failure, and `not_applicable` for a financial issuer or an ETF.
@@ -499,17 +499,21 @@ A stale anchor filing does not change a result's status. The result reports the 
 ### Market capitalization
 
 ```text
-market_cap = scaled_share_count * price
+market_cap = scaled_share_count * price_in_filing_currency
+price_in_filing_currency = price                      when the quote currency is the filing currency
+                         = price / rate               for a price in CAD and a filing in USD
+                         = price * rate               for a price in USD and a filing in CAD
 scaled_share_count = share_count * product of the ratios of the split adjustments in the price history
                      of the two windows below, with after < ex_date <= adjustment_date
 ```
 
 - **Share count:** the common shares outstanding at fiscal year-end *t*, reported directly or as shares issued minus treasury shares at the same date. When no balance-sheet path gives a count at *t*, the single non-dimensional cover-page count of the anchor filing is used and the result says so. A year-end count dated other than *t* (an older year's count) is `unavailable` with `incompatible_period` and is never substituted. Conflicting counts, and per-class counts with no total, are `unavailable`. One combined count for several share classes is valued at the requested ticker's price.
 - **Price:** the split-adjusted close, without dividend adjustment, on the last trading day on or before the boundary.
+- **Currency conversion:** `rate` is the Bank of Canada's daily average rate in Canadian dollars per US dollar (`FXUSDCAD`), the newest one dated strictly before the price date, and at most 7 calendar days older. It is the rate rule of the price comparison ([currency conversion](GLOSSARY.md#currency-conversion)). The price date is the session date of the close, or without an as-of date the quote's date. Market capitalization is then in the filing currency. The evidence keeps the price as quoted, the rate, its date, when it was read and the converted price.
 - **Split adjustments in the price history:** `after` is the filing date of the filing that a year-end count was taken from, or the date of the cover page for a cover-page count. `adjustment_date` is the date up to which the data source adjusted the price. The split history of the data source reports splits and other adjustments alike (a spin-off appears as a ratio such as 0.9535). Only a split changes the share count, so the events apply in two windows. An event after the price date is always applied, whatever its ratio: it undoes the data source's adjustment of the historical close and never changes the market cap at the boundary. The application applies an event after `after` and not after the price date only when its ratio is a recognizable split ratio. A recognizable ratio is *p*-for-*q* with *p* in 2 to 10, 15, 20, 25, 30, 40, 50 or 100, *q* in 1 to 4 and *p* greater than *q*, or the reciprocal of one. Any other ratio, such as a spin-off or a stock dividend of 1.05, makes market cap `unavailable` with `ambiguous_fact`, naming the event. Without an as-of date the price date is the quote's date, so every event after the count's date is in the second window. A filing restates its counts for a split effective before it is issued, so such a split is not applied again.
 - **Availability:** market cap is available only when all of these hold, and each refusal has its reason code.
   1. The anchor annual filing is a 10-K or a 10-K/A (`incompatible_scope`). A 20-F or 40-F filer, or an amendment of either, is a foreign private issuer whose US listing may be a depositary receipt at a ratio the structured data cannot show.
-  2. The quote currency equals the filing currency (`incompatible_currency`). When either is unknown, market cap is `unavailable`.
+  2. The quote currency equals the filing currency, or one is Canadian and the other US dollars and a usable rate converts the price (`incompatible_currency` otherwise). When either currency is unknown, market cap is `unavailable`. When no rate was read, or the newest is more than 7 days old, the reason says so and the evidence records `exchange_rate_unavailable` or `exchange_rate_stale`.
   3. A listing check on the anchor 10-K's cover affirms the requested ticker, under the issuer's CIK, on a registered title that is a share of the issuer. A depositary share, unit, warrant or preferred security is refused (`incompatible_units`), and a missing or unreadable cover is `unavailable` (`missing_fact`).
   4. The anchor filing is not stale (`stale_anchor`): the next annual report was not overdue at the boundary. Otherwise the share count is that of a filing that was due to be replaced, so it is not the count at the boundary.
   5. A share count and a price are present (the code of the missing input).

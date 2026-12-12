@@ -360,8 +360,18 @@
       },
       "AltmanMarketCapPart": {
         "additionalProperties": false,
-        "description": "The market capitalization the classic Z used, with the price and the currencies behind it.",
+        "description": "The market capitalization the classic Z used, with the price, the currencies and the conversion behind it.",
         "properties": {
+          "conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceConversionPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "filing_currency": {
             "anyOf": [
               {
@@ -416,7 +426,8 @@
           "price",
           "price_date",
           "filing_currency",
-          "quote_currency"
+          "quote_currency",
+          "conversion"
         ],
         "title": "AltmanMarketCapPart",
         "type": "object"
@@ -2804,6 +2815,16 @@
         "additionalProperties": false,
         "description": "Market capitalization at the boundary with the share count, price and splits behind it.",
         "properties": {
+          "conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceConversionPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "filing_currency": {
             "anyOf": [
               {
@@ -2949,7 +2970,8 @@
           "form",
           "filing_currency",
           "quote_currency",
-          "listing_check"
+          "listing_check",
+          "conversion"
         ],
         "title": "FCFMarketCapPart",
         "type": "object"
@@ -6531,6 +6553,121 @@
         ],
         "type": "string"
       },
+      "PriceConversionPart": {
+        "additionalProperties": false,
+        "description": "The conversion of a market price into the filing currency, or why a needed conversion could not be made.",
+        "properties": {
+          "converted_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The price in the filing currency, or null when no price or no rate was available.",
+            "title": "Converted Price"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RateFailure"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a needed conversion could not be made, or null when it was made."
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the engine read the rate.",
+            "title": "Fetched At"
+          },
+          "label": {
+            "description": "How the rate is described: an indicative daily average.",
+            "title": "Label",
+            "type": "string"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rate used, or null when the conversion could not be made.",
+            "title": "Rate"
+          },
+          "rate_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date the rate describes.",
+            "title": "Rate Date"
+          },
+          "series": {
+            "description": "The rate's series: Canadian dollars per one US dollar.",
+            "title": "Series",
+            "type": "string"
+          },
+          "source": {
+            "description": "The provider of the rate: `bank_of_canada`.",
+            "title": "Source",
+            "type": "string"
+          },
+          "target_currency": {
+            "description": "The filing currency the price is converted into.",
+            "title": "Target Currency",
+            "type": "string"
+          },
+          "usable_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first day a price may use the rate: the day after its date.",
+            "title": "Usable From"
+          }
+        },
+        "required": [
+          "target_currency",
+          "source",
+          "series",
+          "label",
+          "rate",
+          "rate_date",
+          "usable_from",
+          "fetched_at",
+          "converted_price",
+          "failure"
+        ],
+        "title": "PriceConversionPart",
+        "type": "object"
+      },
       "ProviderCheckItem": {
         "additionalProperties": false,
         "description": "The verdict for one provider.",
@@ -6802,6 +6939,15 @@
         ],
         "title": "QuotePart",
         "type": "object"
+      },
+      "RateFailure": {
+        "description": "Why no rate could be found for a quote.",
+        "enum": [
+          "exchange_rate_unavailable",
+          "exchange_rate_stale"
+        ],
+        "title": "RateFailure",
+        "type": "string"
       },
       "ReasonCode": {
         "description": "Machine-readable reasons shared by deterministic metric results.",

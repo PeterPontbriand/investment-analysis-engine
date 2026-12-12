@@ -71,7 +71,8 @@ The strategy also shows an informational FCF yield: the latest completed fiscal 
 
 - **When it is shown.** The yield is shown only when it is a number. The yield requires the latest fiscal year to end at the fiscal year-end of the most recent annual report at the boundary. This is the year of the share count. Otherwise the yield is unavailable, and the application never uses an older year.
 - **What it needs.** The yield needs four items: a share count from the annual report (or its cover page), a split-adjusted closing price, the splits since the count was taken, and a check of the cover of the annual report that the ticker is a share of the company. Without an as-of date the price is the current quote; with one it is the closing price on the last trading day on or before that date.
-- **When it is unavailable.** The application leaves the yield out, and a warning, `FCF yield is unavailable:`, gives the reason. Examples of a reason are a filer of a 20-F or 40-F, an [anchor filing](../GLOSSARY.md#anchor-filing) that is stale (the next annual report was overdue at the as-of date and none had been filed), a ticker that is a depositary share, unit or warrant on the cover, a quote and annual figures in different currencies, and no share count. When a market-data source fails, the warning names the source and the kind of failure (such as `yfinance` and `rate_limited`) and never repeats the source's own message. The run is still a completed run: its status and classification are the same as without the yield. The failure is not recorded as a data source failure of the run.
+- **When it is unavailable.** The application leaves the yield out, and a warning, `FCF yield is unavailable:`, gives the reason. Examples of a reason are a filer of a 20-F or 40-F, an [anchor filing](../GLOSSARY.md#anchor-filing) that is stale (the next annual report was overdue at the as-of date and none had been filed), a ticker that is a depositary share, unit or warrant on the cover, a quote and annual figures in different currencies that cannot be converted, and no share count. When a market-data source fails, the warning names the source and the kind of failure (such as `yfinance` and `rate_limited`) and never repeats the source's own message. The run is still a completed run: its status and classification are the same as without the yield. The failure is not recorded as a data source failure of the run.
+- **Canadian and US dollars.** A price in Canadian dollars with annual figures in US dollars, or the other way round, is converted into the currency of the annual figures with the Bank of Canada's daily average rate of the day before the price date. See [currency conversion](../GLOSSARY.md#currency-conversion). If no rate was read, or the newest is more than 7 days old, the yield is unavailable and the warning says so.
 - **No request when it is not wanted.** For an ETF no market data is requested. When no completed fiscal year could be resolved there is nothing to divide, and none is requested either.
 
 The evidence behind the market capitalization is shown under the calculation notes:
@@ -87,7 +88,14 @@ Market capitalization: 1,300.00 USD
   Listing check: affirmed on 0000000000-25-000001
 ```
 
-The share count line names its basis (`year end` or `cover page`), the date of the count and the date the filing it came from was filed. A ticker renamed since the annual report is shown with both reports: `affirmed; FB on 10-K <accession>, renamed META on 10-K <accession>`.
+When the price was converted, two more lines follow the currencies, for example:
+
+```text
+  Price converted from 140.00 CAD to 100.00 USD at the Bank of Canada's indicative daily average rate of 1.4000 Canadian dollars per US dollar, dated 2026-10-27.
+  Source: Bank of Canada. The rate is indicative and the converted price is changed from the original.
+```
+
+The market capitalization is then in the currency of the annual figures. The share count line names its basis (`year end` or `cover page`), the date of the count and the date the filing it came from was filed. A ticker renamed since the annual report is shown with both reports: `affirmed; FB on 10-K <accession>, renamed META on 10-K <accession>`.
 
 ### Limits of the yield
 
@@ -240,7 +248,8 @@ substitution remain unsupported.
 
 Issuer-level operating cash flow, CapEx, and derived FCF can remain valid even
 when per-share or quote-unit evidence is unavailable. ADR/ADS conversion and
-currency conversion are not performed.
+currency conversion of annual figures are not performed. Only the price of the
+FCF yield is converted, between Canadian and US dollars.
 
 A three-letter ISO 4217 reporting currency can be required, and annual facts must then be compatible with it.
 

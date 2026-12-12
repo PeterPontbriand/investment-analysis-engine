@@ -39,11 +39,13 @@ from investment_analysis_engine.analysis.shared.metric_evidence import (
     InputUnavailable,
     absence_reason_code,
 )
+from investment_analysis_engine.analysis.shared.quote_conversion import is_convertible, rate_for_day
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureRecord
 from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.data.base_client import DataFetchError
+from investment_analysis_engine.data.exchange_rate import ExchangeRate, RateFailure
 from investment_analysis_engine.data.financial.facts import (
     ANNUAL_PERIOD_FIELDS,
     COVER_PAGE_BASIS,
@@ -195,6 +197,7 @@ class MarketCapInputs:
     adjustment_date: date
     anchor_stale: bool
     boundary: date
+    exchange_rate: ExchangeRate | RateFailure | None = None
 
     def market_cap(self) -> MarketCapEvidence:
         """Return market capitalization at the boundary, or why it is ``unavailable``."""
@@ -213,6 +216,7 @@ class MarketCapInputs:
             adjustment_date=self.adjustment_date,
             anchor_stale=self.anchor_stale,
             boundary=self.boundary,
+            exchange_rate=self.exchange_rate,
         )
 
 
@@ -525,10 +529,11 @@ def resolve_market_cap_inputs(  # noqa: PLR0913
     quote, and the split history starts ``SPLIT_HISTORY_MARGIN_DAYS`` before the date the count is scaled from (N7).
     Without ``as_of`` the history is adjusted on the quote's date (S2). The quote currency is the quote's, or with
     ``as_of`` the split-history response's, and the filing currency is the one the consumer found in the monetary facts
-    it resolved at *t* (N6).
+    it resolved at *t* (N6). When one is Canadian and the other US dollars, the rate that converts the price is found
+    through the resolver's exchange rates for the price date.
 
     Args:
-        resolver: Resolves the share counts and the quote.
+        resolver: Resolves the share counts and the quote, and carries the exchange rates that convert a price.
         split_history: Gives the split-adjusted close and the split history.
         listing: Reads the anchor cover for the listing check of the requested ticker.
         anchor: The anchor year-end of the open scope.
@@ -556,6 +561,7 @@ def resolve_market_cap_inputs(  # noqa: PLR0913
     if isinstance(price, MetricInputsFailure):
         return price
     return MarketCapInputs(
+        exchange_rate=_exchange_rate(resolver, price, filing_currency),
         year_end=anchor.year_end,
         form=anchor.form,
         filing_currency=filing_currency,
@@ -571,6 +577,25 @@ def resolve_market_cap_inputs(  # noqa: PLR0913
         anchor_stale=assess_anchor_filing(anchor, effective_as_of).stale,
         boundary=boundary_date(effective_as_of),
     )
+
+
+def _exchange_rate(
+    resolver: InputResolver, price: _Price, filing_currency: str | None
+) -> ExchangeRate | RateFailure | None:
+    """Return the rate that converts the price into the filing currency, or why none is usable.
+
+    A rate is looked up only for a known price whose currency and the filing currency are Canadian and US dollars, and
+    only when the resolver carries a source of rates. The price date is the day the rate rule is applied to.
+    """
+    rates = resolver.exchange_rates
+    if (
+        rates is None
+        or isinstance(price.price, InputUnavailable)
+        or price.price_date is None
+        or not is_convertible(price.quote_currency, filing_currency)
+    ):
+        return None
+    return rate_for_day(price.price_date, rates)
 
 
 def _listing_check(

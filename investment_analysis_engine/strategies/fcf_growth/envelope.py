@@ -30,6 +30,7 @@ from investment_analysis_engine.reporting.documents.shared_parts import (
     JsonNumber,
     LeftOutYearPart,
     MetricResultPart,
+    PriceConversionPart,
 )
 from investment_analysis_engine.reporting.documents.strategy_document import (
     StrategyDocumentHeader,
@@ -47,7 +48,7 @@ from investment_analysis_engine.strategies.fcf_growth.vocabulary import (
     TrendClassification,
 )
 
-DOCUMENT_SCHEMA_VERSION: Final = 16
+DOCUMENT_SCHEMA_VERSION: Final = 17
 
 
 class FCFResolvedInputPart(DocumentPart):
@@ -169,6 +170,7 @@ class FCFMarketCapPart(DocumentPart):
     filing_currency: str | None
     quote_currency: str | None
     listing_check: FCFListingCheckPart | None
+    conversion: PriceConversionPart | None
 
 
 class FCFBody(DocumentPart):

@@ -6,7 +6,10 @@ hold, and each refusal has its code:
 
 - the anchor annual filing is a 10-K or a 10-K/A (``incompatible_scope``): a 20-F or 40-F filer, or their amendments,
   may list a depositary receipt at a ratio the structured data cannot show;
-- the quote currency equals the filing currency, both known (``incompatible_currency``);
+- the quote currency equals the filing currency, both known, or the two are Canadian and US dollars and a usable Bank
+  of Canada rate converts the price into the filing currency (``incompatible_currency`` otherwise). The rate is the
+  newest one dated strictly before the price date, at most 7 days older, as for a price comparison; a missing or too
+  old rate is recorded as the conversion's failure;
 - a listing check of the anchor filing's cover affirms the requested ticker as a share of the issuer (the check's own
   reason code); a ticker renamed since the anchor filing is affirmed when the anchor cover's one share line is the
   renamed line of the registrant's latest annual cover, and the check records both accessions and symbols;
@@ -22,15 +25,26 @@ hold, and each refusal has its code:
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 from types import MappingProxyType
-from typing import Final
+from typing import Final, Self
 
 from investment_analysis_engine.analysis.shared.anchor_filing import stale_market_cap_reason
 from investment_analysis_engine.analysis.shared.metric_evidence import InputUnavailable
+from investment_analysis_engine.analysis.shared.quote_conversion import (
+    CONVERSION_LABEL,
+    converted_amount,
+    is_convertible,
+)
 from investment_analysis_engine.analysis.shared.split_adjustment import AppliedAdjustment, scale_share_count
 from investment_analysis_engine.core.metric_result import MetricResult, MetricStatus, ReasonCode
+from investment_analysis_engine.data.exchange_rate import (
+    BANK_OF_CANADA_PROVIDER_ID,
+    USD_CAD_SERIES,
+    ExchangeRate,
+    RateFailure,
+)
 from investment_analysis_engine.data.financial.provenance import ResolvedInput
 from investment_analysis_engine.data.market_data import SplitEvent
 from investment_analysis_engine.data.sec_edgar.cover_listing import (
@@ -150,6 +164,60 @@ def _check_listed_security(evidence: ListingEvidence) -> ListingCheck:
 
 
 @dataclass(frozen=True)
+class PriceConversion:
+    """The conversion of the price into the filing currency, or why a needed conversion could not be made.
+
+    A conversion that was made holds the rate and, once the price is known, the converted price; a conversion that
+    could not be made holds only its ``failure``.
+
+    Attributes:
+        target_currency: The filing currency the price is converted into.
+        source: The provider of the rate.
+        series: The rate's series: Canadian dollars per one US dollar.
+        label: How the rate is described to the user.
+        rate: The rate used.
+        rate_date: The date the rate describes.
+        usable_from: The first day a price may use the rate: the day after its date.
+        fetched_at: When this application read the rate.
+        converted_price: The price in ``target_currency``; ``None`` until a price is known.
+        failure: Why a needed conversion could not be made; ``None`` when it was made.
+    """
+
+    target_currency: str
+    source: str = BANK_OF_CANADA_PROVIDER_ID
+    series: str = USD_CAD_SERIES
+    label: str = CONVERSION_LABEL
+    rate: float | None = None
+    rate_date: date | None = None
+    usable_from: date | None = None
+    fetched_at: datetime | None = None
+    converted_price: float | None = None
+    failure: RateFailure | None = None
+
+    def __post_init__(self) -> None:
+        """Require either a complete rate or a failure, never both."""
+        rate_fields = (self.rate, self.rate_date, self.usable_from, self.fetched_at)
+        if self.failure is None and any(item is None for item in rate_fields):
+            raise ValueError("A conversion that was made requires its rate, its dates and when it was read.")
+        if self.failure is not None and (
+            any(item is not None for item in rate_fields) or self.converted_price is not None
+        ):
+            raise ValueError("A conversion that failed carries no rate and no converted price.")
+
+    @classmethod
+    def made(cls, target_currency: str, rate: ExchangeRate) -> Self:
+        """Return the conversion into ``target_currency`` at ``rate``, before the price is known."""
+        return cls(
+            target_currency=target_currency,
+            series=rate.series,
+            rate=rate.value,
+            rate_date=rate.rate_date,
+            usable_from=rate.usable_from,
+            fetched_at=rate.fetched_at,
+        )
+
+
+@dataclass(frozen=True)
 class MarketCapEvidence:
     """Market capitalization with the share count, price and splits behind it.
 
@@ -169,9 +237,11 @@ class MarketCapEvidence:
         price: The split-adjusted close, without dividend adjustment.
         price_date: The date of the price.
         form: The anchor filing's form.
-        filing_currency: The currency of the filing.
-        quote_currency: The currency of the price.
+        filing_currency: The currency of the filing, and of the market capitalization.
+        quote_currency: The currency of the price as quoted.
         listing_check: The listing check's outcome.
+        conversion: The conversion of the price into the filing currency, or why it could not be made; ``None`` when
+            no conversion was needed or none was tried.
     """
 
     result: MetricResult
@@ -187,6 +257,7 @@ class MarketCapEvidence:
     filing_currency: str | None = None
     quote_currency: str | None = None
     listing_check: ListingCheck | None = None
+    conversion: PriceConversion | None = None
 
 
 _UNDECIDED = MetricResult.failure(MetricStatus.UNAVAILABLE, ReasonCode.MISSING_FACT, "Market cap is not decided.")
@@ -215,6 +286,7 @@ def compute_market_cap(  # noqa: PLR0911, PLR0913
     adjustment_date: date,
     anchor_stale: bool,
     boundary: date,
+    exchange_rate: ExchangeRate | RateFailure | None = None,
 ) -> MarketCapEvidence:
     """Return market capitalization at the boundary, or why it is ``unavailable``.
 
@@ -234,6 +306,8 @@ def compute_market_cap(  # noqa: PLR0911, PLR0913
         adjustment_date: The date up to which the provider adjusted the price.
         anchor_stale: Whether the anchor filing is stale at the boundary.
         boundary: The boundary's date, which a stale-anchor refusal names.
+        exchange_rate: For a price in Canadian or US dollars and a filing in the other, the rate that converts the
+            price, or why no usable rate exists; ``None`` when no rate was looked up.
 
     Raises:
         ValueError: If a price is given without its ``price_date``.
@@ -257,13 +331,10 @@ def compute_market_cap(  # noqa: PLR0911, PLR0913
             f"The anchor filing is a {form}, not one of {sorted(ANCHOR_FILING_FORMS)}: the listing may be a depositary "
             "receipt at a ratio the structured data cannot show.",
         )
-    if not filing_currency or not quote_currency or filing_currency.strip().upper() != quote_currency.strip().upper():
-        return _refuse(
-            base,
-            ReasonCode.INCOMPATIBLE_CURRENCY,
-            f"The filing currency {filing_currency!r} and the quote currency {quote_currency!r} are not the same "
-            "known currency.",
-        )
+    currency = _currency_check(base, filing_currency, quote_currency, exchange_rate, price)
+    if currency.result is not _UNDECIDED:
+        return currency
+    base = currency
     if not listing_check.affirmed:
         assert listing_check.reason_code is not None  # a refused listing check carries its code
         assert listing_check.reason is not None  # and its reason
@@ -307,6 +378,7 @@ def compute_market_cap(  # noqa: PLR0911, PLR0913
             "share count the way a split does, so the share count on the price's basis is undetermined.",
         )
     base = replace(base, scaled_share_count=scaling.count, provider_adjustments=scaling.applied)
+    base, price = _apply_conversion(base, price)
     market_cap = scaling.count * price
     if not math.isfinite(market_cap):
         return _refuse(
@@ -316,6 +388,67 @@ def compute_market_cap(  # noqa: PLR0911, PLR0913
             MetricStatus.NOT_APPLICABLE,
         )
     return replace(base, result=MetricResult.ok(market_cap))
+
+
+_RATE_FAILURE_REASONS: Final = MappingProxyType(
+    {
+        RateFailure.UNAVAILABLE: "no Bank of Canada exchange rate could be read",
+        RateFailure.STALE: "the newest Bank of Canada exchange rate is more than 7 days old",
+    }
+)
+
+
+def _currency_check(
+    base: MarketCapEvidence,
+    filing_currency: str | None,
+    quote_currency: str | None,
+    exchange_rate: ExchangeRate | RateFailure | None,
+    price: float | InputUnavailable,
+) -> MarketCapEvidence:
+    """Return ``base`` with the conversion the price needs, or refused by currency; ``base`` itself when none is needed.
+
+    A price that is unavailable needs no rate: its own refusal follows. A price whose currencies are convertible but for
+    which no rate was looked up is refused as before conversion existed.
+    """
+    if filing_currency and quote_currency and filing_currency.strip().upper() == quote_currency.strip().upper():
+        return base
+    if is_convertible(quote_currency, filing_currency):
+        assert filing_currency is not None  # a convertible pair has known currencies
+        target = filing_currency.strip().upper()
+        if isinstance(exchange_rate, ExchangeRate):
+            return replace(base, conversion=PriceConversion.made(target, exchange_rate))
+        if isinstance(exchange_rate, RateFailure):
+            return _refuse(
+                replace(base, conversion=PriceConversion(target_currency=target, failure=exchange_rate)),
+                ReasonCode.INCOMPATIBLE_CURRENCY,
+                f"The price in {quote_currency} could not be converted into the filing currency {target}: "
+                f"{_RATE_FAILURE_REASONS[exchange_rate]}.",
+            )
+        if isinstance(price, InputUnavailable):
+            return base
+    return _refuse(
+        base,
+        ReasonCode.INCOMPATIBLE_CURRENCY,
+        f"The filing currency {filing_currency!r} and the quote currency {quote_currency!r} are not the same "
+        "known currency, and no conversion between them was made.",
+    )
+
+
+def _apply_conversion(base: MarketCapEvidence, price: float) -> tuple[MarketCapEvidence, float]:
+    """Return ``base`` with the converted price recorded, and the price in the filing currency.
+
+    Without a conversion the price is already in the filing currency and is returned as it is.
+    """
+    conversion = base.conversion
+    if conversion is None:
+        return base, price
+    assert base.quote_currency is not None  # a conversion is made only from a known quote currency
+    assert conversion.rate is not None  # only a conversion that was made reaches the price
+    assert conversion.rate_date is not None
+    assert conversion.fetched_at is not None
+    rate = ExchangeRate(conversion.series, conversion.rate_date, conversion.rate, conversion.fetched_at)
+    converted = converted_amount(price, base.quote_currency, rate)
+    return replace(base, conversion=replace(conversion, converted_price=converted)), converted
 
 
 SHARE_COUNT_BASIS_TERMS: Final[Mapping[str, str]] = MappingProxyType(
