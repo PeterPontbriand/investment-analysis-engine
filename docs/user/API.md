@@ -214,8 +214,10 @@ what to rely on.
   changes is raised. The release notes list each one.
 - `features` in `GET /v1/info` lists the named capabilities of the engine, sorted. An application checks for the feature
   it needs, not for an exact engine version. A later version only adds names. The names today are `client_tokens`,
-  `durable_runs`, `openapi`, `refresh_queue`, `refresh_records`, `run_record`, `schedules`, `service`, `users` and
-  `workspaces`.
+  `diagnostics`, `durable_runs`, `license_classes`, `openapi`, `refresh_queue`, `refresh_records`, `request_ids`,
+  `run_record`, `schedules`, `service`, `service_status`, `users` and `workspaces`. `license_classes` means that each
+  document carries its [license marks](#license-marks), that each operation names its scope, and that an unknown `IAN_`
+  variable gives a warning instead of stopping the engine.
 - `GET /v1/openapi.json` (scope `read`) is the description of the API of this engine version, in OpenAPI 3.1. It is the
   file `schemas/openapi.json` of this version.
 - A client must tolerate unknown fields, unknown values of a code set and a higher `schema_version`.

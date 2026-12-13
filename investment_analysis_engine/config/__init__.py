@@ -190,8 +190,8 @@ class ProjectSettings(BaseSettings):
 
     Every setting is read from ``IAN_<NAME>`` in any letter case (for example ``IAN_DATA_DIR``); unprefixed names
     are not read. The provider credential ``SEC_USER_AGENT`` keeps its own name, also
-    in any case. An ``IAN_`` variable that names no setting, or two variables differing only by case for one
-    setting, raise :class:`SettingsEnvironmentError`.
+    in any case. Two variables differing only by case for one setting raise :class:`SettingsEnvironmentError`. An
+    ``IAN_`` variable that names no setting is ignored, and :func:`environment_warnings` names it.
     """
 
     # External data-provider settings
