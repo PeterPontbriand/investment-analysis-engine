@@ -30,6 +30,10 @@ example import per edge; while a loop exists, layers are undefined and no layer 
 order finding is reported. It also fails on any difference between the table and the
 code: a missing, stale or unknown row, an undeclared or stale import, a wrong Layer
 cell, or rows out of order. Exit status is 1 when any finding is reported.
+
+It also checks the fence between the engine and the MCP adapter (``mcp_adapter/``): a file of the adapter that
+imports ``investment_analysis_engine``, or a file of the engine that imports ``investment_analysis_mcp``, is a
+finding. The adapter reaches the engine through its HTTP API only.
 """
 
 from __future__ import annotations
@@ -51,6 +55,8 @@ if __package__ in (None, ""):
 from scripts.package_graph import layers, shortest_cycle, strongly_connected, unit_of_path  # noqa: E402
 
 SOURCE_ROOT_NAME = "investment_analysis_engine"
+ADAPTER_ROOT = Path("mcp_adapter")
+ADAPTER_PACKAGE = "investment_analysis_mcp"
 ARCHITECTURE_DOC = Path("docs/project/ARCHITECTURE.md")
 TABLE_SECTION_TITLE = "Module boundaries"
 TABLE_HEADER = ("Package", "Layer", "Owns", "Imports")
@@ -311,14 +317,39 @@ def compare(rows: list[DeclaredRow], units: set[str], edges: dict[Edge, list[Occ
     return findings + _compare_layers(rows, units, graph)
 
 
+def _top_level_imports(path: Path) -> list[tuple[str, int]]:
+    """Return the first name and line of every import in ``path``, including imports inside functions."""
+    found: list[tuple[str, int]] = []
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"), filename=str(path))):
+        if isinstance(node, ast.Import):
+            found.extend((alias.name.split(".")[0], node.lineno) for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module is not None:
+            found.append((node.module.split(".")[0], node.lineno))
+    return found
+
+
+def check_import_fence(repo_root: Path) -> list[str]:
+    """Return a finding for each import across the fence between the engine and the MCP adapter."""
+    findings: list[str] = []
+    for folder, forbidden in ((ADAPTER_ROOT, SOURCE_ROOT_NAME), (Path(SOURCE_ROOT_NAME), ADAPTER_PACKAGE)):
+        for path in sorted((repo_root / folder).rglob("*.py")):
+            for name, line in _top_level_imports(path):
+                if name == forbidden:
+                    findings.append(
+                        f"{path.relative_to(repo_root).as_posix()}:{line} imports {forbidden}; the engine and the MCP "
+                        "adapter meet only through the engine's HTTP API."
+                    )
+    return findings
+
+
 def check_repository(repo_root: Path) -> list[str]:
-    """Check the table against the code under ``repo_root`` and return every finding."""
+    """Check the table against the code under ``repo_root``, and the adapter's fence, and return every finding."""
     source_root = repo_root / SOURCE_ROOT_NAME
     architecture_path = repo_root / ARCHITECTURE_DOC
     rows, problems = read_declared_table(architecture_path.read_text(encoding="utf-8"))
     if problems:
         return problems
-    return compare(rows, list_units(source_root), collect_imports(source_root))
+    return compare(rows, list_units(source_root), collect_imports(source_root)) + check_import_fence(repo_root)
 
 
 def main() -> int:

@@ -279,3 +279,17 @@ def test_rejects_the_old_four_column_header(tmp_path: Path) -> None:
 def test_the_repository_table_matches_the_code() -> None:
     repo_root = REPOSITORY_ROOT
     assert check_repository(repo_root) == []
+
+
+def test_reports_each_import_across_the_adapter_fence(tmp_path: Path) -> None:
+    files = dict(FILES, **{"beta/uses_adapter.py": "def late():\n    import investment_analysis_mcp.tools\n"})
+    root = build_repo(tmp_path, files, [row("beta", 0), row("alpha", 1, ("beta",))])
+    adapter = root / "mcp_adapter" / "investment_analysis_mcp"
+    adapter.mkdir(parents=True)
+    (adapter / "server.py").write_text(
+        "from investment_analysis_engine.config import ProjectSettings\nimport json\n", encoding="utf-8"
+    )
+    findings = check_repository(root)
+    assert len(findings) == 2
+    assert any(finding.startswith("mcp_adapter/investment_analysis_mcp/server.py:1 imports") for finding in findings)
+    assert any("beta/uses_adapter.py:2 imports investment_analysis_mcp" in finding for finding in findings)

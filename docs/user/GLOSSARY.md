@@ -1941,3 +1941,15 @@ The project uses UUIDs for values such as run or event identifiers where globall
 <a id="sqlite"></a>
 ### SQLite
 The embedded relational database selected for the project's production persistence layer.
+
+<a id="mcp-adapter"></a>
+### MCP Adapter
+A separate program that offers the engine's local HTTP API to an AI assistant as tools, through the Model Context Protocol (MCP).
+
+Its command is `ian-mcp`. It reaches the engine only through the engine service. [`MCP_ADAPTER.md`](MCP_ADAPTER.md) describes how to set it up and use it.
+
+<a id="data-use-mode"></a>
+### Data-Use Mode
+The MCP adapter's setting that says whether it passes data whose terms allow personal use only to the assistant.
+
+In the mode `withhold`, the default, the adapter replaces each such value with null and tells the assistant which values it replaced. In the mode `share`, it passes every document unchanged. Only `ian-mcp data-use` changes the mode. See [License Class](#license-class).

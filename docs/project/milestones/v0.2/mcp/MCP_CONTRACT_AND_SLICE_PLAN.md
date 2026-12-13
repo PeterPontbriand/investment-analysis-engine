@@ -22,8 +22,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 
 | Slice | Scope | Status | Completed |
 | :--- | :--- | :--- | :--- |
-| MCP.1 | [License marks and operation scopes in the engine](#mcp1--license-marks-and-operation-scopes) | In progress | |
-| MCP.2 | [The adapter package](#mcp2--the-adapter-package) | Next | |
+| MCP.1 | [License marks and operation scopes in the engine](#mcp1--license-marks-and-operation-scopes) | Complete | 2026-12-13 |
+| MCP.2 | [The adapter package](#mcp2--the-adapter-package) | Complete | 2026-12-13 |
 
 ## 3. The slices
 
@@ -52,9 +52,11 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   its scopes allow (MA5 to MA10). A change tool runs only after the investor confirms it through MCP elicitation (MA11).
   The data-use mode, `withhold` by default or `share`, is changed only by `ian-mcp data-use` (MA17).
 - **Scope:** the package, its command line, the tools, confirmation, the data-use mode, the tests against a fake and a
-  real engine, `docs/user/MCP_ADAPTER.md`, the glossary entries, the release workflow and the release notes.
+  real engine, the import fence, `docs/user/MCP_ADAPTER.md`, the glossary entries and the release workflow. The notes
+  of the next pre-release, written by that release's own change, name the adapter's wheel and `license_classes` (MA20).
 - **Branch:** `claude/project-thread-a2nr5j`.
-- **Detail:** [Appendix A, MA1 to MA22](#appendix-a-decision-list-ma1-to-ma23).
+- **Detail:** [Appendix A, MA1 to MA22](#appendix-a-decision-list-ma1-to-ma23), and [Appendix B](#appendix-b-build-choices),
+  B7 to B11.
 
 ## 4. Scope limits
 
@@ -74,6 +76,10 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 - Every operation in `/v1/openapi.json` names its scope, and the adapter's tool rules agree with the engine's routes.
 - An unknown `IAN_` variable gives a warning and the command runs; an `IAN_MCP_` variable gives none.
 - The adapter's unit tests pass against a fake engine, and its integration tests pass against a real engine service.
+- A change tool runs only after an accepted confirmation, under protocol 2025-11-25 and under protocol 2026-07-28.
+- In the mode `withhold`, the adapter replaces each `personal_use_only` value with null and names it, and refuses a
+  document that is `personal_use_only` as a whole.
+- The release install check installs both wheels and connects the installed adapter to the installed engine's service.
 - The slice check passes for each slice, and CI passes for each pull request.
 
 ## 6. Background
@@ -236,7 +242,7 @@ Terms: an **MCP host** is the program that runs a model and starts the adapter, 
 
 ## Appendix B: Build choices
 
-Choices made while building MCP.1 that the decision list leaves open.
+Choices made while building MCP.1 and MCP.2 that the decision list leaves open.
 
 - **B1. Fields of one part can be marked one by one.** A part may mix values of different origins, such as the Graham
   result, which holds the Graham Number (from filings) and the margin of safety (from the price). A strategy then
@@ -253,3 +259,17 @@ Choices made while building MCP.1 that the decision list leaves open.
 - **B6. Document versions.** Each strategy document, the run overview, the runs comparison, the replay text, the
   analysis document, the instrument profile and the company details take a new `schema_version`, as every added field
   has done before. No run shape and no API version changes.
+- **B7. The engine names the feature `license_classes`.** `GET /v1/info` lists it. The adapter refuses an engine that
+  does not list it, with `engine_not_supported` and the engine version it found (MA3). One feature covers MCP.1, because
+  MCP.1 is one release.
+- **B8. The import fence is a paragraph, not a table row.** The ARCHITECTURE §13 table and its check hold only the
+  engine's own units, so a row for the adapter would fail the check. A paragraph below the table describes the fence,
+  and `scripts/check_package_dependencies.py` checks it.
+- **B9. Confirmation follows the protocol version.** Up to protocol 2025-11-25 the adapter sends the elicitation request
+  while the call waits. From 2026-07-28 the call answers "input required" with the same form, and the host calls again
+  with the answer. The adapter sends a fingerprint of the tool name and its arguments as the request state, and refuses
+  an answer whose state names another call.
+- **B10. The tool list follows each host.** The adapter reads the host's elicitation capability on each list and each
+  call, so one adapter process offers change tools only to a host that can show the form.
+- **B11. Coverage includes the adapter.** The gate wrappers and CI measure `investment_analysis_mcp` with the engine,
+  under the same 85 % target.

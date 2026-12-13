@@ -51,8 +51,8 @@ Appendix B explains the codes of the completed rows.
 | 15C | [The engine as a shared service (SVC)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-11 |
 | 15 | [Quantitative screens (3.5)](step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-12 |
 | 17 | [Market capitalization across currencies (#415)](#17-market-capitalization-across-currencies) | Complete | 2026-12-12 |
-| 18 | [MCP adapter (MCP)](mcp/MCP_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
-| 19 | [API review before the freeze (FRZ)](#19-api-review-before-the-freeze) | Planned | |
+| 18 | [MCP adapter (MCP)](mcp/MCP_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-13 |
+| 19 | [API review before the freeze (FRZ)](#19-api-review-before-the-freeze) | Next | |
 | 15D | [Simulated strategy contributor run](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Planned | |
 | 20 | [Release 1.0.0 (REL)](#20-release-100) | Planned | |
 | Deferred | [Remote access (SVC.9)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc9--remote-access) | Deferred | |
