@@ -769,7 +769,7 @@ request that asks for more is refused with `scope_not_granted`. An unknown clien
 line, `ian client add NAME --scope read --scope analyze` registers a client and prints its token once, and `ian client
 list`, `ian client scopes` and `ian client remove` do the rest.
 
-**Scopes.** Each endpoint needs one scope:
+**Scopes.** Each endpoint needs one scope. `GET /v1/openapi.json` names it in each operation's `x-ian-scope` field:
 
 | Scope | Endpoints |
 | :--- | :--- |

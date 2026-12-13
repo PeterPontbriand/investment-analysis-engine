@@ -9945,7 +9945,8 @@
             }
           }
         },
-        "summary": "Analyze one ticker under one selection, and keep the result when asked."
+        "summary": "Analyze one ticker under one selection, and keep the result when asked.",
+        "x-ian-scope": "analyze"
       }
     },
     "/v1/clients": {
@@ -10254,7 +10255,8 @@
             }
           }
         },
-        "summary": "List the applications registered for the user the token acts for, oldest first."
+        "summary": "List the applications registered for the user the token acts for, oldest first.",
+        "x-ian-scope": "read"
       },
       "post": {
         "operationId": "register_client",
@@ -10571,7 +10573,8 @@
             }
           }
         },
-        "summary": "Register an application to use the engine service, and answer its token once. The engine keeps only a hash of the token. A client of the user the caller acts for gets only scopes the caller holds."
+        "summary": "Register an application to use the engine service, and answer its token once. The engine keeps only a hash of the token. A client of the user the caller acts for gets only scopes the caller holds.",
+        "x-ian-scope": "admin"
       }
     },
     "/v1/clients/{client_id}": {
@@ -10891,7 +10894,8 @@
             }
           }
         },
-        "summary": "Remove one client of the user, so its token stops working at once, and answer the client removed."
+        "summary": "Remove one client of the user, so its token stops working at once, and answer the client removed.",
+        "x-ian-scope": "admin"
       },
       "patch": {
         "operationId": "change_client_scopes",
@@ -11219,7 +11223,8 @@
             }
           }
         },
-        "summary": "Replace the scopes of one client of the user. The caller can grant only scopes it holds."
+        "summary": "Replace the scopes of one client of the user. The caller can grant only scopes it holds.",
+        "x-ian-scope": "admin"
       }
     },
     "/v1/company-about/{ticker}": {
@@ -11580,7 +11585,8 @@
             }
           }
         },
-        "summary": "Show the stored company details of a ticker, however old, without contacting a data source."
+        "summary": "Show the stored company details of a ticker, however old, without contacting a data source.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/company-about/{ticker}/lookup": {
@@ -12025,7 +12031,8 @@
             }
           }
         },
-        "summary": "Look up the company details of a ticker: the stored ones while they are fresh, else a live lookup."
+        "summary": "Look up the company details of a ticker: the stored ones while they are fresh, else a live lookup.",
+        "x-ian-scope": "analyze"
       }
     },
     "/v1/database": {
@@ -12376,7 +12383,8 @@
             }
           }
         },
-        "summary": "Show the state of the user's database, whether it needs its one-time upgrade, and how many backups it has. Answers also when the database needs an upgrade."
+        "summary": "Show the state of the user's database, whether it needs its one-time upgrade, and how many backups it has. Answers also when the database needs an upgrade.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/database/backups": {
@@ -12727,7 +12735,8 @@
             }
           }
         },
-        "summary": "List the backups of the user's database, newest first."
+        "summary": "List the backups of the user's database, newest first.",
+        "x-ian-scope": "read"
       },
       "post": {
         "operationId": "create_backup",
@@ -13076,7 +13085,8 @@
             }
           }
         },
-        "summary": "Make a verified backup of the user's database while the engine runs. It is kept until it is deleted."
+        "summary": "Make a verified backup of the user's database while the engine runs. It is kept until it is deleted.",
+        "x-ian-scope": "admin"
       }
     },
     "/v1/database/backups/{backup_id}": {
@@ -13437,7 +13447,8 @@
             }
           }
         },
-        "summary": "Delete one backup, and answer the backups that remain."
+        "summary": "Delete one backup, and answer the backups that remain.",
+        "x-ian-scope": "admin"
       }
     },
     "/v1/database/erase": {
@@ -13840,7 +13851,8 @@
             }
           }
         },
-        "summary": "Delete all the user's data and the sample workspace's files. It cannot be undone. The backups are kept unless the body asks for them to be deleted too. Refused while a refresh runs."
+        "summary": "Delete all the user's data and the sample workspace's files. It cannot be undone. The backups are kept unless the body asks for them to be deleted too. Refused while a refresh runs.",
+        "x-ian-scope": "admin"
       }
     },
     "/v1/database/restore": {
@@ -14243,7 +14255,8 @@
             }
           }
         },
-        "summary": "Replace the user's database with a backup of it, after a backup of the data being replaced. Refused while a refresh runs."
+        "summary": "Replace the user's database with a backup of it, after a backup of the data being replaced. Refused while a refresh runs.",
+        "x-ian-scope": "admin"
       }
     },
     "/v1/database/upgrade": {
@@ -14636,7 +14649,8 @@
             }
           }
         },
-        "summary": "Bring the user's database up to date after a verified backup of its data. A new database is created with no backup. Refused while a refresh runs."
+        "summary": "Bring the user's database up to date after a verified backup of its data. A new database is created with no backup. Refused while a refresh runs.",
+        "x-ian-scope": "admin"
       }
     },
     "/v1/help": {
@@ -14945,7 +14959,8 @@
             }
           }
         },
-        "summary": "List the help terms by group and the help documents."
+        "summary": "List the help terms by group and the help documents.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/help/documents/{document_id}": {
@@ -15264,7 +15279,8 @@
             }
           }
         },
-        "summary": "Show one help document with its sections."
+        "summary": "Show one help document with its sections.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/help/references": {
@@ -15573,7 +15589,8 @@
             }
           }
         },
-        "summary": "Show the help term that explains each value of each code set the API returns."
+        "summary": "Show the help term that explains each value of each code set the API returns.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/help/terms/{term_id}": {
@@ -15892,7 +15909,8 @@
             }
           }
         },
-        "summary": "Show one help term with its full entry."
+        "summary": "Show one help term with its full entry.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/info": {
@@ -16201,7 +16219,8 @@
             }
           }
         },
-        "summary": "Describe the engine this server runs."
+        "summary": "Describe the engine this server runs.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/instrument-profiles/{ticker}": {
@@ -16562,7 +16581,8 @@
             }
           }
         },
-        "summary": "Show the stored instrument profile of a ticker, however old, without contacting a data provider."
+        "summary": "Show the stored instrument profile of a ticker, however old, without contacting a data provider.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/instrument-profiles/{ticker}/lookup": {
@@ -17007,7 +17027,8 @@
             }
           }
         },
-        "summary": "Look up the instrument profile of a ticker as an analysis does: the stored one while it is fresh, else a live lookup."
+        "summary": "Look up the instrument profile of a ticker as an analysis does: the stored one while it is fresh, else a live lookup.",
+        "x-ian-scope": "analyze"
       }
     },
     "/v1/openapi.json": {
@@ -17316,7 +17337,8 @@
             }
           }
         },
-        "summary": "Show the description of this API in OpenAPI 3.1, as this engine version serves it."
+        "summary": "Show the description of this API in OpenAPI 3.1, as this engine version serves it.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/refreshes": {
@@ -17698,7 +17720,8 @@
             }
           }
         },
-        "summary": "List past refreshes, most recently completed first."
+        "summary": "List past refreshes, most recently completed first.",
+        "x-ian-scope": "read"
       },
       "post": {
         "operationId": "start_refresh",
@@ -18105,7 +18128,8 @@
             }
           }
         },
-        "summary": "Start a refresh job over a watchlist or a list of entries. One runs at a time; a refresh started while one runs waits in the queue. Answers 202 at once."
+        "summary": "Start a refresh job over a watchlist or a list of entries. One runs at a time; a refresh started while one runs waits in the queue. Answers 202 at once.",
+        "x-ian-scope": "analyze"
       }
     },
     "/v1/refreshes/job": {
@@ -18425,7 +18449,8 @@
             }
           }
         },
-        "summary": "Show this server's latest refresh job, with its events after the sequence given."
+        "summary": "Show this server's latest refresh job, with its events after the sequence given.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/refreshes/{refresh_id}": {
@@ -18787,7 +18812,8 @@
             }
           }
         },
-        "summary": "Show one refresh by its ID, as the refreshes list shows it: from its stored record and its stored runs."
+        "summary": "Show one refresh by its ID, as the refreshes list shows it: from its stored record and its stored runs.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/refreshes/{refresh_id}/compare": {
@@ -19149,7 +19175,8 @@
             }
           }
         },
-        "summary": "Compare the runs of one refresh: one row per ticker, one column group per strategy."
+        "summary": "Compare the runs of one refresh: one row per ticker, one column group per strategy.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/refreshes/{refresh_id}/job": {
@@ -19479,7 +19506,8 @@
             }
           }
         },
-        "summary": "Show a refresh job, with its events after the sequence given."
+        "summary": "Show a refresh job, with its events after the sequence given.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/refreshes/{refresh_id}/job/stop": {
@@ -19809,7 +19837,8 @@
             }
           }
         },
-        "summary": "Stop a refresh job from starting more jobs, and show it as a poll does; the ones running finish. A refresh that waits in the queue is removed from it. Idempotent."
+        "summary": "Stop a refresh job from starting more jobs, and show it as a poll does; the ones running finish. A refresh that waits in the queue is removed from it. Idempotent.",
+        "x-ian-scope": "analyze"
       }
     },
     "/v1/runs": {
@@ -20218,7 +20247,8 @@
             }
           }
         },
-        "summary": "List saved Analysis Runs, most recently completed first."
+        "summary": "List saved Analysis Runs, most recently completed first.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/runs/{analysis_run_id}": {
@@ -20599,7 +20629,8 @@
             }
           }
         },
-        "summary": "Show one saved run as its strategy's document."
+        "summary": "Show one saved run as its strategy's document.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/runs/{analysis_run_id}/overview": {
@@ -20961,7 +20992,8 @@
             }
           }
         },
-        "summary": "Show one saved run's headline: its outcome and the cells its strategy offers for a table."
+        "summary": "Show one saved run's headline: its outcome and the cells its strategy offers for a table.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/runs/{analysis_run_id}/record": {
@@ -21323,7 +21355,8 @@
             }
           }
         },
-        "summary": "Show one saved run's stored record, as written: its envelope, its versions and its database's ID. It answers for every run, including one the engine cannot read."
+        "summary": "Show one saved run's stored record, as written: its envelope, its versions and its database's ID. It answers for every run, including one the engine cannot read.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/runs/{analysis_run_id}/text": {
@@ -21699,7 +21732,8 @@
             }
           }
         },
-        "summary": "Show one saved run as text in one presentation mode."
+        "summary": "Show one saved run as text in one presentation mode.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/schedules": {
@@ -22050,7 +22084,8 @@
             }
           }
         },
-        "summary": "List the schedules of every watchlist that has one."
+        "summary": "List the schedules of every watchlist that has one.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/service": {
@@ -22359,7 +22394,8 @@
             }
           }
         },
-        "summary": "Report the engine's own state: its version, when it started, the refresh that runs and the refreshes that wait, the next scheduled run and the latest request that failed because of a problem on the engine's side."
+        "summary": "Report the engine's own state: its version, when it started, the refresh that runs and the refreshes that wait, the next scheduled run and the latest request that failed because of a problem on the engine's side.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/service/diagnostics": {
@@ -22668,7 +22704,8 @@
             }
           }
         },
-        "summary": "Make the diagnostic report: the versions, the user's workspaces, the state of the user's own database, the engine's status and the last 1,000 lines of its log, with every token, user name and email address removed. The engine sends the report nowhere; the person attaches it to a problem report."
+        "summary": "Make the diagnostic report: the versions, the user's workspaces, the state of the user's own database, the engine's status and the last 1,000 lines of its log, with every token, user name and email address removed. The engine sends the report nowhere; the person attaches it to a problem report.",
+        "x-ian-scope": "engine_admin"
       }
     },
     "/v1/service/stop": {
@@ -22977,7 +23014,8 @@
             }
           }
         },
-        "summary": "Stop the engine process that answers. Requests in flight and a running refresh get five seconds to finish. A refresh that has not ended then, and every queued refresh, is recorded as interrupted at the next start."
+        "summary": "Stop the engine process that answers. Requests in flight and a running refresh get five seconds to finish. A refresh that has not ended then, and every queued refresh, is recorded as interrupted at the next start.",
+        "x-ian-scope": "engine_admin"
       }
     },
     "/v1/strategies": {
@@ -23286,7 +23324,8 @@
             }
           }
         },
-        "summary": "List the strategies this engine supports."
+        "summary": "List the strategies this engine supports.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/strategies/{method_id}/selection": {
@@ -23613,7 +23652,8 @@
             }
           }
         },
-        "summary": "Describe the selection fields of one strategy, with their configured values."
+        "summary": "Describe the selection fields of one strategy, with their configured values.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/users/me": {
@@ -23922,7 +23962,8 @@
             }
           }
         },
-        "summary": "Show the user the token acts for: the name and email that are the SEC identity of the user's databases."
+        "summary": "Show the user the token acts for: the name and email that are the SEC identity of the user's databases.",
+        "x-ian-scope": "read"
       },
       "put": {
         "operationId": "set_user",
@@ -24239,7 +24280,8 @@
             }
           }
         },
-        "summary": "Set the name and email of the user the token acts for. The next request to SEC uses them, with no restart."
+        "summary": "Set the name and email of the user the token acts for. The next request to SEC uses them, with no restart.",
+        "x-ian-scope": "edit"
       }
     },
     "/v1/watchlists": {
@@ -24590,7 +24632,8 @@
             }
           }
         },
-        "summary": "List every watchlist."
+        "summary": "List every watchlist.",
+        "x-ian-scope": "read"
       },
       "post": {
         "operationId": "create_watchlist",
@@ -24991,7 +25034,8 @@
             }
           }
         },
-        "summary": "Create an empty watchlist."
+        "summary": "Create an empty watchlist.",
+        "x-ian-scope": "edit"
       }
     },
     "/v1/watchlists/{watchlist_id}": {
@@ -25353,7 +25397,8 @@
             }
           }
         },
-        "summary": "Delete a watchlist and its entries. Saved runs are kept."
+        "summary": "Delete a watchlist and its entries. Saved runs are kept.",
+        "x-ian-scope": "edit"
       },
       "get": {
         "operationId": "get_watchlist",
@@ -25755,7 +25800,8 @@
             }
           }
         },
-        "summary": "Show one watchlist."
+        "summary": "Show one watchlist.",
+        "x-ian-scope": "read"
       },
       "patch": {
         "operationId": "rename_watchlist",
@@ -26167,7 +26213,8 @@
             }
           }
         },
-        "summary": "Rename a watchlist. Saved runs keep the name it had when they ran."
+        "summary": "Rename a watchlist. Saved runs keep the name it had when they ran.",
+        "x-ian-scope": "edit"
       }
     },
     "/v1/watchlists/{watchlist_id}/entries": {
@@ -26581,7 +26628,8 @@
             }
           }
         },
-        "summary": "Add one entry per ticker for one strategy's selection, and warn of each ticker no data provider confirms."
+        "summary": "Add one entry per ticker for one strategy's selection, and warn of each ticker no data provider confirms.",
+        "x-ian-scope": "edit"
       }
     },
     "/v1/watchlists/{watchlist_id}/entries/{entry_number}": {
@@ -26953,7 +27001,8 @@
             }
           }
         },
-        "summary": "Remove one entry by its 1-based number."
+        "summary": "Remove one entry by its 1-based number.",
+        "x-ian-scope": "edit"
       }
     },
     "/v1/watchlists/{watchlist_id}/remove-method": {
@@ -27325,7 +27374,8 @@
             }
           }
         },
-        "summary": "Remove every entry of one strategy."
+        "summary": "Remove every entry of one strategy.",
+        "x-ian-scope": "edit"
       }
     },
     "/v1/watchlists/{watchlist_id}/remove-tickers": {
@@ -27697,7 +27747,8 @@
             }
           }
         },
-        "summary": "Remove every entry for the given tickers."
+        "summary": "Remove every entry for the given tickers.",
+        "x-ian-scope": "edit"
       }
     },
     "/v1/watchlists/{watchlist_id}/schedule": {
@@ -28059,7 +28110,8 @@
             }
           }
         },
-        "summary": "Remove the schedule of a watchlist. Refreshes already started are not affected."
+        "summary": "Remove the schedule of a watchlist. Refreshes already started are not affected.",
+        "x-ian-scope": "edit"
       },
       "get": {
         "operationId": "get_schedule",
@@ -28419,7 +28471,8 @@
             }
           }
         },
-        "summary": "Show the schedule of a watchlist."
+        "summary": "Show the schedule of a watchlist.",
+        "x-ian-scope": "read"
       },
       "put": {
         "operationId": "set_schedule",
@@ -28789,7 +28842,8 @@
             }
           }
         },
-        "summary": "Set the schedule of a watchlist, or replace it. The engine service then refreshes the watchlist on the chosen days at the chosen local time while it runs."
+        "summary": "Set the schedule of a watchlist, or replace it. The engine service then refreshes the watchlist on the chosen days at the chosen local time while it runs.",
+        "x-ian-scope": "edit"
       }
     },
     "/v1/workspaces": {
@@ -29098,7 +29152,8 @@
             }
           }
         },
-        "summary": "List the user's workspaces, the default first, and say whether the sample this engine ships can be copied into a sample workspace. A request names the workspace it works in with the IAN-Workspace header."
+        "summary": "List the user's workspaces, the default first, and say whether the sample this engine ships can be copied into a sample workspace. A request names the workspace it works in with the IAN-Workspace header.",
+        "x-ian-scope": "read"
       },
       "post": {
         "operationId": "create_workspace",
@@ -29499,7 +29554,8 @@
             }
           }
         },
-        "summary": "Create a sample workspace: a fresh copy of the sample this engine ships, under a name the user chooses. A user may have several. Only a sample workspace can be created in this version."
+        "summary": "Create a sample workspace: a fresh copy of the sample this engine ships, under a name the user chooses. A user may have several. Only a sample workspace can be created in this version.",
+        "x-ian-scope": "edit"
       }
     },
     "/v1/workspaces/{name}": {
@@ -29902,7 +29958,8 @@
             }
           }
         },
-        "summary": "Delete a sample workspace, which discards its copy and every change made in it. The default workspace cannot be deleted. Refused while a refresh runs."
+        "summary": "Delete a sample workspace, which discards its copy and every change made in it. The default workspace cannot be deleted. Refused while a refresh runs.",
+        "x-ian-scope": "edit"
       }
     }
   },

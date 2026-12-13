@@ -252,9 +252,12 @@ IAN_DATA_DIR="E:/FinancialData"
 
 The values `IAN_DATA_DIR`, `IAN_LOG_DIR` and the file path in `IAN_DATABASE_URL` must be absolute paths.
 
-At startup (including `ian --help`) the application checks the `IAN_` variables. It prints a one-sentence message that names the variable to the error stream and exits with code 2 in these cases:
+At startup (including `ian --help`) the application checks the `IAN_` variables.
 
-- An `IAN_` variable matches no setting. This is usually a typo, or a setting that the engine no longer has, such as the `IAN_TELEMETRY_` settings.
+An `IAN_` variable that matches no setting does not stop the application. It is usually a typo, or a setting that the engine no longer has, such as the `IAN_TELEMETRY_` settings. Another program can also use a variable that starts with `IAN_`. The application prints one sentence that names the variable to the error stream, writes the same sentence to the log, ignores the variable and goes on. Variables that start with `IAN_MCP_` belong to the MCP adapter, and the engine does not check them.
+
+The application prints a one-sentence message that names the variable to the error stream and exits with code 2 in these cases:
+
 - Two variables that differ only by letter case are both set for the same setting.
 - The value of a variable is not valid for its setting. The message says what was wrong and never repeats the value.
 

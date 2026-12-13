@@ -1,5 +1,6 @@
 import io
 import logging
+import os
 import sys
 
 from investment_analysis_engine.core.settings_error import ComponentSettingsError, SettingsEnvironmentError
@@ -32,10 +33,20 @@ def main() -> None:
         # variable is therefore reported here, before any other project import, as a one-sentence message and no
         # traceback. Logging is configured from these same settings, so it is not up yet and the message is not
         # logged.
-        import investment_analysis_engine.config  # noqa: F401, PLC0415
+        from investment_analysis_engine.config import (  # noqa: PLC0415
+            ProjectSettings,
+            declared_environment_names,
+            environment_warnings,
+        )
     except SettingsEnvironmentError as error:
         print(error, file=sys.stderr)
         sys.exit(2)
+
+    # A variable that names no engine setting does not stop the engine. It is named once on standard error, before
+    # the command writes anything, and once in the log when logging is up.
+    warnings = environment_warnings(os.environ, declared_environment_names(ProjectSettings))
+    for warning in warnings:
+        sys.stderr.write(f"{warning}\n")
 
     from investment_analysis_engine.utils.logger_util import (  # noqa: PLC0415
         setup_global_logging,
@@ -47,6 +58,9 @@ def main() -> None:
     except Exception as e:
         print(f"Critical initialization failure: {e}", file=sys.stderr)
         sys.exit(1)
+
+    for warning in warnings:
+        logging.getLogger("system.settings").warning(warning)
 
     try:
         from investment_analysis_engine.cli import app  # noqa: PLC0415
