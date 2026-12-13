@@ -1,0 +1,95 @@
+"""Which API operations the adapter offers as tools, and the scope each one needs.
+
+Every other operation stays out: the user's name and email, the client list, the API description, the stored run
+record, the database state and its backups, and every operation that needs ``admin`` or ``engine_admin``. The scope of
+each tool is the scope the engine's route needs. An integration test checks each one against a real engine.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+from types import MappingProxyType
+from typing import Final
+
+
+class Scope(StrEnum):
+    """The client scopes the adapter can hold. It never holds ``admin`` or ``engine_admin``."""
+
+    READ = "read"
+    ANALYZE = "analyze"
+    EDIT = "edit"
+
+
+class Change(StrEnum):
+    """What a tool changes, which decides whether the investor confirms it first."""
+
+    NOTHING = "nothing"
+    """The tool changes no stored data and starts no work."""
+
+    CACHE = "cache"
+    """The tool may fetch provider data into the engine's cache, but changes none of the investor's records."""
+
+    RECORDS = "records"
+    """The tool changes the investor's records or starts or stops work."""
+
+    RECORDS_WHEN_SAVED = "records_when_saved"
+    """The tool changes the investor's records only when its ``save`` input is true."""
+
+
+@dataclass(frozen=True)
+class ToolRule:
+    """The scope a tool needs and what it changes."""
+
+    scope: Scope
+    change: Change
+    destructive: bool = False
+
+
+TOOL_RULES: Final[Mapping[str, ToolRule]] = MappingProxyType(
+    {
+        # Scope read: no tool changes anything.
+        "get_info": ToolRule(Scope.READ, Change.NOTHING),
+        "get_service_status": ToolRule(Scope.READ, Change.NOTHING),
+        "list_strategies": ToolRule(Scope.READ, Change.NOTHING),
+        "get_selection_form": ToolRule(Scope.READ, Change.NOTHING),
+        "list_workspaces": ToolRule(Scope.READ, Change.NOTHING),
+        "list_watchlists": ToolRule(Scope.READ, Change.NOTHING),
+        "get_watchlist": ToolRule(Scope.READ, Change.NOTHING),
+        "list_schedules": ToolRule(Scope.READ, Change.NOTHING),
+        "get_schedule": ToolRule(Scope.READ, Change.NOTHING),
+        "list_runs": ToolRule(Scope.READ, Change.NOTHING),
+        "get_run": ToolRule(Scope.READ, Change.NOTHING),
+        "get_run_overview": ToolRule(Scope.READ, Change.NOTHING),
+        "get_run_text": ToolRule(Scope.READ, Change.NOTHING),
+        "list_refreshes": ToolRule(Scope.READ, Change.NOTHING),
+        "get_refresh": ToolRule(Scope.READ, Change.NOTHING),
+        "compare_refresh": ToolRule(Scope.READ, Change.NOTHING),
+        "get_refresh_job": ToolRule(Scope.READ, Change.NOTHING),
+        "get_latest_refresh_job": ToolRule(Scope.READ, Change.NOTHING),
+        "get_instrument_profile": ToolRule(Scope.READ, Change.NOTHING),
+        "get_company_about": ToolRule(Scope.READ, Change.NOTHING),
+        "get_help_index": ToolRule(Scope.READ, Change.NOTHING),
+        "get_help_term": ToolRule(Scope.READ, Change.NOTHING),
+        "get_help_document": ToolRule(Scope.READ, Change.NOTHING),
+        "get_help_references": ToolRule(Scope.READ, Change.NOTHING),
+        # Scope analyze.
+        "analyze": ToolRule(Scope.ANALYZE, Change.RECORDS_WHEN_SAVED),
+        "look_up_instrument_profile": ToolRule(Scope.ANALYZE, Change.CACHE),
+        "look_up_company_about": ToolRule(Scope.ANALYZE, Change.CACHE),
+        "start_refresh": ToolRule(Scope.ANALYZE, Change.RECORDS),
+        "stop_refresh_job": ToolRule(Scope.ANALYZE, Change.RECORDS),
+        # Scope edit.
+        "create_watchlist": ToolRule(Scope.EDIT, Change.RECORDS),
+        "rename_watchlist": ToolRule(Scope.EDIT, Change.RECORDS),
+        "delete_watchlist": ToolRule(Scope.EDIT, Change.RECORDS, destructive=True),
+        "add_watchlist_entries": ToolRule(Scope.EDIT, Change.RECORDS),
+        "remove_watchlist_entry": ToolRule(Scope.EDIT, Change.RECORDS, destructive=True),
+        "remove_watchlist_tickers": ToolRule(Scope.EDIT, Change.RECORDS, destructive=True),
+        "remove_watchlist_method": ToolRule(Scope.EDIT, Change.RECORDS, destructive=True),
+        "set_schedule": ToolRule(Scope.EDIT, Change.RECORDS),
+        "remove_schedule": ToolRule(Scope.EDIT, Change.RECORDS, destructive=True),
+        "create_workspace": ToolRule(Scope.EDIT, Change.RECORDS),
+        "delete_workspace": ToolRule(Scope.EDIT, Change.RECORDS, destructive=True),
+    }
+)
+"""The tools the adapter offers, keyed by the ``operationId`` each one calls."""
