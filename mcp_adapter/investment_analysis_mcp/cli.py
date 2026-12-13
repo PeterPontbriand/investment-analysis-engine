@@ -55,7 +55,7 @@ def host_configuration(workspace: str | None) -> str:
     """Return the JSON lines that make an MCP host start the adapter."""
     arguments = ["serve"] if workspace is None else ["serve", "--workspace", workspace]
     entry = {"command": _command_path(), "args": arguments}
-    return json.dumps({"mcpServers": {SERVER_NAME: entry}}, indent=2)
+    return json.dumps({"mcpServers": {SERVER_NAME: entry}}, indent=2, ensure_ascii=False)
 
 
 def _parser() -> argparse.ArgumentParser:

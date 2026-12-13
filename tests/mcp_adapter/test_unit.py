@@ -14,7 +14,7 @@ from investment_analysis_mcp.token_store import StoredToken, TokenFileError, rea
 from investment_analysis_mcp.tool_selection import TOOL_RULES, Change, Scope
 from investment_analysis_mcp.tools import list_tools, offered_tool_names
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+from scripts.repository_root import REPOSITORY_ROOT
 
 
 def test_operations_table_is_current() -> None:
@@ -87,7 +87,10 @@ def test_engine_folder_matches_the_engine_rule(tmp_path: Path) -> None:
 def test_service_file_is_read_and_checked(tmp_path: Path) -> None:
     assert read_service_file(tmp_path) is None
     (tmp_path / "service.json").write_text(
-        json.dumps({"schema_version": 1, "port": 8123, "pid": 7, "engine_version": "x", "api_versions": ["v1"]}),
+        json.dumps(
+            {"schema_version": 1, "port": 8123, "pid": 7, "engine_version": "x", "api_versions": ["v1"]},
+            ensure_ascii=False,
+        ),
         encoding="utf-8",
     )
     service = read_service_file(tmp_path)

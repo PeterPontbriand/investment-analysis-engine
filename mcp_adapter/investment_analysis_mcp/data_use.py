@@ -66,7 +66,7 @@ def read_data_use(folder: Path) -> DataUse:
 def write_data_use(folder: Path, mode: DataUse) -> None:
     """Keep ``mode`` in ``folder``, readable only by the user."""
     document = {"schema_version": SETTINGS_SCHEMA_VERSION, "data_use": mode.value}
-    write_private_file(folder / SETTINGS_FILE_NAME, json.dumps(document, indent=2) + "\n")
+    write_private_file(folder / SETTINGS_FILE_NAME, json.dumps(document, indent=2, ensure_ascii=False) + "\n")
 
 
 @dataclass

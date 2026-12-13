@@ -55,4 +55,4 @@ def read_token(adapter_folder: Path) -> StoredToken | None:
 def write_token(adapter_folder: Path, stored: StoredToken) -> None:
     """Write the registration to the token file, replacing any earlier one."""
     document = {"schema_version": TOKEN_FILE_VERSION, "client_id": stored.client_id, "token": stored.token}
-    write_private_file(adapter_folder / TOKEN_FILE_NAME, json.dumps(document, indent=2) + "\n")
+    write_private_file(adapter_folder / TOKEN_FILE_NAME, json.dumps(document, indent=2, ensure_ascii=False) + "\n")
