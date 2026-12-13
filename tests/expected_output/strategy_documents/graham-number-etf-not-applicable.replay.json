@@ -1,5 +1,5 @@
 {
-  "schema_version": 16,
+  "schema_version": 17,
   "analysis": "graham_number",
   "method": "graham_number",
   "ticker": "FLSW",
@@ -53,5 +53,15 @@
   "limitations": [
     "The Graham Number is a maximum indicated price / screening ceiling, not a complete intrinsic-value conclusion or investment recommendation."
   ],
-  "diagnostics": []
+  "diagnostics": [],
+  "license_classes": {
+    "document": [
+      "personal_use_only"
+    ],
+    "parts": {
+      "instrument_kind": [
+        "personal_use_only"
+      ]
+    }
+  }
 }

@@ -193,7 +193,7 @@ def test_a_manufacturer_quoted_in_canadian_dollars_is_scored_with_the_converted_
     assert result.altman.score.status is MetricStatus.OK
 
     document = json.loads(render_altman(result, PresentationMode.JSON))
-    assert document["schema_version"] == 2
+    assert document["schema_version"] == 3
     assert document["result_schema_version"] == 2
     part = document["market_capitalization"]["conversion"]
     assert (part["rate"], part["rate_date"], part["target_currency"]) == (1.25, "2026-03-30", "USD")

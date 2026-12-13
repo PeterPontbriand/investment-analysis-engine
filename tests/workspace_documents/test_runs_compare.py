@@ -36,6 +36,7 @@ def _cell(
         currency=currency,
         status="ok" if kind is CellKind.NUMBER else None,
         reason_code=None,
+        license_classes=(),
     )
 
 

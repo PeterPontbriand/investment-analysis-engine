@@ -42,6 +42,7 @@ def _text(label: str, value: str | None) -> CompareCellDocument:
         currency=None,
         status=None,
         reason_code=None,
+        license_classes=(),
     )
 
 
@@ -56,6 +57,7 @@ def _percent(label: str, value: float | None) -> CompareCellDocument:
         currency=None,
         status="ok",
         reason_code=None,
+        license_classes=(),
     )
 
 
@@ -70,6 +72,7 @@ def _money(label: str, value: float | None) -> CompareCellDocument:
         currency="USD",
         status="ok",
         reason_code=None,
+        license_classes=(),
     )
 
 

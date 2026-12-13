@@ -79,6 +79,7 @@ CONFORMANCE_TESTS: Final = (
     "tests/test_cli_help_output.py",
     "tests/test_one_home_per_name.py",
     "tests/test_specimen_strategy.py",
+    "tests/reporting/test_license_marks.py",
     "tests/evaluation/test_catalog.py",
     "tests/evaluation/test_composition.py",
     "tests/evaluation/test_models.py",

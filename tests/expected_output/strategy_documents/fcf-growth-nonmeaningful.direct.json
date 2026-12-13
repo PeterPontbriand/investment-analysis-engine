@@ -1,5 +1,5 @@
 {
-  "schema_version": 17,
+  "schema_version": 18,
   "analysis": "fcf_earnings_growth",
   "method": "reported_fcf_eps_cagr",
   "ticker": "ACME",
@@ -2200,5 +2200,45 @@
       "message": "Provider 'yfinance' returned no instrument-kind metadata.",
       "provider_id": "yfinance"
     }
-  ]
+  ],
+  "license_classes": {
+    "document": [
+      "open"
+    ],
+    "parts": {
+      "classification": [
+        "open"
+      ],
+      "classification_reason": [
+        "open"
+      ],
+      "period_start": [
+        "open"
+      ],
+      "period_end": [
+        "open"
+      ],
+      "annual_observations": [
+        "open"
+      ],
+      "fcf_cagr": [
+        "open"
+      ],
+      "fcf_per_share_cagr": [
+        "open"
+      ],
+      "eps_cagr": [
+        "open"
+      ],
+      "trend_classification": [
+        "open"
+      ],
+      "fcf_yield": [
+        "open"
+      ],
+      "forward_evidence": [
+        "open"
+      ]
+    }
+  }
 }

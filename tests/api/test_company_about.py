@@ -32,6 +32,7 @@ _KEYS = [
     "employees",
     "chief_executive",
     "industry",
+    "license_classes",
 ]
 
 
@@ -60,7 +61,7 @@ def test_a_lookup_answers_the_document_and_the_read_then_serves_the_same_one(
     assert list(document) == _KEYS
     assert document == read.json()
     assert {key: value for key, value in document.items() if key != "refreshed_at"} == {
-        "schema_version": 1,
+        "schema_version": 2,
         "ticker": "KO",
         "provider_id": "yfinance",
         "description": "Makes drinks.",
@@ -69,6 +70,7 @@ def test_a_lookup_answers_the_document_and_the_read_then_serves_the_same_one(
         "employees": 79100,
         "chief_executive": {"name": "J. Quincey", "title": "Chairman & CEO"},
         "industry": "Beverages - Non-Alcoholic",
+        "license_classes": {"document": ["personal_use_only"], "parts": {}},
     }
     assert mock_ticker.call_count == 1
 

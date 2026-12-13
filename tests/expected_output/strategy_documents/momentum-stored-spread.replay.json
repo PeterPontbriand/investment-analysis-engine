@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "momentum",
   "method": "sma_crossover",
   "ticker": "AAPL",
@@ -89,5 +89,9 @@
       "outcome": "success",
       "message": "Calculated Momentum metrics from the point-in-time price series."
     }
-  ]
+  ],
+  "license_classes": {
+    "document": [],
+    "parts": {}
+  }
 }

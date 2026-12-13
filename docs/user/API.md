@@ -181,6 +181,25 @@ A client may send an `IAN-Client` request header, `<name>/<version>`, such as `d
 have 1 to 64 letters, digits, dots, hyphens or underscores, and a version may also have a plus sign. The engine writes a
 valid value to its debug log. It never refuses a request for the header: a value that does not follow the form is ignored.
 
+### License marks
+
+A document that holds provider data carries `license_classes`: the [license classes](GLOSSARY.md#license-class) of
+that data. A client that passes a document on, for example to a model, reads them to decide which parts it may pass.
+
+- **A strategy document** marks each part. `license_classes.document` lists every class in the document, and
+  `license_classes.parts` lists the classes of each top-level key that holds provider data. A key whose fields have
+  different origins is marked field by field, as `key.field`, so that a client can keep a value computed from filings
+  and remove a margin computed from a price. A key that holds no provider data is not listed.
+- **A cell** of the run overview and of the runs comparison has its own `license_classes`: the classes of the data its
+  value is computed from.
+- **A text, an instrument profile and the company details** are marked as a whole: `parts` is empty and `document`
+  covers all of the text or the document. The text of an analysis has the classes of its strategy document.
+
+A class is `open`, `attribution_required`, `personal_use_only` or `user_supplied`. A `personal_use_only` value is for
+the person who fetched it, on that person's own devices. A mark never understates: a part is marked with a class when a
+source it is computed from can hold data of that class. A failure, a provider check and a diagnostic name a provider
+without holding its data, so they are not marked.
+
 ## Version rules
 
 Applications are released on their own schedules, so an application meets engines of other versions. These rules tell it
@@ -540,8 +559,8 @@ A strategy document whose run has no result (its `status` is `input_unavailable`
 holds an `explanation` beside its `reason`: `needs`, `found`, `why_no_number` and `you_can`, each a text or `null`,
 and `term`, always `unavailable-by-design`, the help term that explains the four parts. `explanation` is `null` when the
 run has a result or its `status` is `invalid_input`. It is built from the stored run, so a run saved before it existed
-has one too. The documents' `schema_version` is 15 for Momentum, 16 for Graham Number, Graham Growth and FCF Growth, and
-7 for Piotroski.
+has one too. The documents' `schema_version` is 16 for Momentum, 17 for Graham Number and Graham Growth, 18 for FCF
+Growth, 8 for Piotroski and 3 for Altman Z-Score. Each one also carries `license_classes` ([License marks](#license-marks)).
 
 ### Schedules
 

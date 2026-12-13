@@ -1,5 +1,5 @@
 {
-  "schema_version": 7,
+  "schema_version": 8,
   "analysis": "piotroski",
   "method": "piotroski",
   "ticker": "AAPL",
@@ -1251,5 +1251,33 @@
       "message": "Provider 'yfinance' returned no instrument-kind metadata.",
       "provider_id": "yfinance"
     }
-  ]
+  ],
+  "license_classes": {
+    "document": [
+      "open"
+    ],
+    "parts": {
+      "anchor_filing": [
+        "open"
+      ],
+      "security_identity": [
+        "open"
+      ],
+      "industry_class": [
+        "open"
+      ],
+      "source_filings": [
+        "open"
+      ],
+      "taxonomy": [
+        "open"
+      ],
+      "score": [
+        "open"
+      ],
+      "tests": [
+        "open"
+      ]
+    }
+  }
 }

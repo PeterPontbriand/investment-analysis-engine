@@ -1,5 +1,5 @@
 {
-  "schema_version": 16,
+  "schema_version": 17,
   "analysis": "graham_number",
   "method": "graham_number",
   "ticker": "SYNTH",
@@ -218,5 +218,31 @@
       "message": "Share-unit evidence: unsupported_temporal_evidence.",
       "provider_id": "sec_edgar"
     }
-  ]
+  ],
+  "license_classes": {
+    "document": [
+      "open",
+      "personal_use_only"
+    ],
+    "parts": {
+      "anchor_filing": [
+        "open"
+      ],
+      "price_comparison": [
+        "personal_use_only"
+      ],
+      "reason": [
+        "open",
+        "personal_use_only"
+      ],
+      "explanation": [
+        "open",
+        "personal_use_only"
+      ],
+      "inputs": [
+        "open",
+        "personal_use_only"
+      ]
+    }
+  }
 }

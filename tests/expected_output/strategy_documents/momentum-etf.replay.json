@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "analysis": "momentum",
   "method": "sma_crossover",
   "ticker": "BTC-USD",
@@ -117,5 +117,18 @@
       "message": "Resolved current instrument-kind metadata via 'yfinance'.",
       "provider_id": "yfinance"
     }
-  ]
+  ],
+  "license_classes": {
+    "document": [
+      "personal_use_only"
+    ],
+    "parts": {
+      "security_identity": [
+        "personal_use_only"
+      ],
+      "instrument_kind": [
+        "personal_use_only"
+      ]
+    }
+  }
 }

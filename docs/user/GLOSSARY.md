@@ -536,6 +536,14 @@ The Bank publishes each business day's rate after 16:30 Eastern Time, so it is u
 
 ---
 
+<a id="license-class"></a>
+### License Class
+What a data source's terms allow you to do with its data: copy it freely, copy it with the source named, keep it for yourself only, or treat it as your own entry.
+
+Each value in an analysis takes the class of the data source it came from. A value computed from other values takes the class of each of them, so a margin of safety computed from a quoted price has the class of the price. A connected application, such as an assistant that passes results to a language model, uses the classes to decide what it may pass on. See [user](#user) and [connected application](#client).
+
+The values are explained in [Open Data](#license-open), [Attribution Required](#license-attribution-required), [Personal Use Only](#license-personal-use-only), [User-Supplied Data](#license-user-supplied).
+
 ## Company financial measures
 
 <a id="eps"></a>
@@ -1866,6 +1874,30 @@ See [Price Comparison Status](#price-comparison-status) for the whole set of val
 The method's value could not be compared with the price, so no margin of safety is shown.
 
 See [Price Comparison Status](#price-comparison-status) for the whole set of values.
+
+<a id="license-open"></a>
+### Open Data
+Data whose source's terms allow anyone to copy it and pass it on, such as SEC EDGAR filings.
+
+See [License Class](#license-class) for the whole set of values.
+
+<a id="license-attribution-required"></a>
+### Attribution Required
+Data that you may copy and pass on when you name its source, such as Bank of Canada exchange rates.
+
+See [License Class](#license-class) for the whole set of values.
+
+<a id="license-personal-use-only"></a>
+### Personal Use Only
+Data whose source's terms allow it only for the person who fetched it, on that person's own devices.
+
+The default price source has these terms. Its prices, and every value computed from them, are for you alone. See [License Class](#license-class) for the whole set of values.
+
+<a id="license-user-supplied"></a>
+### User-Supplied Data
+A value you entered yourself, such as an override. You decide what may be done with it.
+
+See [License Class](#license-class) for the whole set of values.
 
 ---
 

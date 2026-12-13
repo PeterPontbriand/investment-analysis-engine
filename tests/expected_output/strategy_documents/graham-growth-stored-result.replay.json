@@ -1,5 +1,5 @@
 {
-  "schema_version": 16,
+  "schema_version": 17,
   "analysis": "graham_growth_value",
   "method": "graham_growth_value",
   "ticker": "KO",
@@ -110,5 +110,18 @@
   "limitations": [
     "The Graham growth value is forecast-dependent and sensitive to the user-supplied growth assumption; it is not an investment recommendation."
   ],
-  "diagnostics": []
+  "diagnostics": [],
+  "license_classes": {
+    "document": [
+      "open"
+    ],
+    "parts": {
+      "result.growth_value": [
+        "open"
+      ],
+      "inputs": [
+        "open"
+      ]
+    }
+  }
 }

@@ -13,7 +13,7 @@ strategy's own.
 from __future__ import annotations
 
 from datetime import date
-from typing import Final
+from typing import ClassVar, Final
 
 from investment_analysis_engine.analysis.shared.market_cap import ShareCountBasis
 from investment_analysis_engine.analysis.shared.split_adjustment import AdjustmentWindow
@@ -24,6 +24,9 @@ from investment_analysis_engine.data.financial.provenance import (
     PeriodKind,
     SourceKind,
 )
+from investment_analysis_engine.data.sec_edgar.annual_series import SEC_PROVIDER_ID
+from investment_analysis_engine.data.yfinance.client import YFINANCE_PROVIDER_ID
+from investment_analysis_engine.reporting.documents.license_marks import LicenseDeclarations
 from investment_analysis_engine.reporting.documents.shared_parts import (
     DocumentPart,
     ExplanationPart,
@@ -48,7 +51,7 @@ from investment_analysis_engine.strategies.fcf_growth.vocabulary import (
     TrendClassification,
 )
 
-DOCUMENT_SCHEMA_VERSION: Final = 17
+DOCUMENT_SCHEMA_VERSION: Final = 18
 
 
 class FCFResolvedInputPart(DocumentPart):
@@ -205,6 +208,43 @@ class FCFDocument(StrategyDocumentTail, FCFBody, StrategyDocumentHeader[Analysis
 
     The shared header and tail come from :mod:`investment_analysis_engine.reporting.documents.strategy_document`.
     """
+
+    LICENSE_DECLARATIONS: ClassVar[LicenseDeclarations] = LicenseDeclarations(
+        derived={
+            "classification": ("annual_observations",),
+            "classification_reason": ("annual_observations", "market_capitalization", "forward_evidence"),
+            "explanation": ("annual_observations", "market_capitalization", "forward_evidence"),
+            "period_start": ("annual_observations",),
+            "period_end": ("annual_observations",),
+            "annual_observations": (),
+            "left_out_years": (SEC_PROVIDER_ID,),
+            "fcf_cagr": ("annual_observations",),
+            "fcf_per_share_cagr": ("annual_observations",),
+            "eps_cagr": ("annual_observations",),
+            "trend_classification": ("annual_observations",),
+            "market_capitalization": (YFINANCE_PROVIDER_ID,),
+            "fcf_yield": ("annual_observations", "market_capitalization"),
+            "forward_evidence": (),
+        },
+        no_provider_data=frozenset(
+            {
+                "result_schema_version",
+                "method_version",
+                "policy",
+                "classification_reason_code",
+                "selected_horizon_years",
+                "selected_observation_count",
+                "used_horizon_fallback",
+            }
+        ),
+        headline={
+            "fcf_cagr": ("fcf_cagr",),
+            "eps_cagr": ("eps_cagr",),
+            "classification": ("classification",),
+        },
+    )
+    """The growth rates come from the annual observations; the market capitalization takes the quoted price, which
+    the part does not name a provider for."""
 
 
 __all__ = [

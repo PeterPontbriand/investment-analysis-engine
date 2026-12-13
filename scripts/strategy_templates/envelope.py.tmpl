@@ -3,8 +3,9 @@
 It holds the document version and the typed model.
 """
 
-from typing import Final
+from typing import ClassVar, Final
 
+from investment_analysis_engine.reporting.documents.license_marks import LicenseDeclarations
 from investment_analysis_engine.reporting.documents.shared_parts import DocumentPart, ExplanationPart
 from investment_analysis_engine.reporting.documents.strategy_document import (
     StrategyDocumentHeader,
@@ -28,4 +29,15 @@ class ${Class}Document(StrategyDocumentTail, ${Class}Body, StrategyDocumentHeade
     """The $label document.
 
     ``$alias --json`` and a replay write it.
+    """
+
+    LICENSE_DECLARATIONS: ClassVar[LicenseDeclarations] = LicenseDeclarations(
+        derived={"explanation": ()},
+        headline={},
+    )
+    """Which body keys hold no provider data, and the sources of every other key and of each headline cell.
+
+    Each key added to the body is listed here: in ``no_provider_data`` when it holds only identifiers, codes, counts
+    or settings, or in ``derived`` with the parts or provider IDs it is computed from. Each headline cell is listed in
+    ``headline``. The conformance test fails until every key and cell is listed.
     """

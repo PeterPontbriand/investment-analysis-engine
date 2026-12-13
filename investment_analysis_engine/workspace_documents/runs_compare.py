@@ -27,6 +27,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from investment_analysis_engine.analysis.run_models import RunOutcome
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.metric_result import ReasonCode
+from investment_analysis_engine.data.license_classes import LicenseClass
+from investment_analysis_engine.reporting.documents.strategy_document import StrategyDocumentTail
 from investment_analysis_engine.reporting.documents.timestamp import DocumentAsOf, DocumentTimestamp
 from investment_analysis_engine.reporting.headline import (
     CellKind,
@@ -35,6 +37,7 @@ from investment_analysis_engine.reporting.headline import (
     HeadlineCell,
 )
 from investment_analysis_engine.reporting.presentation import format_money
+from investment_analysis_engine.reporting.replay_inputs import ReplayDocumentProjector, ReplayInputs
 from investment_analysis_engine.workspace.codecs import (
     EvidenceCodec,
     InvalidStoredRunError,
@@ -141,6 +144,13 @@ class CompareCellDocument(_Document):
     )
     status: CellStatusValue | None = Field(description="The status of a number cell's value; null for a text cell.")
     reason_code: ReasonCode | None = Field(description="The reason code the result carries for the cell, if any.")
+    license_classes: tuple[LicenseClass, ...] = Field(
+        description=(
+            "The license classes of the provider data the cell's value is computed from, in a fixed order; empty "
+            "when it is computed from none. `personal_use_only` means that the provider's terms allow the data only "
+            "for the person who fetched it, on that person's own devices."
+        )
+    )
 
     @model_validator(mode="after")
     def _unit_and_currency_follow_the_kind(self) -> Self:
@@ -219,7 +229,7 @@ class RunsCompareDocument(_Document):
     ``schema_version`` is this document's own lineage and is independent of every other document's.
     """
 
-    schema_version: Literal[8] = 8
+    schema_version: Literal[9] = 9
     refresh_id: UUID
     watchlist_id: UUID | None = Field(description=WATCHLIST_ID_DESCRIPTION)
     watchlist_name: str | None = Field(description=WATCHLIST_NAME_DESCRIPTION)
@@ -240,7 +250,11 @@ class RunsCompareDocument(_Document):
 
 @dataclass(frozen=True)
 class CompareColumn:
-    """One declared strategy as the table needs it: its identity, display names, evidence codec and headline."""
+    """One declared strategy as the table needs it: its identity, display names, evidence codec and headline.
+
+    ``document`` is the strategy's document projector; the table reads the license classes of each cell from the
+    document of the run.
+    """
 
     analysis_id: str
     method_id: str
@@ -249,6 +263,7 @@ class CompareColumn:
     term: str
     codec: EvidenceCodec
     headline: Callable[[object], Headline]
+    document: ReplayDocumentProjector
 
 
 class StoredRecord(Protocol):
@@ -308,7 +323,7 @@ def run_is_readable(row: Mapping[str, Any], column: CompareColumn | None) -> boo
     return column is not None and _versions_supported(row, column.codec)
 
 
-def _cell_document(cell: HeadlineCell) -> CompareCellDocument:
+def _cell_document(cell: HeadlineCell, marks: Mapping[str, tuple[LicenseClass, ...]]) -> CompareCellDocument:
     return CompareCellDocument(
         key=cell.key,
         label=cell.label,
@@ -319,12 +334,13 @@ def _cell_document(cell: HeadlineCell) -> CompareCellDocument:
         currency=cell.currency,
         status=None if cell.status is None else cell.status.value,  # type: ignore[arg-type]
         reason_code=cell.reason_code,
+        license_classes=marks[cell.key],
     )
 
 
-def _headline_document(headline: Headline) -> CompareHeadlineDocument:
+def _headline_document(headline: Headline, marks: Mapping[str, tuple[LicenseClass, ...]]) -> CompareHeadlineDocument:
     return CompareHeadlineDocument(
-        cells=tuple(_cell_document(cell) for cell in headline.cells),
+        cells=tuple(_cell_document(cell, marks) for cell in headline.cells),
         period_end=headline.period_end,
         period_end_label=headline.period_end_label,
         taxonomy=headline.taxonomy,
@@ -389,7 +405,24 @@ def resolve_headline(record: StoredRecord, column: CompareColumn | None) -> RunH
         ) from exc
     if evidence is None:
         return RunHeadline(None, "no_result_stored", run.requested_as_of)
-    return RunHeadline(_headline_document(column.headline(evidence)), None, run.requested_as_of)
+    marks = _cell_marks(run, evidence, column)
+    return RunHeadline(_headline_document(column.headline(evidence), marks), None, run.requested_as_of)
+
+
+def _cell_marks(run: AnalysisRun, evidence: object, column: CompareColumn) -> Mapping[str, tuple[LicenseClass, ...]]:
+    """Return the license classes of each headline cell, read from the run's own document.
+
+    Raises:
+        InvalidStoredRunError: If the strategy's document does not mark its headline cells.
+    """
+    inputs = ReplayInputs(
+        ticker=run.ticker, instrument_profile=run.instrument_profile, presentation_inputs=run.presentation_inputs
+    )
+    selection = run.effective_config if run.effective_config is not None else run.requested_config
+    document = column.document(inputs, evidence, selection)
+    if not isinstance(document, StrategyDocumentTail):
+        raise InvalidStoredRunError(f"The {column.label} document does not mark its headline cells.")
+    return document.headline_license_classes()
 
 
 def strategy_document(analysis_id: str, method_id: str, column: CompareColumn | None) -> CompareStrategyDocument:
