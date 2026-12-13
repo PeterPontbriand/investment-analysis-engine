@@ -6,7 +6,8 @@ service, up to engine release 1.0.0.
 ## At a glance
 
 - **What this milestone is:** the work that ends with engine release 1.0.0, the first release that is not a
-  pre-release. The remaining work is the MCP adapter, one shared-metric fix, an API review and the release itself.
+  pre-release. The remaining work is the MCP adapter, the engine's install support for the suite installer, an API
+  review and the release itself.
 - **What it is not:** more strategies (they come after 1.0.0, in the Master Plan's
   [Strategy growth](../../MASTER_PLAN.md#strategy-growth)), remote access, several users, Parquet/Arrow export, a
   graphical interface in this repository, or anything that involves a language model.
@@ -15,7 +16,9 @@ service, up to engine release 1.0.0.
   engine before the freeze, so that a gap it finds can still change the API.
 - **Where the history lives:** the decisions for release 1.0.0 are in
   [Appendix A](#appendix-a-path-to-release-100-decisions); the text of this plan before 2026-12-12, with the
-  completed work packages, is in [Appendix B](#appendix-b-the-plan-as-written-before-2026-12-12).
+  completed work packages, is in [Appendix B](#appendix-b-the-plan-as-written-before-2026-12-12). The suite installer
+  decisions of 2026-12-13, which amend N5, N21, N22 and N23, are in
+  [Appendix D](#appendix-d-suite-installer-decisions).
 
 ## Sequence and status
 
@@ -52,6 +55,7 @@ Appendix B explains the codes of the completed rows.
 | 15 | [Quantitative screens (3.5)](step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-12 |
 | 17 | [Market capitalization across currencies (#415)](#17-market-capitalization-across-currencies) | Complete | 2026-12-12 |
 | 18 | [MCP adapter (MCP)](#18-mcp-adapter) | Next | |
+| 18A | [Engine install support (INS)](#18a-engine-install-support) | Planned | |
 | 19 | [API review before the freeze (FRZ)](#19-api-review-before-the-freeze) | Planned | |
 | 15D | [Simulated strategy contributor run](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Planned | |
 | 20 | [Release 1.0.0 (REL)](#20-release-100) | Planned | |
@@ -100,6 +104,26 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
 - **Branch:** to be set by the decision list.
 - **Detail:** ⚠ no slice plan yet. [Master Plan §2.5](../../MASTER_PLAN.md#future-mcp-adapter) states its three rules.
 
+### 18A. Engine install support
+
+- **Problem:** a person installs the suite with one download, the suite installer, which lives in the suite repository.
+  It installs and updates the engine first, then the applications that the person chooses. Applications never install
+  or update the engine (EI1, which amends SS7). The engine must give the suite installer one tested install procedure,
+  a safe stop for an update, and an uninstall that keeps the data.
+- **Decision:** two parts, each one pull request (EI6 to EI9, EI12, EI15):
+  - **INS.1:** `ian service uninstall` (stop the service, remove the start at login, the client registrations, the
+    command shims and the `PATH` entry, delete the runtime folder, keep every database, backup, setting and log), the
+    runtime folder `investment-analysis-engine-runtime` and its layout in the installation guide (#421), and a stop
+    that waits for no refresh (#422). It can run beside MCP.1.
+  - **INS.2:** a standard-library-only `install_engine.py` that installs, updates, removes and checks the engine and
+    adds or removes the adapter, run by `uv` with a `uv`-managed Python 3.12; `install.sh` and `install.ps1` for a
+    computer with no screen; the release files (adapter wheel and `requirements-mcp.txt` included); pytest checks of the
+    script on Windows, macOS and Linux; the installation guide. It comes after MCP.2, which adds the adapter wheel.
+- **Scope:** the engine's service commands, the install script, the release workflow and the user documents. The
+  suite installer itself is the suite repository's SUI plan. Pre-release `0.2.0a14` is the first with this support.
+- **Branch:** to be set.
+- **Detail:** [Appendix D](#appendix-d-suite-installer-decisions). ⚠ no slice plan yet.
+
 ### 19. API review before the freeze
 
 - **Problem:** from release 1.0.0, `/v1` takes only additive changes. Some changes are not additive and are cheaper now.
@@ -116,7 +140,10 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
 - **Decision:** release candidates `1.0.0rc1` and onward, then `v1.0.0`, as N1 to N5 and N20 state. After rc1 only
   fixes go in; a change to `/v1` needs the project owner's approval and a new release candidate.
 - **Scope:** the stability promise of N2 to N4 in the user documents; the OpenAPI baseline and the CI check for
-  additive changes; the release checks of N5; release notes for every release candidate.
+  additive changes; the release checks of N5, which include that `install_engine.py` installs, updates and uninstalls
+  on clean Windows, macOS and Linux runners (EI15); release notes for every release candidate. The engine's freeze does
+  not wait for the suite installer. The desktop's `1.0.0` reaches people through the suite installer's `1.0.0`
+  (EI17).
 - **Branch:** to be set.
 - **Detail:** ⚠ no slice plan yet.
 
@@ -142,6 +169,7 @@ The milestone is complete when release 1.0.0 is tagged. These must be true on th
   workflow through the local HTTP API is covered by the API work package's acceptance criteria.
 - The desktop application's release candidate passes its clean-machine acceptance against the engine's release
   candidate, and the MCP adapter's tests pass against it.
+- `install_engine.py` installs, updates and uninstalls the engine on clean Windows, macOS and Linux runners.
 - Rows 17 to 20 are complete, and every other row is complete or deferred with a "Reconsider at" point.
 - The Master Plan and the Discovery Workbook stay consistent with this plan.
 
@@ -759,3 +787,128 @@ Decisions MC1 to MC15, approved by the project owner on 2026-12-12 without chang
 | MC14 | One pull request in the engine that closes #415. The full gate runs before the push. The desktop needs no change. |
 | MC15 | Out of scope: other currency pairs, statement values, 20-F and 40-F filers, preferred stock in market capitalization, and a structured rate field for the Graham price comparison. |
 | MC16 | The listing check of market capitalization reads the cover of a linked Canadian ticker under its linked US ticker, as the share-unit check does (CAN.6). The listing evidence and the FCF Growth listing check part name the linked US ticker. MC1 to MC15 had wrongly taken this as built: the live check of `WCN.TO` was refused by the listing check. The share vocabulary of the cover check also accepts the title "Common Shares, no par value", which Waste Connections' 10-K cover registers and the share-unit check already accepts. |
+
+## Appendix D. Suite installer decisions
+
+The approved decision list, word for word except for its status line and heading levels. It amends N5, N21, N22 and N23
+of Appendix A, and SS7 of the [shared-service plan](service/SVC_CONTRACT_AND_SLICE_PLAN.md#appendix-k-the-suite-installer).
+
+Status: APPROVED by the project owner on 2026-12-13, all recommendations. Version 2 replaced a first version that proposed a separate engine installer. The project owner asked on 2026-12-13 for one download that installs or updates the engine, and then installs or updates the suite applications that the person chooses. Each item has a recommendation (**Recommended**). Items marked **Owner's call** change a suite ruling, a documented rule, the 1.0 plan or a repository's purpose. Facts were checked on 2026-12-13 against engine `main` at `9d6789a` (release `0.2.0a13`), desktop `main` at `723e9d2` and suite `main`.
+
+**What exists today.** The engine release on GitHub holds a wheel, a hashed `requirements.txt` and `SHA256SUMS`. The desktop bundles `uv`. At its first start it downloads the pinned engine, installs Python 3.12 through `uv`, and builds the engine in `investment-analysis-engine-runtime` (D527: `installs/<version>-<n>/`, and a `current.json` marker written last). It updates an older engine itself (D530). The suite repository holds documents only.
+
+**Terms.**
+- The **suite installer** is the one program that a person downloads. It installs and updates the engine and the applications that the person chooses.
+- The **catalogue** is a file that lists the current version of each suite program and where to get it.
+- The **runtime folder** is `investment-analysis-engine-runtime` in the user's local application data.
+- The **adapter** is the MCP adapter, `investment-analysis-mcp`.
+
+### A. The suite installer
+
+#### EI1. One download for the whole suite (Owner's call: amends suite ruling SS7 and desktop D527, D528, D530 and D542)
+
+- **Recommended:** a person downloads one program, the suite installer. It installs or updates the engine first, every time. Then it shows the other suite programs, with a check box for each: the desktop, the MCP adapter, and later the assistant. It installs, updates or removes what the person chooses.
+- The applications never install or update the engine themselves. They find the installed engine and check its version (EI11).
+- The suite's `DIRECTION.md` ("Who installs the Engine") and `PRODUCT_BOUNDARIES.md` (the desktop "installs the engine") change to say this.
+
+#### EI2. The suite installer stays installed and also updates
+
+- **Recommended:** the suite installer installs itself as a small application, "Investment Analysis Suite", in the Start menu or the Applications folder. When the person opens it again, it shows each program with its installed version and the newest version, and offers **Update** and **Remove**. One program therefore installs, updates and removes everything. It also updates itself first when a newer suite installer exists.
+- Nothing updates automatically before 1.0. Automatic checks are post-1.0 work.
+
+#### EI3. How it is built
+
+- **Recommended:** a small Tauri application, the same technology as the desktop, with one code base for Windows, macOS and Linux. It gives the same screens on all three: choose, progress, done. The desktop's own engine install code (bundled `uv`, download with checksums, `installs/<version>-<n>/`, `current.json`) moves into it instead of being deleted.
+- Each platform's package: a per-user NSIS setup program on Windows (no administrator), a disk image on macOS, an AppImage on Linux, as the desktop has today.
+- Alternative: an Inno Setup program on Windows and a `curl … | sh` command on macOS and Linux. Less code, but macOS and Linux users would need a terminal, and the three platforms would look different.
+
+#### EI4. Where the suite installer lives (Owner's call: the suite repository stops being documents only)
+
+- **Recommended:** in the suite repository, `investment-analysis-suite`. The suite installer belongs to the suite, not to one application, and the suite repository's releases then become the one download page. The repository gets its own CI, quality checks and release workflow. Its README stops saying "there is no code and nothing to install".
+- Alternative: a new repository, `investment-analysis-installer`. The suite repository stays documents only, but a person then downloads from a repository that has no documents.
+
+#### EI5. The catalogue
+
+- **Recommended:** every suite installer release holds a `catalogue.json`. For each program it lists: the name, the version, the download address and SHA-256 checksum for each platform, and the minimum engine version. The suite installer downloads the catalogue of the latest suite release when it starts, so one download always installs the newest versions. It checks every download against the catalogue's checksum.
+- The catalogue carries an Ed25519 signature, made with a key kept as a secret of the suite repository. The suite installer holds the public key and refuses a catalogue whose signature fails. This is free; it is the same kind of key that the desktop's updater (GUI.5f) planned to use.
+- The project owner releases the suite installer with a new catalogue whenever the engine or an application releases. A short checklist in the suite repository says how.
+
+### B. What each program provides to the suite installer
+
+#### EI6. The engine: one install procedure, owned by the engine
+
+- **Recommended:** the engine release adds a standard-library-only Python script, `install_engine.py`. It installs, updates, removes and checks the engine, and adds or removes the adapter. The suite installer's bundled `uv` runs it with a `uv`-managed Python 3.12. The engine's CI tests the script with pytest on Windows, macOS and Linux.
+- The script keeps the desktop's checks: every file against `SHA256SUMS`, then `uv pip install --require-hashes`, then the wheel alone with `--no-deps`. It keeps the D527 layout, so a runtime folder that the desktop built under GUI.7a is updated in place.
+- For a computer with no screen and for contributors, the engine release also holds `install.sh` and `install.ps1`, which fetch a pinned `uv` and run the same script. The installation guide names them in a section "Install the engine alone".
+
+#### EI7. What installing the engine sets up
+
+- **Recommended:** in this order: the engine in a new `installs/<version>-<n>/` folder, then `current.json`; command shims `ian` (and `ian-mcp` with the adapter) in `<runtime folder>/bin`, which always run the current version, with that folder on the user's `PATH`; `ian service start`, then `ian service enable` (start at login, on by default, a check box in the suite installer); and a check that `GET /v1/info` answers with the new version.
+- It never creates, upgrades or erases a database. The engine's first start does the database upgrade with a backup first (API.25), as today.
+
+#### EI8. Updating the engine while it works
+
+- **Recommended:** the suite installer installs the new version beside the old one, then asks the service to stop only when no refresh runs or waits (engine issue #422). When a refresh runs or waits, it says so, and the person chooses **Wait** (it checks every 5 seconds) or **Later**. Then it switches `current.json`, starts the new version, runs `ian service enable` again when start at login was on, and deletes the old version after the new one answers. It never installs an older engine than the installed one.
+
+#### EI9. The MCP adapter
+
+- **Recommended:** a check box, off by default. It goes into its own virtual environment in the same version folder (`installs/<version>-<n>/mcp/`), because its dependencies are not the engine's. The engine release adds the adapter's wheel and its hashed `requirements-mcp.txt` (MCP.2 builds the wheel). After the install, the suite installer shows one line: run `ian-mcp setup` (MA6). The suite installer does not register the adapter as a client.
+
+#### EI10. The desktop
+
+- **Recommended:** the desktop release keeps its installers, but a person no longer downloads them. The suite installer downloads the desktop's package for the platform and installs it for the user: the NSIS setup program in silent mode on Windows, the application copied into the user's Applications folder on macOS, the AppImage with a menu entry on Linux.
+- On macOS a file that a program downloads itself carries no quarantine mark. So after the one "Open Anyway" for the suite installer, the desktop opens with no second block. macOS stays unsigned ($0 budget).
+- The desktop's own updater (GUI.5f) is dropped: the suite installer updates the desktop. This removes a planned desktop unit.
+
+#### EI11. How the desktop finds the engine
+
+- **Recommended:** the desktop reads `current.json` in the runtime folder and runs `<runtime folder>/bin/ian`. Then it works as GUI.7a does: `service.json`, `ian service start` when no service answers, its client token (D532), and the minimum version and features (D529). `IAD_IAN_PATH` and the development builds with a child `ian serve` (D526) stay.
+- When no engine is found, or the engine is older than the desktop's minimum, the setup screen says so and has **Open the suite installer** (it starts the installed suite installer) and **Check again**. When the suite installer is not installed either, the button opens the suite's download page. The desktop never downloads or installs anything.
+
+#### EI12. Uninstalling
+
+- **Recommended:** **Remove** in the suite installer removes one program. Removing the engine runs `ian service uninstall` (engine issue #421): it stops the service, removes the start at login, the client registrations, the shims and the `PATH` entry, and deletes the runtime folder. It keeps every database, backup, setting and log, and the screen says where they stay. The engine cannot be removed while another suite program is installed. Removing the suite installer itself (Windows Settings > Apps, or deleting it on macOS and Linux) removes nothing else.
+
+### C. Changes to current plans
+
+#### EI13. What changes in GUI.7 and the desktop plan
+
+- **Recommended:**
+  - **GUI.7a** (merged, desktop PR #107) stays as history.
+  - **GUI.7b** (schedules, in progress) and **GUI.7c** (the Engine section in Settings) do not change.
+  - A new part, **GUI.7e "Use an installed engine"**, removes the bundled `uv`, the download and install code (it moves to the suite installer, EI3), **Repair**, the move from the old folder (D528), the update flow (D530), the wheel checksums in the pin file (it keeps the minimum version) and the uninstaller hook (D542). It adds EI11. The letter `d` is not reused, because GUI.7d was dropped.
+  - **GUI.5e** (clean-machine acceptance) tests through the suite installer. **GUI.5f** (desktop updater) is dropped (EI10).
+
+#### EI14. Windows signing
+
+- **Recommended:** two Windows programs need a signature: the suite installer and the desktop's setup program. The engine has no Windows program of its own. The project owner applies to SignPath Foundation once for the suite, naming both repositories; both are Apache-2.0. If the Foundation asks for one application for each repository, the owner applies twice. This was not confirmed with SignPath; its form decides it. Desktop issue #73 covers the desktop; a new suite issue covers the suite installer. Both are needed before `1.0.0` (N22 as amended).
+
+#### EI15. The engine plan (Owner's call: amends the v0.2 plan and N5, N21, N22, N23)
+
+- **Recommended:** a new row **INS "Engine install support"** in the engine's v0.2 table, after row 18 (MCP) and before row 19 (API review):
+  - **INS.1:** `ian service uninstall` and the runtime folder in the documents (#421), and the stop that waits for no refresh (#422). It can run now, beside MCP.1.
+  - **INS.2:** `install_engine.py`, `install.sh`, `install.ps1`, the release files and the installation guide. It comes after MCP.2, which adds the adapter wheel.
+- N5 gains: `install_engine.py` installs, updates and uninstalls on clean Windows, macOS and Linux runners. N21 gains GUI.7e and drops GUI.5f. N22 gains: the desktop `1.0.0` reaches people through the suite installer `1.0.0`.
+
+#### EI16. The suite installer's own plan
+
+- **Recommended:** a new plan in the suite repository with one work package, **SUI "Suite installer"**:
+  - **SUI.1:** the repository's code setup (Tauri project, CI, quality checks, AGENTS.md rules for code), the catalogue format and its signature, and installing and updating the engine and the adapter.
+  - **SUI.2:** installing, updating and removing the desktop, and updating the suite installer itself.
+  - **SUI.3:** the release workflow, the download page, Windows signing, and the clean-machine checks on all three platforms.
+- A decision list for SUI.1 comes first (screens, texts, catalogue fields). The planning records go into SUI.1's first commit.
+
+#### EI17. Order
+
+- **Recommended:**
+  1. Planning pull requests: engine (row INS, SS7 amendment, N5, N21 to N23) and suite (DIRECTION, PRODUCT_BOUNDARIES, README, the SUI plan).
+  2. Engine, beside the MCP thread: INS.1, then MCP.2, then INS.2, then pre-release `0.2.0a14`.
+  3. Suite: SUI.1 can start once INS.2's script exists on a branch, and pins `0.2.0a14`. Then SUI.2 and SUI.3.
+  4. Desktop: GUI.7b (as now), GUI.7c, then GUI.7e once SUI.2 can install the desktop.
+  5. Engine row 19 (API review), then `1.0.0rc1`. The release-candidate round tests the engine, the desktop and the suite installer together.
+- The engine's freeze does not wait for the suite installer. The desktop's `1.0.0` and the suite installer's `1.0.0` release together, after the engine's `1.0.0`.
+- This is more work than version 1: one new application and its repository setup. It removes the desktop's own engine updates and its planned updater (GUI.5f).
+
+#### EI18. People who use pre-releases now
+
+- **Recommended:** nothing moves. The suite installer finds the runtime folder that the desktop built under GUI.7a and updates it in place. A desktop older than GUI.7e still installs into the same folder and never installs an older engine (D529), so the two never disagree. The release notes say this.

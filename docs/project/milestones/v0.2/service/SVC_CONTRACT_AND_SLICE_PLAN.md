@@ -972,3 +972,15 @@ The project owner approved the path to engine release 1.0.0 on 2026-12-12 (decis
   release 1.0.0. Its first transport is standard input and output.
 - SS20 to SS22 (remote access, SVC.9) stay undecided and are not part of release 1.0.0. SVC.10, SVC.10a and SVC.11 stay
   Deferred.
+
+## Appendix K. The suite installer
+
+The project owner approved the suite installer decisions on 2026-12-13 (EI1 to EI18; the
+[milestone plan](../IMPLEMENTATION_PLAN.md#appendix-d-suite-installer-decisions) records them). For this plan:
+
+- SS7 is amended: only the suite installer installs, updates or removes the engine. The desktop, the assistant and
+  any later application find the installed engine through `current.json` in the runtime folder and check its version
+  (SS14). They never download, install or update it. The suite installer lives in the suite repository and runs the
+  engine's own `install_engine.py`.
+- SS8 is unchanged in what it keeps. `ian service uninstall` comes with work package 18A (INS.1), and the suite
+  installer runs it when the person removes the engine.
