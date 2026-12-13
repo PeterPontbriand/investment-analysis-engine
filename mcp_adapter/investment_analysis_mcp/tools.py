@@ -1,7 +1,9 @@
 """The adapter's tools: one for each chosen API operation, offered by the scopes the adapter's client holds.
 
-A tool answers the engine's document as compact JSON text, unchanged. An engine failure reaches the host as a tool
-error that carries the engine's failure document, so its ``reason_code`` reaches the model.
+A tool answers the engine's document as compact JSON text. In the data-use mode ``withhold`` the adapter first replaces
+each value marked ``personal_use_only`` with null, and a second text says which ones. An engine failure reaches the
+host as a tool error that carries the engine's failure document, so its ``reason_code`` reaches the model. A call that
+changes the investor's records runs only after the investor confirms it.
 """
 
 import json
@@ -10,9 +12,12 @@ from typing import Any, Final
 
 import httpx2
 from mcp import types
+from mcp.server import ServerRequestContext
 
 from investment_analysis_mcp.adapter_failures import AdapterFailureCode, failure_document
+from investment_analysis_mcp.confirmation import Answer, Asked, confirm
 from investment_analysis_mcp.connection import START_SERVICE_HINT, Connection
+from investment_analysis_mcp.data_use import CHANGE_HINT, DataUse, withhold_personal_use
 from investment_analysis_mcp.operations import Operation, operations
 from investment_analysis_mcp.tool_selection import TOOL_RULES, Change, Scope, ToolRule
 
@@ -96,8 +101,30 @@ def adapter_failure(code: AdapterFailureCode, reason: str) -> types.CallToolResu
     return _text_result(failure_document(code, reason), is_error=True)
 
 
-def _engine_result(document: Any, text: str, *, is_error: bool, name: str) -> types.CallToolResult:
-    """Return the engine's answer as a tool result, or ``document_too_long`` when it is too long to answer."""
+def withheld_note(paths: Sequence[str]) -> str:
+    """Return the text that tells the model which values the adapter withheld, and why."""
+    return (
+        f"The adapter replaced {len(paths)} values with null: {', '.join(paths)}. The data provider's terms allow "
+        f"these values for personal use only, and the data-use mode is withhold. {CHANGE_HINT}"
+    )
+
+
+def _engine_result(document: Any, text: str, *, is_error: bool, name: str, data_use: DataUse) -> types.CallToolResult:
+    """Return the engine's answer as a tool result, without personal-use data in the mode ``withhold``.
+
+    A document too long to answer gets ``document_too_long``; a document that is personal-use data as a whole gets
+    ``personal_use_data_withheld``.
+    """
+    withheld: list[str] = []
+    if document is not None and not is_error and data_use is DataUse.WITHHOLD:
+        withholding = withhold_personal_use(document)
+        if withholding.document is None:
+            return adapter_failure(
+                AdapterFailureCode.PERSONAL_USE_DATA_WITHHELD,
+                "The data provider's terms allow this document for personal use only, and the data-use mode is "
+                f"withhold. {CHANGE_HINT}",
+            )
+        withheld = withholding.withheld
     body = json.dumps(document, ensure_ascii=False, separators=(",", ":")) if document is not None else text
     if len(body) > MAX_DOCUMENT_CHARACTERS:
         shorter = [tool for tool in SHORTER_TOOLS if tool != name]
@@ -106,20 +133,37 @@ def _engine_result(document: Any, text: str, *, is_error: bool, name: str) -> ty
             f"The document has {len(body)} characters; a tool answers at most {MAX_DOCUMENT_CHARACTERS}. "
             f"Use {' or '.join(shorter)} for a shorter form.",
         )
-    return _text_result(body, is_error=is_error)
+    result = _text_result(body, is_error=is_error)
+    if withheld:
+        result.content.append(types.TextContent(type="text", text=withheld_note(withheld)))
+    return result
 
 
-async def call_tool(
-    connection: Connection, name: str, arguments: Mapping[str, Any] | None, *, offered: Sequence[str]
-) -> types.CallToolResult:
-    """Call one tool and return its result.
+def confirmation_message(name: str, arguments: Mapping[str, Any]) -> str:
+    """Return what the confirmation form tells the investor about one call."""
+    given = json.dumps(dict(arguments), ensure_ascii=False, sort_keys=True)
+    return (
+        f"The assistant asks to run {name} on the investment analysis engine with {given}. This changes your "
+        "investment records. Allow it?"
+    )
+
+
+async def call_tool(  # noqa: PLR0911 - each return is one documented outcome of a call
+    context: ServerRequestContext[Any],
+    connection: Connection,
+    params: types.CallToolRequestParams,
+    *,
+    offered: Sequence[str],
+) -> types.CallToolResult | types.InputRequiredResult:
+    """Call one tool and return its result, or the result that asks the host for the investor's confirmation.
 
     Args:
+        context: The context of the tool call, through which the adapter asks for a confirmation.
         connection: The adapter's link to the engine.
-        name: The tool's name.
-        arguments: The tool's input, as the host sends it.
-        offered: The names of the tools the adapter offers in this session.
+        params: The tool call, as the host sends it.
+        offered: The names of the tools the adapter offers to this host.
     """
+    name, arguments = params.name, params.arguments
     if name not in offered:
         return adapter_failure(AdapterFailureCode.UNKNOWN_TOOL, f"The adapter offers no tool named {name}.")
     if connection.problem is not None or connection.client is None:
@@ -133,15 +177,27 @@ async def call_tool(
     if problem_text is not None:
         return adapter_failure(AdapterFailureCode.INVALID_TOOL_INPUT, problem_text)
     if needs_confirmation(TOOL_RULES[name], given):
-        return adapter_failure(
-            AdapterFailureCode.CONFIRMATION_UNAVAILABLE,
-            "This call would change the investor's records, and the adapter cannot ask the investor to confirm it. "
-            "Call it again without save, or make the change in the desktop application or on the command line.",
-        )
+        answer = await confirm(context, params, confirmation_message(name, given))
+        if isinstance(answer, Asked):
+            return answer.result
+        if answer is Answer.UNAVAILABLE:
+            return adapter_failure(
+                AdapterFailureCode.CONFIRMATION_UNAVAILABLE,
+                "This call would change the investor's records, and the host cannot ask the investor to confirm it. "
+                "Call it again without save, or make the change in the desktop application or on the command line.",
+            )
+        if answer is Answer.DECLINED:
+            return adapter_failure(
+                AdapterFailureCode.CONFIRMATION_DECLINED,
+                "The investor did not confirm this change, so the adapter did not make it. Do not call it again "
+                "unless the investor asks for it.",
+            )
     try:
-        answer = await connection.client.call(operation, given)
+        reply = await connection.client.call(operation, given)
     except httpx2.TransportError:
         return adapter_failure(
             AdapterFailureCode.SERVICE_NOT_RUNNING, f"The engine service stopped answering. {START_SERVICE_HINT}"
         )
-    return _engine_result(answer.document, answer.text, is_error=not answer.succeeded, name=name)
+    return _engine_result(
+        reply.document, reply.text, is_error=not reply.succeeded, name=name, data_use=connection.data_use
+    )

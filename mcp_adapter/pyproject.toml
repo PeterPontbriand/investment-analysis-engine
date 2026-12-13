@@ -32,5 +32,3 @@ investment_analysis_mcp = ["operations.json"]
 [tool.ruff]
 extend = "../pyproject.toml"
 
-[tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = ["D100", "D101", "D102", "D103", "D104"]

@@ -24,11 +24,17 @@ class AdapterFailureCode(StrEnum):
     ENGINE_NOT_SUPPORTED = "engine_not_supported"
     """The engine does not serve the API version the adapter speaks."""
 
+    CONFIRMATION_DECLINED = "confirmation_declined"
+    """The investor did not confirm the change, so the adapter did not make it."""
+
     CONFIRMATION_UNAVAILABLE = "confirmation_unavailable"
     """The call would change the investor's records, and the adapter cannot ask the investor to confirm it."""
 
     DOCUMENT_TOO_LONG = "document_too_long"
     """The engine's document is longer than a tool may answer."""
+
+    PERSONAL_USE_DATA_WITHHELD = "personal_use_data_withheld"
+    """The whole document is data whose terms allow personal use only, and the data-use mode is ``withhold``."""
 
     INVALID_TOOL_INPUT = "invalid_tool_input"
     """The host left out an input the tool needs, or gave one it does not take. The engine checks every value."""

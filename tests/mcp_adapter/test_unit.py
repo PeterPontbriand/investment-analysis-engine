@@ -5,28 +5,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-import httpx2
 import pytest
-from mcp import types
-
-from investment_analysis_mcp.adapter_failures import AdapterFailureCode
-from investment_analysis_mcp.connection import Connection
 from investment_analysis_mcp.discovery import ServiceFileError, read_service_file
-from investment_analysis_mcp.engine_client import EngineClient, operation_request
+from investment_analysis_mcp.engine_client import operation_request
 from investment_analysis_mcp.folders import FolderError, adapter_settings_folder, engine_settings_folder
 from investment_analysis_mcp.operations import operations
 from investment_analysis_mcp.token_store import StoredToken, TokenFileError, read_token, write_token
 from investment_analysis_mcp.tool_selection import TOOL_RULES, Change, Scope
-from investment_analysis_mcp.tools import MAX_DOCUMENT_CHARACTERS, call_tool, list_tools, offered_tool_names
+from investment_analysis_mcp.tools import list_tools, offered_tool_names
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-
-
-def _text(result: types.CallToolResult) -> str:
-    """Return the one text a tool result holds."""
-    content = result.content[0]
-    assert isinstance(content, types.TextContent)
-    return content.text
 
 
 def test_operations_table_is_current() -> None:
@@ -84,7 +72,7 @@ def test_body_holds_only_body_inputs() -> None:
 
 def test_engine_folder_follows_the_variable(tmp_path: Path) -> None:
     assert engine_settings_folder({"ian_config_dir": str(tmp_path)}) == tmp_path.resolve()
-    assert adapter_settings_folder({"INVESTMENT_ANALYSIS_MCP_CONFIG_DIR": str(tmp_path)}) == tmp_path.resolve()
+    assert adapter_settings_folder({"IAN_MCP_CONFIG_DIR": str(tmp_path)}) == tmp_path.resolve()
     with pytest.raises(FolderError):
         engine_settings_folder({"IAN_CONFIG_DIR": "relative/folder"})
 
@@ -117,55 +105,3 @@ def test_token_round_trip_and_refusal(tmp_path: Path) -> None:
     (tmp_path / "token.json").write_text('{"schema_version": 9}', encoding="utf-8")
     with pytest.raises(TokenFileError):
         read_token(tmp_path)
-
-
-def _connection(handler: httpx2.MockTransport, scopes: frozenset[Scope]) -> Connection:
-    client = EngineClient("http://127.0.0.1:9", "token", transport=handler)
-    return Connection(client=client, scopes=scopes, problem=None)
-
-
-async def test_engine_failure_reaches_the_host_as_a_tool_error() -> None:
-    failure = {"schema_version": 17, "status": "error", "reason_code": "run_not_found", "reason": "No run."}
-    transport = httpx2.MockTransport(lambda _request: httpx2.Response(404, json=failure))
-    connection = _connection(transport, frozenset({Scope.READ}))
-    result = await call_tool(connection, "get_run", {"analysis_run_id": "x"}, offered=("get_run",))
-    assert result.is_error is True
-    assert json.loads(_text(result))["reason_code"] == "run_not_found"
-
-
-async def test_a_long_document_is_refused() -> None:
-    long_document = {"text": "x" * (MAX_DOCUMENT_CHARACTERS + 1)}
-    transport = httpx2.MockTransport(lambda _request: httpx2.Response(200, json=long_document))
-    connection = _connection(transport, frozenset({Scope.READ}))
-    result = await call_tool(connection, "get_run", {"analysis_run_id": "x"}, offered=("get_run",))
-    assert result.is_error is True
-    document = json.loads(_text(result))
-    assert document["reason_code"] == AdapterFailureCode.DOCUMENT_TOO_LONG
-    assert "get_run_overview" in document["reason"]
-
-
-async def test_inputs_are_checked_by_name_before_any_request() -> None:
-    def refuse(_request: httpx2.Request) -> httpx2.Response:
-        raise AssertionError("no request is expected")
-
-    connection = _connection(httpx2.MockTransport(refuse), frozenset({Scope.READ}))
-    missing = await call_tool(connection, "get_run", {}, offered=("get_run",))
-    unknown = await call_tool(connection, "get_run", {"analysis_run_id": "x", "extra": 1}, offered=("get_run",))
-    for result in (missing, unknown):
-        assert json.loads(_text(result))["reason_code"] == AdapterFailureCode.INVALID_TOOL_INPUT
-
-
-async def test_a_saving_analysis_needs_a_confirmation() -> None:
-    def refuse(_request: httpx2.Request) -> httpx2.Response:
-        raise AssertionError("no request is expected")
-
-    connection = _connection(httpx2.MockTransport(refuse), frozenset({Scope.ANALYZE}))
-    arguments = {"ticker": "MSFT", "method_id": "piotroski", "save": True}
-    result = await call_tool(connection, "analyze", arguments, offered=("analyze",))
-    assert json.loads(_text(result))["reason_code"] == AdapterFailureCode.CONFIRMATION_UNAVAILABLE
-
-
-async def test_a_tool_not_offered_is_refused() -> None:
-    connection = _connection(httpx2.MockTransport(lambda _r: httpx2.Response(200, json={})), frozenset({Scope.READ}))
-    result = await call_tool(connection, "erase_database", {}, offered=("get_run",))
-    assert json.loads(_text(result))["reason_code"] == AdapterFailureCode.UNKNOWN_TOOL

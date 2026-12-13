@@ -11,7 +11,13 @@ from dataclasses import dataclass
 import httpx2
 
 from investment_analysis_mcp.adapter_failures import AdapterFailureCode
-from investment_analysis_mcp.discovery import SUPPORTED_API_VERSION, ServiceFileError, read_service_file
+from investment_analysis_mcp.data_use import DataUse, read_data_use
+from investment_analysis_mcp.discovery import (
+    REQUIRED_FEATURE,
+    SUPPORTED_API_VERSION,
+    ServiceFileError,
+    read_service_file,
+)
 from investment_analysis_mcp.engine_client import EngineClient
 from investment_analysis_mcp.folders import FolderError, adapter_settings_folder, engine_settings_folder
 from investment_analysis_mcp.token_store import TokenFileError, read_token
@@ -28,11 +34,12 @@ class ConnectionProblem:
 
 @dataclass(frozen=True)
 class Connection:
-    """The adapter's link to the engine, or the problem that stopped it."""
+    """The adapter's link to the engine, or the problem that stopped it, and the person's data-use mode."""
 
     client: EngineClient | None
     scopes: frozenset[Scope]
     problem: ConnectionProblem | None
+    data_use: DataUse = DataUse.WITHHOLD
 
 
 START_SERVICE_HINT = "Start the engine service with `ian service start`, then restart the MCP host."
@@ -42,6 +49,27 @@ SET_UP_HINT = "Run `ian-mcp setup`, then restart the MCP host."
 def _problem(code: AdapterFailureCode, reason: str) -> Connection:
     """Return a connection that failed for ``reason``."""
     return Connection(client=None, scopes=frozenset(), problem=ConnectionProblem(code, reason))
+
+
+def engine_problem(document: object) -> str | None:
+    """Return why the adapter cannot use the engine that answered ``document`` from ``/v1/info``, or ``None``.
+
+    The adapter needs API ``v1`` and the engine feature that marks license classes, so that it can withhold
+    personal-use data.
+    """
+    info = document if isinstance(document, dict) else {}
+    found = f"version {info['engine_version']}" if "engine_version" in info else "of an unknown version"
+    if SUPPORTED_API_VERSION not in info.get("api_versions", []):
+        return (
+            f"The engine service ({found}) does not serve API {SUPPORTED_API_VERSION}. Update the engine or the "
+            "adapter."
+        )
+    if REQUIRED_FEATURE not in info.get("features", []):
+        return (
+            f"The engine service ({found}) does not mark the license classes of its data, so the adapter cannot "
+            "withhold personal-use data. Update the engine to the version of the adapter."
+        )
+    return None
 
 
 async def connect(  # noqa: PLR0911 - each return is one documented connection problem
@@ -60,7 +88,8 @@ async def connect(  # noqa: PLR0911 - each return is one documented connection p
     environment = os.environ if environ is None else environ
     try:
         engine_folder = engine_settings_folder(environment)
-        stored = read_token(adapter_settings_folder(environment))
+        adapter_folder = adapter_settings_folder(environment)
+        stored = read_token(adapter_folder)
         service = read_service_file(engine_folder)
     except (FolderError, TokenFileError, ServiceFileError) as error:
         return _problem(AdapterFailureCode.ADAPTER_NOT_SET_UP, f"{error} {SET_UP_HINT}")
@@ -82,14 +111,16 @@ async def connect(  # noqa: PLR0911 - each return is one documented connection p
         return _problem(
             AdapterFailureCode.ADAPTER_NOT_SET_UP, f"The engine no longer accepts the adapter's token. {SET_UP_HINT}"
         )
-    api_versions = info.document.get("api_versions", []) if isinstance(info.document, dict) else []
-    if not info.succeeded or SUPPORTED_API_VERSION not in api_versions:
+    unsupported = engine_problem(info.document if info.succeeded else None)
+    if unsupported is not None:
         await client.aclose()
-        return _problem(
-            AdapterFailureCode.ENGINE_NOT_SUPPORTED,
-            f"The engine service does not serve API {SUPPORTED_API_VERSION}. Update the engine or the adapter.",
-        )
-    return Connection(client=client, scopes=_own_scopes(clients.document, stored.client_id), problem=None)
+        return _problem(AdapterFailureCode.ENGINE_NOT_SUPPORTED, unsupported)
+    return Connection(
+        client=client,
+        scopes=_own_scopes(clients.document, stored.client_id),
+        problem=None,
+        data_use=read_data_use(adapter_folder),
+    )
 
 
 def _own_scopes(document: object, client_id: str) -> frozenset[Scope]:

@@ -24,6 +24,9 @@ SERVICE_HOST: Final = "127.0.0.1"
 SUPPORTED_API_VERSION: Final = "v1"
 """The API version the adapter speaks."""
 
+REQUIRED_FEATURE: Final = "license_classes"
+"""The engine feature the adapter needs: the license marks, from which it withholds personal-use data."""
+
 
 @dataclass(frozen=True)
 class ServiceFile:

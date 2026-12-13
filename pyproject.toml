@@ -55,10 +55,17 @@ dev = [
     "pytest-asyncio>=1.4.0",
     "httpx2>=2.16.0",
     "pytest-xdist>=3.8.0",
+    "investment-analysis-mcp",
 ]
 
 [tool.uv]
 package = true
+
+[tool.uv.workspace]
+members = ["mcp_adapter"]  # The MCP adapter: a separate package and wheel that uses only the engine's HTTP API
+
+[tool.uv.sources]
+investment-analysis-mcp = { workspace = true }
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -138,7 +145,7 @@ filterwarnings = ["error::ResourceWarning", "error::pytest.PytestUnraisableExcep
 
 [tool.coverage.run]
 branch = true # Tracks both True and False outcomes of 'if' statements
-source = ["investment_analysis_engine"]
+source = ["investment_analysis_engine", "investment_analysis_mcp"]
 
 [tool.coverage.report]
 # Do not count configuration files or tests against code coverage percentages
@@ -151,8 +158,14 @@ show_missing = true
 
 [tool.mypy]
 python_version = "3.12"
-files = ["investment_analysis_engine", "tests", "scripts", "launcher"]  # The one list of folders mypy checks
-mypy_path = "."  # Tells mypy to resolve namespace lookups directly from the repository root
+files = [  # The one list of folders mypy checks
+    "investment_analysis_engine",
+    "mcp_adapter/investment_analysis_mcp",
+    "tests",
+    "scripts",
+    "launcher",
+]
+mypy_path = ".,mcp_adapter"  # Resolves the engine from the repository root and the adapter from its own folder
 explicit_package_bases = true
 warn_return_any = true
 warn_unused_configs = false

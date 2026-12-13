@@ -4,7 +4,6 @@ These tests import the engine package. The adapter itself never does; only its t
 """
 
 import pytest
-
 from investment_analysis_mcp.tool_selection import TOOL_RULES
 
 routes = pytest.importorskip("investment_analysis_engine.api.routes")

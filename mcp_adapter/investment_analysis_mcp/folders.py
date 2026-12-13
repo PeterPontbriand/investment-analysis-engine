@@ -21,7 +21,7 @@ ENGINE_CONFIG_DIR_VARIABLE: Final = "IAN_CONFIG_DIR"
 ADAPTER_FOLDER_NAME: Final = "investment-analysis-mcp"
 """The name of the adapter's own per-user settings folder."""
 
-ADAPTER_CONFIG_DIR_VARIABLE: Final = "INVESTMENT_ANALYSIS_MCP_CONFIG_DIR"
+ADAPTER_CONFIG_DIR_VARIABLE: Final = "IAN_MCP_CONFIG_DIR"
 """The variable that names the adapter's own settings folder."""
 
 
@@ -61,7 +61,7 @@ def adapter_settings_folder(environ: Mapping[str, str] | None = None) -> Path:
     """Return the adapter's own settings folder, which holds its token and its settings.
 
     Raises:
-        FolderError: If ``INVESTMENT_ANALYSIS_MCP_CONFIG_DIR`` is set to a path that is not absolute.
+        FolderError: If ``IAN_MCP_CONFIG_DIR`` is set to a path that is not absolute.
     """
     value = _variable(os.environ if environ is None else environ, ADAPTER_CONFIG_DIR_VARIABLE)
     if value is not None:
