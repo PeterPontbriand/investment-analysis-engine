@@ -1,8 +1,8 @@
 name: Release
 
-# A pushed tag v<version> builds the engine's wheel, the MCP adapter's wheel and one hashed dependency list, installs
-# them on clean Windows, macOS and Linux runners and then publishes a GitHub release. A manual run builds and checks but
-# never publishes.
+# A pushed tag v<version> builds the engine's wheel, the MCP adapter's wheel and two hashed dependency lists, copies the
+# install script and its two launchers, runs the script on clean Windows, macOS and Linux runners and then publishes a
+# GitHub release. A manual run builds and checks but never publishes.
 
 on:
   push:
@@ -68,13 +68,17 @@ jobs:
       - name: Build the engine's wheel and the MCP adapter's wheel
         run: uv build --all-packages --wheel -o release-assets
 
-      - name: Export the hashed dependency list
+      - name: Export the hashed dependency lists and copy the install script
         run: |
-          uv export --frozen --no-dev --all-packages --no-emit-workspace --format requirements-txt -o release-assets/requirements.txt
-          if ! grep -q -- '--hash=sha256:' release-assets/requirements.txt; then
-            echo "release: requirements.txt holds no hashes" >&2
-            exit 1
-          fi
+          uv export --frozen --no-dev --package investment-analysis-engine --no-emit-workspace --format requirements-txt -o release-assets/requirements.txt
+          uv export --frozen --no-dev --package investment-analysis-mcp --no-emit-workspace --format requirements-txt -o release-assets/requirements-mcp.txt
+          for list in requirements.txt requirements-mcp.txt; do
+            if ! grep -q -- '--hash=sha256:' "release-assets/$list"; then
+              echo "release: $list holds no hashes" >&2
+              exit 1
+            fi
+          done
+          cp scripts/install_engine.py scripts/install.sh scripts/install.ps1 release-assets/
 
       - name: Write the checksums
         run: python -m scripts.release_assets checksums --dir release-assets --out release-assets/SHA256SUMS
@@ -114,7 +118,7 @@ jobs:
           name: release-assets
           path: release-assets
 
-      - name: Install and start the release files
+      - name: Install, start and remove the release files with the install script
         run: python -m scripts.release_assets install-check --dir release-assets
 
   publish:
@@ -157,4 +161,5 @@ jobs:
           gh release create "$TAG" "${flags[@]}" \
             --title "$TAG" \
             --notes-file "docs/releases/$VERSION.md" \
-            release-assets/*.whl release-assets/requirements.txt release-assets/SHA256SUMS
+            release-assets/*.whl release-assets/requirements.txt release-assets/requirements-mcp.txt \
+            release-assets/install_engine.py release-assets/install.sh release-assets/install.ps1 release-assets/SHA256SUMS
