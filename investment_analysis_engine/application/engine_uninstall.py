@@ -138,16 +138,19 @@ class WindowsUserPath:
 
     def get(self) -> tuple[str, int] | None:
         """Return the value and its registry type, or ``None`` when there is none."""
+        # One return after the platform check: MyPy on Windows treats a statement that follows an
+        # early return inside the check as unreachable and fails on ``warn_unreachable``.
+        found: tuple[str, int] | None = None
         if sys.platform == "win32":
             import winreg  # noqa: PLC0415 - Windows only
 
             try:
                 with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _ENVIRONMENT_KEY) as key:
                     value, kind = winreg.QueryValueEx(key, _PATH_VALUE)
+                found = (str(value), int(kind))
             except FileNotFoundError:
-                return None
-            return str(value), int(kind)
-        return None
+                found = None
+        return found
 
     def set(self, value: str, kind: int) -> None:
         """Replace the value and tell the running programs that the environment changed."""
