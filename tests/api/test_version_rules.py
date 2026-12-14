@@ -37,6 +37,7 @@ def test_the_features_are_pinned_so_that_a_change_to_them_is_deliberate() -> Non
         "client_tokens",
         "diagnostics",
         "durable_runs",
+        "idle_stop",
         "license_classes",
         "openapi",
         "refresh_queue",

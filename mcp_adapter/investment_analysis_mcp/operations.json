@@ -1562,10 +1562,19 @@
    "summary": "Stop a refresh job from starting more jobs, and show it as a poll does; the ones running finish. A refresh that waits in the queue is removed from it. Idempotent."
   },
   {
-   "body_parameters": null,
+   "body_parameters": [
+    "when_idle"
+   ],
    "input_schema": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "when_idle": {
+      "default": false,
+      "description": "Stop only when no refresh runs or waits. Then the request is refused with operation_in_progress while a refresh runs or waits, and the check and the stop are one step, so no refresh starts in between. Left out or false, the service stops at once and a refresh that runs gets five seconds to finish.",
+      "title": "When Idle",
+      "type": "boolean"
+     }
+    },
     "type": "object"
    },
    "method": "POST",
@@ -1573,7 +1582,7 @@
    "path": "/v1/service/stop",
    "path_parameters": [],
    "query_parameters": [],
-   "summary": "Stop the engine process that answers. Requests in flight and a running refresh get five seconds to finish. A refresh that has not ended then, and every queued refresh, is recorded as interrupted at the next start."
+   "summary": "Stop the engine process that answers. Requests in flight and a running refresh get five seconds to finish. A refresh that has not ended then, and every queued refresh, is recorded as interrupted at the next start. With when_idle in the body, the stop is refused while a refresh runs or waits."
   },
   {
    "body_parameters": null,

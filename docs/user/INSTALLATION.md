@@ -234,11 +234,32 @@ Inside them:
 - `service.json`, `service-credential`, `service-origins.json` and `service.lock` in the settings folder belong to the engine service, which every application on the computer can share (see [The engine service](API.md#the-engine-service)); each is readable only by you;
 - `app.log` in the log folder is the application log. A `trajectories` folder there was written by engine versions up to 0.2.0a9, which recorded run telemetry; nothing reads it, and you can delete it.
 
-Three variables move a folder, and each must be a full (absolute) path: `IAN_CONFIG_DIR` for the settings folder, `IAN_DATA_DIR` for the data folder and `IAN_LOG_DIR` for the log folder. `IAN_DATABASE_URL` names the database file directly and wins over `IAN_DATA_DIR`. `IAN_CONFIG_DIR` has to be set in the terminal's own environment, because it says where `.env` is; it cannot be set inside `.env`, and the application stops with a message if it is.
+Three variables move a folder, and each must be a full (absolute) path: `IAN_CONFIG_DIR` for the settings folder, `IAN_DATA_DIR` for the data folder and `IAN_LOG_DIR` for the log folder. The runtime folder has its own variable, `IAN_RUNTIME_DIR`. `IAN_DATABASE_URL` names the database file directly and wins over `IAN_DATA_DIR`. `IAN_CONFIG_DIR` has to be set in the terminal's own environment, because it says where `.env` is; it cannot be set inside `.env`, and the application stops with a message if it is.
 
 A relative path in any of these is refused, with a message that names the variable. On Windows, a path Git Bash writes as `/e/Data` is refused too, because Windows would place it under the root of the current drive; write `E:/Data`.
 
 The application only reads the settings folder and never writes to it, except for the service store and the engine service's own files listed above.
+
+### The runtime folder
+
+The runtime folder holds the installed engine program. Every application on the computer that uses the engine finds it in the same place, installs it in the same way, and removes it in the same way. It is not one of the three folders above, so a test or a sandbox that moves the data does not move the program, and erasing your data never touches it.
+
+| | Runtime folder |
+| :--- | :--- |
+| Windows | `%LOCALAPPDATA%\investment-analysis-engine-runtime` |
+| macOS | `~/Library/Application Support/investment-analysis-engine-runtime` |
+| Linux | `~/.local/share/investment-analysis-engine-runtime` |
+
+`IAN_RUNTIME_DIR` moves it, as a full (absolute) path. It is for tests and sandboxes.
+
+Inside it:
+
+- `installs/<version>-<n>/` holds one installed engine. `<version>` is the engine version and `<n>` counts the installs of that version. An install never moves, and its Python environment is in its `venv` folder, so `venv/Scripts/ian.exe` on Windows and `venv/bin/ian` on macOS and Linux is the `ian` command of that install. A new version goes into a new folder beside the old one.
+- `current.json` names the install that is live. It is written last, by writing a temporary file and renaming it over the marker, so a half-finished install never becomes the live one. It holds four text fields: `install` (the folder name below `installs/`), `engine_version`, `wheel_sha256` and `requirements_sha256`. An application that needs the engine reads `current.json`, runs the `ian` command of that install, and compares `engine_version` with the version it needs. It never downloads, installs or updates the engine itself.
+- `bin/` holds the command shims `ian` and, with the MCP adapter, `ian-mcp`. A shim always runs the live install. The install puts this folder on your `PATH`: on Windows as one entry of your own `Path` value, and on macOS and Linux as a block of lines in a shell profile file, between the two marker lines `# >>> investment-analysis-engine >>>` and `# <<< investment-analysis-engine <<<`. The uninstall removes exactly that entry or block. A profile file with no such block stays as it is.
+- `python/`, `cache/` and `tools/` hold the Python downloads and the installer's work files, which the installs share.
+
+`ian service uninstall` removes the engine program and keeps your data. It stops the service, removes the start at login, the `PATH` entry and every registered application, and deletes the runtime folder. It keeps every database, backup, setting and log, and it says where they stay. It is refused with `operation_in_progress` while a refresh runs or waits; `--force` stops the service at once. It deletes a folder only when the folder holds `current.json` or `installs`, so a wrong `IAN_RUNTIME_DIR` never deletes another folder. On Windows the system can keep a file that the running program uses; the command then says that the runtime folder remains, and you delete it after the command has ended. A second run changes nothing, so a run that stopped half way can be repeated. The registered applications are removed from the service store; the users, the database registry and the workspaces stay. After a new install, each application registers again.
 
 ### Engine settings
 

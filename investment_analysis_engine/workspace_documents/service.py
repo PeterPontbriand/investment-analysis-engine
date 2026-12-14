@@ -153,3 +153,35 @@ __all__ = [
     "ServiceOriginsDocument",
     "ServiceStatusDocument",
 ]
+
+
+class KeptFoldersDocument(BaseModel):
+    """The folders that an uninstall leaves as they are, so a screen can say where the user's data stays."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    settings_folder: str = Field(description="The settings folder, which holds the user's settings and the store.")
+    data_folder: str = Field(description="The data folder, which holds the databases and the backups.")
+    log_folder: str = Field(description="The log folder, which holds the engine's log.")
+
+
+class ServiceUninstallDocument(BaseModel):
+    """What ``ian service uninstall`` did. Each step does nothing when its work was already done."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1] = 1
+    service_stopped: bool = Field(description="Whether a service ran and was stopped by this command.")
+    login_start_removed: bool = Field(description="Whether the start at login was set and was removed.")
+    clients_removed: int = Field(ge=0, description="How many registered clients were removed.")
+    path_entry_removed: bool = Field(
+        description="Whether the entry that puts the command shims on the PATH was removed."
+    )
+    runtime_folder: str = Field(description="The runtime folder, which holds the installed engine program.")
+    runtime_folder_removed: bool = Field(
+        description=(
+            "Whether the runtime folder is gone. False when the system kept a file that a program still uses, as "
+            "Windows does for a running program; the caller deletes the folder after this command has ended."
+        )
+    )
+    kept: KeptFoldersDocument = Field(description="The folders that the command left as they were.")

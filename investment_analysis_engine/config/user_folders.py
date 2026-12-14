@@ -1,9 +1,13 @@
 """The per-user folders the application uses, and how an environment variable overrides each.
 
+The runtime folder holds the installed engine program, which every application of the user shares; it is in the user's
+local application data and is not one of the three folders below.
+
 The settings folder holds the ``.env`` file and the user's strategy settings; the data folder holds the database; the
 log folder holds the application log. Resolving a folder never creates it.
 """
 
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -29,6 +33,24 @@ def user_data_folder() -> Path:
 def user_log_folder() -> Path:
     """Return the per-user log folder, which holds the application log."""
     return Path(platformdirs.user_log_dir(APPLICATION_FOLDER_NAME, appauthor=False))
+
+
+RUNTIME_FOLDER_NAME = "investment-analysis-engine-runtime"
+
+
+def user_runtime_folder() -> Path:
+    """Return the per-user runtime folder, in the user's local application data.
+
+    That is ``%LOCALAPPDATA%`` on Windows, ``~/Library/Application Support`` on macOS and ``~/.local/share`` on Linux.
+    It does not follow ``IAN_DATA_DIR``: a test or a sandbox that moves the data must not move the program.
+    """
+    if sys.platform == "win32":
+        base = Path(platformdirs.user_data_dir(APPLICATION_FOLDER_NAME, appauthor=False)).parent
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = Path.home() / ".local" / "share"
+    return base / RUNTIME_FOLDER_NAME
 
 
 def resolve_settings_folder(environ: Mapping[str, str]) -> Path:

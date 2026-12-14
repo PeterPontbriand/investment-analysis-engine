@@ -36,6 +36,7 @@ from investment_analysis_engine.api.request_bodies import (
     RequestBody,
     RestoreRequest,
     ScheduleRequest,
+    StopRequest,
     UserRequest,
     WatchlistNameRequest,
     WorkspaceRequest,
@@ -799,9 +800,12 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "/v1/service/stop",
         "stop_service",
         "Stop the engine process that answers. Requests in flight and a running refresh get five seconds to finish. "
-        "A refresh that has not ended then, and every queued refresh, is recorded as interrupted at the next start.",
+        "A refresh that has not ended then, and every queued refresh, is recorded as interrupted at the next start. "
+        "With when_idle in the body, the stop is refused while a refresh runs or waits.",
         (),
-        _responses((ServiceStopDocument,), database=False, status=202),
+        _responses((ServiceStopDocument,), database=False, status=202, conflict=True),
+        StopRequest,
+        request_optional=True,
         scope=Scope.ENGINE_ADMIN,
     ),
 )

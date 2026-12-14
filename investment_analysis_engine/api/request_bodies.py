@@ -90,6 +90,19 @@ class EraseRequest(RequestBody):
     )
 
 
+class StopRequest(RequestBody):
+    """The optional body of the request that stops the engine service."""
+
+    when_idle: bool = Field(
+        default=False,
+        description=(
+            "Stop only when no refresh runs or waits. Then the request is refused with operation_in_progress while "
+            "a refresh runs or waits, and the check and the stop are one step, so no refresh starts in between. Left "
+            "out or false, the service stops at once and a refresh that runs gets five seconds to finish."
+        ),
+    )
+
+
 class UserRequest(RequestBody):
     """The body that sets the user's name and email, which are the SEC identity of the user's databases."""
 

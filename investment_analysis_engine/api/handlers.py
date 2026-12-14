@@ -57,6 +57,7 @@ from investment_analysis_engine.api.request_bodies import (
     RequestBody,
     RestoreRequest,
     ScheduleRequest,
+    StopRequest,
     UserRequest,
     WatchlistNameRequest,
     WorkspaceRequest,
@@ -900,9 +901,17 @@ def _erase_database(context: ApplicationContext, parameters: RequestParameters) 
     )
 
 
-def _stop_service(stop_server: Callable[[], None]) -> Operation:
-    def operation(_context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
-        stop_server()
+def _stop_service(jobs: RefreshJobsOfServer, gate: threading.Lock, stop_server: Callable[[], None]) -> Operation:
+    """Return the stop; with ``when_idle`` it checks for a refresh and asks the server to stop under the one gate."""
+
+    def operation(_context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+        if _body(parameters, StopRequest).when_idle:
+            with gate:
+                if jobs.is_running():
+                    raise OperationInProgressError("The service is not stopped while a refresh runs or waits.")
+                stop_server()
+        else:
+            stop_server()
         return ServiceStopDocument(state="stopping")
 
     return operation
@@ -1004,7 +1013,7 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
         "remove_client": _remove_client,
         "get_service_status": _get_service_status(refresh_jobs, activity, next_run),
         "get_diagnostics": _get_diagnostics(refresh_jobs, activity, next_run),
-        "stop_service": _stop_service(stop_server),
+        "stop_service": _stop_service(refresh_jobs, gate, stop_server),
     }
 
 

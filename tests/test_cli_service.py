@@ -19,6 +19,7 @@ from investment_analysis_engine.application.login_start import LAUNCH_AGENT_LABE
 from investment_analysis_engine.application.service import (
     CREDENTIAL_FILE_NAME,
     SERVICE_FILE_NAME,
+    StopAnswer,
     read_service_file,
     service_lock,
 )
@@ -299,3 +300,40 @@ def test_origins_are_listed_added_and_removed_and_a_bad_origin_names_the_argumen
     refused = runner.invoke(app, ["service", "origins", "add", "*", "--json"])
     assert refused.exit_code == 1
     assert json.loads(refused.stdout)["parameters"] == ["ORIGIN"]
+
+
+@pytest.mark.usefixtures("service_settings")
+def test_a_stop_when_idle_fails_with_operation_in_progress_when_the_service_answers_busy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[bool] = []
+
+    def busy(_folder: Path, _service: object, *, when_idle: bool = False) -> StopAnswer:
+        asked.append(when_idle)
+        return StopAnswer.BUSY
+
+    monkeypatch.setattr("investment_analysis_engine.cli_service.running_service", lambda _folder: object())
+    monkeypatch.setattr("investment_analysis_engine.cli_service.ask_service_to_stop", busy)
+
+    stopped = runner.invoke(app, ["service", "stop", "--when-idle", "--json"])
+
+    assert stopped.exit_code == 1
+    assert json.loads(stopped.stdout)["reason_code"] == "operation_in_progress"
+    assert asked == [True]
+
+
+@pytest.mark.usefixtures("service_settings")
+def test_a_stop_without_the_option_asks_the_service_to_stop_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[bool] = []
+
+    def refused(_folder: Path, _service: object, *, when_idle: bool = False) -> StopAnswer:
+        asked.append(when_idle)
+        return StopAnswer.FAILED
+
+    monkeypatch.setattr("investment_analysis_engine.cli_service.running_service", lambda _folder: object())
+    monkeypatch.setattr("investment_analysis_engine.cli_service.ask_service_to_stop", refused)
+
+    stopped = runner.invoke(app, ["service", "stop", "--json"])
+
+    assert stopped.exit_code == 1
+    assert asked == [False]
