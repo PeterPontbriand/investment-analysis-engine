@@ -57,6 +57,14 @@ def setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Setup:
         "investment_analysis_engine.cli_service.login_start_for_this_computer", lambda: MacLoginStart(place.agents)
     )
     monkeypatch.setattr(Path, "home", lambda: place.home)
+
+    # These tests set up a shell profile, so the command takes the profile path on every platform
+    # and never touches the Windows registry of the computer that runs them.
+    def remove_through_the_profile(runtime_folder: Path, *, home: Path, windows: bool) -> bool:
+        assert windows in (True, False)
+        return remove_path_entry(runtime_folder, home=home, windows=False)
+
+    monkeypatch.setattr("investment_analysis_engine.cli_service.remove_path_entry", remove_through_the_profile)
     return place
 
 
