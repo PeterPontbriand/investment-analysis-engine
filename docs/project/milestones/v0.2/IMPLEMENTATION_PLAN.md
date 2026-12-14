@@ -116,11 +116,12 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
   - **INS.1:** `ian service uninstall` (stop the service, remove the start at login, the client registrations, the
     command shims and the `PATH` entry, delete the runtime folder, keep every database, backup, setting and log), the
     runtime folder `investment-analysis-engine-runtime` and its layout in the installation guide (#421), and a stop
-    that waits for no refresh (#422). It can run beside MCP.1.
+    that waits for no refresh (#422).
   - **INS.2:** a standard-library-only `install_engine.py` that installs, updates, removes and checks the engine and
     adds or removes the adapter, run by `uv` with a `uv`-managed Python 3.12; `install.sh` and `install.ps1` for a
     computer with no screen; the release files (adapter wheel and `requirements-mcp.txt` included); pytest checks of the
-    script on Windows, macOS and Linux; the installation guide. It comes after MCP.2, which adds the adapter wheel.
+    script on Windows, macOS and Linux; the installation guide. MCP.2 already releases the adapter wheel; INS.2
+    adapts the release files to EI9.
 - **Scope:** the engine's service commands, the install script, the release workflow and the user documents. The
   suite installer itself is the suite repository's SUI plan. Pre-release `0.2.0a14` is the first with this support.
 - **Branch:** to be set.
