@@ -18,6 +18,8 @@ import urllib.error
 import urllib.request
 from collections.abc import Iterator
 from contextlib import contextmanager
+from enum import StrEnum
+from http import HTTPStatus
 from pathlib import Path
 from typing import IO, ClassVar, Final
 
@@ -257,10 +259,15 @@ def service_url(document: ServiceFileDocument, path: str) -> str:
     return f"http://{_LOOPBACK_ADDRESS}:{document.port}{path}"
 
 
-def _request(document: ServiceFileDocument, credential: str, method: str, path: str) -> int:
-    """Send one request to the service and return its status; raise ``OSError`` when nothing answers."""
+def _request(
+    document: ServiceFileDocument, credential: str, method: str, path: str, *, body: bytes | None = None
+) -> int:
+    """Send one request, with a JSON ``body`` when given; return its status, or raise ``OSError`` if nothing answers."""
+    headers = {"Authorization": f"Bearer {credential}"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
     request = urllib.request.Request(  # noqa: S310 - a fixed loopback URL
-        service_url(document, path), method=method, headers={"Authorization": f"Bearer {credential}"}
+        service_url(document, path), method=method, headers=headers, data=body
     )
     try:
         with urllib.request.urlopen(request, timeout=PROBE_TIMEOUT_SECONDS) as response:  # noqa: S310 - loopback
@@ -307,16 +314,30 @@ def running_service(folder: Path) -> ServiceFileDocument | None:
     return document if status == 200 else None  # noqa: PLR2004 - the success status
 
 
-def ask_service_to_stop(folder: Path, document: ServiceFileDocument) -> bool:
-    """Send ``POST /v1/service/stop`` to the service; return whether it accepted the request."""
+class StopAnswer(StrEnum):
+    """How the service answered a request to stop."""
+
+    ACCEPTED = "accepted"
+    BUSY = "busy"
+    FAILED = "failed"
+
+
+def ask_service_to_stop(folder: Path, document: ServiceFileDocument, *, when_idle: bool = False) -> StopAnswer:
+    """Send ``POST /v1/service/stop`` to the service and return how it answered.
+
+    With ``when_idle`` the service refuses while a refresh runs or waits, and the answer is ``BUSY``.
+    """
     credential = read_credential(folder)
     if credential is None:
-        return False
+        return StopAnswer.FAILED
+    body = json.dumps({"when_idle": True}).encode() if when_idle else None
     try:
-        status = _request(document, credential, "POST", "/v1/service/stop")
+        status = _request(document, credential, "POST", "/v1/service/stop", body=body)
     except OSError:
-        return False
-    return status == 202  # noqa: PLR2004 - the accepted status
+        return StopAnswer.FAILED
+    if status == HTTPStatus.ACCEPTED:
+        return StopAnswer.ACCEPTED
+    return StopAnswer.BUSY if status == HTTPStatus.CONFLICT else StopAnswer.FAILED
 
 
 def engine_status_of(folder: Path, document: ServiceFileDocument) -> EngineStatusDocument | None:
@@ -343,6 +364,7 @@ __all__ = [
     "PROBE_TIMEOUT_SECONDS",
     "SERVICE_FILE_NAME",
     "ServiceAlreadyRunningError",
+    "StopAnswer",
     "add_allowed_origins",
     "administrator_credential",
     "allowed_origins_of",

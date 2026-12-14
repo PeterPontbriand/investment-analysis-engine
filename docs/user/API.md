@@ -66,7 +66,7 @@ starts in every database state, as `ian serve` does.
 | :--- | :--- |
 | `ian service run` | runs the service in the foreground until it is asked to stop. `--port` sets a fixed port; by default the system chooses one at each start |
 | `ian service start` | starts `ian service run` in the background when no service runs, and waits up to 30 seconds until it answers |
-| `ian service stop` | asks the running service to stop through `POST /v1/service/stop`, and waits until its process has ended |
+| `ian service stop` | asks the running service to stop through `POST /v1/service/stop`, and waits until its process has ended. With `--when-idle`, it stops the service only when no refresh runs or waits, and otherwise fails with `operation_in_progress` |
 | `ian service status` | says whether the service runs, where it listens, whether it starts at login, and what the service reports about itself (see [Status, logs and the diagnostic report](#status-logs-and-the-diagnostic-report)) |
 | `ian service diagnostics` | makes the diagnostic report, a file to attach to a problem report; it works when no service runs |
 | `ian service enable` and `disable` | set or remove the start at login (see below). They do not start or stop the service |
@@ -106,6 +106,12 @@ and when the user logs out. The stop request answers 202 with `{"schema_version"
 process ends. Requests in flight and a running refresh get five seconds to finish, as for `ian serve`. A refresh that
 has not ended then, and every queued refresh, is recorded as `interrupted` at the next start. `ian serve` accepts the
 same request and stops in the same way.
+
+The request takes an optional body, `{"when_idle": true}`. With it, the engine checks for a refresh that runs or waits
+and stops, in one step under the gate that guards the start of a refresh, so that no refresh starts in between. When a
+refresh runs or waits, the answer is 409 `operation_in_progress` and the service keeps running. Without the body, or
+with `false`, the service stops at once as described. The `features` value `idle_stop` says that the engine accepts the
+body. An application that updates the engine uses it, so that an update never interrupts a refresh.
 
 **Start at login.** `ian service enable` makes the operating system start the service when the user logs in, through
 its own per-user mechanism: a value named `Investment Analysis Engine` in the user's `Run` registry key on Windows
@@ -214,8 +220,8 @@ what to rely on.
   changes is raised. The release notes list each one.
 - `features` in `GET /v1/info` lists the named capabilities of the engine, sorted. An application checks for the feature
   it needs, not for an exact engine version. A later version only adds names. The names today are `client_tokens`,
-  `diagnostics`, `durable_runs`, `license_classes`, `openapi`, `refresh_queue`, `refresh_records`, `request_ids`,
-  `run_record`, `schedules`, `service`, `service_status`, `users` and `workspaces`. `license_classes` means that each
+  `diagnostics`, `durable_runs`, `idle_stop`, `license_classes`, `openapi`, `refresh_queue`, `refresh_records`,
+  `request_ids`, `run_record`, `schedules`, `service`, `service_status`, `users` and `workspaces`. `license_classes` means that each
   document carries its [license marks](#license-marks), that each operation names its scope, and that an unknown `IAN_`
   variable gives a warning instead of stopping the engine.
 - `GET /v1/openapi.json` (scope `read`) is the description of the API of this engine version, in OpenAPI 3.1. It is the

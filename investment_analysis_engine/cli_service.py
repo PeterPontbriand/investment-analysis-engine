@@ -28,6 +28,7 @@ from investment_analysis_engine.application.login_start import (
     windowless_interpreter,
 )
 from investment_analysis_engine.application.service import (
+    StopAnswer,
     add_allowed_origins,
     administrator_credential,
     allowed_origins_of,
@@ -77,6 +78,12 @@ class ServiceStartFailedError(RuntimeError):
 
 class ServiceStopFailedError(RuntimeError):
     """The service did not end in time after it was asked to stop."""
+
+
+class ServiceBusyError(RuntimeError):
+    """The service did not stop, because a refresh runs or waits and the stop was to wait for none."""
+
+    reason_code: ClassVar[FailureReasonCode] = FailureReasonCode.OPERATION_IN_PROGRESS
 
 
 def _settings_folder() -> Path:
@@ -265,16 +272,23 @@ def start_service(folder: Path, *, port: int) -> ServiceFileDocument:
     )
 
 
-def stop_service(folder: Path) -> None:
+def stop_service(folder: Path, *, when_idle: bool = False) -> None:
     """Ask the running service of ``folder`` to stop, and wait until its process has ended; no service is not an error.
 
+    With ``when_idle`` the service is not stopped while a refresh runs or waits.
+
     Raises:
-        ServiceStopFailedError: If the service does not end within :data:`STOP_TIMEOUT_SECONDS`.
+        ServiceBusyError: If ``when_idle`` is set and a refresh runs or waits.
+        ServiceStopFailedError: If the service does not accept the request, or does not end within
+            :data:`STOP_TIMEOUT_SECONDS`.
     """
     service = running_service(folder)
     if service is None:
         return
-    if not ask_service_to_stop(folder, service):
+    answer = ask_service_to_stop(folder, service, when_idle=when_idle)
+    if answer is StopAnswer.BUSY:
+        raise ServiceBusyError("The engine service was not stopped, because a refresh runs or waits.")
+    if answer is not StopAnswer.ACCEPTED:
         raise ServiceStopFailedError("The engine service did not accept the request to stop.")
     deadline = time.monotonic() + STOP_TIMEOUT_SECONDS
     while time.monotonic() < deadline:
@@ -303,14 +317,25 @@ def service_start(
 
 
 @service_app.command("stop")
-def service_stop(*, json_output: Annotated[bool, _JSON_OPTION] = False) -> None:
+def service_stop(
+    *,
+    when_idle: Annotated[
+        bool,
+        typer.Option(
+            "--when-idle",
+            help="Stop only when no refresh runs or waits; otherwise fail with operation_in_progress.",
+        ),
+    ] = False,
+    json_output: Annotated[bool, _JSON_OPTION] = False,
+) -> None:
     """Stop the running engine service and wait until it has ended. No running service is not an error.
 
-    Requests in flight and a running refresh get five seconds to finish.
+    Requests in flight and a running refresh get five seconds to finish. With --when-idle, the service is not
+    stopped while a refresh runs or waits.
     """
     folder = _settings_folder()
     with workspace_failures("service stop", json_output=json_output):
-        stop_service(folder)
+        stop_service(folder, when_idle=when_idle)
         status = _status(None)
     _report(status, json_output=json_output)
 
@@ -411,6 +436,7 @@ __all__ = [
     "POLL_SECONDS",
     "START_TIMEOUT_SECONDS",
     "STOP_TIMEOUT_SECONDS",
+    "ServiceBusyError",
     "ServiceStartFailedError",
     "ServiceStopFailedError",
     "origins_app",

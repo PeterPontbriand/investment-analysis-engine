@@ -9001,6 +9001,20 @@
         ],
         "description": "When the refresh's first entry began; null while it is queued, and without a record."
       },
+      "StopRequest": {
+        "additionalProperties": false,
+        "description": "The optional body of the request that stops the engine service.",
+        "properties": {
+          "when_idle": {
+            "default": false,
+            "description": "Stop only when no refresh runs or waits. Then the request is refused with operation_in_progress while a refresh runs or waits, and the check and the stop are one step, so no refresh starts in between. Left out or false, the service stops at once and a refresh that runs gets five seconds to finish.",
+            "title": "When Idle",
+            "type": "boolean"
+          }
+        },
+        "title": "StopRequest",
+        "type": "object"
+      },
       "StoredRefreshDocument": {
         "additionalProperties": false,
         "description": "One refresh read by its ID: the same item the refreshes list holds, with its own version.",
@@ -22824,6 +22838,16 @@
       "post": {
         "operationId": "stop_service",
         "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopRequest"
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "202": {
             "content": {
@@ -23083,6 +23107,48 @@
               }
             }
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The stored data or the setup refuses the request: a name already in use, an entry this version cannot read, an empty watchlist to refresh, a refresh job already running, a setup the request needs that is missing, or no room for another user.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "500": {
             "content": {
               "application/json": {
@@ -23126,7 +23192,7 @@
             }
           }
         },
-        "summary": "Stop the engine process that answers. Requests in flight and a running refresh get five seconds to finish. A refresh that has not ended then, and every queued refresh, is recorded as interrupted at the next start.",
+        "summary": "Stop the engine process that answers. Requests in flight and a running refresh get five seconds to finish. A refresh that has not ended then, and every queued refresh, is recorded as interrupted at the next start. With when_idle in the body, the stop is refused while a refresh runs or waits.",
         "x-ian-scope": "engine_admin"
       }
     },
