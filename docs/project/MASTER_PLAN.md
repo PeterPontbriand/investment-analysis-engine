@@ -253,7 +253,7 @@ scope, sequencing and status; its companion contracts supply technical detail.
 
 The [research-workspace contract](milestones/v0.2/step-3.4/STEP_3_4_CONTRACT_AND_SLICE_PLAN.md) defines watchlist, Analysis Run, replay and refresh interfaces with bounded implementation slices.
 
-The [local HTTP API](milestones/v0.2/api/API_CONTRACT_AND_SLICE_PLAN.md) lets a separate GUI application use the engine. A new user installs the GUI application, which installs the engine behind the scenes; the CLI remains supported.
+The [local HTTP API](milestones/v0.2/api/API_CONTRACT_AND_SLICE_PLAN.md) lets a separate GUI application use the engine. A new user installs the suite installer, which installs the engine and then the applications that the user chooses ([suite installer decisions](milestones/v0.2/IMPLEMENTATION_PLAN.md#appendix-d-suite-installer-decisions)); the CLI remains supported.
 
 ### **Milestone v0.3: Deterministic Filing Evidence and Filters**
 **Entry condition:** release 1.0.0 is out and the project owner approves the items. This work has no milestone number of its own any more; it is released in `1.x` versions.
