@@ -265,6 +265,8 @@ class _BalanceSheetParseContext:
     acceptance_by_accession: Mapping[str, datetime]
     retrieved_at: datetime
     forms: frozenset[str] = _BALANCE_SHEET_FORMS
+    refused: list[tuple[datetime, datetime]] | None = None
+    """When set, receives the period end and availability time of each share count the fact check refuses."""
 
 
 @dataclass(frozen=True)
@@ -2842,11 +2844,15 @@ def _balance_sheet_fact_candidates(  # noqa: PLR0912, PLR0913
     retrieved_at: datetime,
     namespace: str = _US_GAAP,
     concept_override: str | None = None,
+    refused: list[tuple[datetime, datetime]] | None = None,
 ) -> tuple[ProviderFact, ...]:
     """Parse fiscal-year-end SEC facts used by the conservative BVPS derivation.
 
     An IFRS concept (``concept_override`` with ``namespace="ifrs-full"``) is read from the annual forms of a foreign
     private issuer as well; the US-GAAP concepts keep the 10-K forms.
+
+    A share count that the fact check refuses (see ``_refused_share_count``) makes no fact. When ``refused`` is given,
+    the period end and availability time of each such value are appended to it.
     """
     if not isinstance(payload, Mapping):
         msg = "SEC Company Facts payload is not an object."
@@ -2885,6 +2891,7 @@ def _balance_sheet_fact_candidates(  # noqa: PLR0912, PLR0913
             acceptance_by_accession=acceptance_by_accession,
             retrieved_at=retrieved_at,
             forms=_COMPLETED_ANNUAL_FORMS if namespace == _IFRS_FULL else _BALANCE_SHEET_FORMS,
+            refused=refused,
         )
         for observation in observations:
             if not isinstance(observation, Mapping):
@@ -3014,11 +3021,13 @@ def _common_shares_facts(
         msg = "SEC Company Facts payload is not an object."
         raise ValueError(msg)
 
+    refused: list[tuple[datetime, datetime]] = []
     direct = _balance_sheet_fact_candidates(
         payload,
         request=request,
         acceptance_by_accession=acceptance_by_accession,
         retrieved_at=retrieved_at,
+        refused=refused,
     ) + _balance_sheet_fact_candidates(
         payload,
         request=request,
@@ -3026,8 +3035,14 @@ def _common_shares_facts(
         retrieved_at=retrieved_at,
         namespace=_IFRS_FULL,
         concept_override=IFRS_SHARES_OUTSTANDING_CONCEPT,
+        refused=refused,
     )
-    selected_direct = _select_latest_balance_sheet_fact(direct, request=request, now=now)
+    selected_direct = _unless_newer_refused(
+        _select_latest_balance_sheet_fact(direct, request=request, now=now),
+        refused,
+        request=request,
+        now=now,
+    )
     if selected_direct:
         return selected_direct
 
@@ -3192,13 +3207,20 @@ def _preferred_shares_facts(  # noqa: PLR0911
         msg = "SEC Company Facts payload is not an object."
         raise ValueError(msg)
 
+    refused: list[tuple[datetime, datetime]] = []
     direct = _balance_sheet_fact_candidates(
         payload,
         request=request,
         acceptance_by_accession=acceptance_by_accession,
         retrieved_at=retrieved_at,
+        refused=refused,
     )
-    selected_direct = _select_latest_balance_sheet_fact(direct, request=request, now=now)
+    selected_direct = _unless_newer_refused(
+        _select_latest_balance_sheet_fact(direct, request=request, now=now),
+        refused,
+        request=request,
+        now=now,
+    )
     if selected_direct:
         return selected_direct
 
@@ -3544,6 +3566,11 @@ def _parse_balance_sheet_observation(  # noqa: PLR0911
     else:
         availability_note = "available_at uses EDGAR acceptanceDateTime"
 
+    if _refused_share_count(request.field_name, float(value)):
+        if context.refused is not None:
+            context.refused.append((period_end, available_at))
+        return None
+
     fy = observation.get("fy")
     fp = observation.get("fp")
     notes = (
@@ -3810,6 +3837,44 @@ def _latest_version(facts: Sequence[ProviderFact]) -> ProviderFact:
     return min(
         (fact for fact in facts if fact.available_at == latest_time), key=lambda fact: fact.provider_fact_id or ""
     )
+
+
+def _refused_share_count(field_name: FinancialField, value: float) -> bool:
+    """Say whether ``ProviderFact`` refuses this share count.
+
+    The rules match the fact check: a common share count must be more than zero, and a preferred share count must not
+    be negative. A refused value is a correct SEC figure that no analysis can use, for example the zero count of a
+    company before its spin-off. It is not an unreadable answer.
+    """
+    if field_name is FinancialField.COMMON_SHARES_OUTSTANDING:
+        return value <= 0
+    if field_name is FinancialField.PREFERRED_SHARES_OUTSTANDING:
+        return value < 0
+    return False
+
+
+def _unless_newer_refused(
+    selected: tuple[ProviderFact, ...],
+    refused: Sequence[tuple[datetime, datetime]],
+    *,
+    request: FinancialFactRequest,
+    now: datetime,
+) -> tuple[ProviderFact, ...]:
+    """Return no fact when a refused share count is newer than the selected one.
+
+    Newer means a later period end, or the same period end and a later availability time, which is the order
+    ``_select_latest_balance_sheet_fact`` uses. A refused value that is not newer never blocks a valid one. A valid
+    earlier value never replaces a refused latest value.
+    """
+    if not selected:
+        return selected
+    boundary = request.as_of or now
+    chosen = selected[0]
+    chosen_key = (cast(datetime, chosen.observation_period_end), cast(datetime, chosen.available_at))
+    for period_end, available_at in refused:
+        if period_end <= boundary and available_at <= boundary and (period_end, available_at) > chosen_key:
+            return ()
+    return selected
 
 
 def _select_latest_balance_sheet_fact(
