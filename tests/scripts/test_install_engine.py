@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -154,7 +155,8 @@ def test_fresh_install_writes_everything_and_starts_the_service(tmp_path: Path) 
     assert set(marker) == {"install", "engine_version", "wheel_sha256", "requirements_sha256"}
     shim = (ctx.bin_dir / "ian").read_text(encoding="utf-8")
     assert shim == f'#!/bin/sh\nexec "$(dirname "$0")/../installs/{VERSION}-1/venv/bin/ian" "$@"\n'
-    assert (ctx.bin_dir / "ian").stat().st_mode & 0o111
+    if os.name == "posix":  # Windows has no execute bit
+        assert (ctx.bin_dir / "ian").stat().st_mode & 0o111
     assert not (ctx.bin_dir / "ian-mcp").exists()
     assert fake.running_version == VERSION
     assert fake.login is True
