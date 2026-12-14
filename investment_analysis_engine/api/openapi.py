@@ -18,6 +18,9 @@ from investment_analysis_engine.api.selection_forms import SelectionFormDocument
 from investment_analysis_engine.application.selections import selection_schema
 from investment_analysis_engine.strategy_wiring import STRATEGIES
 
+SCOPE_EXTENSION = "x-ian-scope"
+"""The operation field that names the client scope a caller must hold, as in the scopes table of the API guide."""
+
 STATUS_DESCRIPTIONS = {
     200: "The document.",
     201: "The document of what was created.",
@@ -122,6 +125,7 @@ def _operation(route: RouteSpec, key_map: dict[Any, Any]) -> dict[str, Any]:
     operation: dict[str, Any] = {
         "operationId": route.operation_id,
         "summary": route.summary,
+        SCOPE_EXTENSION: route.scope.value,
         "parameters": [
             {
                 "name": item.name,

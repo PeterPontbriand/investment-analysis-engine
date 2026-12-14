@@ -22,9 +22,9 @@ from investment_analysis_engine.api.checks import CALLER_STATE_KEY
 from investment_analysis_engine.api.client_header import record_client
 from investment_analysis_engine.api.documents import (
     AnalysisDocument,
-    AnalysisTextDocument,
     OpenApiDocument,
     ServiceStopDocument,
+    build_analysis_text_document,
     build_info_document,
     build_replay_text_document,
     build_strategies_document,
@@ -143,7 +143,7 @@ from investment_analysis_engine.application.runs import (
     list_runs,
     parse_refresh_id,
     replay_run_document,
-    replay_run_text,
+    replay_run_marked_text,
 )
 from investment_analysis_engine.application.sample_documents import build_workspace_document, build_workspaces_document
 from investment_analysis_engine.application.schedules import (
@@ -561,7 +561,8 @@ def _run_text(context: ApplicationContext, parameters: RequestParameters) -> Bas
     mode = _TEXT_MODES.get(value)
     if mode is None:
         raise InvalidParameterError(f"mode must be one of: {', '.join(TEXT_MODES)}.", parameters=("mode",))
-    return build_replay_text_document(mode, replay_run_text(context, run_id, mode))
+    replayed = replay_run_marked_text(context, run_id, mode)
+    return build_replay_text_document(mode, replayed.text, replayed.license_classes)
 
 
 def _instrument_profile(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
@@ -714,11 +715,7 @@ def _analyze(context: ApplicationContext, parameters: RequestParameters) -> Base
     return AnalysisDocument(
         analysis_run_id=outcome.analysis_run_id,
         document=outcome.document,
-        text=AnalysisTextDocument(
-            concise=outcome.render_text(PresentationMode.CONCISE),
-            details=outcome.render_text(PresentationMode.DETAILS),
-            diagnostics=outcome.render_text(PresentationMode.DIAGNOSTICS),
-        ),
+        text=build_analysis_text_document(outcome.document, outcome.render_text),
     )
 
 

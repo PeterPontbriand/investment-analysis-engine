@@ -57,6 +57,7 @@ $stepOutputFile = Join-Path $runRoot "step-output.txt"
 # fails below the project target of 85% total coverage.
 $coverageArguments = @(
     "--cov=investment_analysis_engine",
+    "--cov=investment_analysis_mcp",
     "--cov-report=term-missing",
     "--cov-report=html:$coverageHtml",
     "--cov-fail-under=85"

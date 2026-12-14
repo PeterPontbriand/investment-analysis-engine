@@ -536,6 +536,14 @@ The Bank publishes each business day's rate after 16:30 Eastern Time, so it is u
 
 ---
 
+<a id="license-class"></a>
+### License Class
+What a data source's terms allow you to do with its data: copy it freely, copy it with the source named, keep it for yourself only, or treat it as your own entry.
+
+Each value in an analysis takes the class of the data source it came from. A value computed from other values takes the class of each of them, so a margin of safety computed from a quoted price has the class of the price. A connected application, such as an assistant that passes results to a language model, uses the classes to decide what it may pass on. See [user](#user) and [connected application](#client).
+
+The values are explained in [Open Data](#license-open), [Attribution Required](#license-attribution-required), [Personal Use Only](#license-personal-use-only), [User-Supplied Data](#license-user-supplied).
+
 ## Company financial measures
 
 <a id="eps"></a>
@@ -1867,6 +1875,30 @@ The method's value could not be compared with the price, so no margin of safety 
 
 See [Price Comparison Status](#price-comparison-status) for the whole set of values.
 
+<a id="license-open"></a>
+### Open Data
+Data whose source's terms allow anyone to copy it and pass it on, such as SEC EDGAR filings.
+
+See [License Class](#license-class) for the whole set of values.
+
+<a id="license-attribution-required"></a>
+### Attribution Required
+Data that you may copy and pass on when you name its source, such as Bank of Canada exchange rates.
+
+See [License Class](#license-class) for the whole set of values.
+
+<a id="license-personal-use-only"></a>
+### Personal Use Only
+Data whose source's terms allow it only for the person who fetched it, on that person's own devices.
+
+The default price source has these terms. Its prices, and every value computed from them, are for you alone. See [License Class](#license-class) for the whole set of values.
+
+<a id="license-user-supplied"></a>
+### User-Supplied Data
+A value you entered yourself, such as an override. You decide what may be done with it.
+
+See [License Class](#license-class) for the whole set of values.
+
 ---
 
 ## Command-line terms
@@ -1909,3 +1941,15 @@ The project uses UUIDs for values such as run or event identifiers where globall
 <a id="sqlite"></a>
 ### SQLite
 The embedded relational database selected for the project's production persistence layer.
+
+<a id="mcp-adapter"></a>
+### MCP Adapter
+A separate program that offers the engine's local HTTP API to an AI assistant as tools, through the Model Context Protocol (MCP).
+
+Its command is `ian-mcp`. It reaches the engine only through the engine service. [`MCP_ADAPTER.md`](MCP_ADAPTER.md) describes how to set it up and use it.
+
+<a id="data-use-mode"></a>
+### Data-Use Mode
+The MCP adapter's setting that says whether it passes data whose terms allow personal use only to the assistant.
+
+In the mode `withhold`, the default, the adapter replaces each such value with null and tells the assistant which values it replaced. In the mode `share`, it passes every document unchanged. Only `ian-mcp data-use` changes the mode. See [License Class](#license-class).

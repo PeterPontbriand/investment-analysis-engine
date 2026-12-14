@@ -145,6 +145,13 @@ old = "HEADLINE_TERMS: Final[Mapping[str, str]] = MappingProxyType({})"
 new = 'HEADLINE_TERMS: Final[Mapping[str, str]] = MappingProxyType({"probe": "headline"})'
 count = 1
 
+# The headline cell's license sources: the probe scales a number it is given, so the cell names no provider data.
+[[patch]]
+path = "investment_analysis_engine/strategies/ci_probe/envelope.py"
+old = "headline={},"
+new = 'headline={"probe": ()},'
+count = 1
+
 [[patch]]
 path = "docs/user/GLOSSARY.md"
 old = """---

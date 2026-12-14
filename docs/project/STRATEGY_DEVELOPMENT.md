@@ -177,7 +177,7 @@ Work in this order:
 2. Fill `vocabulary`, the models, `analyzer` and any resolver, after checking [Shared metrics and SEC inputs](#shared-metrics-and-sec-inputs).
 3. Fill `evaluation`: choose the fixture ids and write `compose`, which builds the analyzer over fixture data. Do it now, because the status command cannot check `codec`, `presenter` or `replay` until it exists: their checks save and replay a sample run built from this file.
 4. Fill the files that package the result: `codec`, `compose_<module_name>` in `application`, `explanations`, `presenter` and `replay`. In `explanations`, write each input's investor label and what the analysis needs of it, the cases that need their own texts, and `explanation_case`, which reads only stored structure (never a reason or message string), and declare every (status, reason code, input) case the strategy can produce; `tests/test_explanation_conformance.py` fails when a declared case has only the shared default texts or an evaluation case ends in a case that is not declared.
-5. Add the fields `envelope` needs for what the result reports.
+5. Add the fields `envelope` needs for what the result reports, and declare each new body key in the document's `LICENSE_DECLARATIONS` ([License marks](#license-marks)).
 
 `selection`, `tool`, `workspace`, `cli` and the rest of `application` are complete as generated; edit them only when the strategy gains a parameter, as [When a strategy gains a selection parameter](#when-a-strategy-gains-a-selection-parameter) describes.
 
@@ -186,6 +186,19 @@ Work in this order:
 - Keep missing, unavailable and not-applicable evidence explicit (`MetricResult`, reason codes, retained provenance). Never substitute zero.
 - Write a reason message in plain words: name an operand in words with its year-end ("Net income for 2025-12-31 is unavailable: ..."), never by its stored key (`net_income_t`). Piotroski's calculation receives the three year-ends in `PiotroskiInputs` for this purpose and spells any underscore-joined name in a provider's reason as words; the operand keys in the stored result are unchanged.
 - Write tests for the rules, the unavailable-evidence cases and the edge cases as you go; see [Testing and quality expectations](#testing-and-quality-expectations).
+
+#### License marks
+
+Every strategy document carries `license_classes`: the [license classes](../user/GLOSSARY.md#license-class) of the provider data in each part. A client reads them to decide which parts it may pass on, for example to a model. The marks are derived when the document is written (`investment_analysis_engine/reporting/documents/license_marks.py`); the strategy declares what the derivation cannot see.
+
+- **A part that names its provider is marked from it.** A `provider_id`, `provider` or `source` key at any depth adds that provider's class. A failure, a provider check or a diagnostic names a provider without holding its data, so it adds nothing.
+- **Every body key is declared once** in the document class's `LICENSE_DECLARATIONS`. A key that holds only identifiers, codes, counts or settings goes in `no_provider_data`. Every other key goes in `derived`, with the sources it is computed from: another key, one field of another key (`key.field`), or a provider ID. An empty tuple says the key carries only the providers it names itself.
+- **Declare a price that the document does not name.** A value computed from a quoted price, such as a market capitalization, names the quote's provider ID as a source when the part does not name it.
+- **Split a part that mixes origins.** When one part holds a value computed from filings and a value computed from a price, declare its fields one by one (`result.value`, `result.margin`), so that a client can keep the first and remove the second.
+- **Declare each headline cell** in `headline`, with the keys its value comes from. The run overview and the refresh table mark each cell with those sources' classes.
+- **Marks never understate.** When a source may hold data of a class, declare it, even when some runs do not use it.
+
+`tests/reporting/test_license_marks.py` fails when a body key or a headline cell is not declared, when a key declared as holding no provider data has a type that names a provider, when a source names nothing in the document, and when the declarations derive a key from itself. The generator writes a starting declaration for the generated body.
 
 ### 4. Write the reviewed sites
 

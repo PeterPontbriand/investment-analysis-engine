@@ -13,7 +13,9 @@ from investment_analysis_engine.application.database import open_database
 from investment_analysis_engine.application.database_care import engine_version
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.core.tickers import normalize_ticker
+from investment_analysis_engine.data.license_classes import LicenseClass
 from investment_analysis_engine.data.repositories.database_identity import read_open_database_id
+from investment_analysis_engine.reporting.documents.strategy_document import document_license_classes
 from investment_analysis_engine.reporting.replay_inputs import ReplayOptions, TextPresentationMode
 from investment_analysis_engine.strategy_wiring import (
     BY_METHOD_ID,
@@ -192,6 +194,7 @@ def _compare_columns() -> tuple[CompareColumn, ...]:
             term=descriptor.term,
             codec=EVIDENCE_BY_KEY[(descriptor.analysis_id, descriptor.method_id)],
             headline=descriptor.behavior.headline_for,
+            document=descriptor.behavior.document_for,
         )
         for descriptor in STRATEGIES
     )
@@ -266,6 +269,29 @@ def replay_run_text(context: ApplicationContext, run_id: UUID, mode: TextPresent
     return project_run(run, ReplayOptions(mode=mode), codecs=EVIDENCE_BY_KEY, replays=REPLAYS_BY_KEY)
 
 
+@dataclass(frozen=True)
+class MarkedText:
+    """A stored run replayed as text, with the license classes of the provider data in the run's document."""
+
+    text: str
+    license_classes: tuple[LicenseClass, ...]
+
+
+def replay_run_marked_text(context: ApplicationContext, run_id: UUID, mode: TextPresentationMode) -> MarkedText:
+    """Replay one stored run as text in ``mode``, with the license classes of its document, which the text shows.
+
+    Raises:
+        AnalysisRunNotFoundError: If no run has that ID.
+        InvalidStoredRunError: If the stored record is malformed.
+        UnsupportedRunVersionError: If the run was stored under a version this one cannot read.
+        UnsupportedProjectionError: If the run's strategy declares no replay.
+    """
+    run = _stored_run(context, run_id)
+    text = project_run(run, ReplayOptions(mode=mode), codecs=EVIDENCE_BY_KEY, replays=REPLAYS_BY_KEY)
+    document = project_run_document(run, codecs=EVIDENCE_BY_KEY, documents=DOCUMENTS_BY_KEY)
+    return MarkedText(text=text, license_classes=document_license_classes(document))
+
+
 def replay_run_document(context: ApplicationContext, run_id: UUID) -> BaseModel:
     """Replay one stored run as its strategy's typed ``--json`` document, using only its own captured evidence.
 
@@ -335,6 +361,8 @@ def compare_refresh_runs(context: ApplicationContext, refresh_id: UUID) -> RunsC
 
 
 __all__ = [
+    "MarkedText",
+    "replay_run_marked_text",
     "RefreshQueryNames",
     "RunQueryNames",
     "build_refresh_query",

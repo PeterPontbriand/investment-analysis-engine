@@ -12,6 +12,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from investment_analysis_engine.data.company_about import ChiefExecutive
 from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.repositories.company_about import CompanyAboutRecord
+from investment_analysis_engine.reporting.documents.license_marks import (
+    LicenseClassesPart,
+    classes_of_providers,
+    whole_document_marks,
+)
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 
 
@@ -32,7 +37,7 @@ class CompanyAboutDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
     ticker: str = Field(description="The ticker the details describe, trimmed and upper-cased.")
     refreshed_at: DocumentTimestamp = Field(
         description=(
@@ -57,6 +62,9 @@ class CompanyAboutDocument(BaseModel):
             "The industry the data source places the company in, as it writes it; no classification scheme is "
             "applied, and null when none is given."
         )
+    )
+    license_classes: LicenseClassesPart = Field(
+        description="The license class of the data source that gave the details. The document is marked as a whole."
     )
 
 
@@ -85,6 +93,7 @@ def build_company_about_document(stored: CompanyAboutRecord) -> CompanyAboutDocu
         employees=about.employees,
         chief_executive=_chief_executive_part(about.chief_executive),
         industry=about.industry,
+        license_classes=whole_document_marks(classes_of_providers((stored.provider_id,))),
     )
 
 

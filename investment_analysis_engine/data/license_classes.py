@@ -36,6 +36,16 @@ class LicenseClass(StrEnum):
     """A value the user entered."""
 
 
+LICENSE_CLASS_TERMS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        LicenseClass.OPEN.value: "license-open",
+        LicenseClass.ATTRIBUTION_REQUIRED.value: "license-attribution-required",
+        LicenseClass.PERSONAL_USE_ONLY.value: "license-personal-use-only",
+        LicenseClass.USER_SUPPLIED.value: "license-user-supplied",
+    }
+)
+"""The glossary term that explains each license class."""
+
 LICENSE_CLASSES: Final[Mapping[str, LicenseClass]] = MappingProxyType(
     {
         SEC_PROVIDER_ID: LicenseClass.OPEN,
@@ -74,6 +84,7 @@ def personal_use_provider_configured() -> bool:
 __all__ = [
     "CONFIGURED_PROVIDER_IDS",
     "LICENSE_CLASSES",
+    "LICENSE_CLASS_TERMS",
     "USER_SUPPLIED_PROVIDER_ID",
     "LicenseClass",
     "is_personal_use_only",

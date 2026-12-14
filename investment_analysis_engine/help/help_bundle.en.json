@@ -969,7 +969,8 @@
         "reporting-currency",
         "quote-currency",
         "currency-conversion",
-        "bank-of-canada-daily-rate"
+        "bank-of-canada-daily-rate",
+        "license-class"
       ],
       "title": "Market data and timing"
     },
@@ -1231,7 +1232,11 @@
         "quote-user-supplied",
         "quote-historical",
         "price-comparison-available",
-        "price-comparison-unavailable"
+        "price-comparison-unavailable",
+        "license-open",
+        "license-attribution-required",
+        "license-personal-use-only",
+        "license-user-supplied"
       ],
       "title": "Outcomes, statuses and reasons"
     }
@@ -2130,6 +2135,36 @@
       "definition": "The tangible capital employed: net working capital plus net property, plant and equipment, with goodwill and intangibles excluded.",
       "group": "company-financial-measures",
       "name": "Invested Capital"
+    },
+    "license-attribution-required": {
+      "body": "See [License Class](help:terms/license-class) for the whole set of values.",
+      "definition": "Data that you may copy and pass on when you name its source, such as Bank of Canada exchange rates.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Attribution Required"
+    },
+    "license-class": {
+      "body": "Each value in an analysis takes the class of the data source it came from. A value computed from other values takes the class of each of them, so a margin of safety computed from a quoted price has the class of the price. A connected application, such as an assistant that passes results to a language model, uses the classes to decide what it may pass on. See [user](help:terms/user) and [connected application](help:terms/client).\n\nThe values are explained in [Open Data](help:terms/license-open), [Attribution Required](help:terms/license-attribution-required), [Personal Use Only](help:terms/license-personal-use-only), [User-Supplied Data](help:terms/license-user-supplied).",
+      "definition": "What a data source's terms allow you to do with its data: copy it freely, copy it with the source named, keep it for yourself only, or treat it as your own entry.",
+      "group": "market-data-and-timing",
+      "name": "License Class"
+    },
+    "license-open": {
+      "body": "See [License Class](help:terms/license-class) for the whole set of values.",
+      "definition": "Data whose source's terms allow anyone to copy it and pass it on, such as SEC EDGAR filings.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Open Data"
+    },
+    "license-personal-use-only": {
+      "body": "The default price source has these terms. Its prices, and every value computed from them, are for you alone. See [License Class](help:terms/license-class) for the whole set of values.",
+      "definition": "Data whose source's terms allow it only for the person who fetched it, on that person's own devices.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Personal Use Only"
+    },
+    "license-user-supplied": {
+      "body": "See [License Class](help:terms/license-class) for the whole set of values.",
+      "definition": "A value you entered yourself, such as an override. You decide what may be done with it.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "User-Supplied Data"
     },
     "listing-link": {
       "body": "The link goes through the share class's FIGI, never through the company name. A ticker links only when its share class has exactly one US listing and the SEC lists that US ticker. Otherwise the analysis says why, and a registrant can be named in the settings folder instead. A found link is remembered for 30 days and a failed search for one day. The filing's cover page lists the US ticker, so the checks that read the cover (the share-unit check and the listing check of [market capitalization](help:terms/market-capitalization)) look for the US ticker there. See [share class](help:terms/share-class), [FIGI](help:terms/figi), [CIK](help:terms/cik) and [SEC EDGAR ticker list](help:terms/sec-ticker-list).",

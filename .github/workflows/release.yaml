@@ -1,7 +1,8 @@
 name: Release
 
-# A pushed tag v<version> builds the wheel and a hashed dependency list, installs them on clean Windows, macOS and
-# Linux runners and then publishes a GitHub release. A manual run builds and checks but never publishes.
+# A pushed tag v<version> builds the engine's wheel, the MCP adapter's wheel and one hashed dependency list, installs
+# them on clean Windows, macOS and Linux runners and then publishes a GitHub release. A manual run builds and checks but
+# never publishes.
 
 on:
   push:
@@ -64,12 +65,12 @@ jobs:
       - name: Check the bundled sample is intact, current and less than 180 days old
         run: uv run --frozen python -m scripts.check_sample --max-age-days 180
 
-      - name: Build the wheel
-        run: uv build --wheel -o release-assets
+      - name: Build the engine's wheel and the MCP adapter's wheel
+        run: uv build --all-packages --wheel -o release-assets
 
       - name: Export the hashed dependency list
         run: |
-          uv export --frozen --no-dev --no-emit-project --format requirements-txt -o release-assets/requirements.txt
+          uv export --frozen --no-dev --all-packages --no-emit-workspace --format requirements-txt -o release-assets/requirements.txt
           if ! grep -q -- '--hash=sha256:' release-assets/requirements.txt; then
             echo "release: requirements.txt holds no hashes" >&2
             exit 1

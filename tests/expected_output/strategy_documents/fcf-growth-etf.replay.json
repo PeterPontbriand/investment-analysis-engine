@@ -1,5 +1,5 @@
 {
-  "schema_version": 17,
+  "schema_version": 18,
   "analysis": "fcf_earnings_growth",
   "method": "reported_fcf_eps_cagr",
   "ticker": "ACME",
@@ -122,5 +122,18 @@
       "message": "Resolved current instrument-kind metadata via 'yfinance'.",
       "provider_id": "yfinance"
     }
-  ]
+  ],
+  "license_classes": {
+    "document": [
+      "personal_use_only"
+    ],
+    "parts": {
+      "security_identity": [
+        "personal_use_only"
+      ],
+      "instrument_kind": [
+        "personal_use_only"
+      ]
+    }
+  }
 }

@@ -21,6 +21,7 @@ from investment_analysis_engine.reporting.documents.failure import FailureEnvelo
 from investment_analysis_engine.reporting.documents.shared_parts import DocumentPart
 from investment_analysis_engine.reporting.documents.strategy_document import (
     HEADER_KEYS,
+    LICENSE_CLASSES_KEY,
     TAIL_KEYS,
     StrategyDocumentHeader,
     StrategyDocumentTail,
@@ -37,6 +38,8 @@ from tests._strategy_document_output import (
 )
 
 _IDENTIFIERS = ("analysis", "method")
+_WRITTEN_TAIL = (*TAIL_KEYS, LICENSE_CLASSES_KEY)
+"""The keys a written document ends with: the tail, then the license marks derived from the whole document."""
 
 
 def shape_errors(model: type[BaseModel]) -> list[str]:
@@ -71,7 +74,7 @@ def test_every_strategy_document_takes_the_shared_header_and_tail(descriptor: An
     assert shape_errors(model) == []
     required = model.model_json_schema(mode="serialization")["required"]
     assert required[: len(HEADER_KEYS)] == list(HEADER_KEYS)
-    assert required[-len(TAIL_KEYS) :] == list(TAIL_KEYS)
+    assert required[-len(_WRITTEN_TAIL) :] == list(_WRITTEN_TAIL)
 
 
 @pytest.mark.parametrize("descriptor", STRATEGIES, ids=lambda item: item.alias)
@@ -170,7 +173,7 @@ def test_the_written_keys_keep_the_header_and_tail_order(stem: str) -> None:
     document = json.loads(expected_path(stem).read_bytes())
     keys = list(document)
     assert keys[: len(HEADER_KEYS)] == list(HEADER_KEYS)
-    assert keys[-len(TAIL_KEYS) :] == list(TAIL_KEYS)
+    assert keys[-len(_WRITTEN_TAIL) :] == list(_WRITTEN_TAIL)
 
 
 @pytest.mark.parametrize("stem", _stored_documents())

@@ -112,6 +112,7 @@ export COVERAGE_FILE="$windows_run_root/.coverage"
 # fails below the project target of 85% total coverage.
 coverage_args=(
     --cov=investment_analysis_engine
+    --cov=investment_analysis_mcp
     --cov-report=term-missing
     --cov-report="html:$windows_coverage_html"
     --cov-fail-under=85

@@ -32,6 +32,7 @@ from investment_analysis_engine.data.financial.provenance import (
 )
 from investment_analysis_engine.data.financial.quote_freshness import QUOTE_FRESHNESS_STATUS_TERMS
 from investment_analysis_engine.data.instrument_profile import INSTRUMENT_KIND_TERMS
+from investment_analysis_engine.data.license_classes import LICENSE_CLASS_TERMS
 from investment_analysis_engine.data.listing_venue import LISTING_VENUE_TERMS
 from investment_analysis_engine.reporting.headline import CELL_STATUS_TERMS
 from investment_analysis_engine.workspace_documents.database_care import (
@@ -57,6 +58,7 @@ SHARED_CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = {
     "HeadlineUnavailable": HEADLINE_UNAVAILABLE_TERMS,
     "IndustryClass": INDUSTRY_CLASS_TERMS,
     "InstrumentKind": INSTRUMENT_KIND_TERMS,
+    "LicenseClass": LICENSE_CLASS_TERMS,
     "ListingVenue": LISTING_VENUE_TERMS,
     "MetricStatus": METRIC_STATUS_TERMS,
     "PeriodKind": PERIOD_KIND_TERMS,

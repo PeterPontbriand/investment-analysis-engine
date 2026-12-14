@@ -11,6 +11,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from investment_analysis_engine.data.instrument_profile import InstrumentKind
 from investment_analysis_engine.data.instrument_profile_cache import StoredInstrumentProfile
 from investment_analysis_engine.data.provider_names import provider_display_name
+from investment_analysis_engine.reporting.documents.license_marks import (
+    LicenseClassesPart,
+    classes_of_providers,
+    whole_document_marks,
+)
 from investment_analysis_engine.reporting.documents.shared_parts import ListingVenuePart, identity_listing_venue_part
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 from investment_analysis_engine.reporting.listing_venue_text import part_venue_text
@@ -31,7 +36,7 @@ class InstrumentProfileDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
+    schema_version: Literal[3] = 3
     ticker: str = Field(description="The ticker the profile describes, trimmed and upper-cased.")
     refreshed_at: DocumentTimestamp = Field(
         description=(
@@ -64,6 +69,12 @@ class InstrumentProfileDocument(BaseModel):
     provider_id: str = Field(
         description="The data provider that gave the identity; /v1/info lists the providers with their names."
     )
+    license_classes: LicenseClassesPart = Field(
+        description=(
+            "The license classes of the providers that gave the identity, the kind and the quote currency. The "
+            "document is marked as a whole, so `parts` is empty."
+        )
+    )
 
 
 def build_instrument_profile_document(stored: StoredInstrumentProfile) -> InstrumentProfileDocument:
@@ -88,6 +99,9 @@ def build_instrument_profile_document(stored: StoredInstrumentProfile) -> Instru
         kind=None if evidence is None else evidence.kind,
         quote_currency=profile.quote_currency,
         provider_id=identity.provider_id,
+        license_classes=whole_document_marks(
+            classes_of_providers((identity.provider_id, *(() if evidence is None else (evidence.provider_id,))))
+        ),
     )
 
 

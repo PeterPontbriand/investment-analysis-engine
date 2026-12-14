@@ -1,4 +1,4 @@
-"""Check, describe and prove the files of an engine release.
+"""Check, describe and prove the files of an engine release: the engine's wheel and the MCP adapter's wheel.
 
 The release workflow runs these commands with the standard library only, as ``python -m scripts.release_assets
 <command>``. Each command prints its result and exits 0, or prints one plain line to standard error and exits 1.
@@ -8,10 +8,11 @@ The release workflow runs these commands with the standard library only, as ``py
 * ``project-version --version-file pyproject.toml``: prints the normalised project version.
 * ``is-prerelease --version <version>``: prints ``true`` when the version has an ``a``, ``b`` or ``rc`` part, else
   ``false``.
-* ``checksums --dir <dir> --out <file>``: writes the SHA-256 of the wheel and ``requirements.txt`` in ``<dir>`` in the
-  ``sha256sum`` text format, with LF line endings.
+* ``checksums --dir <dir> --out <file>``: writes the SHA-256 of the two wheels and ``requirements.txt`` in ``<dir>`` in
+  the ``sha256sum`` text format, with LF line endings.
 * ``check-notes --version <version>``: ``docs/releases/<version>.md`` exists and holds the four required headings.
-* ``install-check --dir <dir>``: installs the release files into a new environment and starts the installed engine.
+* ``install-check --dir <dir>``: installs the release files into a new environment, starts the installed engine, and
+  connects the installed adapter to the engine's service once.
 """
 
 from __future__ import annotations
@@ -33,6 +34,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 PACKAGE_FILE_NAME = "investment_analysis_engine"
+ADAPTER_FILE_NAME = "investment_analysis_mcp"
+"""The file-name form of the MCP adapter's distribution, whose wheel each release carries beside the engine's."""
 REQUIREMENTS_NAME = "requirements.txt"
 REQUIRED_HEADINGS = (
     "## API versions",
@@ -52,7 +55,9 @@ PRE_RELEASE_SPELLINGS = {
     "pre": "rc",
     "preview": "rc",
 }
-WHEEL_NAME_PATTERN = re.compile(rf"^{PACKAGE_FILE_NAME}-(?P<version>[^-]+)-py3-none-any\.whl$")
+WHEEL_NAME_PATTERN = re.compile(
+    rf"^(?P<name>{PACKAGE_FILE_NAME}|{ADAPTER_FILE_NAME})-(?P<version>[^-]+)-py3-none-any\.whl$"
+)
 PYTHON_VERSION = "3.12"
 """The Python the install check builds its environment with."""
 COMMAND_TIMEOUT_SECONDS = 900
@@ -118,15 +123,29 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
-def release_files(directory: Path) -> list[Path]:
-    """Return the wheel and ``requirements.txt`` in ``directory``, ordered by file name."""
+def release_wheels(directory: Path) -> dict[str, Path]:
+    """Return the engine's wheel and the adapter's wheel in ``directory`` by name; both have the same version."""
     wheels = sorted(directory.glob("*.whl"))
-    if len(wheels) != 1:
-        raise ReleaseError(f"expected exactly one wheel in {directory}, found {len(wheels)}")
+    if len(wheels) != 2:  # noqa: PLR2004 - the engine's wheel and the adapter's wheel
+        raise ReleaseError(
+            f"expected exactly two wheels in {directory}, the engine's and the adapter's, found {len(wheels)}"
+        )
+    by_name = {wheel_name(wheel): wheel for wheel in wheels}
+    if set(by_name) != {PACKAGE_FILE_NAME, ADAPTER_FILE_NAME}:
+        raise ReleaseError(f"expected one {PACKAGE_FILE_NAME} wheel and one {ADAPTER_FILE_NAME} wheel in {directory}")
+    versions = {normalize_version(wheel_version(wheel)) for wheel in wheels}
+    if len(versions) != 1:
+        raise ReleaseError(f"the two wheels have different versions: {', '.join(sorted(versions))}")
+    return by_name
+
+
+def release_files(directory: Path) -> list[Path]:
+    """Return the two wheels and ``requirements.txt`` in ``directory``, ordered by file name."""
+    wheels = release_wheels(directory)
     requirements = directory / REQUIREMENTS_NAME
     if not requirements.is_file():
         raise ReleaseError(f"{requirements} does not exist")
-    return sorted([wheels[0], requirements], key=lambda path: path.name)
+    return sorted([*wheels.values(), requirements], key=lambda path: path.name)
 
 
 def checksum_text(directory: Path) -> str:
@@ -194,12 +213,24 @@ def venv_executable(venv: Path, name: str) -> Path:
     return venv / "bin" / name
 
 
-def wheel_version(wheel: Path) -> str:
-    """Return the version in a wheel's file name."""
+def _wheel_match(wheel: Path) -> re.Match[str]:
     match = WHEEL_NAME_PATTERN.fullmatch(wheel.name)
     if match is None:
-        raise ReleaseError(f"wheel name {wheel.name!r} is not {PACKAGE_FILE_NAME}-<version>-py3-none-any.whl")
-    return match.group("version")
+        raise ReleaseError(
+            f"wheel name {wheel.name!r} is not {PACKAGE_FILE_NAME}-<version>-py3-none-any.whl or "
+            f"{ADAPTER_FILE_NAME}-<version>-py3-none-any.whl"
+        )
+    return match
+
+
+def wheel_name(wheel: Path) -> str:
+    """Return the distribution name, in file-name form, of a wheel."""
+    return _wheel_match(wheel).group("name")
+
+
+def wheel_version(wheel: Path) -> str:
+    """Return the version in a wheel's file name."""
+    return _wheel_match(wheel).group("version")
 
 
 def read_launch_line(process: subprocess.Popen[str]) -> str:
@@ -233,10 +264,14 @@ def stop_server(process: subprocess.Popen[str]) -> None:
 
 
 def install_check(directory: Path) -> None:
-    """Install the release files into a new environment, run ``ian about`` and check ``ian serve`` answers."""
+    """Install the release files into a new environment, check the engine, and connect the adapter once.
+
+    The check runs ``ian about``, checks that ``ian serve`` answers, and connects the adapter to the engine's service.
+    """
     directory = directory.resolve()
-    files = release_files(directory)
-    wheel = next(path for path in files if path.suffix == ".whl")
+    release_files(directory)
+    wheels = release_wheels(directory)
+    wheel = wheels[PACKAGE_FILE_NAME]
     requirements = directory / REQUIREMENTS_NAME
     version = normalize_version(wheel_version(wheel))
     uv = shutil.which("uv")
@@ -250,6 +285,7 @@ def install_check(directory: Path) -> None:
                 "IAN_CONFIG_DIR": str(folder / "config"),
                 "IAN_DATA_DIR": str(folder / "data"),
                 "IAN_LOG_DIR": str(folder / "logs"),
+                "IAN_MCP_CONFIG_DIR": str(folder / "adapter"),
             }
         )
         run_command([uv, "venv", "--python", PYTHON_VERSION, venv], cwd=folder, env=env, what="uv venv")
@@ -261,10 +297,10 @@ def install_check(directory: Path) -> None:
             what="installing requirements.txt",
         )
         run_command(
-            [uv, "pip", "install", "--python", python, "--no-deps", wheel],
+            [uv, "pip", "install", "--python", python, "--no-deps", wheel, wheels[ADAPTER_FILE_NAME]],
             cwd=folder,
             env=env,
-            what="installing the wheel",
+            what="installing the wheels",
         )
         ian = venv_executable(venv, "ian")
         about = json.loads(run_command([ian, "about", "--json"], cwd=folder, env=env, what="ian about --json"))
@@ -275,6 +311,22 @@ def install_check(directory: Path) -> None:
                 raise ReleaseError(f"ian about reports {key} {about.get(key)!r}, expected null")
         sample_check(ian, folder, env)
         serve_check(ian, folder, env, version)
+        adapter_check(ian, venv_executable(venv, "ian-mcp"), folder, env, version)
+
+
+def adapter_check(ian: Path, ian_mcp: Path, folder: Path, env: Mapping[str, str], version: str) -> None:
+    """Check the adapter's version, start the engine's service, set the adapter up, and connect it once."""
+    reported = run_command([ian_mcp, "--version"], cwd=folder, env=env, what="ian-mcp --version").split()[-1]
+    if normalize_version(reported) != version:
+        raise ReleaseError(f"ian-mcp reports version {reported!r}, expected {version}")
+    run_command([ian, "service", "start"], cwd=folder, env=env, what="ian service start")
+    try:
+        run_command([ian_mcp, "setup"], cwd=folder, env=env, what="ian-mcp setup")
+        status = run_command([ian_mcp, "status"], cwd=folder, env=env, what="ian-mcp status")
+        if not status.startswith("Connected to the engine service."):
+            raise ReleaseError(f"ian-mcp status did not connect: {status.strip()}")
+    finally:
+        run_command([ian, "service", "stop"], cwd=folder, env=env, what="ian service stop")
 
 
 SAMPLE_CHECK_NAME = "release-check"
@@ -364,7 +416,9 @@ def build_parser() -> argparse.ArgumentParser:
     sums.add_argument("--out", required=True, type=Path)
     notes = commands.add_parser("check-notes", help="check the release notes file")
     notes.add_argument("--version", required=True)
-    install = commands.add_parser("install-check", help="install the release files and start the engine")
+    install = commands.add_parser(
+        "install-check", help="install the release files, start the engine, connect the adapter"
+    )
     install.add_argument("--dir", required=True, type=Path, dest="directory")
     return parser
 

@@ -41,20 +41,34 @@ The header's key order is part of the contract:
 ``security_identity``, ``instrument_kind``
     The identity and instrument-kind evidence the run retained.
 
-The tail is ``warnings``, ``limitations`` and ``diagnostics``, in that order.
+The tail is ``warnings``, ``limitations`` and ``diagnostics``, in that order, followed by ``license_classes``: the
+license classes of the provider data in each part, derived when the document is written
+(:mod:`~investment_analysis_engine.reporting.documents.license_marks`). Each strategy document declares, in
+``LICENSE_DECLARATIONS``, which of its own parts hold no provider data and which are computed from which sources; the
+conformance test fails for a body key it does not classify. A document read back drops ``license_classes`` and
+derives it again.
 """
 
 from __future__ import annotations
 
 import json
-from typing import Self
+from collections.abc import Mapping
+from typing import Any, ClassVar, Final, Self
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, computed_field, model_validator
 
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.failure_classification import provider_failure_fits_status
 from investment_analysis_engine.core.provider_check_element import ProviderCheckItem, require_check_matches_failure
 from investment_analysis_engine.core.provider_failure_element import ProviderFailure
+from investment_analysis_engine.data.license_classes import LicenseClass
+from investment_analysis_engine.data.sec_edgar.annual_series import SEC_PROVIDER_ID
+from investment_analysis_engine.reporting.documents.license_marks import (
+    LicenseClassesPart,
+    LicenseDeclarations,
+    mark_document,
+    mark_headline,
+)
 from investment_analysis_engine.reporting.documents.shared_parts import (
     AnchorFilingPart,
     DiagnosticEntry,
@@ -82,6 +96,35 @@ HEADER_KEYS: tuple[str, ...] = (
 
 TAIL_KEYS: tuple[str, ...] = ("warnings", "limitations", "diagnostics")
 """The tail's keys in document order."""
+
+LICENSE_CLASSES_KEY: Final = "license_classes"
+"""The key of the license marks, written after the tail."""
+
+SHARED_NO_PROVIDER_DATA: Final[frozenset[str]] = frozenset(
+    {
+        "schema_version",
+        "analysis",
+        "method",
+        "ticker",
+        "status",
+        "provider_failure",
+        "provider_check",
+        "requested_as_of",
+        "effective_as_of",
+        "warnings",
+        "limitations",
+        "diagnostics",
+    }
+)
+"""The shared keys that hold no provider data: identifiers, codes, the boundary, failures and fixed notes."""
+
+SHARED_DERIVED: Final[Mapping[str, tuple[str, ...]]] = {
+    "anchor_filing": (SEC_PROVIDER_ID,),
+    "security_identity": (),
+    "instrument_kind": (),
+}
+"""The shared parts that hold provider data: the anchor filing comes from SEC EDGAR, and the identity and the kind
+name their own providers."""
 
 
 class StrategyDocumentHeader[AnalysisIdT: str, MethodIdT: str](DocumentPart):
@@ -118,11 +161,63 @@ class StrategyDocumentHeader[AnalysisIdT: str, MethodIdT: str](DocumentPart):
 
 
 class StrategyDocumentTail(DocumentPart):
-    """The keys every strategy document ends with."""
+    """The keys every strategy document ends with, and the license marks derived from the whole document.
+
+    A strategy document sets ``LICENSE_DECLARATIONS`` for the keys of its own body; the shared keys are declared here.
+    """
+
+    LICENSE_DECLARATIONS: ClassVar[LicenseDeclarations] = LicenseDeclarations()
 
     warnings: tuple[str, ...]
     limitations: tuple[str, ...]
     diagnostics: tuple[DiagnosticEntry, ...]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_written_marks(cls, data: Any) -> Any:  # noqa: ANN401 - pydantic passes the raw input of any shape
+        """Drop the marks of a document read back: they are derived from the document, never read."""
+        if isinstance(data, Mapping) and LICENSE_CLASSES_KEY in data:
+            return {key: value for key, value in data.items() if key != LICENSE_CLASSES_KEY}
+        return data
+
+    @computed_field(  # type: ignore[prop-decorator]
+        description=(
+            "The license classes of the provider data in the document and in each part, derived from the providers "
+            "the document names and from what its strategy declares each part is computed from."
+        )
+    )
+    @property
+    def license_classes(self) -> LicenseClassesPart:
+        """Return the license marks of this document."""
+        declarations = full_declarations(type(self))
+        keys = [key for key in type(self).model_fields if key not in declarations.no_provider_data]
+        return mark_document(self, keys, declarations)
+
+    def headline_license_classes(self) -> dict[str, tuple[LicenseClass, ...]]:
+        """Return the license classes of each headline cell the strategy declares, keyed by the cell's key."""
+        return mark_headline(self, full_declarations(type(self)))
+
+
+def full_declarations(document_type: type[StrategyDocumentTail]) -> LicenseDeclarations:
+    """Return a strategy document's declarations joined with the shared keys'."""
+    own = document_type.LICENSE_DECLARATIONS
+    return LicenseDeclarations(
+        derived={**SHARED_DERIVED, **own.derived},
+        no_provider_data=SHARED_NO_PROVIDER_DATA | own.no_provider_data,
+        headline=own.headline,
+    )
+
+
+def document_license_classes(document: BaseModel) -> tuple[LicenseClass, ...]:
+    """Return every license class of the provider data in a strategy document.
+
+    Raises:
+        TypeError: If ``document`` carries no license marks, so the classes of its data are unknown.
+    """
+    marks = getattr(document, LICENSE_CLASSES_KEY, None)
+    if not isinstance(marks, LicenseClassesPart):
+        raise TypeError(f"{type(document).__name__} carries no license marks.")
+    return marks.document
 
 
 def strategy_document_json(document: BaseModel) -> str:
@@ -138,8 +233,13 @@ def strategy_document_json(document: BaseModel) -> str:
 
 __all__ = [
     "HEADER_KEYS",
+    "LICENSE_CLASSES_KEY",
+    "SHARED_DERIVED",
+    "SHARED_NO_PROVIDER_DATA",
     "TAIL_KEYS",
     "StrategyDocumentHeader",
     "StrategyDocumentTail",
+    "document_license_classes",
+    "full_declarations",
     "strategy_document_json",
 ]

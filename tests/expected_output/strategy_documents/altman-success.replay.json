@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "analysis": "altman",
   "method": "altman",
   "ticker": "DUK",
@@ -433,5 +433,33 @@
       "message": "Provider 'yfinance' returned no instrument-kind metadata.",
       "provider_id": "yfinance"
     }
-  ]
+  ],
+  "license_classes": {
+    "document": [
+      "open"
+    ],
+    "parts": {
+      "anchor_filing": [
+        "open"
+      ],
+      "security_identity": [
+        "open"
+      ],
+      "industry_class": [
+        "open"
+      ],
+      "model": [
+        "open"
+      ],
+      "score": [
+        "open"
+      ],
+      "zone": [
+        "open"
+      ],
+      "variables": [
+        "open"
+      ]
+    }
+  }
 }

@@ -69,19 +69,21 @@ def test_normalize_version_strips_leading_zeros() -> None:
     assert normalize_version("0.02.0") == "0.2.0"
 
 
-def make_release_folder(directory: Path) -> tuple[bytes, bytes]:
-    wheel, requirements = b"wheel bytes", b"requirements bytes\n"
+def make_release_folder(directory: Path) -> tuple[bytes, bytes, bytes]:
+    wheel, adapter, requirements = b"wheel bytes", b"adapter bytes", b"requirements bytes\n"
     (directory / "investment_analysis_engine-0.2.0a1-py3-none-any.whl").write_bytes(wheel)
+    (directory / "investment_analysis_mcp-0.2.0a1-py3-none-any.whl").write_bytes(adapter)
     (directory / "requirements.txt").write_bytes(requirements)
-    return wheel, requirements
+    return wheel, adapter, requirements
 
 
 def test_checksums_known_bytes_order_and_line_endings(tmp_path: Path) -> None:
-    wheel, requirements = make_release_folder(tmp_path)
+    wheel, adapter, requirements = make_release_folder(tmp_path)
     out = tmp_path / "SHA256SUMS"
     write_checksums(tmp_path, out)
     expected = (
         f"{hashlib.sha256(wheel).hexdigest()}  investment_analysis_engine-0.2.0a1-py3-none-any.whl\n"
+        f"{hashlib.sha256(adapter).hexdigest()}  investment_analysis_mcp-0.2.0a1-py3-none-any.whl\n"
         f"{hashlib.sha256(requirements).hexdigest()}  requirements.txt\n"
     )
     assert out.read_bytes() == expected.encode()
@@ -89,12 +91,27 @@ def test_checksums_known_bytes_order_and_line_endings(tmp_path: Path) -> None:
     assert checksum_text(tmp_path) == expected
 
 
-def test_checksums_need_one_wheel_and_the_requirements(tmp_path: Path) -> None:
-    with pytest.raises(ReleaseError, match="exactly one wheel"):
+def test_checksums_need_both_wheels_and_the_requirements(tmp_path: Path) -> None:
+    with pytest.raises(ReleaseError, match="exactly two wheels"):
         checksum_text(tmp_path)
+    (tmp_path / "investment_analysis_engine-0.2.0a1-py3-none-any.whl").write_bytes(b"x")
     (tmp_path / "a-1-py3-none-any.whl").write_bytes(b"x")
+    with pytest.raises(ReleaseError, match="is not"):
+        checksum_text(tmp_path)
+    (tmp_path / "a-1-py3-none-any.whl").unlink()
+    (tmp_path / "investment_analysis_mcp-0.2.0a2-py3-none-any.whl").write_bytes(b"x")
+    with pytest.raises(ReleaseError, match="different versions"):
+        checksum_text(tmp_path)
+    (tmp_path / "investment_analysis_mcp-0.2.0a2-py3-none-any.whl").rename(
+        tmp_path / "investment_analysis_mcp-0.2.0a1-py3-none-any.whl"
+    )
     with pytest.raises(ReleaseError, match="does not exist"):
         checksum_text(tmp_path)
+
+
+def test_the_adapter_has_the_engine_version() -> None:
+    adapter_file = REPOSITORY_ROOT / "mcp_adapter" / "pyproject.toml"
+    assert read_project_version(adapter_file) == read_project_version(REPOSITORY_ROOT / "pyproject.toml")
 
 
 def write_notes(repository: Path, version: str, headings: tuple[str, ...]) -> None:

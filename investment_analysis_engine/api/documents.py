@@ -1,14 +1,19 @@
 """The documents only the API serves: the engine information, the strategy list, the replay text and an analysis."""
 
+from collections.abc import Callable
 from importlib.metadata import version
 from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, RootModel, SerializeAsAny
 
+from investment_analysis_engine.data.license_classes import LicenseClass
 from investment_analysis_engine.data.provider_checks import PROVIDER_CHECKS
 from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.help.locales import LOCALES
+from investment_analysis_engine.reporting.documents.license_marks import LicenseClassesPart, whole_document_marks
+from investment_analysis_engine.reporting.documents.strategy_document import document_license_classes
+from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
 from investment_analysis_engine.strategy_wiring import STRATEGIES
 
@@ -19,6 +24,7 @@ FEATURES: tuple[str, ...] = (
     "client_tokens",
     "diagnostics",
     "durable_runs",
+    "license_classes",
     "openapi",
     "refresh_queue",
     "refresh_records",
@@ -143,9 +149,15 @@ class ReplayTextDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
     mode: TextPresentationMode = Field(description="The presentation mode of the text.")
     text: str = Field(description="The text the mode shows, as the command line would print it.")
+    license_classes: LicenseClassesPart = Field(
+        description=(
+            "The license classes of the provider data in the run's document, which the text shows. The text is "
+            "marked as a whole, so `parts` is empty."
+        )
+    )
 
 
 class AnalysisTextDocument(BaseModel):
@@ -156,6 +168,12 @@ class AnalysisTextDocument(BaseModel):
     concise: str
     details: str
     diagnostics: str
+    license_classes: LicenseClassesPart = Field(
+        description=(
+            "The license classes of the provider data in the analysis document, which each text shows. The texts are "
+            "marked as a whole, so `parts` is empty."
+        )
+    )
 
 
 class AnalysisDocument(BaseModel):
@@ -166,7 +184,7 @@ class AnalysisDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
     analysis_run_id: UUID | None = Field(description="The saved run's ID; null when the run was not saved.")
     document: SerializeAsAny[BaseModel] = Field(
         description="The strategy's document, as its command's --json writes it; its analysis key says which strategy."
@@ -201,9 +219,23 @@ def build_strategies_document() -> StrategiesDocument:
     )
 
 
-def build_replay_text_document(mode: TextPresentationMode, text: str) -> ReplayTextDocument:
-    """Build the replay text document for a text presentation mode."""
-    return ReplayTextDocument(mode=mode, text=text)
+def build_replay_text_document(
+    mode: TextPresentationMode, text: str, classes: tuple[LicenseClass, ...]
+) -> ReplayTextDocument:
+    """Build the replay text document for a text presentation mode, marked with the classes of the run's document."""
+    return ReplayTextDocument(mode=mode, text=text, license_classes=whole_document_marks(classes))
+
+
+def build_analysis_text_document(
+    document: BaseModel, render: Callable[[TextPresentationMode], str]
+) -> AnalysisTextDocument:
+    """Build the text of an analysis in each presentation mode, marked with the classes of its ``document``."""
+    return AnalysisTextDocument(
+        concise=render(PresentationMode.CONCISE),
+        details=render(PresentationMode.DETAILS),
+        diagnostics=render(PresentationMode.DIAGNOSTICS),
+        license_classes=whole_document_marks(document_license_classes(document)),
+    )
 
 
 __all__ = [
@@ -219,6 +251,7 @@ __all__ = [
     "ServiceStopDocument",
     "StrategiesDocument",
     "StrategyItem",
+    "build_analysis_text_document",
     "build_info_document",
     "build_replay_text_document",
     "build_strategies_document",

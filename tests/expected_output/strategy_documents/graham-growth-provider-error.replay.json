@@ -1,5 +1,5 @@
 {
-  "schema_version": 16,
+  "schema_version": 17,
   "analysis": "graham_growth_value",
   "method": "graham_growth_value",
   "ticker": "ERROR",
@@ -123,5 +123,15 @@
       "message": "Provider 'yfinance' returned no instrument-kind metadata.",
       "provider_id": "yfinance"
     }
-  ]
+  ],
+  "license_classes": {
+    "document": [
+      "open"
+    ],
+    "parts": {
+      "anchor_filing": [
+        "open"
+      ]
+    }
+  }
 }

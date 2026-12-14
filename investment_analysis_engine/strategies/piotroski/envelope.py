@@ -7,10 +7,12 @@ calculation.
 """
 
 from datetime import date
-from typing import Final
+from typing import ClassVar, Final
 
 from investment_analysis_engine.analysis.shared.applicability import IndustryClass
 from investment_analysis_engine.core.metric_result import ReasonCode
+from investment_analysis_engine.data.sec_edgar.annual_series import SEC_PROVIDER_ID
+from investment_analysis_engine.reporting.documents.license_marks import LicenseDeclarations
 from investment_analysis_engine.reporting.documents.shared_parts import (
     DocumentPart,
     ExplanationPart,
@@ -23,7 +25,7 @@ from investment_analysis_engine.reporting.documents.strategy_document import (
 )
 from investment_analysis_engine.strategies.piotroski.vocabulary import AnalysisId, CheckOutcome, Completeness, MethodId
 
-DOCUMENT_SCHEMA_VERSION: Final = 7
+DOCUMENT_SCHEMA_VERSION: Final = 8
 
 
 class PiotroskiOperandPart(DocumentPart):
@@ -100,3 +102,29 @@ class PiotroskiDocument(StrategyDocumentTail, PiotroskiBody, StrategyDocumentHea
 
     ``piotroski --json`` and a replay write it.
     """
+
+    LICENSE_DECLARATIONS: ClassVar[LicenseDeclarations] = LicenseDeclarations(
+        derived={
+            "reason": ("tests",),
+            "explanation": ("tests",),
+            "industry_class": (SEC_PROVIDER_ID,),
+            "source_filings": (SEC_PROVIDER_ID,),
+            "taxonomy": (SEC_PROVIDER_ID,),
+            "score": ("tests",),
+            "tests": (),
+        },
+        no_provider_data=frozenset(
+            {
+                "result_schema_version",
+                "method_version",
+                "reason_code",
+                "industry_class_unknown",
+                "completeness",
+                "available_count",
+                "unavailable_tests",
+                "input_failure",
+            }
+        ),
+        headline={"score": ("score",), "completeness": ("tests",)},
+    )
+    """The score is computed from the tests, and the tests from the filings they name."""

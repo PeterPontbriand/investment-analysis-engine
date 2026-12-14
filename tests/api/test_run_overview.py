@@ -49,8 +49,11 @@ def test_the_overview_of_a_saved_run_of_each_strategy_is_its_headline(
         "strategy",
         "headline",
         "headline_unavailable",
+        "license_classes",
     ]
-    assert document["schema_version"] == 4
+    assert document["schema_version"] == 5
+    cell_classes = {item for cell in document["headline"]["cells"] for item in cell["license_classes"]}
+    assert set(document["license_classes"]["parts"].get("headline", [])) == cell_classes
     assert (document["analysis_run_id"], document["ticker"], document["outcome"]) == (
         str(run.analysis_run_id),
         run.ticker,

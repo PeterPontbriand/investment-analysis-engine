@@ -127,7 +127,11 @@ def test_each_strategy_is_refreshed_through_the_endpoints_from_a_list_of_entries
             "provider_check": None,
         }
         assert analysis["text"] == {
-            mode: f"{item['ticker']} {descriptor.method_id} as {mode}" for mode in ("concise", "details", "diagnostics")
+            **{
+                mode: f"{item['ticker']} {descriptor.method_id} as {mode}"
+                for mode in ("concise", "details", "diagnostics")
+            },
+            "license_classes": {"document": [], "parts": {}},
         }
     started_events = [item for item in events if item["kind"] == "started"]
     assert all(item["result"] is None and item["analysis"] is None for item in started_events)

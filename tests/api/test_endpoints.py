@@ -221,8 +221,12 @@ def test_a_saved_run_of_each_strategy_is_served_as_its_document_and_as_text_in_e
     for mode, presentation, flags in _MODES:
         response = texts[mode]
         assert response.status_code == 200
-        assert list(response.json()) == ["schema_version", "mode", "text"]
-        assert response.json()["schema_version"] == 1
+        assert list(response.json()) == ["schema_version", "mode", "text", "license_classes"]
+        assert response.json()["schema_version"] == 2
+        assert response.json()["license_classes"] == {
+            "document": document.json()["license_classes"]["document"],
+            "parts": {},
+        }
         assert response.json()["mode"] == mode
         assert response.json()["text"] == replay_run_text(context, run.analysis_run_id, presentation)
         assert response.json()["text"] == runner.invoke(app, ["runs", "show", run_id, *flags]).stdout.rstrip("\n")
@@ -252,7 +256,7 @@ def test_the_compare_endpoint_serves_the_refreshs_document(isolated_cli_settings
     assert response.status_code == 200
     assert response.json() == expected.model_dump(mode="json")
     body = response.json()
-    assert body["schema_version"] == 8
+    assert body["schema_version"] == 9
     assert (body["run_count"], body["outcome_counts"]) == (
         1,
         {"completed": 1, "unavailable": 0, "not_applicable": 0, "failed": 0},
