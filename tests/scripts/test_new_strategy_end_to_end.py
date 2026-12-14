@@ -39,9 +39,26 @@ LABEL: Final = "CI Probe"
 TIMEOUT_SECONDS: Final = 300
 FILLS: Final = Path(__file__).resolve().parent / "generator_fills"
 
-COPIED_FOLDERS: Final = ("investment_analysis_engine", "scripts", "launcher", "tests", "schemas", "docs")
+COPIED_FOLDERS: Final = (
+    "investment_analysis_engine",
+    "mcp_adapter",
+    "scripts",
+    "launcher",
+    "tests",
+    "schemas",
+    "docs",
+)
 COPIED_FILES: Final = ("pyproject.toml", ALEMBIC_INI.name)
-EXCLUDED: Final = ("__pycache__", "*.pyc", ".mypy_cache", ".ruff_cache", ".pytest_cache", "htmlcov", "*.egg-info")
+EXCLUDED: Final = (
+    "__pycache__",
+    "*.pyc",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".pytest_cache",
+    "htmlcov",
+    "*.egg-info",
+    "build",
+)
 PROXY_VARIABLES: Final = frozenset({"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "FTP_PROXY"})
 
 STUB_FILL_ROLES: Final = (
