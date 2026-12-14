@@ -124,9 +124,9 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
     adapts the release files to EI9.
 - **Scope:** the engine's service commands, the install script, the release workflow and the user documents. The
   suite installer itself is the suite repository's SUI plan. Pre-release `0.2.0a14` is the first with this support.
-- **Branch:** `feat/ins-1-uninstall-idle-stop` (INS.1); INS.2 to be set.
-- **Detail:** [Appendix D](#appendix-d-suite-installer-decisions) and, for INS.1,
-  [Appendix E](#appendix-e-ins1-decisions). ⚠ no slice plan yet.
+- **Branch:** `feat/ins-1-uninstall-idle-stop` (INS.1); `claude/project-thread-bz9n4o` (INS.2).
+- **Detail:** [Appendix D](#appendix-d-suite-installer-decisions), for INS.1
+  [Appendix E](#appendix-e-ins1-decisions) and for INS.2 [Appendix F](#appendix-f-ins2-decisions). ⚠ no slice plan yet.
 
 ### 19. API review before the freeze
 
@@ -950,3 +950,72 @@ decision D527). A **shim** is the small `ian` launcher in `<runtime folder>/bin`
 
 #### IN8. Release notes
 - **Recommended:** INS.1 writes no release notes file, because that belongs to the pre-release unit. The pull request text lists the items: the `idle_stop` feature, the body of `POST /v1/service/stop`, `ian service stop --when-idle`, `ian service uninstall`, the setting `IAN_RUNTIME_DIR` and the document `service-uninstall.schema.json`.
+
+## Appendix F. INS.2 decisions
+
+The approved decision list of the second part of work package 18A (the install script, its launchers and the release
+files). It covers only what EI1 to EI18 and IN1 to IN8 left open. The build notes at its end name what the build did
+differently from the list.
+
+Status: APPROVED by the project owner on 2026-12-14, all recommendations.
+
+**What exists.** The release workflow builds the engine wheel, the adapter wheel, one hashed `requirements.txt` for the engine and the adapter together, and `SHA256SUMS`. `scripts/release_assets.py install-check` installs them in a plain virtual environment on three systems. The desktop's `install.rs` is the model for the install steps. INS.1 gave the runtime folder, `ian service uninstall`, `ian service stop --when-idle` and the `PATH` markers.
+
+### Interface
+
+#### IN2-1. One script, five commands
+- **Recommended:** `install_engine.py` has the commands `install`, `update`, `remove`, `check`, and `adapter add` / `adapter remove`. Each takes `--json`, which prints one JSON line for each step and one for the result. Exit code 0 is success, 1 is failure, 3 is "a refresh runs or waits" (update only). `install` and `update` are the same procedure: install the given version beside the others, then switch. `update` refuses an older version than the installed one.
+
+#### IN2-2. Where the files come from
+- **Recommended:** `--release-dir <folder>` names a folder that holds the release files. The suite installer downloads and checks them first, then passes the folder. Without `--release-dir`, the script downloads the files of `--version` (default: the newest release, prereleases included, from the GitHub releases list) into a temporary folder. Either way it checks every file against `SHA256SUMS`, which the release workflow also checks.
+
+#### IN2-3. Where `install_engine.py` lives
+- **Recommended:** `scripts/install_engine.py` in the repository, uploaded unchanged as a release file, so pytest tests the file that ships. It uses the standard library only.
+
+### Install procedure
+
+#### IN2-4. Steps and order
+- **Recommended:** (1) check the files; (2) `uv venv --python 3.12` in a new `installs/<version>-<n>/venv`; (3) `uv pip install --require-hashes -r requirements.txt`, then the wheel alone with `--no-deps`; (4) check that `ian about --json` reports the version; (5) with the adapter: `uv venv` in `installs/<version>-<n>/mcp`, `requirements-mcp.txt`, then the adapter wheel with `--no-deps`; (6) write the shims, then `current.json` last; (7) `ian service start`, and `ian service enable` unless `--no-login-start` is given; (8) check that `GET /v1/info` reports the new version. A failure before step 6 deletes the new folder and changes nothing else. `uv` runs with the D527 environment (`UV_PYTHON_INSTALL_DIR`, `UV_CACHE_DIR` and the other folders inside the runtime folder, managed Python only).
+
+#### IN2-5. Update while the service runs
+- **Recommended:** after step 4, the script runs `ian service stop --when-idle` of the old install. When a refresh runs or waits, it exits 3 with the reason; `--wait` polls every 5 seconds instead. Then it switches the shims and `current.json`, starts the new service, runs `ian service enable` again when the start at login was on, and deletes the old install folders after `GET /v1/info` answers. A folder that Windows keeps stays and is deleted by the next install.
+
+#### IN2-6. Shims
+- **Recommended:** the install rewrites the shims at every switch, each by writing a temporary file and renaming it. On macOS and Linux, `bin/ian` and `bin/ian-mcp` are small `sh` scripts that `exec` the `venv/bin/ian` of the live install, named relative to the shim's own folder. On Windows they are `ian.cmd` and `ian-mcp.cmd` that call the live install's `ian.exe`. A shim therefore never reads `current.json` at run time and needs no extra tool. A runtime folder made by the desktop (no `bin/`) is updated in place; the script adds `bin/`.
+
+#### IN2-7. The PATH entry
+- **Recommended:** on Windows, the script adds `<runtime folder>\bin` to the user's `Path` value in `HKEY_CURRENT_USER\Environment` with `winreg`, keeps the value's registry type, adds nothing twice, and broadcasts the change. On macOS and Linux, it writes this block, exactly, to each of the files `.profile`, `.bash_profile`, `.bashrc`, `.zprofile` and `.zshrc` in the home folder that exists, and creates `.profile` when none exists (and `.zprofile` when `SHELL` ends in `zsh`):
+```
+# >>> investment-analysis-engine >>>
+export PATH="<runtime folder>/bin:$PATH"
+# <<< investment-analysis-engine <<<
+```
+A second run replaces the block and never adds a second one. The block uses the real path, because INS.1's removal matches only the marker lines.
+
+#### IN2-8. `remove` and `check`
+- **Recommended:** `remove` runs the live install's `ian service uninstall` (with `--force` only when the caller gives `--force`) and reports the folders that stay. When no install is there, it removes the PATH entry and the empty runtime folder on its own. `check` prints the live version, the adapter state and whether the service answers, and exits 1 when `current.json` names a missing install.
+
+### Release files and launchers
+
+#### IN2-9. Release files
+- **Recommended:** the release holds, in this order: the two wheels, `requirements.txt` (engine only), `requirements-mcp.txt` (adapter only; exported with `uv export --package investment-analysis-mcp`), `install_engine.py`, `install.sh`, `install.ps1` and `SHA256SUMS` over all of them. This is a change for anyone who follows the manual "Install a release without Git" steps; the guide is rewritten and those steps now describe the script. Desktop `a13` and older keep working with their pinned files, because a release's files never change.
+
+#### IN2-10. `install.sh` and `install.ps1`
+- **Recommended:** each is short. It finds `uv`, or installs a pinned `uv` version with that version's own installer (`uv-installer.sh` / `uv-installer.ps1`, which checks its own download) into `<runtime folder>/tools` with no PATH change. Then it runs `uv run --python 3.12 --no-project install_engine.py install "$@"`, downloading the script from the release first. The pinned `uv` version is a named constant at the top of each file. They hold no other logic.
+
+### Tests and documents
+
+#### IN2-11. Tests
+- **Recommended:** (a) pytest unit tests of the script with a fake `uv` runner and a temporary home: step order, rollback on a failed step, checksum refusal, shim content, the PATH block (written, repeated, removed by the engine's own `remove_profile_entries`), exit code 3, and an older version refused; (b) in the release workflow, the `verify` job on Windows, macOS and Linux runs `install`, `check`, `adapter add`, an `update` to the same files, and `remove` against the built files in a temporary runtime folder with a temporary home, replacing today's `install-check`. The PR's own CI runs only Ubuntu; the Windows and macOS runs of (b) happen at the next release run, and the pull request text says so. The Windows registry code gets a fake registry in pytest and has no real check before then.
+
+#### IN2-12. Documents
+- **Recommended:** INSTALLATION.md gets a section "Install the engine alone" (the two launchers, the script's commands, and the folder it writes), and the section "Install a release without Git" is shortened to point there. `docs/user/MCP_ADAPTER.md` points to `adapter add`. The implementation plan row 18A gets INS.2 status and branch `feat/ins-2-install-script`, with an appendix that records this list. The pre-release notes for `0.2.0a14` are not part of this unit.
+
+#### IN2-13. One pull request, and its issue
+- **Recommended:** one PR. No GitHub issue for INS.2 exists, so the PR text cannot say "Closes #N" yet. The pull request text carries a pre-filled new-issue link, and the project owner files the issue before the pull request opens.
+
+### Build notes
+
+- The section "Install a release without Git" of the installation guide is replaced by "Install the engine alone", not shortened, because the script now owns every manual step.
+- Step (8) of IN2-4 checks the new service through `ian service status --json`, which reports the version the running service wrote, and not through `GET /v1/info`, because `GET /v1/info` needs the administrator credential.
+- The pull request's own checks run on Ubuntu only. The release workflow's install check runs the script on Windows, macOS and Linux at the next release run. The Windows registry code has a fake registry in pytest and no real Windows run before then.

@@ -8,11 +8,13 @@ The release workflow runs these commands with the standard library only, as ``py
 * ``project-version --version-file pyproject.toml``: prints the normalised project version.
 * ``is-prerelease --version <version>``: prints ``true`` when the version has an ``a``, ``b`` or ``rc`` part, else
   ``false``.
-* ``checksums --dir <dir> --out <file>``: writes the SHA-256 of the two wheels and ``requirements.txt`` in ``<dir>`` in
-  the ``sha256sum`` text format, with LF line endings.
+* ``checksums --dir <dir> --out <file>``: writes the SHA-256 of the release files in ``<dir>`` (the two wheels, the two
+  requirement lists, ``install_engine.py``, ``install.sh`` and ``install.ps1``) in the ``sha256sum`` text format, with
+  LF line endings.
 * ``check-notes --version <version>``: ``docs/releases/<version>.md`` exists and holds the four required headings.
-* ``install-check --dir <dir>``: installs the release files into a new environment, starts the installed engine, and
-  connects the installed adapter to the engine's service once.
+* ``install-check --dir <dir>``: runs the install script on the release files in a new runtime folder, starts the
+  installed engine, connects the installed adapter to the engine's service once, and exercises the script's check,
+  adapter, update and remove commands.
 """
 
 from __future__ import annotations
@@ -37,6 +39,9 @@ PACKAGE_FILE_NAME = "investment_analysis_engine"
 ADAPTER_FILE_NAME = "investment_analysis_mcp"
 """The file-name form of the MCP adapter's distribution, whose wheel each release carries beside the engine's."""
 REQUIREMENTS_NAME = "requirements.txt"
+ADAPTER_REQUIREMENTS_NAME = "requirements-mcp.txt"
+INSTALL_SCRIPT_NAMES = ("install_engine.py", "install.sh", "install.ps1")
+"""The install script and its two launchers, which each release holds unchanged from the ``scripts`` folder."""
 REQUIRED_HEADINGS = (
     "## API versions",
     "## Stored document versions changed",
@@ -140,12 +145,16 @@ def release_wheels(directory: Path) -> dict[str, Path]:
 
 
 def release_files(directory: Path) -> list[Path]:
-    """Return the two wheels and ``requirements.txt`` in ``directory``, ordered by file name."""
+    """Return the release files in ``directory``, ordered by file name.
+
+    They are the two wheels, the two hashed requirement lists and the install script with its two launchers.
+    """
     wheels = release_wheels(directory)
-    requirements = directory / REQUIREMENTS_NAME
-    if not requirements.is_file():
-        raise ReleaseError(f"{requirements} does not exist")
-    return sorted([*wheels.values(), requirements], key=lambda path: path.name)
+    others = [directory / name for name in (REQUIREMENTS_NAME, ADAPTER_REQUIREMENTS_NAME, *INSTALL_SCRIPT_NAMES)]
+    for path in others:
+        if not path.is_file():
+            raise ReleaseError(f"{path} does not exist")
+    return sorted([*wheels.values(), *others], key=lambda path: path.name)
 
 
 def checksum_text(directory: Path) -> str:
@@ -264,44 +273,45 @@ def stop_server(process: subprocess.Popen[str]) -> None:
 
 
 def install_check(directory: Path) -> None:
-    """Install the release files into a new environment, check the engine, and connect the adapter once.
+    """Run the install script on the release files, check the installed engine and adapter, and remove them again.
 
-    The check runs ``ian about``, checks that ``ian serve`` answers, and connects the adapter to the engine's service.
+    The script installs into a new runtime folder with the adapter, then the check runs ``ian about``, the sample
+    check, ``ian serve`` and the adapter check on the installed commands. Then the script checks, removes and adds the
+    adapter, updates to the same files, and removes the engine. Nothing is left in the user's folders: the settings,
+    data and log folders, the runtime folder and the home folder are new, and the script takes its own ``PATH`` entry
+    away again.
     """
     directory = directory.resolve()
     release_files(directory)
     wheels = release_wheels(directory)
-    wheel = wheels[PACKAGE_FILE_NAME]
-    requirements = directory / REQUIREMENTS_NAME
-    version = normalize_version(wheel_version(wheel))
+    version = normalize_version(wheel_version(wheels[PACKAGE_FILE_NAME]))
     uv = shutil.which("uv")
     if uv is None:
         raise ReleaseError("uv is not on the path")
-    with tempfile.TemporaryDirectory(prefix="ian-release-check-") as folder_name:
+    with tempfile.TemporaryDirectory(prefix="ian-release-check-", ignore_cleanup_errors=True) as folder_name:
         folder = Path(folder_name)
-        venv = folder / "venv"
+        runtime = folder / "runtime"
+        home = folder / "home"
+        home.mkdir()
         env = clean_environment(
             {
                 "IAN_CONFIG_DIR": str(folder / "config"),
                 "IAN_DATA_DIR": str(folder / "data"),
                 "IAN_LOG_DIR": str(folder / "logs"),
+                "IAN_RUNTIME_DIR": str(runtime),
                 "IAN_MCP_CONFIG_DIR": str(folder / "adapter"),
+                "HOME": str(home),
+                "USERPROFILE": str(home),
             }
         )
-        run_command([uv, "venv", "--python", PYTHON_VERSION, venv], cwd=folder, env=env, what="uv venv")
-        python = venv_executable(venv, "python")
-        run_command(
-            [uv, "pip", "install", "--python", python, "--require-hashes", "-r", requirements],
-            cwd=folder,
-            env=env,
-            what="installing requirements.txt",
-        )
-        run_command(
-            [uv, "pip", "install", "--python", python, "--no-deps", wheel, wheels[ADAPTER_FILE_NAME]],
-            cwd=folder,
-            env=env,
-            what="installing the wheels",
-        )
+        script: list[str | Path] = [sys.executable, directory / "install_engine.py", "--json", "--uv", uv]
+
+        def engine(*arguments: str | Path) -> dict[str, object]:
+            output = run_command([*script, *arguments], cwd=folder, env=env, what=f"install_engine.py {arguments[0]}")
+            return dict(json.loads(output.strip().splitlines()[-1]))
+
+        engine("install", "--release-dir", directory, "--adapter", "--no-login-start")
+        venv = runtime / "installs" / f"{version}-1" / "venv"
         ian = venv_executable(venv, "ian")
         about = json.loads(run_command([ian, "about", "--json"], cwd=folder, env=env, what="ian about --json"))
         if normalize_version(str(about.get("engine_version"))) != version:
@@ -309,9 +319,26 @@ def install_check(directory: Path) -> None:
         for key in ("installation_folder", "commit", "uncommitted_changes"):
             if about.get(key) is not None:
                 raise ReleaseError(f"ian about reports {key} {about.get(key)!r}, expected null")
+        run_command([ian, "service", "stop"], cwd=folder, env=env, what="ian service stop")
         sample_check(ian, folder, env)
         serve_check(ian, folder, env, version)
-        adapter_check(ian, venv_executable(venv, "ian-mcp"), folder, env, version)
+        ian_mcp = venv_executable(runtime / "installs" / f"{version}-1" / "mcp", "ian-mcp")
+        adapter_check(ian, ian_mcp, folder, env, version)
+        report = engine("check")
+        if report.get("engine_version") != version or report.get("adapter") is not True:
+            raise ReleaseError(f"install_engine.py check reported {report}")
+        engine("adapter", "remove")
+        engine("adapter", "add", "--release-dir", directory)
+        engine("update", "--release-dir", directory)
+        if not (runtime / "installs" / f"{version}-2").is_dir() or (runtime / "installs" / f"{version}-1").exists():
+            raise ReleaseError("the update did not leave exactly the new install folder")
+        run_command([ian_of_runtime(runtime, version), "service", "stop"], cwd=folder, env=env, what="ian service stop")
+        engine("remove")
+
+
+def ian_of_runtime(runtime: Path, version: str) -> Path:
+    """Return the ``ian`` command of the second install of ``version`` in ``runtime``."""
+    return venv_executable(runtime / "installs" / f"{version}-2" / "venv", "ian")
 
 
 def adapter_check(ian: Path, ian_mcp: Path, folder: Path, env: Mapping[str, str], version: str) -> None:

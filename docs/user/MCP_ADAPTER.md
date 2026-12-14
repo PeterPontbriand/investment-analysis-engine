@@ -14,14 +14,15 @@ Each engine release has the adapter's wheel, `investment_analysis_mcp-<version>-
 Its version is always the engine's version. The adapter refuses an engine that does not serve API `v1` or does not
 mark the [license classes](GLOSSARY.md#license-class) of its data.
 
-- **From a release:** follow [Install a release without Git](INSTALLATION.md#install-a-release-without-git), and install the adapter's wheel
-  in the same step as the engine's wheel. On Windows PowerShell, with version `0.2.0a13` as the example:
+- **From a release:** run `install.sh` or `install.ps1` of the release with `install --adapter`, as [Install the engine
+  alone](INSTALLATION.md#install-the-engine-alone) describes. When the engine is installed already, run `adapter add` instead. The script
+  keeps the adapter in its own environment beside the engine's. It puts `ian-mcp` on your `PATH`, beside `ian`, and `adapter remove` takes
+  it away. On Windows PowerShell:
 
   ```powershell
-  uv pip install --python ian-release --no-deps investment_analysis_engine-0.2.0a13-py3-none-any.whl investment_analysis_mcp-0.2.0a13-py3-none-any.whl
+  powershell -ExecutionPolicy Bypass -File .\install.ps1 adapter add
   ```
 
-  The command is then `ian-release\Scripts\ian-mcp.exe` on Windows and `ian-release/bin/ian-mcp` on macOS and Linux.
 - **From the Git copy:** `uv sync` installs the adapter with the engine. Run it as `uv run ian-mcp`.
 
 ## Set it up

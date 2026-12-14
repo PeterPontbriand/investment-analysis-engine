@@ -78,55 +78,71 @@ database. `ian about` shows which installation the `ian` command runs: its versi
 From then on, `ian` works in any folder and always runs this installation. Running the same command from another
 copy of the application points `ian` at that copy instead. To remove the command, run `uv tool uninstall ian-launcher`.
 
-### Install a release without Git
+### Install the engine alone
 
 A *release* is a ready-made copy of one version of the application, published on the project's
-[releases page](https://github.com/PeterPontbriand/investment-analysis-engine/releases). Installing one needs no Git and no copy of
-the project's files. The first releases are pre-releases (versions such as `0.2.0a1`) made for the desktop application, which installs
-a release for you. The Git route above stays the route for developers and for anyone who wants to read or change the code.
+[releases page](https://github.com/PeterPontbriand/investment-analysis-engine/releases). The first releases are pre-releases (versions such
+as `0.2.0a14`). Installing one needs no Git, no copy of the project's files and no Python of your own. The suite installer will run the same
+install script that this section describes. The Git route above stays the route for developers and for anyone who wants to read or change the code.
 
-Each release has four files:
+The script puts the engine in the [runtime folder](#the-runtime-folder), starts the engine service, makes it start at login, and puts the
+`ian` command on your `PATH`. It never creates, upgrades or erases a database.
 
-- `investment_analysis_engine-<version>-py3-none-any.whl` — the application itself, packed as a Python *wheel* (a single installable file);
-- `investment_analysis_mcp-<version>-py3-none-any.whl` — the [MCP adapter](MCP_ADAPTER.md), which lets an AI assistant use the
-  application. You need it only for that;
-- `requirements.txt` — the exact supporting software the application and the adapter need, each piece with a *checksum* (a fingerprint
-  of the file) so that `uv` can refuse anything that is not the piece the release was tested with; and
-- `SHA256SUMS` — the checksum of each of the three files above.
-
-You need [`uv`](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.12 or newer, as in [Install the required tools](#install-the-required-tools).
-Download the four files into one empty folder and open a terminal there.
-
-1. Check the files. On macOS and Linux:
+1. Download `install.sh` (macOS and Linux) or `install.ps1` (Windows) from the page of the release that you want, into any folder.
+2. Run it. On macOS and Linux:
 
    ```bash
-   sha256sum -c SHA256SUMS
+   sh install.sh
    ```
 
-   On Windows PowerShell, compare each fingerprint with the line in `SHA256SUMS` for that file:
+   On Windows PowerShell:
 
    ```powershell
-   Get-FileHash -Algorithm SHA256 investment_analysis_engine-0.2.0a1-py3-none-any.whl, investment_analysis_mcp-0.2.0a1-py3-none-any.whl, requirements.txt
+   powershell -ExecutionPolicy Bypass -File .\install.ps1
    ```
 
-2. Create an isolated environment for the application and install the supporting software, then the application itself (the examples
-   use version `0.2.0a1`; use the file name you downloaded). To install the MCP adapter too, add its wheel to the last command, as
-   [Install the adapter](MCP_ADAPTER.md#install-the-adapter) shows:
+   The launcher uses the `uv` on your computer, or installs one `uv` version, which the launcher names, into the runtime folder. Then it runs
+   `install_engine.py` with a Python 3.12 that `uv` manages. The launcher takes `install_engine.py` from its own folder, or downloads the
+   newest release's copy. `--version 0.2.0a14` names a release instead; that version is only an example.
+3. Open a new terminal, and check:
 
    ```bash
-   uv venv --python 3.12 ian-release
-   uv pip install --python ian-release --require-hashes -r requirements.txt
-   uv pip install --python ian-release --no-deps investment_analysis_engine-0.2.0a1-py3-none-any.whl
-   ```
-
-3. Check the installation. The command is `ian-release/bin/ian` on macOS and Linux and `ian-release\Scripts\ian.exe` on Windows:
-
-   ```bash
-   ian-release/bin/ian about --json
+   ian about --json
    ```
 
    It reports the version you installed and no installation folder. Your settings, database and logs are kept where
    [Where the application keeps its files](#where-the-application-keeps-its-files) describes, exactly as for the Git route.
+
+The script checks every file of the release against `SHA256SUMS` before it installs anything. It refuses a file that does not match. It then
+builds the engine in a new folder `installs/<version>-<n>` in the runtime folder, with `uv pip install --require-hashes` for the supporting
+software, so that `uv` refuses anything that is not the piece the release was tested with. When any step fails, the script deletes the new
+folder and changes nothing else.
+
+The launchers pass their arguments to the script. With no argument they run `install`. These are the script's commands:
+
+| Command | What it does |
+| :--- | :--- |
+| `install` | Installs the engine, as above. `--adapter` adds the [MCP adapter](MCP_ADAPTER.md). `--no-login-start` leaves out the start at login. |
+| `update` | Installs a newer release beside the live one and switches to it. It refuses an older version. |
+| `adapter add` | Adds the adapter to the live install. `adapter remove` takes it away. |
+| `remove` | Runs `ian service uninstall`: it removes the engine program and keeps every database, backup, setting and log. `--force` stops the service at once. |
+| `check` | Prints the live version, whether the adapter is there, and whether the service runs. |
+
+`--release-dir <folder>` makes `install`, `update` and `adapter add` use release files that you have downloaded already. `--json` prints one
+JSON object on each line for each step and for the result. The exit code is 0 for success and 1 for a failure. It is 3 when a refresh runs or
+waits and `update` therefore does not stop the service: run the command again later, or add `--wait` to make it check every 5 seconds.
+
+An update keeps the choice about the start at login, and keeps the adapter when it was installed. It stops the old service only when no
+refresh runs or waits, starts the new one, and deletes the old install folder after the new service answers.
+
+Each release has these files:
+
+- `investment_analysis_engine-<version>-py3-none-any.whl`, the application, packed as a Python *wheel* (a single installable file);
+- `investment_analysis_mcp-<version>-py3-none-any.whl`, the adapter;
+- `requirements.txt` and `requirements-mcp.txt`, the exact supporting software of the application and of the adapter. Each piece has a
+  *checksum* (a fingerprint of the file);
+- `install_engine.py`, `install.sh` and `install.ps1`, the install script and its two launchers; and
+- `SHA256SUMS`, the checksum of each file above.
 
 ### Updating an existing installation
 
