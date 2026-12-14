@@ -55,7 +55,7 @@ Appendix B explains the codes of the completed rows.
 | 15 | [Quantitative screens (3.5)](step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-12 |
 | 17 | [Market capitalization across currencies (#415)](#17-market-capitalization-across-currencies) | Complete | 2026-12-12 |
 | 18 | [MCP adapter (MCP)](mcp/MCP_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-13 |
-| 18A | [Engine install support (INS)](#18a-engine-install-support) | Next | |
+| 18A | [Engine install support (INS)](#18a-engine-install-support) | In progress | |
 | 19 | [API review before the freeze (FRZ)](#19-api-review-before-the-freeze) | Planned | |
 | 15D | [Simulated strategy contributor run](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Planned | |
 | 20 | [Release 1.0.0 (REL)](#20-release-100) | Planned | |
@@ -124,8 +124,9 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
     adapts the release files to EI9.
 - **Scope:** the engine's service commands, the install script, the release workflow and the user documents. The
   suite installer itself is the suite repository's SUI plan. Pre-release `0.2.0a14` is the first with this support.
-- **Branch:** to be set.
-- **Detail:** [Appendix D](#appendix-d-suite-installer-decisions). ⚠ no slice plan yet.
+- **Branch:** `feat/ins-1-uninstall-idle-stop` (INS.1); INS.2 to be set.
+- **Detail:** [Appendix D](#appendix-d-suite-installer-decisions) and, for INS.1,
+  [Appendix E](#appendix-e-ins1-decisions). ⚠ no slice plan yet.
 
 ### 19. API review before the freeze
 
@@ -915,3 +916,37 @@ Status: APPROVED by the project owner on 2026-12-13, all recommendations. Versio
 #### EI18. People who use pre-releases now
 
 - **Recommended:** nothing moves. The suite installer finds the runtime folder that the desktop built under GUI.7a and updates it in place. A desktop older than GUI.7e still installs into the same folder and never installs an older engine (D529), so the two never disagree. The release notes say this.
+
+## Appendix E. INS.1 decisions
+
+The approved decision list of the first part of work package 18A (runtime folder, `ian service uninstall` and the stop
+that waits for no refresh). It covers only what EI1 to EI18 left open.
+
+Status: APPROVED by the project owner on 2026-12-14, all recommendations.
+
+**Terms.** The **runtime folder** is `investment-analysis-engine-runtime` in the user's local application data (desktop
+decision D527). A **shim** is the small `ian` launcher in `<runtime folder>/bin`.
+
+#### IN1. How the engine finds the runtime folder
+- **Recommended:** the folder is the D527 default for the platform: `%LOCALAPPDATA%\investment-analysis-engine-runtime` on Windows, `~/Library/Application Support/investment-analysis-engine-runtime` on macOS, `~/.local/share/investment-analysis-engine-runtime` on Linux. The variable `IAN_RUNTIME_DIR` (an absolute path) overrides it, for tests and sandboxes. It never follows `IAN_DATA_DIR` (D527).
+
+#### IN2. A guard before the engine deletes the folder
+- **Recommended:** `ian service uninstall` deletes the runtime folder only when it holds `current.json` or an `installs` folder. Any other folder is refused with `invalid_parameter`, so a wrong `IAN_RUNTIME_DIR` never deletes an unrelated folder. When the guard passes, the whole folder goes, so a half-finished install leaves nothing.
+
+#### IN3. A running refresh
+- **Recommended:** the command stops the service the way #422 does: it is refused with `operation_in_progress` while a refresh runs or waits. The option `--force` stops the service at once, as `ian service stop` does today.
+
+#### IN4. What "client registrations" means
+- **Recommended:** it removes every registered client from the service store, the file `service-origins.json` and the administrator credential file `service-credential`. It keeps the users, the database registry and the workspaces, because they describe the data. A new install creates a new credential.
+
+#### IN5. The `PATH` entry
+- **Recommended:** on Windows the command removes the entry `<runtime folder>\bin` from the user's `Path` value in `HKEY_CURRENT_USER\Environment`. On macOS and Linux it removes a block of lines between the markers `# >>> investment-analysis-engine >>>` and `# <<< investment-analysis-engine <<<` from `~/.profile`, `~/.bash_profile`, `~/.bashrc`, `~/.zprofile` and `~/.zshrc`, and edits only a file that holds the block. The installation guide documents the markers, so that INS.2's install script writes exactly that block. The shims go with the runtime folder.
+
+#### IN6. A file that is in use (Windows)
+- **Recommended:** the command deletes every file it can. When the running program is inside the runtime folder, Windows keeps some files, and the command says so: the output lists `runtime_folder_removed: false` and the folder's path, and the exit code is 0. The caller (the suite installer) deletes the folder after the command has ended. The command never starts a hidden helper process.
+
+#### IN7. The order, repeats and the output
+- **Recommended:** the order is: stop the service, remove the start at login, remove the client registrations, remove the `PATH` entry, delete the runtime folder. Every step does nothing when its work is already done, so a second run, or a run on a computer with no service, succeeds. `--json` prints a new document `ServiceUninstallDocument` (schema version 1) with `service_stopped`, `login_start_removed`, `clients_removed` (a count), `path_entry_removed`, `runtime_folder`, `runtime_folder_removed` and `kept` (the settings, data and log folders, so the screen can say where the data stays). No new reason code is needed, so no new help term is needed either; the document and its fields have descriptions.
+
+#### IN8. Release notes
+- **Recommended:** INS.1 writes no release notes file, because that belongs to the pre-release unit. The pull request text lists the items: the `idle_stop` feature, the body of `POST /v1/service/stop`, `ian service stop --when-idle`, `ian service uninstall`, the setting `IAN_RUNTIME_DIR` and the document `service-uninstall.schema.json`.

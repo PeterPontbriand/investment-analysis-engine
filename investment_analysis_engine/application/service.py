@@ -330,7 +330,7 @@ def ask_service_to_stop(folder: Path, document: ServiceFileDocument, *, when_idl
     credential = read_credential(folder)
     if credential is None:
         return StopAnswer.FAILED
-    body = json.dumps({"when_idle": True}).encode() if when_idle else None
+    body = json.dumps({"when_idle": True}, ensure_ascii=False).encode() if when_idle else None
     try:
         status = _request(document, credential, "POST", "/v1/service/stop", body=body)
     except OSError:

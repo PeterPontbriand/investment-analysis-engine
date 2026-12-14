@@ -21,6 +21,7 @@ from investment_analysis_engine.config.user_folders import (
     resolve_settings_folder,
     user_data_folder,
     user_log_folder,
+    user_runtime_folder,
     user_settings_folder,
 )
 from investment_analysis_engine.core.settings_error import SettingsEnvironmentError
@@ -271,6 +272,10 @@ class ProjectSettings(BaseSettings):
     )
     data_dir: Path = Field(default_factory=user_data_folder, description="Folder holding the database.")
     log_dir: Path = Field(default_factory=user_log_folder, description="Folder holding the application log.")
+    runtime_dir: Path = Field(
+        default_factory=user_runtime_folder,
+        description="Runtime folder, holding the installed engine program that every application shares.",
+    )
 
     model_config = SettingsConfigDict(
         extra="ignore",
@@ -304,7 +309,7 @@ class ProjectSettings(BaseSettings):
         if not isinstance(data, dict):
             return data
         windows = anchored_paths.is_windows()
-        for name in ("config_dir", "data_dir", "log_dir"):
+        for name in ("config_dir", "data_dir", "log_dir", "runtime_dir"):
             if data.get(name) is not None:
                 anchored_paths.require_absolute_path(Path(data[name]).as_posix(), name=name, windows=windows)
         database_url = data.get("database_url")
@@ -329,6 +334,7 @@ class ProjectSettings(BaseSettings):
         self.config_dir = self.config_dir.resolve()
         self.data_dir = self.data_dir.resolve()
         self.log_dir = self.log_dir.resolve()
+        self.runtime_dir = self.runtime_dir.resolve()
         if "database_url" not in user_set:
             self.database_url = URL.create(
                 "sqlite", database=(self.data_dir / DATABASE_FILE_NAME).as_posix()

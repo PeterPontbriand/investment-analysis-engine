@@ -20,7 +20,14 @@ import typer
 
 from investment_analysis_engine.api.documents import API_VERSIONS, installed_engine_version
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.database_care import OperationInProgressError
 from investment_analysis_engine.application.diagnostics import build_diagnostic_report
+from investment_analysis_engine.application.engine_uninstall import (
+    check_runtime_folder,
+    remove_client_registrations,
+    remove_path_entry,
+    remove_runtime_folder,
+)
 from investment_analysis_engine.application.login_start import (
     ENTRY_MODULE,
     login_command,
@@ -49,9 +56,11 @@ from investment_analysis_engine.cli_support import application_context, document
 from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.workspace_documents.service import (
+    KeptFoldersDocument,
     ServiceFileDocument,
     ServiceOriginsDocument,
     ServiceStatusDocument,
+    ServiceUninstallDocument,
 )
 
 logger = logging.getLogger(__name__)
@@ -78,12 +87,6 @@ class ServiceStartFailedError(RuntimeError):
 
 class ServiceStopFailedError(RuntimeError):
     """The service did not end in time after it was asked to stop."""
-
-
-class ServiceBusyError(RuntimeError):
-    """The service did not stop, because a refresh runs or waits and the stop was to wait for none."""
-
-    reason_code: ClassVar[FailureReasonCode] = FailureReasonCode.OPERATION_IN_PROGRESS
 
 
 def _settings_folder() -> Path:
@@ -278,7 +281,7 @@ def stop_service(folder: Path, *, when_idle: bool = False) -> None:
     With ``when_idle`` the service is not stopped while a refresh runs or waits.
 
     Raises:
-        ServiceBusyError: If ``when_idle`` is set and a refresh runs or waits.
+        OperationInProgressError: If ``when_idle`` is set and a refresh runs or waits.
         ServiceStopFailedError: If the service does not accept the request, or does not end within
             :data:`STOP_TIMEOUT_SECONDS`.
     """
@@ -287,7 +290,7 @@ def stop_service(folder: Path, *, when_idle: bool = False) -> None:
         return
     answer = ask_service_to_stop(folder, service, when_idle=when_idle)
     if answer is StopAnswer.BUSY:
-        raise ServiceBusyError("The engine service was not stopped, because a refresh runs or waits.")
+        raise OperationInProgressError("The engine service was not stopped, because a refresh runs or waits.")
     if answer is not StopAnswer.ACCEPTED:
         raise ServiceStopFailedError("The engine service did not accept the request to stop.")
     deadline = time.monotonic() + STOP_TIMEOUT_SECONDS
@@ -338,6 +341,72 @@ def service_stop(
         stop_service(folder, when_idle=when_idle)
         status = _status(None)
     _report(status, json_output=json_output)
+
+
+def _uninstall_text(document: ServiceUninstallDocument) -> str:
+    lines = [
+        "The engine service was stopped." if document.service_stopped else "No engine service ran.",
+        "The start at login was removed." if document.login_start_removed else "The engine did not start at login.",
+        f"Registered clients removed: {document.clients_removed}.",
+        "The engine was taken off the PATH." if document.path_entry_removed else "The engine was not on the PATH.",
+    ]
+    if document.runtime_folder_removed:
+        lines.append(f"The runtime folder {document.runtime_folder} was deleted.")
+    else:
+        lines.append(
+            f"The runtime folder {document.runtime_folder} could not be deleted completely, because a program uses a "
+            "file in it. Delete the folder when this command has ended."
+        )
+    kept = document.kept
+    lines.append(
+        f"Your data stays: settings in {kept.settings_folder}, databases and backups in {kept.data_folder}, and "
+        f"the log in {kept.log_folder}."
+    )
+    return "\n".join(lines)
+
+
+@service_app.command("uninstall")
+def service_uninstall(
+    *,
+    force: Annotated[
+        bool,
+        typer.Option("--force", help="Stop the service at once, even while a refresh runs or waits."),
+    ] = False,
+    json_output: Annotated[bool, _JSON_OPTION] = False,
+) -> None:
+    """Remove the engine program from this computer and keep all your data.
+
+    It stops the service, removes the start at login and the entry on the PATH, removes every registered client, and
+    deletes the runtime folder. It keeps every database, backup, setting and log. It is refused while a refresh runs
+    or waits, unless --force is given. A second run does nothing more, so a run that stopped half way can be repeated.
+    """
+    context = application_context()
+    folder = context.settings.config_dir
+    runtime_folder = context.settings.runtime_dir
+    with workspace_failures("service uninstall", json_output=json_output):
+        check_runtime_folder(runtime_folder)
+        stopped = running_service(folder) is not None
+        stop_service(folder, when_idle=not force)
+        login = login_start_for_this_computer()
+        login_removed = login.enabled()
+        login.disable()
+        clients = remove_client_registrations(folder)
+        path_removed = remove_path_entry(runtime_folder, home=Path.home(), windows=sys.platform == "win32")
+        removed = remove_runtime_folder(runtime_folder)
+        document = ServiceUninstallDocument(
+            service_stopped=stopped,
+            login_start_removed=login_removed,
+            clients_removed=clients,
+            path_entry_removed=path_removed,
+            runtime_folder=str(runtime_folder),
+            runtime_folder_removed=removed,
+            kept=KeptFoldersDocument(
+                settings_folder=str(folder),
+                data_folder=str(context.settings.data_dir),
+                log_folder=str(context.settings.log_dir),
+            ),
+        )
+    typer.echo(document_json(document) if json_output else _uninstall_text(document))
 
 
 @service_app.command("status")
@@ -436,7 +505,6 @@ __all__ = [
     "POLL_SECONDS",
     "START_TIMEOUT_SECONDS",
     "STOP_TIMEOUT_SECONDS",
-    "ServiceBusyError",
     "ServiceStartFailedError",
     "ServiceStopFailedError",
     "origins_app",

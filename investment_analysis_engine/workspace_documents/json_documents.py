@@ -38,6 +38,7 @@ from investment_analysis_engine.workspace_documents.service import (
     ServiceFileDocument,
     ServiceOriginsDocument,
     ServiceStatusDocument,
+    ServiceUninstallDocument,
 )
 from investment_analysis_engine.workspace_documents.users import (
     ClientDocument,
@@ -110,6 +111,7 @@ DOCUMENTS: Final = (
         ServiceStatusDocument,
         ("service start", "service stop", "service status", "service enable", "service disable"),
     ),
+    JsonDocument("service-uninstall.schema.json", ServiceUninstallDocument, ("service uninstall",)),
     JsonDocument("service-file.schema.json", ServiceFileDocument, ()),
     JsonDocument("engine-status.schema.json", EngineStatusDocument, ()),
     JsonDocument("diagnostic-report.schema.json", DiagnosticReportDocument, ("service diagnostics",)),

@@ -1,0 +1,88 @@
+{
+  "$defs": {
+    "KeptFoldersDocument": {
+      "additionalProperties": false,
+      "description": "The folders that an uninstall leaves as they are, so a screen can say where the user's data stays.",
+      "properties": {
+        "data_folder": {
+          "description": "The data folder, which holds the databases and the backups.",
+          "title": "Data Folder",
+          "type": "string"
+        },
+        "log_folder": {
+          "description": "The log folder, which holds the engine's log.",
+          "title": "Log Folder",
+          "type": "string"
+        },
+        "settings_folder": {
+          "description": "The settings folder, which holds the user's settings and the store.",
+          "title": "Settings Folder",
+          "type": "string"
+        }
+      },
+      "required": [
+        "settings_folder",
+        "data_folder",
+        "log_folder"
+      ],
+      "title": "KeptFoldersDocument",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What ``ian service uninstall`` did. Each step does nothing when its work was already done.",
+  "properties": {
+    "clients_removed": {
+      "description": "How many registered clients were removed.",
+      "minimum": 0,
+      "title": "Clients Removed",
+      "type": "integer"
+    },
+    "kept": {
+      "$ref": "#/$defs/KeptFoldersDocument",
+      "description": "The folders that the command left as they were."
+    },
+    "login_start_removed": {
+      "description": "Whether the start at login was set and was removed.",
+      "title": "Login Start Removed",
+      "type": "boolean"
+    },
+    "path_entry_removed": {
+      "description": "Whether the entry that puts the command shims on the PATH was removed.",
+      "title": "Path Entry Removed",
+      "type": "boolean"
+    },
+    "runtime_folder": {
+      "description": "The runtime folder, which holds the installed engine program.",
+      "title": "Runtime Folder",
+      "type": "string"
+    },
+    "runtime_folder_removed": {
+      "description": "Whether the runtime folder is gone. False when the system kept a file that a program still uses, as Windows does for a running program; the caller deletes the folder after this command has ended.",
+      "title": "Runtime Folder Removed",
+      "type": "boolean"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "service_stopped": {
+      "description": "Whether a service ran and was stopped by this command.",
+      "title": "Service Stopped",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "service_stopped",
+    "login_start_removed",
+    "clients_removed",
+    "path_entry_removed",
+    "runtime_folder",
+    "runtime_folder_removed",
+    "kept"
+  ],
+  "title": "ServiceUninstallDocument",
+  "type": "object"
+}

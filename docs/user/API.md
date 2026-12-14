@@ -69,6 +69,7 @@ starts in every database state, as `ian serve` does.
 | `ian service stop` | asks the running service to stop through `POST /v1/service/stop`, and waits until its process has ended. With `--when-idle`, it stops the service only when no refresh runs or waits, and otherwise fails with `operation_in_progress` |
 | `ian service status` | says whether the service runs, where it listens, whether it starts at login, and what the service reports about itself (see [Status, logs and the diagnostic report](#status-logs-and-the-diagnostic-report)) |
 | `ian service diagnostics` | makes the diagnostic report, a file to attach to a problem report; it works when no service runs |
+| `ian service uninstall` | removes the engine program from the computer and keeps the data: it stops the service, removes the start at login, the entry on the `PATH` and every registered client, and deletes the [runtime folder](INSTALLATION.md#the-runtime-folder). It keeps every database, backup, setting and log. It is refused with `operation_in_progress` while a refresh runs or waits, unless `--force` is given. A second run succeeds and changes nothing |
 | `ian service enable` and `disable` | set or remove the start at login (see below). They do not start or stop the service |
 | `ian service origins list`, `add` and `remove` | show or change the origins whose pages may call the service |
 | `ian client list`, `add`, `scopes` and `remove` | show, register, change or remove the applications that may use the service (see [Users, clients and scopes](#users-clients-and-scopes)) |
