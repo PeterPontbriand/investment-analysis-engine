@@ -60,6 +60,14 @@
           "title": "Label",
           "type": "string"
         },
+        "license_classes": {
+          "description": "The license classes of the provider data the cell's value is computed from, in a fixed order; empty when it is computed from none. `personal_use_only` means that the provider's terms allow the data only for the person who fetched it, on that person's own devices.",
+          "items": {
+            "$ref": "#/$defs/LicenseClass"
+          },
+          "title": "License Classes",
+          "type": "array"
+        },
         "reason_code": {
           "anyOf": [
             {
@@ -123,7 +131,8 @@
         "unit",
         "currency",
         "status",
-        "reason_code"
+        "reason_code",
+        "license_classes"
       ],
       "title": "CompareCellDocument",
       "type": "object"
@@ -406,6 +415,17 @@
       ],
       "type": "string"
     },
+    "LicenseClass": {
+      "description": "What a provider's terms allow.",
+      "enum": [
+        "open",
+        "attribution_required",
+        "personal_use_only",
+        "user_supplied"
+      ],
+      "title": "LicenseClass",
+      "type": "string"
+    },
     "NotStartedCountField": {
       "anyOf": [
         {
@@ -623,8 +643,8 @@
       "type": "integer"
     },
     "schema_version": {
-      "const": 8,
-      "default": 8,
+      "const": 9,
+      "default": 9,
       "title": "Schema Version",
       "type": "integer"
     },

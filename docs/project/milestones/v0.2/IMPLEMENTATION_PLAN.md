@@ -51,8 +51,8 @@ Appendix B explains the codes of the completed rows.
 | 15C | [The engine as a shared service (SVC)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-11 |
 | 15 | [Quantitative screens (3.5)](step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-12 |
 | 17 | [Market capitalization across currencies (#415)](#17-market-capitalization-across-currencies) | Complete | 2026-12-12 |
-| 18 | [MCP adapter (MCP)](#18-mcp-adapter) | Next | |
-| 19 | [API review before the freeze (FRZ)](#19-api-review-before-the-freeze) | Planned | |
+| 18 | [MCP adapter (MCP)](mcp/MCP_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-13 |
+| 19 | [API review before the freeze (FRZ)](#19-api-review-before-the-freeze) | Next | |
 | 15D | [Simulated strategy contributor run](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Planned | |
 | 20 | [Release 1.0.0 (REL)](#20-release-100) | Planned | |
 | Deferred | [Remote access (SVC.9)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc9--remote-access) | Deferred | |
@@ -92,13 +92,15 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
 - **Decision:** a separate Python package and wheel in this repository, released by the engine's tag. It imports
   nothing from `investment_analysis_engine`, and a check fails if it does. It reaches the engine only through the HTTP
   API, as an ordinary client with its own token. Its first transport is standard input and output, kept in one thin
-  layer so that a network transport is a later additive unit. It starts in "local models only" mode for personal-use
-  data, which is one setting that the person changes with one command and one confirmation (N6 to N9). The project
+  layer so that a network transport is a later additive unit. By default it withholds personal-use data, which is one
+  setting that the person changes with one command and one confirmation (N6 to N9, MA17). The project
   owner approved the official MCP Python SDK as a new dependency; the unit's decision list names the exact version.
 - **Scope:** set by the unit's own decision list (tool list and names, long documents, the switch of the mode, how the
   desktop shows the adapter's token). The adapter runs before row 19, because it may find API gaps.
-- **Branch:** to be set by the decision list.
-- **Detail:** ⚠ no slice plan yet. [Master Plan §2.5](../../MASTER_PLAN.md#future-mcp-adapter) states its three rules.
+- **Branch:** `claude/project-thread-a2nr5j-engine` for the engine part (MCP.1), then `claude/project-thread-a2nr5j`
+  for the adapter (MCP.2).
+- **Detail:** [MCP contract and slice plan](mcp/MCP_CONTRACT_AND_SLICE_PLAN.md), with the approved decision list MA1 to
+  MA23. [Master Plan §2.5](../../MASTER_PLAN.md#future-mcp-adapter) states its three rules.
 
 ### 19. API review before the freeze
 

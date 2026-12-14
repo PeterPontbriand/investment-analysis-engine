@@ -15,7 +15,9 @@ from pydantic import ValidationError
 from investment_analysis_engine.config import (
     DATABASE_FILE_NAME,
     ProjectSettings,
+    declared_environment_names,
     describe_validation_error,
+    environment_warnings,
     load_user_dotenv,
     names_supplied_by_dotenv,
 )
@@ -192,8 +194,9 @@ def test_the_removed_base_directory_setting_is_not_accepted(
     del no_overrides
     monkeypatch.setenv("IAN_BASE_DIR", "/x")
 
-    with pytest.raises(SettingsEnvironmentError, match="IAN_BASE_DIR matches no engine setting"):
-        ProjectSettings()
+    ProjectSettings()
+    (warning,) = environment_warnings(os.environ, declared_environment_names(ProjectSettings))
+    assert "IAN_BASE_DIR matches no engine setting" in warning
     assert "base_dir" not in ProjectSettings.model_fields
 
 
@@ -213,13 +216,13 @@ def test_a_removed_telemetry_setting_is_named_as_removed(
     del no_overrides
     monkeypatch.setenv(name, "OFF")
 
-    with pytest.raises(SettingsEnvironmentError) as error:
-        ProjectSettings()
+    ProjectSettings()
+    warnings = environment_warnings(os.environ, declared_environment_names(ProjectSettings))
 
     reported = name.upper() if sys.platform == "win32" else name  # Windows reports every variable name in upper case
-    assert str(error.value) == (
-        f"Environment variable {reported} set the run telemetry setting, which the engine no longer has; remove the "
-        "variable from the environment or from .env in the settings folder."
+    assert warnings == (
+        f"Environment variable {reported} set the run telemetry setting, which the engine no longer has; the engine "
+        "ignores it. Remove the variable from the environment or from .env in the settings folder.",
     )
     assert not any(field.startswith("telemetry") for field in ProjectSettings.model_fields)
 

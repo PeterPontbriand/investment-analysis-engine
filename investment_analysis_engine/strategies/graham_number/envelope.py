@@ -5,12 +5,14 @@ they are declared; this module imports nothing else from the package.
 The same model backs a direct command and a ``runs show`` replay, which write the same document.
 """
 
-from typing import Final, Self
+from typing import ClassVar, Final, Self
 
 from pydantic import model_validator
 
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
+from investment_analysis_engine.data.sec_edgar.annual_series import SEC_PROVIDER_ID
+from investment_analysis_engine.reporting.documents.license_marks import LicenseDeclarations
 from investment_analysis_engine.reporting.documents.shared_parts import (
     DocumentPart,
     ExplanationPart,
@@ -25,7 +27,7 @@ from investment_analysis_engine.reporting.documents.strategy_document import (
 )
 from investment_analysis_engine.strategies.graham_number.vocabulary import AnalysisId, MethodId
 
-DOCUMENT_SCHEMA_VERSION: Final = 16
+DOCUMENT_SCHEMA_VERSION: Final = 17
 
 
 class GrahamNumberResultPart(DocumentPart):
@@ -61,6 +63,24 @@ class GrahamNumberDocument(StrategyDocumentTail, GrahamNumberBody, StrategyDocum
 
     The shared header and tail come from :mod:`investment_analysis_engine.reporting.documents.strategy_document`.
     """
+
+    LICENSE_DECLARATIONS: ClassVar[LicenseDeclarations] = LicenseDeclarations(
+        derived={
+            "price_comparison": ("result.maximum_indicated_price", "inputs.current_price"),
+            "reason": ("inputs",),
+            "explanation": ("inputs",),
+            "result.maximum_indicated_price": ("inputs.eps", "inputs.bvps"),
+            "result.margin_of_safety_percent": ("result.maximum_indicated_price", "inputs.current_price"),
+            "inputs": (),
+            "left_out_years": (SEC_PROVIDER_ID,),
+        },
+        no_provider_data=frozenset({"reason_code", "quote"}),
+        headline={
+            "maximum_indicated_price": ("result.maximum_indicated_price",),
+            "margin_of_safety": ("result.margin_of_safety_percent", "price_comparison"),
+        },
+    )
+    """The Graham Number is computed from earnings and book value; its margin of safety also takes the price."""
 
     @model_validator(mode="after")
     def _check_reason_code_follows_status(self) -> Self:

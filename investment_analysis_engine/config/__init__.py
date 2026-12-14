@@ -110,40 +110,70 @@ def declared_environment_names(settings_cls: type[BaseSettings]) -> frozenset[st
     return frozenset(_environment_name(name, field).lower() for name, field in settings_cls.model_fields.items())
 
 
+ADAPTER_VARIABLE_PREFIX: Final = "IAN_MCP_"
+"""The prefix of the variables that belong to the MCP adapter. The engine leaves them alone."""
+
+
+def _engine_spellings(environ: Mapping[str, str], declared: frozenset[str]) -> dict[str, list[str]]:
+    """Group the variables of ``environ`` that the engine reads or that use its prefix, by lower-cased name."""
+    spellings: dict[str, list[str]] = defaultdict(list)
+    for key in environ:
+        lowered = key.lower()
+        if lowered.startswith(ADAPTER_VARIABLE_PREFIX.lower()):
+            continue
+        if lowered in declared or lowered.startswith(ENV_PREFIX.lower()):
+            spellings[lowered].append(key)
+    return spellings
+
+
 def check_environment(environ: Mapping[str, str], declared: frozenset[str]) -> None:
-    """Fail closed when the environment does not map onto the declared settings unambiguously.
+    """Fail closed when two variables set the same engine setting.
+
+    An ``IAN_`` variable that names no setting does not stop the engine: :func:`environment_warnings` reports it.
 
     Args:
         environ: The process environment (or any mapping of variable names to values).
         declared: Lower-cased names from :func:`declared_environment_names`.
 
     Raises:
-        SettingsEnvironmentError: An ``IAN_`` variable names no setting (a removed setting is named as removed),
-            or two variables that differ only by case are both set for the same setting. The message names the
-            offending variables.
+        SettingsEnvironmentError: Two variables that differ only by case are both set for the same setting. The
+            message names them.
     """
-    spellings: dict[str, list[str]] = defaultdict(list)
-    for key in environ:
-        lowered = key.lower()
-        if lowered in declared or lowered.startswith(ENV_PREFIX.lower()):
-            spellings[lowered].append(key)
-    for lowered, keys in sorted(spellings.items()):
-        if lowered in REMOVED_SETTINGS:
-            raise SettingsEnvironmentError(
-                f"Environment variable {keys[0]} set the {REMOVED_SETTINGS[lowered]}, which the engine no longer has; "
-                f"remove the variable from the environment or from {DOTENV_FILE_NAME} in the settings folder."
-            )
-        if lowered not in declared:
-            raise SettingsEnvironmentError(
-                f"Environment variable {keys[0]} matches no engine setting (engine settings are read as "
-                f"{ENV_PREFIX}<NAME>, for example {ENV_PREFIX}DATA_DIR); correct the name or remove the variable."
-            )
-        if len(keys) > 1:
+    for lowered, keys in sorted(_engine_spellings(environ, declared).items()):
+        if lowered in declared and len(keys) > 1:
             listed = " and ".join(sorted(keys))
             raise SettingsEnvironmentError(
                 f"Environment variables {listed} differ only by letter case and both set the same engine setting; "
                 "set exactly one."
             )
+
+
+def environment_warnings(environ: Mapping[str, str], declared: frozenset[str]) -> tuple[str, ...]:
+    """Return one warning for each ``IAN_`` variable that names no engine setting, in name order.
+
+    A misspelled setting would otherwise go unnoticed, so the engine names it. It does not stop the engine, because
+    another program may use a variable that starts with ``IAN_`` for its own purpose. A variable of a removed setting
+    is named as removed. Variables that start with ``IAN_MCP_`` belong to the MCP adapter and get no warning.
+
+    Args:
+        environ: The process environment (or any mapping of variable names to values).
+        declared: Lower-cased names from :func:`declared_environment_names`.
+    """
+    warnings: list[str] = []
+    for lowered, keys in sorted(_engine_spellings(environ, declared).items()):
+        if lowered in REMOVED_SETTINGS:
+            warnings.append(
+                f"Environment variable {keys[0]} set the {REMOVED_SETTINGS[lowered]}, which the engine no longer "
+                f"has; the engine ignores it. Remove the variable from the environment or from {DOTENV_FILE_NAME} in "
+                "the settings folder."
+            )
+        elif lowered not in declared:
+            warnings.append(
+                f"Environment variable {keys[0]} matches no engine setting (engine settings are read as "
+                f"{ENV_PREFIX}<NAME>, for example {ENV_PREFIX}DATA_DIR); the engine ignores it. Correct the name if "
+                "it was meant for the engine."
+            )
+    return tuple(warnings)
 
 
 class _EngineEnvSource(EnvSettingsSource):
@@ -160,8 +190,8 @@ class ProjectSettings(BaseSettings):
 
     Every setting is read from ``IAN_<NAME>`` in any letter case (for example ``IAN_DATA_DIR``); unprefixed names
     are not read. The provider credential ``SEC_USER_AGENT`` keeps its own name, also
-    in any case. An ``IAN_`` variable that names no setting, or two variables differing only by case for one
-    setting, raise :class:`SettingsEnvironmentError`.
+    in any case. Two variables differing only by case for one setting raise :class:`SettingsEnvironmentError`. An
+    ``IAN_`` variable that names no setting is ignored, and :func:`environment_warnings` names it.
     """
 
     # External data-provider settings

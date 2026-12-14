@@ -6,10 +6,13 @@ the industry class and the failure that stopped a run.
 """
 
 from datetime import date
-from typing import Final
+from typing import ClassVar, Final
 
 from investment_analysis_engine.analysis.shared.applicability import IndustryClass
 from investment_analysis_engine.core.metric_result import ReasonCode
+from investment_analysis_engine.data.sec_edgar.annual_series import SEC_PROVIDER_ID
+from investment_analysis_engine.data.yfinance.client import YFINANCE_PROVIDER_ID
+from investment_analysis_engine.reporting.documents.license_marks import LicenseDeclarations
 from investment_analysis_engine.reporting.documents.shared_parts import (
     DocumentPart,
     ExplanationPart,
@@ -23,7 +26,7 @@ from investment_analysis_engine.reporting.documents.strategy_document import (
 )
 from investment_analysis_engine.strategies.altman.vocabulary import AltmanModel, AltmanZone, AnalysisId, MethodId
 
-DOCUMENT_SCHEMA_VERSION: Final = 2
+DOCUMENT_SCHEMA_VERSION: Final = 3
 
 
 class AltmanOperandPart(DocumentPart):
@@ -94,3 +97,22 @@ class AltmanDocument(StrategyDocumentTail, AltmanBody, StrategyDocumentHeader[An
 
     ``altman --json`` and a replay write it.
     """
+
+    LICENSE_DECLARATIONS: ClassVar[LicenseDeclarations] = LicenseDeclarations(
+        derived={
+            "reason": ("variables", "market_capitalization"),
+            "explanation": ("variables", "market_capitalization"),
+            "industry_class": (SEC_PROVIDER_ID,),
+            "model": ("industry_class",),
+            "score": ("variables", "market_capitalization"),
+            "zone": ("score",),
+            "variables": (),
+            "market_capitalization": (SEC_PROVIDER_ID, YFINANCE_PROVIDER_ID),
+        },
+        no_provider_data=frozenset(
+            {"result_schema_version", "method_version", "reason_code", "industry_class_unknown", "input_failure"}
+        ),
+        headline={"score": ("score",), "zone": ("zone",), "model": ("model",)},
+    )
+    """The score is computed from the variables and the market capitalization, which takes the quoted price and the
+    filed share count without naming their providers."""

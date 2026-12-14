@@ -41,7 +41,12 @@ _KEYS = [
     "kind",
     "quote_currency",
     "provider_id",
+    "license_classes",
 ]
+
+
+_PROFILE_MARKS = {"document": ["open", "personal_use_only"], "parts": {}}
+"""The stored profile's identity comes from SEC EDGAR and its kind from the price source."""
 
 
 def _no_provider(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -70,7 +75,7 @@ def test_the_read_serves_an_expired_stored_profile_and_contacts_no_provider(
     document = response.json()
     assert list(document) == _KEYS
     assert document == {
-        "schema_version": 2,
+        "schema_version": 3,
         "ticker": "KO",
         "refreshed_at": OLD.isoformat(),
         "instrument_name": "Coca-Cola Co",
@@ -80,6 +85,7 @@ def test_the_read_serves_an_expired_stored_profile_and_contacts_no_provider(
         "kind": "equity",
         "quote_currency": "USD",
         "provider_id": "sec_edgar",
+        "license_classes": _PROFILE_MARKS,
     }
 
 

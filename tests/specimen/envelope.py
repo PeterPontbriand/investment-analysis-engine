@@ -1,7 +1,8 @@
 """The specimen's ``--json`` document: its version and typed model."""
 
-from typing import Final
+from typing import ClassVar, Final
 
+from investment_analysis_engine.reporting.documents.license_marks import LicenseDeclarations
 from investment_analysis_engine.reporting.documents.shared_parts import DocumentPart, ExplanationPart
 from investment_analysis_engine.reporting.documents.strategy_document import (
     StrategyDocumentHeader,
@@ -9,7 +10,7 @@ from investment_analysis_engine.reporting.documents.strategy_document import (
 )
 from tests.specimen.vocabulary import AnalysisId, MethodId
 
-DOCUMENT_SCHEMA_VERSION: Final = 3
+DOCUMENT_SCHEMA_VERSION: Final = 4
 
 
 class SpecimenResultPart(DocumentPart):
@@ -29,3 +30,9 @@ class SpecimenBody(DocumentPart):
 
 class SpecimenDocument(StrategyDocumentTail, SpecimenBody, StrategyDocumentHeader[AnalysisId, MethodId]):
     """The specimen document, as ``specimen-test --json`` and a replay write it."""
+
+    LICENSE_DECLARATIONS: ClassVar[LicenseDeclarations] = LicenseDeclarations(
+        derived={"explanation": ("result",), "result": ()},
+        headline={"scaled": ("result",)},
+    )
+    """The specimen holds no provider data; the result names none, and the explanation is about the result."""

@@ -12,6 +12,12 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from investment_analysis_engine.analysis.run_models import RunOutcome
+from investment_analysis_engine.reporting.documents.license_marks import (
+    LicenseClassesPart,
+    classes_of_providers,
+    ordered_classes,
+    provider_ids_in,
+)
 from investment_analysis_engine.reporting.documents.shared_parts import (
     SecurityIdentityPart,
     identity_listing_venue_part,
@@ -43,7 +49,7 @@ class RunOverviewDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[4] = 4
+    schema_version: Literal[5] = 5
     analysis_run_id: UUID
     ticker: str
     security_identity: SecurityIdentityPart = Field(
@@ -66,6 +72,12 @@ class RunOverviewDocument(BaseModel):
         description="The run's cells; null when headline_unavailable is set."
     )
     headline_unavailable: HeadlineUnavailable | None = Field(description="Why the run has no headline, if it has none.")
+    license_classes: LicenseClassesPart = Field(
+        description=(
+            "The license classes of the provider data in the overview: `security_identity` from the providers it "
+            "names, and `headline` from its cells, each of which also carries its own."
+        )
+    )
 
     @model_validator(mode="after")
     def _one_of_headline_or_reason(self) -> Self:
@@ -146,10 +158,11 @@ def build_run_overview(record: StoredRun, column: CompareColumn | None) -> RunOv
             "Unsupported Analysis Run method or version.",
             version_facts(stored_versions(record.row), None if column is None else column.codec),
         )
+    identity = _security_identity(record)
     return RunOverviewDocument(
         analysis_run_id=record.analysis_run_id,
         ticker=record.ticker,
-        security_identity=_security_identity(record),
+        security_identity=identity,
         outcome=record.outcome,
         completed_at=record.completed_at,
         refresh_id=record.refresh_id,
@@ -157,6 +170,21 @@ def build_run_overview(record: StoredRun, column: CompareColumn | None) -> RunOv
         strategy=strategy_document(record.analysis_id, record.method_id, column),
         headline=resolved.headline,
         headline_unavailable=resolved.unavailable,
+        license_classes=_overview_marks(identity, resolved.headline),
+    )
+
+
+def _overview_marks(identity: SecurityIdentityPart, headline: CompareHeadlineDocument | None) -> LicenseClassesPart:
+    """Return the overview's marks: the identity's providers and the union of the cells' classes."""
+    parts = {
+        "security_identity": classes_of_providers(provider_ids_in(identity)),
+        "headline": ordered_classes(
+            item for cell in (() if headline is None else headline.cells) for item in cell.license_classes
+        ),
+    }
+    kept = {key: classes for key, classes in parts.items() if classes}
+    return LicenseClassesPart(
+        document=ordered_classes(item for classes in kept.values() for item in classes), parts=kept
     )
 
 

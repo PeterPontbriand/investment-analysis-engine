@@ -12,6 +12,7 @@ from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.strategy_run import StrategyRun
 from investment_analysis_engine.data.instrument_profile_cache import InstrumentProfileResolver
 from investment_analysis_engine.data.provider_probe import ProbeFinding, ProbeVerdict
+from investment_analysis_engine.reporting.documents.license_marks import LicenseClassesPart, whole_document_marks
 from investment_analysis_engine.workspace.strategy_types import AnalysisSelection
 from tests.workspace.test_refresh import _momentum_capture
 from tests.workspace.test_refresh_provider_failure import _UNREACHABLE, _failed_capture
@@ -34,6 +35,11 @@ class FakeDocument(BaseModel):
     ticker: str
     method_id: str
     provider_check: object = None
+
+    @property
+    def license_classes(self) -> LicenseClassesPart:
+        """Return the marks of a document that holds no provider data."""
+        return whole_document_marks(())
 
 
 class FakeRuns:

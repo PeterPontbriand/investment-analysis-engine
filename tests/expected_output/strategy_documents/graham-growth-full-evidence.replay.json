@@ -1,5 +1,5 @@
 {
-  "schema_version": 16,
+  "schema_version": 17,
   "analysis": "graham_growth_value",
   "method": "graham_growth_value",
   "ticker": "KO",
@@ -259,5 +259,28 @@
       "outcome": "success",
       "message": "Used override."
     }
-  ]
+  ],
+  "license_classes": {
+    "document": [
+      "open",
+      "personal_use_only"
+    ],
+    "parts": {
+      "price_comparison": [
+        "open",
+        "personal_use_only"
+      ],
+      "result.growth_value": [
+        "open"
+      ],
+      "result.margin_of_safety_percent": [
+        "open",
+        "personal_use_only"
+      ],
+      "inputs": [
+        "open",
+        "personal_use_only"
+      ]
+    }
+  }
 }

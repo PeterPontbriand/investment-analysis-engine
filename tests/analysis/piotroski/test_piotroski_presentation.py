@@ -207,7 +207,7 @@ def test_the_json_document_holds_the_nine_tests_and_the_result_fields() -> None:
     assert document["industry_class"] == "manufacturer"
     assert document["taxonomy"] == "us-gaap"
     assert document["input_failure"] is None
-    assert list(document)[-3:] == ["warnings", "limitations", "diagnostics"]
+    assert list(document)[-4:] == ["warnings", "limitations", "diagnostics", "license_classes"]
 
 
 def test_the_stored_evidence_decodes_to_the_same_result_and_replays_the_live_text() -> None:
@@ -297,7 +297,7 @@ def _compare_run(result: PiotroskiResult) -> CompareRunDocument:
         analysis_run_id=UUID(int=next(_IDS)),
         outcome=outcome,
         requested_as_of=None,
-        headline=_headline_document(headline_piotroski(result)),
+        headline=_headline_document(headline_piotroski(result), {"score": (), "completeness": ()}),
         headline_unavailable=None,
     )
 

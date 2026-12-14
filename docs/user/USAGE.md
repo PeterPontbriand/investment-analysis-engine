@@ -400,7 +400,8 @@ With `--json` the command writes one document to standard output instead: `engin
 folder, the folder is not a Git checkout or Git is not installed; `uncommitted_changes` is `null` whenever `commit` is
 `null` or Git could not report the status. The document is published as `schemas/about.schema.json`; its
 `schema_version` is 1. Like every command, `ian about` stops with exit status 2 and one message when an engine
-environment variable or a settings file is invalid, and `--json` then writes no document.
+environment variable or a settings file is invalid, and `--json` then writes no document. An `IAN_` variable that
+matches no setting gets one warning on the error stream and does not stop it.
 
 ## Showing the details of a company
 

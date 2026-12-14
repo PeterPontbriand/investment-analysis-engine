@@ -1149,6 +1149,48 @@
       "title": "LeftOutYearPart",
       "type": "object"
     },
+    "LicenseClass": {
+      "description": "What a provider's terms allow.",
+      "enum": [
+        "open",
+        "attribution_required",
+        "personal_use_only",
+        "user_supplied"
+      ],
+      "title": "LicenseClass",
+      "type": "string"
+    },
+    "LicenseClassesPart": {
+      "additionalProperties": false,
+      "description": "The license classes of the provider data a document holds, for the whole document and for each part.",
+      "properties": {
+        "document": {
+          "description": "Every license class of the provider data anywhere in the document, in a fixed order; empty when the document holds no provider data. `personal_use_only` means that the provider's terms allow the data only for the person who fetched it, on that person's own devices.",
+          "items": {
+            "$ref": "#/$defs/LicenseClass"
+          },
+          "title": "Document",
+          "type": "array"
+        },
+        "parts": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/LicenseClass"
+            },
+            "type": "array"
+          },
+          "description": "The license classes of each part that holds provider data, keyed by the part's top-level key, or by `key.field` for a part whose fields are marked one by one. A part that holds no provider data is not listed. Empty when the document is marked only as a whole: then `document` covers all of it.",
+          "title": "Parts",
+          "type": "object"
+        }
+      },
+      "required": [
+        "document",
+        "parts"
+      ],
+      "title": "LicenseClassesPart",
+      "type": "object"
+    },
     "ListingVenue": {
       "description": "A reviewed listing venue: one exchange, a group of exchanges or the over-the-counter market.",
       "enum": [
@@ -1804,6 +1846,11 @@
       "title": "Left Out Years",
       "type": "array"
     },
+    "license_classes": {
+      "$ref": "#/$defs/LicenseClassesPart",
+      "description": "The license classes of the provider data in the document and in each part, derived from the providers the document names and from what its strategy declares each part is computed from.",
+      "readOnly": true
+    },
     "limitations": {
       "items": {
         "type": "string"
@@ -1988,7 +2035,8 @@
     "forward_evidence",
     "warnings",
     "limitations",
-    "diagnostics"
+    "diagnostics",
+    "license_classes"
   ],
   "title": "FCFDocument",
   "type": "object"

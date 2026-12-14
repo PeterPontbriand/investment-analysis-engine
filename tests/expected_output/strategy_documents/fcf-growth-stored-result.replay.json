@@ -1,5 +1,5 @@
 {
-  "schema_version": 17,
+  "schema_version": 18,
   "analysis": "fcf_earnings_growth",
   "method": "reported_fcf_eps_cagr",
   "ticker": "KO",
@@ -1624,5 +1624,58 @@
       "outcome": "unavailable",
       "message": "No estimates"
     }
-  ]
+  ],
+  "license_classes": {
+    "document": [
+      "open",
+      "personal_use_only"
+    ],
+    "parts": {
+      "security_identity": [
+        "open"
+      ],
+      "instrument_kind": [
+        "personal_use_only"
+      ],
+      "classification": [
+        "open"
+      ],
+      "classification_reason": [
+        "open",
+        "personal_use_only"
+      ],
+      "period_start": [
+        "open"
+      ],
+      "period_end": [
+        "open"
+      ],
+      "annual_observations": [
+        "open"
+      ],
+      "fcf_cagr": [
+        "open"
+      ],
+      "fcf_per_share_cagr": [
+        "open"
+      ],
+      "eps_cagr": [
+        "open"
+      ],
+      "trend_classification": [
+        "open"
+      ],
+      "market_capitalization": [
+        "open",
+        "personal_use_only"
+      ],
+      "fcf_yield": [
+        "open",
+        "personal_use_only"
+      ],
+      "forward_evidence": [
+        "open"
+      ]
+    }
+  }
 }

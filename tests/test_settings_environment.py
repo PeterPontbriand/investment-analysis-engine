@@ -9,7 +9,12 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from investment_analysis_engine.config import ProjectSettings, describe_validation_error
+from investment_analysis_engine.config import (
+    ProjectSettings,
+    declared_environment_names,
+    describe_validation_error,
+    environment_warnings,
+)
 from investment_analysis_engine.core.settings_error import SettingsEnvironmentError
 
 _CASE_VARIANTS = ["IAN_DATA_DIR", "ian_data_dir", "Ian_Data_Dir"]
@@ -70,11 +75,15 @@ def test_unprefixed_names_are_not_read(unprefixed: str, tmp_path: Path, monkeypa
         "IAN_SEC_USER_AGENT",
     ],
 )
-def test_unknown_engine_variable_fails_closed_naming_it(unknown: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_unknown_engine_variable_is_ignored_and_named_in_a_warning(
+    unknown: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv(unknown, "value")
 
-    with pytest.raises(SettingsEnvironmentError, match=f"(?i){re.escape(unknown)}"):
-        ProjectSettings()
+    ProjectSettings()
+
+    (warning,) = environment_warnings(os.environ, declared_environment_names(ProjectSettings))
+    assert re.search(f"(?i){re.escape(unknown)}", warning)
 
 
 @pytest.mark.parametrize(

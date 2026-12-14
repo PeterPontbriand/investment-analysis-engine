@@ -58,7 +58,7 @@ def test_show_json_prints_the_one_document(context: ApplicationContext) -> None:
 
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout) == {
-        "schema_version": 2,
+        "schema_version": 3,
         "ticker": "KO",
         "refreshed_at": OLD.isoformat(),
         "instrument_name": "Coca-Cola Co",
@@ -68,6 +68,7 @@ def test_show_json_prints_the_one_document(context: ApplicationContext) -> None:
         "kind": "equity",
         "quote_currency": "USD",
         "provider_id": "sec_edgar",
+        "license_classes": {"document": ["open", "personal_use_only"], "parts": {}},
     }
     assert result.stdout.count("\n") == 1
 

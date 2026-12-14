@@ -1,0 +1,1594 @@
+{
+ "api_version": "0.2.0a13 (v1)",
+ "operations": [
+  {
+   "body_parameters": [
+    "method_id",
+    "selection",
+    "tickers"
+   ],
+   "input_schema": {
+    "$defs": {
+     "JsonValue": {}
+    },
+    "additionalProperties": false,
+    "properties": {
+     "method_id": {
+      "description": "The strategy's method identifier, as GET /v1/strategies lists it.",
+      "title": "Method Id",
+      "type": "string"
+     },
+     "selection": {
+      "additionalProperties": {
+       "$ref": "#/$defs/JsonValue"
+      },
+      "description": "The selection's fields, as GET /v1/strategies/{method_id}/selection describes them. A field left out takes its configured value; as_of is a date or a timestamp with a timezone offset, as text.",
+      "title": "Selection",
+      "type": "object"
+     },
+     "tickers": {
+      "description": "The tickers to add the selection for, one entry each.",
+      "items": {
+       "type": "string"
+      },
+      "title": "Tickers",
+      "type": "array"
+     },
+     "watchlist_id": {
+      "description": "The watchlist's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "watchlist_id",
+     "method_id",
+     "tickers"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "add_watchlist_entries",
+   "path": "/v1/watchlists/{watchlist_id}/entries",
+   "path_parameters": [
+    "watchlist_id"
+   ],
+   "query_parameters": [],
+   "summary": "Add one entry per ticker for one strategy's selection, and warn of each ticker no data provider confirms."
+  },
+  {
+   "body_parameters": [
+    "method_id",
+    "provider_check",
+    "save",
+    "selection",
+    "ticker"
+   ],
+   "input_schema": {
+    "$defs": {
+     "JsonValue": {}
+    },
+    "additionalProperties": false,
+    "properties": {
+     "method_id": {
+      "description": "The strategy's method identifier, as GET /v1/strategies lists it.",
+      "title": "Method Id",
+      "type": "string"
+     },
+     "provider_check": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Whether to send one test request to a provider after it fails. When absent or null, the choice made when the server was launched (IAN_PROVIDER_CHECK) applies, as it does on the command line.",
+      "title": "Provider Check"
+     },
+     "save": {
+      "default": false,
+      "description": "Whether to keep the result as an Analysis Run.",
+      "title": "Save",
+      "type": "boolean"
+     },
+     "selection": {
+      "additionalProperties": {
+       "$ref": "#/$defs/JsonValue"
+      },
+      "description": "The selection's fields, as GET /v1/strategies/{method_id}/selection describes them. A field left out takes its configured value; as_of is a date or a timestamp with a timezone offset, as text.",
+      "title": "Selection",
+      "type": "object"
+     },
+     "ticker": {
+      "description": "The ticker to analyze.",
+      "title": "Ticker",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ticker",
+     "method_id"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "analyze",
+   "path": "/v1/analyses",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Analyze one ticker under one selection, and keep the result when asked."
+  },
+  {
+   "body_parameters": [
+    "scopes"
+   ],
+   "input_schema": {
+    "$defs": {
+     "Scope": {
+      "description": "What a client token allows, in the fixed order documents list them.",
+      "enum": [
+       "read",
+       "analyze",
+       "edit",
+       "admin",
+       "engine_admin"
+      ],
+      "title": "Scope",
+      "type": "string"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "client_id": {
+      "description": "The client's ID.",
+      "format": "uuid",
+      "type": "string"
+     },
+     "scopes": {
+      "description": "The client's new scopes; at least one, each held by the caller. Repeats count once.",
+      "items": {
+       "$ref": "#/$defs/Scope"
+      },
+      "title": "Scopes",
+      "type": "array"
+     }
+    },
+    "required": [
+     "client_id",
+     "scopes"
+    ],
+    "type": "object"
+   },
+   "method": "PATCH",
+   "name": "change_client_scopes",
+   "path": "/v1/clients/{client_id}",
+   "path_parameters": [
+    "client_id"
+   ],
+   "query_parameters": [],
+   "summary": "Replace the scopes of one client of the user. The caller can grant only scopes it holds."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "refresh_id": {
+      "description": "The refresh's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "refresh_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "compare_refresh",
+   "path": "/v1/refreshes/{refresh_id}/compare",
+   "path_parameters": [
+    "refresh_id"
+   ],
+   "query_parameters": [],
+   "summary": "Compare the runs of one refresh: one row per ticker, one column group per strategy."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "create_backup",
+   "path": "/v1/database/backups",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Make a verified backup of the user's database while the engine runs. It is kept until it is deleted."
+  },
+  {
+   "body_parameters": [
+    "name"
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "description": "The watchlist's display name.",
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "create_watchlist",
+   "path": "/v1/watchlists",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Create an empty watchlist."
+  },
+  {
+   "body_parameters": [
+    "kind",
+    "name"
+   ],
+   "input_schema": {
+    "$defs": {
+     "WorkspaceKindName": {
+      "enum": [
+       "user",
+       "sample"
+      ],
+      "type": "string"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "$ref": "#/$defs/WorkspaceKindName",
+      "description": "The kind of workspace. sample makes a fresh copy of the sample the engine ships; user is refused in this version."
+     },
+     "name": {
+      "description": "The new workspace's name: 1 to 64 letters, digits, dots, hyphens or underscores, starting with a letter or a digit. A name the user already has is refused.",
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "kind"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "create_workspace",
+   "path": "/v1/workspaces",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Create a sample workspace: a fresh copy of the sample this engine ships, under a name the user chooses. A user may have several. Only a sample workspace can be created in this version."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "backup_id": {
+      "description": "The backup's identifier, as the list gives it.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "backup_id"
+    ],
+    "type": "object"
+   },
+   "method": "DELETE",
+   "name": "delete_backup",
+   "path": "/v1/database/backups/{backup_id}",
+   "path_parameters": [
+    "backup_id"
+   ],
+   "query_parameters": [],
+   "summary": "Delete one backup, and answer the backups that remain."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "watchlist_id": {
+      "description": "The watchlist's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "watchlist_id"
+    ],
+    "type": "object"
+   },
+   "method": "DELETE",
+   "name": "delete_watchlist",
+   "path": "/v1/watchlists/{watchlist_id}",
+   "path_parameters": [
+    "watchlist_id"
+   ],
+   "query_parameters": [],
+   "summary": "Delete a watchlist and its entries. Saved runs are kept."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "description": "The workspace's name.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   },
+   "method": "DELETE",
+   "name": "delete_workspace",
+   "path": "/v1/workspaces/{name}",
+   "path_parameters": [
+    "name"
+   ],
+   "query_parameters": [],
+   "summary": "Delete a sample workspace, which discards its copy and every change made in it. The default workspace cannot be deleted. Refused while a refresh runs."
+  },
+  {
+   "body_parameters": [
+    "delete_backups"
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "delete_backups": {
+      "default": false,
+      "description": "Also delete every backup of the data. Left out or false, the backups are kept, so the data can be restored from one afterwards. Backups hold everything the data held, including the stored SEC identity.",
+      "title": "Delete Backups",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "erase_database",
+   "path": "/v1/database/erase",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Delete all the user's data and the sample workspace's files. It cannot be undone. The backups are kept unless the body asks for them to be deleted too. Refused while a refresh runs."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "ticker": {
+      "description": "The ticker, which is trimmed and upper-cased.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ticker"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_company_about",
+   "path": "/v1/company-about/{ticker}",
+   "path_parameters": [
+    "ticker"
+   ],
+   "query_parameters": [],
+   "summary": "Show the stored company details of a ticker, however old, without contacting a data source."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_database",
+   "path": "/v1/database",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Show the state of the user's database, whether it needs its one-time upgrade, and how many backups it has. Answers also when the database needs an upgrade."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_diagnostics",
+   "path": "/v1/service/diagnostics",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Make the diagnostic report: the versions, the user's workspaces, the state of the user's own database, the engine's status and the last 1,000 lines of its log, with every token, user name and email address removed. The engine sends the report nowhere; the person attaches it to a problem report."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "document_id": {
+      "description": "The document's ID.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "document_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_help_document",
+   "path": "/v1/help/documents/{document_id}",
+   "path_parameters": [
+    "document_id"
+   ],
+   "query_parameters": [],
+   "summary": "Show one help document with its sections."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_help_index",
+   "path": "/v1/help",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "List the help terms by group and the help documents."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_help_references",
+   "path": "/v1/help/references",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Show the help term that explains each value of each code set the API returns."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "term_id": {
+      "description": "The term's ID.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "term_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_help_term",
+   "path": "/v1/help/terms/{term_id}",
+   "path_parameters": [
+    "term_id"
+   ],
+   "query_parameters": [],
+   "summary": "Show one help term with its full entry."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_info",
+   "path": "/v1/info",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Describe the engine this server runs."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "ticker": {
+      "description": "The ticker, which is trimmed and upper-cased.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ticker"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_instrument_profile",
+   "path": "/v1/instrument-profiles/{ticker}",
+   "path_parameters": [
+    "ticker"
+   ],
+   "query_parameters": [],
+   "summary": "Show the stored instrument profile of a ticker, however old, without contacting a data provider."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "after": {
+      "description": "The last event sequence already seen, from 0; 0 when absent.",
+      "pattern": "^-?[0-9]+$",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_latest_refresh_job",
+   "path": "/v1/refreshes/job",
+   "path_parameters": [],
+   "query_parameters": [
+    "after"
+   ],
+   "summary": "Show this server's latest refresh job, with its events after the sequence given."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_openapi",
+   "path": "/v1/openapi.json",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Show the description of this API in OpenAPI 3.1, as this engine version serves it."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "refresh_id": {
+      "description": "The refresh's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "refresh_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_refresh",
+   "path": "/v1/refreshes/{refresh_id}",
+   "path_parameters": [
+    "refresh_id"
+   ],
+   "query_parameters": [],
+   "summary": "Show one refresh by its ID, as the refreshes list shows it: from its stored record and its stored runs."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "after": {
+      "description": "The last event sequence already seen, from 0; 0 when absent.",
+      "pattern": "^-?[0-9]+$",
+      "type": "string"
+     },
+     "refresh_id": {
+      "description": "The refresh's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "refresh_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_refresh_job",
+   "path": "/v1/refreshes/{refresh_id}/job",
+   "path_parameters": [
+    "refresh_id"
+   ],
+   "query_parameters": [
+    "after"
+   ],
+   "summary": "Show a refresh job, with its events after the sequence given."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "analysis_run_id": {
+      "description": "The run's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "analysis_run_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_run",
+   "path": "/v1/runs/{analysis_run_id}",
+   "path_parameters": [
+    "analysis_run_id"
+   ],
+   "query_parameters": [],
+   "summary": "Show one saved run as its strategy's document."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "analysis_run_id": {
+      "description": "The run's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "analysis_run_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_run_overview",
+   "path": "/v1/runs/{analysis_run_id}/overview",
+   "path_parameters": [
+    "analysis_run_id"
+   ],
+   "query_parameters": [],
+   "summary": "Show one saved run's headline: its outcome and the cells its strategy offers for a table."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "analysis_run_id": {
+      "description": "The run's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "analysis_run_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_run_record",
+   "path": "/v1/runs/{analysis_run_id}/record",
+   "path_parameters": [
+    "analysis_run_id"
+   ],
+   "query_parameters": [],
+   "summary": "Show one saved run's stored record, as written: its envelope, its versions and its database's ID. It answers for every run, including one the engine cannot read."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "analysis_run_id": {
+      "description": "The run's ID.",
+      "format": "uuid",
+      "type": "string"
+     },
+     "mode": {
+      "description": "The presentation mode.",
+      "enum": [
+       "concise",
+       "details",
+       "diagnostics"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "analysis_run_id",
+     "mode"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_run_text",
+   "path": "/v1/runs/{analysis_run_id}/text",
+   "path_parameters": [
+    "analysis_run_id"
+   ],
+   "query_parameters": [
+    "mode"
+   ],
+   "summary": "Show one saved run as text in one presentation mode."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "watchlist_id": {
+      "description": "The watchlist's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "watchlist_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_schedule",
+   "path": "/v1/watchlists/{watchlist_id}/schedule",
+   "path_parameters": [
+    "watchlist_id"
+   ],
+   "query_parameters": [],
+   "summary": "Show the schedule of a watchlist."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "method_id": {
+      "description": "The strategy's method identifier.",
+      "enum": [
+       "sma_crossover",
+       "graham_number",
+       "graham_growth_value",
+       "reported_fcf_eps_cagr",
+       "piotroski",
+       "altman"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "method_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_selection_form",
+   "path": "/v1/strategies/{method_id}/selection",
+   "path_parameters": [
+    "method_id"
+   ],
+   "query_parameters": [],
+   "summary": "Describe the selection fields of one strategy, with their configured values."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_service_status",
+   "path": "/v1/service",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Report the engine's own state: its version, when it started, the refresh that runs and the refreshes that wait, the next scheduled run and the latest request that failed because of a problem on the engine's side."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_user",
+   "path": "/v1/users/me",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Show the user the token acts for: the name and email that are the SEC identity of the user's databases."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "watchlist_id": {
+      "description": "The watchlist's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "watchlist_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_watchlist",
+   "path": "/v1/watchlists/{watchlist_id}",
+   "path_parameters": [
+    "watchlist_id"
+   ],
+   "query_parameters": [],
+   "summary": "Show one watchlist."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "list_backups",
+   "path": "/v1/database/backups",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "List the backups of the user's database, newest first."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "list_clients",
+   "path": "/v1/clients",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "List the applications registered for the user the token acts for, oldest first."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "limit": {
+      "description": "Maximum rows (1 to 100); 20 when absent.",
+      "pattern": "^-?[0-9]+$",
+      "type": "string"
+     },
+     "offset": {
+      "description": "Rows to skip; 0 when absent.",
+      "pattern": "^-?[0-9]+$",
+      "type": "string"
+     },
+     "watchlist_id": {
+      "description": "Only refreshes that ran this watchlist.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "list_refreshes",
+   "path": "/v1/refreshes",
+   "path_parameters": [],
+   "query_parameters": [
+    "watchlist_id",
+    "limit",
+    "offset"
+   ],
+   "summary": "List past refreshes, most recently completed first."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "limit": {
+      "description": "Maximum rows (1 to 100); 20 when absent.",
+      "pattern": "^-?[0-9]+$",
+      "type": "string"
+     },
+     "method_id": {
+      "description": "Only runs of this method.",
+      "type": "string"
+     },
+     "offset": {
+      "description": "Rows to skip; 0 when absent.",
+      "pattern": "^-?[0-9]+$",
+      "type": "string"
+     },
+     "outcome": {
+      "description": "Only runs with this outcome.",
+      "type": "string"
+     },
+     "refresh_id": {
+      "description": "Only runs saved by this refresh.",
+      "format": "uuid",
+      "type": "string"
+     },
+     "ticker": {
+      "description": "Only runs of this ticker.",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "list_runs",
+   "path": "/v1/runs",
+   "path_parameters": [],
+   "query_parameters": [
+    "ticker",
+    "method_id",
+    "outcome",
+    "refresh_id",
+    "limit",
+    "offset"
+   ],
+   "summary": "List saved Analysis Runs, most recently completed first."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "list_schedules",
+   "path": "/v1/schedules",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "List the schedules of every watchlist that has one."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "list_strategies",
+   "path": "/v1/strategies",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "List the strategies this engine supports."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "list_watchlists",
+   "path": "/v1/watchlists",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "List every watchlist."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "list_workspaces",
+   "path": "/v1/workspaces",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "List the user's workspaces, the default first, and say whether the sample this engine ships can be copied into a sample workspace. A request names the workspace it works in with the IAN-Workspace header."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "ticker": {
+      "description": "The ticker, which is trimmed and upper-cased.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ticker"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "look_up_company_about",
+   "path": "/v1/company-about/{ticker}/lookup",
+   "path_parameters": [
+    "ticker"
+   ],
+   "query_parameters": [],
+   "summary": "Look up the company details of a ticker: the stored ones while they are fresh, else a live lookup."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "ticker": {
+      "description": "The ticker, which is trimmed and upper-cased.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ticker"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "look_up_instrument_profile",
+   "path": "/v1/instrument-profiles/{ticker}/lookup",
+   "path_parameters": [
+    "ticker"
+   ],
+   "query_parameters": [],
+   "summary": "Look up the instrument profile of a ticker as an analysis does: the stored one while it is fresh, else a live lookup."
+  },
+  {
+   "body_parameters": [
+    "name",
+    "origin",
+    "scopes"
+   ],
+   "input_schema": {
+    "$defs": {
+     "Scope": {
+      "description": "What a client token allows, in the fixed order documents list them.",
+      "enum": [
+       "read",
+       "analyze",
+       "edit",
+       "admin",
+       "engine_admin"
+      ],
+      "title": "Scope",
+      "type": "string"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "description": "The application's name, as the person sees it in the list of clients; up to 100 characters, no control characters. Names need not be unique.",
+      "title": "Name",
+      "type": "string"
+     },
+     "origin": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "The origin of the client's pages, exactly scheme://host or scheme://host:port, for a client that is a web page. It joins the origins the service allows, and leaves them with the last client that has it.",
+      "title": "Origin"
+     },
+     "scopes": {
+      "description": "The scopes the client asks for; at least one, each held by the caller. Repeats count once.",
+      "items": {
+       "$ref": "#/$defs/Scope"
+      },
+      "title": "Scopes",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "scopes"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "register_client",
+   "path": "/v1/clients",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Register an application to use the engine service, and answer its token once. The engine keeps only a hash of the token. A client of the user the caller acts for gets only scopes the caller holds."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "client_id": {
+      "description": "The client's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "client_id"
+    ],
+    "type": "object"
+   },
+   "method": "DELETE",
+   "name": "remove_client",
+   "path": "/v1/clients/{client_id}",
+   "path_parameters": [
+    "client_id"
+   ],
+   "query_parameters": [],
+   "summary": "Remove one client of the user, so its token stops working at once, and answer the client removed."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "watchlist_id": {
+      "description": "The watchlist's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "watchlist_id"
+    ],
+    "type": "object"
+   },
+   "method": "DELETE",
+   "name": "remove_schedule",
+   "path": "/v1/watchlists/{watchlist_id}/schedule",
+   "path_parameters": [
+    "watchlist_id"
+   ],
+   "query_parameters": [],
+   "summary": "Remove the schedule of a watchlist. Refreshes already started are not affected."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "entry_number": {
+      "description": "The entry's 1-based number, as the watchlist document shows it.",
+      "pattern": "^-?[0-9]+$",
+      "type": "string"
+     },
+     "watchlist_id": {
+      "description": "The watchlist's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "watchlist_id",
+     "entry_number"
+    ],
+    "type": "object"
+   },
+   "method": "DELETE",
+   "name": "remove_watchlist_entry",
+   "path": "/v1/watchlists/{watchlist_id}/entries/{entry_number}",
+   "path_parameters": [
+    "watchlist_id",
+    "entry_number"
+   ],
+   "query_parameters": [],
+   "summary": "Remove one entry by its 1-based number."
+  },
+  {
+   "body_parameters": [
+    "method_id"
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "method_id": {
+      "description": "The strategy's method identifier, as GET /v1/strategies lists it.",
+      "title": "Method Id",
+      "type": "string"
+     },
+     "watchlist_id": {
+      "description": "The watchlist's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "watchlist_id",
+     "method_id"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "remove_watchlist_method",
+   "path": "/v1/watchlists/{watchlist_id}/remove-method",
+   "path_parameters": [
+    "watchlist_id"
+   ],
+   "query_parameters": [],
+   "summary": "Remove every entry of one strategy."
+  },
+  {
+   "body_parameters": [
+    "tickers"
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "tickers": {
+      "description": "The tickers whose entries are removed, across every strategy.",
+      "items": {
+       "type": "string"
+      },
+      "title": "Tickers",
+      "type": "array"
+     },
+     "watchlist_id": {
+      "description": "The watchlist's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "watchlist_id",
+     "tickers"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "remove_watchlist_tickers",
+   "path": "/v1/watchlists/{watchlist_id}/remove-tickers",
+   "path_parameters": [
+    "watchlist_id"
+   ],
+   "query_parameters": [],
+   "summary": "Remove every entry for the given tickers."
+  },
+  {
+   "body_parameters": [
+    "name"
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "description": "The watchlist's display name.",
+      "title": "Name",
+      "type": "string"
+     },
+     "watchlist_id": {
+      "description": "The watchlist's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "watchlist_id",
+     "name"
+    ],
+    "type": "object"
+   },
+   "method": "PATCH",
+   "name": "rename_watchlist",
+   "path": "/v1/watchlists/{watchlist_id}",
+   "path_parameters": [
+    "watchlist_id"
+   ],
+   "query_parameters": [],
+   "summary": "Rename a watchlist. Saved runs keep the name it had when they ran."
+  },
+  {
+   "body_parameters": [
+    "backup_id"
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "backup_id": {
+      "description": "The identifier of the backup to restore, as GET /v1/database/backups lists it.",
+      "title": "Backup Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "backup_id"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "restore_database",
+   "path": "/v1/database/restore",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Replace the user's database with a backup of it, after a backup of the data being replaced. Refused while a refresh runs."
+  },
+  {
+   "body_parameters": [
+    "days",
+    "local_time",
+    "time_zone"
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "days": {
+      "description": "The days of the week on which the engine refreshes the watchlist: one or more of mon, tue, wed, thu, fri, sat and sun. A day named twice counts once, so a watchlist is refreshed at most once a day.",
+      "items": {
+       "type": "string"
+      },
+      "title": "Days",
+      "type": "array"
+     },
+     "local_time": {
+      "description": "The time of day of the refresh, written HH:MM on a 24-hour clock.",
+      "title": "Local Time",
+      "type": "string"
+     },
+     "time_zone": {
+      "description": "The name of the time zone that local_time is read in, such as America/Toronto or UTC.",
+      "title": "Time Zone",
+      "type": "string"
+     },
+     "watchlist_id": {
+      "description": "The watchlist's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "watchlist_id",
+     "days",
+     "local_time",
+     "time_zone"
+    ],
+    "type": "object"
+   },
+   "method": "PUT",
+   "name": "set_schedule",
+   "path": "/v1/watchlists/{watchlist_id}/schedule",
+   "path_parameters": [
+    "watchlist_id"
+   ],
+   "query_parameters": [],
+   "summary": "Set the schedule of a watchlist, or replace it. The engine service then refreshes the watchlist on the chosen days at the chosen local time while it runs."
+  },
+  {
+   "body_parameters": [
+    "email",
+    "name"
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "email": {
+      "description": "The user's email address, such as name@example.com. It is trimmed, may have up to 100 characters, and must have one @, a dot in the part after it, and no spaces.",
+      "title": "Email",
+      "type": "string"
+     },
+     "name": {
+      "description": "The user's name. It is trimmed, must not be empty, may have up to 100 characters and no line breaks or other control characters.",
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "email"
+    ],
+    "type": "object"
+   },
+   "method": "PUT",
+   "name": "set_user",
+   "path": "/v1/users/me",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Set the name and email of the user the token acts for. The next request to SEC uses them, with no restart."
+  },
+  {
+   "body_parameters": [
+    "entries",
+    "provider_check",
+    "save",
+    "watchlist_id",
+    "workers"
+   ],
+   "input_schema": {
+    "$defs": {
+     "JsonValue": {},
+     "RefreshEntryRequest": {
+      "additionalProperties": false,
+      "description": "One entry of a refresh over a list of entries: a ticker and one strategy's selection.",
+      "properties": {
+       "method_id": {
+        "description": "The strategy's method identifier, as GET /v1/strategies lists it.",
+        "title": "Method Id",
+        "type": "string"
+       },
+       "selection": {
+        "additionalProperties": {
+         "$ref": "#/$defs/JsonValue"
+        },
+        "description": "The selection's fields, as GET /v1/strategies/{method_id}/selection describes them. A field left out takes its configured value; as_of is a date or a timestamp with a timezone offset, as text. An error in a field is named entries[<index>].selection.<field>, with the 0-based index.",
+        "title": "Selection",
+        "type": "object"
+       },
+       "ticker": {
+        "description": "The ticker to analyze.",
+        "title": "Ticker",
+        "type": "string"
+       }
+      },
+      "required": [
+       "ticker",
+       "method_id"
+      ],
+      "title": "RefreshEntryRequest",
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "entries": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/$defs/RefreshEntryRequest"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "The entries to refresh, which belong to no watchlist. Give this or watchlist_id, not both. The same ticker under the same strategy with the same as-of date and options may not appear twice.",
+      "title": "Entries"
+     },
+     "provider_check": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Whether to send one test request to a provider a failed job implicates after the batch. When absent or null, the choice made when the server was launched (IAN_PROVIDER_CHECK) applies, as it does on the command line.",
+      "title": "Provider Check"
+     },
+     "save": {
+      "default": true,
+      "description": "Whether to keep each result as an Analysis Run; true when absent.",
+      "title": "Save",
+      "type": "boolean"
+     },
+     "watchlist_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "The watchlist to refresh, by ID. Give this or entries, not both.",
+      "title": "Watchlist Id"
+     },
+     "workers": {
+      "default": 2,
+      "description": "How many jobs run at once, 1 to 4; 2 when absent.",
+      "title": "Workers",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "start_refresh",
+   "path": "/v1/refreshes",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Start a refresh job over a watchlist or a list of entries. One runs at a time; a refresh started while one runs waits in the queue. Answers 202 at once."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "after": {
+      "description": "The last event sequence already seen, from 0; 0 when absent.",
+      "pattern": "^-?[0-9]+$",
+      "type": "string"
+     },
+     "refresh_id": {
+      "description": "The refresh's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "refresh_id"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "stop_refresh_job",
+   "path": "/v1/refreshes/{refresh_id}/job/stop",
+   "path_parameters": [
+    "refresh_id"
+   ],
+   "query_parameters": [
+    "after"
+   ],
+   "summary": "Stop a refresh job from starting more jobs, and show it as a poll does; the ones running finish. A refresh that waits in the queue is removed from it. Idempotent."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "stop_service",
+   "path": "/v1/service/stop",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Stop the engine process that answers. Requests in flight and a running refresh get five seconds to finish. A refresh that has not ended then, and every queued refresh, is recorded as interrupted at the next start."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "upgrade_database",
+   "path": "/v1/database/upgrade",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Bring the user's database up to date after a verified backup of its data. A new database is created with no backup. Refused while a refresh runs."
+  }
+ ],
+ "schema_version": 1
+}

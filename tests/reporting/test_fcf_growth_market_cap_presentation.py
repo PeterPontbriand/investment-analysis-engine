@@ -137,7 +137,7 @@ def test_the_json_document_holds_the_whole_evidence() -> None:
         "linked_us_ticker": None,
     }
     assert document["fcf_yield"]["value"] == pytest.approx(10.0)
-    assert (document["schema_version"], document["result_schema_version"]) == (17, 11)
+    assert (document["schema_version"], document["result_schema_version"]) == (18, 11)
 
 
 def test_the_json_document_holds_both_accessions_of_a_renamed_ticker() -> None:

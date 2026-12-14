@@ -15,13 +15,12 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from investment_analysis_engine.api.documents import AnalysisDocument, AnalysisTextDocument
+from investment_analysis_engine.api.documents import AnalysisDocument, build_analysis_text_document
 from investment_analysis_engine.api.responses import document_body
 from investment_analysis_engine.application.refresh import build_refresh_result_document
 from investment_analysis_engine.application.refresh_jobs import EventRecorder, RefreshJobView
 from investment_analysis_engine.application.strategy_run import StrategyRun
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
-from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.workspace.refresh import RefreshJobFinished, RefreshJobStarted, RefreshProgress
 from investment_analysis_engine.workspace_documents.refresh import RefreshResultDocument, RefreshSummaryDocument
 
@@ -128,14 +127,11 @@ class RefreshJobDocument(BaseModel):
 
 def _analysis_of(run: StrategyRun, result: RefreshResultDocument) -> AnalysisDocument:
     """Return a finished job's analysis document: the strategy's document and its text, with no provider check."""
+    document = run.document(None)
     return AnalysisDocument(
         analysis_run_id=result.analysis_run_id,
-        document=run.document(None),
-        text=AnalysisTextDocument(
-            concise=run.render_text(None, PresentationMode.CONCISE),
-            details=run.render_text(None, PresentationMode.DETAILS),
-            diagnostics=run.render_text(None, PresentationMode.DIAGNOSTICS),
-        ),
+        document=document,
+        text=build_analysis_text_document(document, lambda mode: run.render_text(None, mode)),
     )
 
 

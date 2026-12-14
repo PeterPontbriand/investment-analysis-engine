@@ -28,6 +28,48 @@
       ],
       "title": "ChiefExecutivePart",
       "type": "object"
+    },
+    "LicenseClass": {
+      "description": "What a provider's terms allow.",
+      "enum": [
+        "open",
+        "attribution_required",
+        "personal_use_only",
+        "user_supplied"
+      ],
+      "title": "LicenseClass",
+      "type": "string"
+    },
+    "LicenseClassesPart": {
+      "additionalProperties": false,
+      "description": "The license classes of the provider data a document holds, for the whole document and for each part.",
+      "properties": {
+        "document": {
+          "description": "Every license class of the provider data anywhere in the document, in a fixed order; empty when the document holds no provider data. `personal_use_only` means that the provider's terms allow the data only for the person who fetched it, on that person's own devices.",
+          "items": {
+            "$ref": "#/$defs/LicenseClass"
+          },
+          "title": "Document",
+          "type": "array"
+        },
+        "parts": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/LicenseClass"
+            },
+            "type": "array"
+          },
+          "description": "The license classes of each part that holds provider data, keyed by the part's top-level key, or by `key.field` for a part whose fields are marked one by one. A part that holds no provider data is not listed. Empty when the document is marked only as a whole: then `document` covers all of it.",
+          "title": "Parts",
+          "type": "object"
+        }
+      },
+      "required": [
+        "document",
+        "parts"
+      ],
+      "title": "LicenseClassesPart",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -92,6 +134,10 @@
       "description": "The industry the data source places the company in, as it writes it; no classification scheme is applied, and null when none is given.",
       "title": "Industry"
     },
+    "license_classes": {
+      "$ref": "#/$defs/LicenseClassesPart",
+      "description": "The license class of the data source that gave the details. The document is marked as a whole."
+    },
     "provider_id": {
       "description": "The data source that gave the details; /v1/info lists the data sources with their names.",
       "title": "Provider Id",
@@ -104,8 +150,8 @@
       "type": "string"
     },
     "schema_version": {
-      "const": 1,
-      "default": 1,
+      "const": 2,
+      "default": 2,
       "title": "Schema Version",
       "type": "integer"
     },
@@ -136,7 +182,8 @@
     "country",
     "employees",
     "chief_executive",
-    "industry"
+    "industry",
+    "license_classes"
   ],
   "title": "CompanyAboutDocument",
   "type": "object"

@@ -586,7 +586,10 @@ def test_an_analysis_is_the_strategy_document_and_its_text_in_each_mode(
     assert list(body) == ["schema_version", "analysis_run_id", "document", "text"]
     assert body["analysis_run_id"] == str(outcome.analysis_run_id)
     assert body["document"] == json.loads(json.dumps(outcome.document.model_dump(mode="json"), ensure_ascii=False))
-    assert body["text"] == {mode: f"{descriptor.alias} as {mode}" for mode in ("concise", "details", "diagnostics")}
+    assert body["text"] == {
+        **{mode: f"{descriptor.alias} as {mode}" for mode in ("concise", "details", "diagnostics")},
+        "license_classes": {"document": body["document"]["license_classes"]["document"], "parts": {}},
+    }
     context, ticker, selection = analyze.call_args.args
     assert (ticker, selection.method_id) == (" ko ", descriptor.method_id)  # the operation normalizes its own ticker
     assert isinstance(context, ApplicationContext)

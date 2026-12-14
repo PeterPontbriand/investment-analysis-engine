@@ -6,11 +6,12 @@ The same model backs a direct command and a ``runs show`` replay, which write th
 """
 
 from datetime import date
-from typing import Final
+from typing import ClassVar, Final
 
 from investment_analysis_engine.core.constants import TrendStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.data.financial.provenance import SourceKind
+from investment_analysis_engine.reporting.documents.license_marks import LicenseDeclarations
 from investment_analysis_engine.reporting.documents.shared_parts import DocumentPart, ExplanationPart, MetricResultPart
 from investment_analysis_engine.reporting.documents.strategy_document import (
     StrategyDocumentHeader,
@@ -25,7 +26,7 @@ from investment_analysis_engine.strategies.momentum.vocabulary import (
     TrendRelationship,
 )
 
-DOCUMENT_SCHEMA_VERSION: Final = 15
+DOCUMENT_SCHEMA_VERSION: Final = 16
 
 
 class MomentumResultPart(DocumentPart):
@@ -99,6 +100,18 @@ class MomentumDocument(StrategyDocumentTail, MomentumBody, StrategyDocumentHeade
 
     The shared header and tail come from :mod:`investment_analysis_engine.reporting.documents.strategy_document`.
     """
+
+    LICENSE_DECLARATIONS: ClassVar[LicenseDeclarations] = LicenseDeclarations(
+        derived={
+            "reason": ("source",),
+            "explanation": ("source",),
+            "result": ("source",),
+            "source": (),
+        },
+        no_provider_data=frozenset({"reason_code", "parameters", "data_resolution"}),
+        headline={"trend": ("result",), "rsi": ("result",)},
+    )
+    """The result is computed from the price history the source names."""
 
 
 __all__ = [

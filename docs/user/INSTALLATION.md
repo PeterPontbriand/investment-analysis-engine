@@ -85,15 +85,17 @@ A *release* is a ready-made copy of one version of the application, published on
 the project's files. The first releases are pre-releases (versions such as `0.2.0a1`) made for the desktop application, which installs
 a release for you. The Git route above stays the route for developers and for anyone who wants to read or change the code.
 
-Each release has three files:
+Each release has four files:
 
 - `investment_analysis_engine-<version>-py3-none-any.whl` — the application itself, packed as a Python *wheel* (a single installable file);
-- `requirements.txt` — the exact supporting software the application needs, each piece with a *checksum* (a fingerprint of the file) so that
-  `uv` can refuse anything that is not the piece the release was tested with; and
-- `SHA256SUMS` — the checksum of each of the two files above.
+- `investment_analysis_mcp-<version>-py3-none-any.whl` — the [MCP adapter](MCP_ADAPTER.md), which lets an AI assistant use the
+  application. You need it only for that;
+- `requirements.txt` — the exact supporting software the application and the adapter need, each piece with a *checksum* (a fingerprint
+  of the file) so that `uv` can refuse anything that is not the piece the release was tested with; and
+- `SHA256SUMS` — the checksum of each of the three files above.
 
 You need [`uv`](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.12 or newer, as in [Install the required tools](#install-the-required-tools).
-Download the three files into one empty folder and open a terminal there.
+Download the four files into one empty folder and open a terminal there.
 
 1. Check the files. On macOS and Linux:
 
@@ -104,11 +106,12 @@ Download the three files into one empty folder and open a terminal there.
    On Windows PowerShell, compare each fingerprint with the line in `SHA256SUMS` for that file:
 
    ```powershell
-   Get-FileHash -Algorithm SHA256 investment_analysis_engine-0.2.0a1-py3-none-any.whl, requirements.txt
+   Get-FileHash -Algorithm SHA256 investment_analysis_engine-0.2.0a1-py3-none-any.whl, investment_analysis_mcp-0.2.0a1-py3-none-any.whl, requirements.txt
    ```
 
 2. Create an isolated environment for the application and install the supporting software, then the application itself (the examples
-   use version `0.2.0a1`; use the file name you downloaded):
+   use version `0.2.0a1`; use the file name you downloaded). To install the MCP adapter too, add its wheel to the last command, as
+   [Install the adapter](MCP_ADAPTER.md#install-the-adapter) shows:
 
    ```bash
    uv venv --python 3.12 ian-release
@@ -252,9 +255,12 @@ IAN_DATA_DIR="E:/FinancialData"
 
 The values `IAN_DATA_DIR`, `IAN_LOG_DIR` and the file path in `IAN_DATABASE_URL` must be absolute paths.
 
-At startup (including `ian --help`) the application checks the `IAN_` variables. It prints a one-sentence message that names the variable to the error stream and exits with code 2 in these cases:
+At startup (including `ian --help`) the application checks the `IAN_` variables.
 
-- An `IAN_` variable matches no setting. This is usually a typo, or a setting that the engine no longer has, such as the `IAN_TELEMETRY_` settings.
+An `IAN_` variable that matches no setting does not stop the application. It is usually a typo, or a setting that the engine no longer has, such as the `IAN_TELEMETRY_` settings. Another program can also use a variable that starts with `IAN_`. The application prints one sentence that names the variable to the error stream, writes the same sentence to the log, ignores the variable and goes on. Variables that start with `IAN_MCP_` belong to the MCP adapter, and the engine does not check them.
+
+The application prints a one-sentence message that names the variable to the error stream and exits with code 2 in these cases:
+
 - Two variables that differ only by letter case are both set for the same setting.
 - The value of a variable is not valid for its setting. The message says what was wrong and never repeats the value.
 
