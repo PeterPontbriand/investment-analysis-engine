@@ -875,7 +875,7 @@ wheels = [
 
 [[package]]
 name = "investment-analysis-engine"
-version = "0.2.0a13"
+version = "0.2.0a14"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
@@ -950,7 +950,7 @@ dev = [
 
 [[package]]
 name = "investment-analysis-mcp"
-version = "0.2.0a13"
+version = "0.2.0a14"
 source = { editable = "mcp_adapter" }
 dependencies = [
     { name = "httpx2" },
