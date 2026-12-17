@@ -49,6 +49,17 @@ Write in STE-style: a plain style based on Simplified Technical English (ASD-STE
 - Explain a technical term where it first appears, or link to its definition.
 - Keep every necessary condition, exception and statement of uncertainty. Do not delete them to make a text shorter.
 
+### Interface text
+
+Interface text is text that a user reads inside an application: screens, buttons, dialogs, status messages and error messages. The reader is a user who is not technical. Interface text follows this section instead of the STE-style bullets above. Quoted error text from other tools still stays exact.
+
+- Write sentences that read naturally and stay concise. One sentence may list several actions, for example "install, update, or remove them". Do not split it only to give each sentence one action.
+- Use the active voice. Use one term for one concept. Explain a technical term in plain words where it first appears.
+- Do not repeat the same information in nearby text. Never call an app "this window" or "this copy".
+- Capitalize the names of the suite apps. Use the full name ("Investment Analysis Engine") in titles and panel headings. Use the short name ("the Engine", "the Desktop app", "the installer") in running text.
+- Write button labels with a capital on the first word only, and start each label with a verb: "Install", "Update installer", "Install adapter".
+- Keep every necessary condition, exception and statement of uncertainty.
+
 ### Strategy counts and lists
 
 A statement names how many strategies there are, or lists them, only where it depends on which ones exist. Everywhere
