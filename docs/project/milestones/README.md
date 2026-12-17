@@ -6,6 +6,7 @@ This index is the entry point for project sequence, status, implementation plans
 
 - [Milestone v0.2](v0.2/IMPLEMENTATION_PLAN.md) — active milestone plan and sequence/status table. Its step directories contain method designs, implementation contracts, slice plans, evidence, reviews, closeout records, and deferred-work decisions.
 - [Milestone v0.3](v0.3/IMPLEMENTATION_PLAN.md) — draft plan for deterministic filing evidence and filters. No item is approved or scheduled.
+- [Market beta plan](strategy-growth/MARKET_BETA_PLAN.md) — the first strategy after release 1.0.0, approved 2026-12-17.
 
 The implementation plan answers what work exists and its current status. Companion plans own the details and local acceptance criteria. Review and closeout records preserve evidence and decisions; Git history preserves approval and publication history. Update the authoritative owner instead of copying status into other indexes.
 
