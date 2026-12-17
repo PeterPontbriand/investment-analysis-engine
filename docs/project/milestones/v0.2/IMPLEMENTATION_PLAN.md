@@ -134,7 +134,10 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
 - **Decision:** one unit before the first release candidate (N19, N20).
 - **Scope:** page `GET /v1/watchlists` and a watchlist's entries with `limit`, `offset` and `has_more`; describe every
   document property (493 of 847 had no description on 2026-12-12); give the run overview and the refresh comparison
-  their `effective_as_of` and sources; any gap that the desktop catch-up or the MCP adapter finds.
+  their `effective_as_of` and sources; any gap that the desktop catch-up or the MCP adapter finds. Two checks for
+  Market beta, which is built after release 1.0.0 ([Market beta plan](../strategy-growth/MARKET_BETA_PLAN.md), BT17
+  and BT18): a strategy's selection form can carry an optional ticker field and an optional currency field, and a
+  portfolio operation that takes holdings in a request can be added to `/v1` as a new endpoint.
 - **Branch:** to be set.
 - **Detail:** ⚠ no slice plan yet.
 
