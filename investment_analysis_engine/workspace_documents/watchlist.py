@@ -207,15 +207,29 @@ class WatchlistSummaryDocument(BaseModel):
     )
 
 
-class WatchlistDocument(WatchlistSummaryDocument):
+class WatchlistDocument(BaseModel):
     """One watchlist: its identity, name, entry count, timestamps and latest refresh, and none of its entries.
 
     ``watchlist create --json`` prints it, and the API serves it for a watchlist and for a created watchlist. Every
     write document nests it. ``GET /v1/watchlists/{watchlist_id}/entries`` serves the entries one page at a time.
-    Version 3 replaces ``entries`` with ``entry_count`` and ``latest_refresh``.
+    Version 3 replaces ``entries`` with ``entry_count`` and ``latest_refresh``. The fields after ``schema_version``
+    are the fields of the watchlist summary, in the same order.
     """
 
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
     schema_version: Literal[3] = 3
+    watchlist_id: UUID
+    display_name: str
+    entry_count: int
+    created_at: DocumentTimestamp
+    updated_at: DocumentTimestamp | None = Field(description="Null until the watchlist is first changed.")
+    latest_refresh: RefreshSummaryItemDocument | None = Field(
+        description=(
+            "The watchlist's refresh with the latest activity, as the refreshes list shows it; null when the watchlist "
+            "has had no refresh."
+        )
+    )
 
 
 class WatchlistListDocument(BaseModel):

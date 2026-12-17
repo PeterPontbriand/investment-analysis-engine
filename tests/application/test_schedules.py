@@ -39,7 +39,7 @@ def test_the_whole_cycle_of_set_get_list_and_remove(isolated_cli_settings: Proje
     context = _context(isolated_cli_settings)
     set_schedule(context, WatchlistName("Core"), days=["sun"], local_time="23:59", time_zone="America/Toronto")
     stored = get_schedule(context, WatchlistName("Core"))
-    assert list_schedules(context) == (stored,)
+    assert list_schedules(context, limit=100, offset=0) == ((stored,), False)
     assert next_run_of(stored) > stored.last_handled_at
     assert remove_schedule(context, WatchlistName("Core")) == stored
     with pytest.raises(ScheduleNotFoundError):

@@ -52,7 +52,7 @@ def _synthetic_head_graph(tmp_path: Path) -> migrations.MigrationResources:
 
 def test_listed_help_and_read_only_missing_status(target: Path) -> None:
     runner = CliRunner()
-    assert "db" in runner.invoke(app, ["--help"]).stdout.split()
+    assert "db" in normalize_cli_output(runner.invoke(app, ["--help"]).stdout).split()
     help_result = runner.invoke(app, ["db", "--help"])
     assert help_result.exit_code == 0
     assert "status" in help_result.stdout

@@ -178,13 +178,17 @@ def _limit(default: int, maximum: int) -> ParameterSpec:
         "query",
         False,
         f"Maximum rows (1 to {maximum}); {default} when absent.",
-        (("type", "integer"), ("minimum", 1), ("maximum", maximum)),
+        (("type", "integer"), ("minimum", 1), ("maximum", maximum), ("default", default)),
     )
 
 
 def _offset() -> ParameterSpec:
     return ParameterSpec(
-        "offset", "query", False, "Rows to skip, from 0; 0 when absent.", (("type", "integer"), ("minimum", 0))
+        "offset",
+        "query",
+        False,
+        "Rows to skip, from 0; 0 when absent.",
+        (("type", "integer"), ("minimum", 0), ("default", 0)),
     )
 
 

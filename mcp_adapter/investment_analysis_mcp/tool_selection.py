@@ -55,6 +55,7 @@ TOOL_RULES: Final[Mapping[str, ToolRule]] = MappingProxyType(
         "list_workspaces": ToolRule(Scope.READ, Change.NOTHING),
         "list_watchlists": ToolRule(Scope.READ, Change.NOTHING),
         "get_watchlist": ToolRule(Scope.READ, Change.NOTHING),
+        "list_watchlist_entries": ToolRule(Scope.READ, Change.NOTHING),
         "list_schedules": ToolRule(Scope.READ, Change.NOTHING),
         "get_schedule": ToolRule(Scope.READ, Change.NOTHING),
         "list_runs": ToolRule(Scope.READ, Change.NOTHING),

@@ -59,7 +59,7 @@ def test_the_bundled_sample_opens_with_exactly_the_definitions_entries_and_every
     base = ApplicationContext(settings=isolated_cli_settings)
     context = open_sample_workspace(base)  # a copy, migrated to the current schema
     try:
-        summaries = list_watchlists(context)
+        summaries = list_watchlists(context, limit=100, offset=0).summaries
         assert [item.display_name for item in summaries] == [SAMPLE_WATCHLIST_NAME]
         watchlist = get_watchlist_by_id(context, summaries[0].watchlist_id)
         assert [(entry.ticker, entry.selection.method_id) for entry in watchlist.entries] == [

@@ -83,15 +83,10 @@ def test_the_builder_keeps_the_warnings_in_order() -> None:
     from datetime import UTC, datetime  # noqa: PLC0415
     from uuid import uuid4  # noqa: PLC0415
 
-    from investment_analysis_engine.workspace.runs import Watchlist  # noqa: PLC0415
+    from investment_analysis_engine.workspace.runs import WatchlistSummary  # noqa: PLC0415
 
-    watchlist = Watchlist(
-        watchlist_id=uuid4(),
-        display_name="Core",
-        normalized_name="core",
-        created_at=datetime(2026, 1, 1, tzinfo=UTC),
-        updated_at=None,
-        entries=(),
+    watchlist = WatchlistSummary(
+        watchlist_id=uuid4(), display_name="Core", entry_count=0, created_at=datetime(2026, 1, 1, tzinfo=UTC)
     )
     document = build_entries_added_document(
         watchlist, [not_recognized_warning("KOO"), not_checked_warning("MSFT", FailureReasonCode.DATABASE_BUSY)]

@@ -33,8 +33,8 @@ def test_every_ticker_confirmed_answers_an_empty_warnings_list(isolated_cli_sett
     body = response.json()
     assert response.status_code == 200
     assert list(body) == ["schema_version", "watchlist", "warnings"]
-    assert (body["schema_version"], body["warnings"]) == (1, [])
-    assert [entry["ticker"] for entry in body["watchlist"]["entries"]] == ["KO"]
+    assert (body["schema_version"], body["warnings"]) == (2, [])
+    assert body["watchlist"]["entry_count"] == 1
 
 
 def test_an_unconfirmed_ticker_is_added_and_warned_of_with_the_shape_of_a_rule_error(
@@ -48,10 +48,11 @@ def test_an_unconfirmed_ticker_is_added_and_warned_of_with_the_shape_of_a_rule_e
         created = _create(client)
         response = _add(client, created["watchlist_id"], _DESCRIPTOR, "ko", "koo", "msft", "pg")
         shown = client.get(f"/v1/watchlists/{created['watchlist_id']}", headers=AUTH).json()
+        entries = client.get(f"/v1/watchlists/{created['watchlist_id']}/entries", headers=AUTH).json()
 
     body = response.json()
     assert response.status_code == 200
-    assert [entry["ticker"] for entry in shown["entries"]] == ["KO", "KOO", "MSFT", "PG"]
+    assert [entry["ticker"] for entry in entries["items"]] == ["KO", "KOO", "MSFT", "PG"]
     assert body["watchlist"] == shown
     unrecognized, unreachable, skipped = body["warnings"]
     assert unrecognized == {
@@ -114,7 +115,7 @@ def test_an_unlisted_ticker_for_a_strategy_that_reads_sec_filings_is_added_with_
 
     body = response.json()
     assert response.status_code == 200
-    assert [entry["ticker"] for entry in body["watchlist"]["entries"]] == ["NTR.TO"]
+    assert body["watchlist"]["entry_count"] == 1
     (warning,) = body["warnings"]
     assert warning["code"] == "ticker_not_in_sec_list"
     assert warning["reason_code"] is None

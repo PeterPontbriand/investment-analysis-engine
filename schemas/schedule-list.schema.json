@@ -59,25 +59,31 @@
     }
   },
   "additionalProperties": false,
-  "description": "Every schedule of a workspace, ordered by watchlist name.",
+  "description": "One page of a workspace's schedules, ordered by watchlist name.\n\nVersion 2 makes it a page: ``schedules`` becomes ``items``, and ``has_more`` is added.",
   "properties": {
-    "schedules": {
-      "description": "Each schedule, ordered by watchlist name.",
+    "has_more": {
+      "description": "True when at least one more schedule follows this page.",
+      "title": "Has More",
+      "type": "boolean"
+    },
+    "items": {
+      "description": "The page's schedules, ordered by watchlist name.",
       "items": {
         "$ref": "#/$defs/ScheduleDocument"
       },
-      "title": "Schedules",
+      "title": "Items",
       "type": "array"
     },
     "schema_version": {
-      "const": 1,
-      "default": 1,
+      "const": 2,
+      "default": 2,
       "title": "Schema Version",
       "type": "integer"
     }
   },
   "required": [
-    "schedules"
+    "items",
+    "has_more"
   ],
   "title": "ScheduleListDocument",
   "type": "object"

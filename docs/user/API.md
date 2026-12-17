@@ -271,8 +271,8 @@ value as a placeholder named as in `arguments`; parameters and arguments share o
 placeholder is filled from the item's own `parameters` and `arguments`, so a client that fills them with its own labels
 for the parameters writes the message in its own words.
 
-A `stored_selection_unreadable` failure that names its entry also carries `unreadable`: that entry's `entry_number`,
-`ticker`, `method_id` and `reason`, as the watchlist actions' `unreadable` has them. It is `null` for every other code. A
+A `stored_selection_unreadable` failure that names its entry also carries `unreadable`: that entry's `entry_id`,
+`entry_number`, `ticker`, `method_id` and `reason`. The `reason` names no command. It is `null` for every other code. A
 rejection that comes from the shape of the request (an unknown field, a wrong type, a bad ID) has `errors` `null`.
 
 A parameter is rejected with `invalid_parameter`, naming it, when it is unknown, when it is given more than once, when it
@@ -287,9 +287,10 @@ The endpoints that read use `GET`; the actions are below.
 | :--- | :--- | :--- |
 | `/v1/info` | none | `schema_version` (8), `api_versions`, `engine_version`, `features` (see [Version rules](#version-rules)), `sec_identity_configured` (whether the user's name and email are both set), `database_id` (the identity of the user's database, null while there is no database file; see [Saved runs](#saved-runs-what-a-client-may-rely-on)), `locales` and `providers` (each data provider's `id` and `name`, the providers a provider check can name); never the name or the email. It answers in every database state |
 | `/v1/strategies` | none | `schema_version` and `items`, each with `analysis`, `method` and `label` |
-| `/v1/watchlists` | none | the watchlist list document, each watchlist with its latest refresh |
-| `/v1/watchlists/{watchlist_id}` | none | the watchlist document |
-| `/v1/schedules` | none | the schedule list document (see [Schedules](#schedules)) |
+| `/v1/watchlists` | `limit`, `offset` | the watchlist list document: one page of watchlists, each with its entry count and latest refresh |
+| `/v1/watchlists/{watchlist_id}` | none | the watchlist document: the watchlist's summary, without its entries |
+| `/v1/watchlists/{watchlist_id}/entries` | `limit`, `offset` | the watchlist entries document: one page of the watchlist's entries |
+| `/v1/schedules` | `limit`, `offset` | the schedule list document (see [Schedules](#schedules)) |
 | `/v1/watchlists/{watchlist_id}/schedule` | none | the watchlist's schedule document (see [Schedules](#schedules)) |
 | `/v1/runs` | `ticker`, `method_id`, `outcome`, `refresh_id`, `limit`, `offset` | the runs list document |
 | `/v1/runs/{analysis_run_id}` | none | the saved run's own strategy document |
@@ -317,6 +318,20 @@ The endpoints that read use `GET`; the actions are below.
 
 On `/v1/runs`, `limit` is 1 to 100 and defaults to 20, and `offset` defaults to 0. `method_id` is the `method` value of
 an item in `/v1/strategies` (for example `sma_crossover`). The document says whether more rows follow with `has_more`; there is no total.
+
+On `/v1/watchlists`, `/v1/watchlists/{watchlist_id}/entries` and `/v1/schedules`, `limit` is 1 to 500 and defaults to
+100, and `offset` defaults to 0. Each document says whether more rows follow with `has_more`. `limit`, `offset` and
+`after` are integers in the OpenAPI description. A value that is not a whole number, or that is out of range, is
+`invalid_parameter`.
+
+The watchlist list holds the watchlists in the order they were created. The [watchlist document](../../schemas/watchlist.schema.json)
+(`schema_version` 3) holds `watchlist_id`, `display_name`, `entry_count`, `created_at`, `updated_at` and
+`latest_refresh`. It holds no entries. The [watchlist entries document](../../schemas/watchlist-entries.schema.json)
+(`schema_version` 1) holds `watchlist` (the watchlist document), `items` and `has_more`. Each item holds `entry_id`,
+`index`, `ticker` and `selection`. `entry_id` is the entry's stable ID: the entry keeps it when an entry before it is
+removed. `index` is the entry's 1-based position, which the command line's `remove-entry` uses; it changes when an entry
+before it is removed. A page that holds an entry this version cannot read is refused with 409
+`stored_selection_unreadable`, and the failure names that entry in `unreadable`. The other pages are still served.
 
 A run's outcome (`completed`, `unavailable`, `not_applicable` or `failed`) is called `outcome` everywhere: the `outcome` query
 parameter filters by it and each item of the runs list carries it. The name `status` is not accepted by `/v1/runs`.
@@ -514,7 +529,7 @@ ID, and a refresh from before records that ran with saving off, are 404 `analysi
 | `PATCH /v1/watchlists/{watchlist_id}` | `name` | 200, the rename document |
 | `DELETE /v1/watchlists/{watchlist_id}` | none | 200, the delete document |
 | `POST /v1/watchlists/{watchlist_id}/entries` | `method_id`, `tickers`, `selection` | 200, the entries-added document |
-| `DELETE /v1/watchlists/{watchlist_id}/entries/{entry_number}` | none | 200, the removal document |
+| `DELETE /v1/watchlists/{watchlist_id}/entries/{entry_id}` | none | 200, the removal document |
 | `POST /v1/watchlists/{watchlist_id}/remove-tickers` | `tickers` | 200, the removal document |
 | `POST /v1/watchlists/{watchlist_id}/remove-method` | `method_id` | 200, the removal document |
 | `PUT /v1/watchlists/{watchlist_id}/schedule` | `days`, `local_time`, `time_zone` | 200, the schedule document (see [Schedules](#schedules)) |
@@ -534,16 +549,18 @@ ID, and a refresh from before records that ran with saving off, are 404 `analysi
 | `POST /v1/refreshes` | `watchlist_id` or `entries`, `workers`, `save`, `provider_check` | 202, the refresh job document (state `queued` when a refresh runs), with a `Location` header |
 | `POST /v1/refreshes/{refresh_id}/job/stop` | none (query: `after`) | 200, the refresh job document |
 
-`entry_number` is 1-based, as the watchlist document's `index` and the command line's `remove-entry` are. The rename,
-removal and delete documents hold exactly one of `watchlist` and `unreadable`: an action that committed its change and
-then found an entry this version cannot read answers 200 with that entry in `unreadable` (`entry_number`, `ticker`,
-`method_id` as stored and a `reason` that names no command). Adding to a watchlist that holds such an entry is refused
-with 409 `stored_selection_unreadable` and writes nothing. A delete answers `deleted` true; the command line's
-`--missing-ok` has no counterpart, because a missing watchlist is 404.
+`entry_id` is the `entry_id` of an item of the watchlist entries document. An ID that is not a UUID is
+`invalid_parameter`, and an ID that the watchlist does not hold is 404 `watchlist_entry_not_found`. Every write answers
+the watchlist document of the watchlist after the write: the rename document (`schema_version` 3) holds `watchlist`, the
+removal document (`schema_version` 3) holds `removed` (the number of entries removed) and `watchlist`, and the delete
+document (`schema_version` 3) holds `deleted` and `watchlist`, the watchlist as it was just before the delete. A rename,
+a removal and a delete read no entry, so an entry this version cannot read never stops them. Adding to a watchlist that
+holds such an entry is refused with 409 `stored_selection_unreadable` and writes nothing. A delete answers `deleted`
+true; the command line's `--missing-ok` has no counterpart, because a missing watchlist is 404.
 
 `POST /v1/watchlists/{watchlist_id}/entries` adds one entry per ticker and then checks each distinct ticker once, in
 order of first appearance, with the same lookup as `POST /v1/instrument-profiles/{ticker}/lookup`: a stored profile
-within the freshness window answers with no request to a data provider. The entries-added document (`schema_version` 1)
+within the freshness window answers with no request to a data provider. The entries-added document (`schema_version` 2)
 holds `watchlist`, the watchlist document, and `warnings`, empty when every ticker was confirmed. A ticker is never
 refused for it, and a check never makes the add fail; a duplicate, a blank ticker, an unreadable stored entry or a missing
 watchlist is refused before any provider is asked. A warning holds `ticker`, `code`, `reason_code`, `arguments`,
@@ -586,13 +603,13 @@ saving time. A local time that a change skips runs with the offset in force befo
 wall clock; a local time that happens twice runs at its first occurrence. A value the engine refuses is
 `invalid_parameter`, naming `days`, `local_time` or `time_zone`, and nothing is stored. `DELETE` (scope `edit`) removes
 the schedule; refreshes already started are not affected. `GET /v1/watchlists/{watchlist_id}/schedule` and
-`GET /v1/schedules` (scope `read`) read them, the list ordered by watchlist name. A watchlist with no schedule is 404
+`GET /v1/schedules` (scope `read`) read them, the list ordered by watchlist name and served one page at a time. A watchlist with no schedule is 404
 `schedule_not_found`.
 
 The [schedule document](../../schemas/schedule.schema.json) (`schema_version` 1) holds `watchlist_id`,
 `watchlist_name`, `days` (in week order, Monday first), `local_time`, `time_zone` and `next_run_at`, the next instant
-in UTC at which the service starts the refresh. The [list document](../../schemas/schedule-list.schema.json) holds
-`schedules`.
+in UTC at which the service starts the refresh. The [list document](../../schemas/schedule-list.schema.json)
+(`schema_version` 2) holds `items` and `has_more`.
 
 Only the engine service runs schedules, and only while it runs; `ian serve` runs none. It looks at the schedules every
 30 seconds, so a refresh starts at most about that long after its time. A scheduled refresh goes into the same queue as
@@ -718,7 +735,7 @@ works on the user's own data.
 | Method and path | Does |
 | :--- | :--- |
 | `GET /v1/workspaces` | `schema_version` (1), `items` (each with `name` and `kind`, `default` first and the rest by name) and `sample`: `available`, `definition_version` and `built_on` (the date the snapshot was prepared, `YYYY-MM-DD`) |
-| `POST /v1/workspaces` | with `{"name": "demo", "kind": "sample"}`, makes a fresh copy of the shipped sample under that name. Answers the workspace document, `name` and `kind`. Only `sample` can be created in this version |
+| `POST /v1/workspaces` | with `{"name": "demo", "kind": "sample"}`, makes a fresh copy of the shipped sample under that name. Answers 201 with the workspace document, `name` and `kind`. Only `sample` can be created in this version |
 | `DELETE /v1/workspaces/{name}` | deletes a sample workspace, and discards its copy. Answers the workspace document. `default` cannot be deleted |
 
 A name has 1 to 64 letters, digits, dots, hyphens or underscores, and starts with a letter or a digit. A user cannot have

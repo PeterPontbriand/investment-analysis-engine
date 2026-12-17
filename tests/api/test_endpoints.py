@@ -16,7 +16,11 @@ from investment_analysis_engine.application.database import open_database
 from investment_analysis_engine.application.runs import compare_refresh_runs, replay_run_document, replay_run_text
 from investment_analysis_engine.application.service_store import load_store
 from investment_analysis_engine.application.users import set_name_and_email
-from investment_analysis_engine.application.watchlists import get_watchlist_by_name, watchlist_repository
+from investment_analysis_engine.application.watchlists import (
+    get_watchlist_entries,
+    get_watchlist_summary,
+    watchlist_repository,
+)
 from investment_analysis_engine.cli import app
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.data.provider_checks import PROVIDER_CHECKS
@@ -28,9 +32,10 @@ from investment_analysis_engine.reporting.replay_inputs import TextPresentationM
 from investment_analysis_engine.strategies.momentum.selection import MomentumSelection
 from investment_analysis_engine.strategy_wiring import STRATEGIES, StrategyDescriptor
 from investment_analysis_engine.workspace.repositories.analysis_runs import SQLiteAnalysisRunRepository
-from investment_analysis_engine.workspace.watchlists import WatchlistName, WatchlistSpec
+from investment_analysis_engine.workspace.watchlists import WatchlistId, WatchlistName, WatchlistSpec
 from investment_analysis_engine.workspace_documents.watchlist import (
     build_watchlist_document,
+    build_watchlist_entries_document,
     build_watchlist_list_document,
 )
 from tests._refresh_runs import CORE_ID, VALUE_ID, at, refresh_run
@@ -111,15 +116,55 @@ def test_the_watchlist_list_and_a_watchlist_by_id_are_the_commands_documents(
         repository.create(WatchlistSpec(display_name="Core"))
         repository.add_entries(WatchlistName("Core"), [("AAPL", _SELECTION), ("msft", _SELECTION)])
         summaries = repository.list()
-    core = get_watchlist_by_name(context, "Core")
+    core = get_watchlist_summary(context, WatchlistName("Core"))
+    page = get_watchlist_entries(context, WatchlistId(core.watchlist_id), limit=100, offset=0)
 
     with client_for(isolated_cli_settings) as client:
         listed = client.get("/v1/watchlists", headers=AUTH)
         shown = client.get(f"/v1/watchlists/{core.watchlist_id}", headers=AUTH)
+        entries = client.get(f"/v1/watchlists/{core.watchlist_id}/entries", headers=AUTH)
 
-    assert listed.json() == build_watchlist_list_document(summaries).model_dump(mode="json")
+    assert listed.json() == build_watchlist_list_document(summaries, has_more=False).model_dump(mode="json")
     assert shown.json() == build_watchlist_document(core).model_dump(mode="json")
-    assert [entry["ticker"] for entry in shown.json()["entries"]] == ["AAPL", "MSFT"]
+    assert entries.json() == build_watchlist_entries_document(page).model_dump(mode="json")
+    assert [entry["ticker"] for entry in entries.json()["items"]] == ["AAPL", "MSFT"]
+    cli_list = json.loads(runner.invoke(app, ["watchlist", "list", "--json"]).stdout)
+    cli_show = json.loads(runner.invoke(app, ["watchlist", "show", "Core", "--json"]).stdout)
+    assert (cli_list, cli_show) == (listed.json(), entries.json())
+
+
+def test_the_watchlist_list_and_the_entries_page_with_limit_and_offset(isolated_cli_settings: ProjectSettings) -> None:
+    context = ApplicationContext(settings=isolated_cli_settings)
+    with open_database(context) as database:
+        repository = watchlist_repository(database)
+        for name in ("First", "Second", "Third"):
+            repository.create(WatchlistSpec(display_name=name))
+        repository.add_entries(WatchlistName("First"), [(ticker, _SELECTION) for ticker in ("A", "B", "C")])
+        first_id = repository.summary(WatchlistName("First")).watchlist_id
+
+    with client_for(isolated_cli_settings) as client:
+        listed = client.get("/v1/watchlists", params={"limit": 2}, headers=AUTH).json()
+        rest = client.get("/v1/watchlists", params={"limit": 2, "offset": 2}, headers=AUTH).json()
+        entries = client.get(f"/v1/watchlists/{first_id}/entries", params={"limit": 2}, headers=AUTH).json()
+        last = client.get(f"/v1/watchlists/{first_id}/entries", params={"limit": 2, "offset": 2}, headers=AUTH).json()
+        bad = [
+            client.get("/v1/watchlists", params={"limit": 0}, headers=AUTH),
+            client.get("/v1/watchlists", params={"limit": 501}, headers=AUTH),
+            client.get(f"/v1/watchlists/{first_id}/entries", params={"offset": -1}, headers=AUTH),
+            client.get(f"/v1/watchlists/{first_id}/entries", params={"limit": "many"}, headers=AUTH),
+        ]
+
+    assert ([item["display_name"] for item in listed["items"]], listed["has_more"]) == (["First", "Second"], True)
+    assert ([item["display_name"] for item in rest["items"]], rest["has_more"]) == (["Third"], False)
+    assert ([item["ticker"] for item in entries["items"]], entries["has_more"]) == (["A", "B"], True)
+    assert [(item["ticker"], item["index"]) for item in last["items"]] == [("C", 3)]
+    assert (last["has_more"], last["watchlist"]["entry_count"]) == (False, 3)
+    assert [(response.status_code, response.json()["parameters"]) for response in bad] == [
+        (400, ["limit"]),
+        (400, ["limit"]),
+        (400, ["offset"]),
+        (400, ["limit"]),
+    ]
 
 
 def test_an_empty_store_lists_empty_documents(isolated_cli_settings: ProjectSettings) -> None:
@@ -127,7 +172,7 @@ def test_an_empty_store_lists_empty_documents(isolated_cli_settings: ProjectSett
         watchlists = client.get("/v1/watchlists", headers=AUTH)
         runs = client.get("/v1/runs", headers=AUTH)
 
-    assert watchlists.json() == {"schema_version": 2, "items": []}
+    assert watchlists.json() == {"schema_version": 3, "items": [], "has_more": False}
     assert runs.json() == {"schema_version": 2, "has_more": False, "items": []}
 
 
@@ -143,6 +188,12 @@ def test_a_missing_watchlist_is_not_found_with_the_message_of_the_operation(
     assert response.json()["reason"] == f"No watchlist with ID {missing} exists."
 
 
+def _entry_ids(settings: ProjectSettings) -> list[UUID | None]:
+    """Return the stored entry IDs of ``Core``, in watchlist order."""
+    page = get_watchlist_entries(ApplicationContext(settings=settings), WatchlistName("Core"), limit=100, offset=0)
+    return [entry.entry_id for entry in page.entries]
+
+
 def test_an_unreadable_entry_is_served_without_a_command_to_run(isolated_cli_settings: ProjectSettings) -> None:
     """The reason names the entry and its state; the command line offers the remedy, the API does not."""
     context = ApplicationContext(settings=isolated_cli_settings)
@@ -150,21 +201,25 @@ def test_an_unreadable_entry_is_served_without_a_command_to_run(isolated_cli_set
         repository = watchlist_repository(database)
         created = repository.create(WatchlistSpec(display_name="Core"))
         repository.add_entries(WatchlistName("Core"), [("AAPL", _SELECTION), ("msft", _SELECTION)])
+    msft = _entry_ids(isolated_cli_settings)[1]
     with closing(sqlite3.connect(isolated_cli_settings.database_url.removeprefix("sqlite:///"))) as connection:
         connection.execute("UPDATE watchlist_entries SET selection_json = '{\"x\":1}' WHERE ticker = 'MSFT'")
         connection.commit()
 
     with client_for(isolated_cli_settings) as client:
-        unreadable = client.get(f"/v1/watchlists/{created.watchlist_id}", headers=AUTH)
-        missing = client.get(f"/v1/watchlists/{uuid4()}", headers=AUTH)
-        malformed = client.get("/v1/watchlists/not-an-id", headers=AUTH)
+        summary = client.get(f"/v1/watchlists/{created.watchlist_id}", headers=AUTH)
+        unreadable = client.get(f"/v1/watchlists/{created.watchlist_id}/entries", headers=AUTH)
+        missing = client.get(f"/v1/watchlists/{uuid4()}/entries", headers=AUTH)
+        malformed = client.get("/v1/watchlists/not-an-id/entries", headers=AUTH)
 
+    assert (summary.status_code, summary.json()["entry_count"]) == (200, 2)
     document = unreadable.json()
-    assert document["reason_code"] == "stored_selection_unreadable"
+    assert (unreadable.status_code, document["reason_code"]) == (409, "stored_selection_unreadable")
     assert document["reason"] == (
         "Watchlist 'Core', entry 2 (MSFT, momentum): its stored selection is not in a shape this version can read."
     )
     assert document["unreadable"] == {
+        "entry_id": str(msft),
         "entry_number": 2,
         "ticker": "MSFT",
         "method_id": _SELECTION.method_id,

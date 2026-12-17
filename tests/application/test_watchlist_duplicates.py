@@ -78,9 +78,10 @@ def test_the_same_ticker_under_another_selection_or_another_method_is_not_a_dupl
     context = _seeded(isolated_cli_settings)
     add_watchlist_entries(context, _REF, [("AAPL", _MOMENTUM)])
 
-    watchlist = add_watchlist_entries(context, _REF, [("AAPL", _OTHER), ("AAPL", GrahamNumberSelection())])
+    summary = add_watchlist_entries(context, _REF, [("AAPL", _OTHER), ("AAPL", GrahamNumberSelection())])
 
-    assert [(entry.ticker, entry.selection.method_id) for entry in watchlist.entries] == [
+    assert summary.entry_count == 3
+    assert [(entry.ticker, entry.selection.method_id) for entry in get_watchlist_by_name(context, "Core").entries] == [
         ("AAPL", _MOMENTUM.method_id),
         ("AAPL", _OTHER.method_id),
         ("AAPL", GrahamNumberSelection().method_id),

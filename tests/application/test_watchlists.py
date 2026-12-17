@@ -32,13 +32,13 @@ def _seed(settings: ProjectSettings) -> None:
 
 
 def test_an_empty_store_lists_no_watchlists(isolated_cli_settings: ProjectSettings) -> None:
-    assert list_watchlists(ApplicationContext(settings=isolated_cli_settings)) == ()
+    assert list_watchlists(ApplicationContext(settings=isolated_cli_settings), limit=100, offset=0).summaries == ()
 
 
 def test_the_list_summarizes_every_watchlist_with_its_entry_count(isolated_cli_settings: ProjectSettings) -> None:
     _seed(isolated_cli_settings)
 
-    summaries = list_watchlists(ApplicationContext(settings=isolated_cli_settings))
+    summaries = list_watchlists(ApplicationContext(settings=isolated_cli_settings), limit=100, offset=0).summaries
 
     assert {item.display_name: item.entry_count for item in summaries} == {"Empty": 0, "Core": 2}
     by_name = {item.display_name: item for item in summaries}
@@ -89,7 +89,7 @@ def test_get_by_id_of_an_unknown_id_raises_the_not_found_error_with_its_message(
 @pytest.mark.parametrize(
     "operation",
     [
-        list_watchlists,
+        lambda context: list_watchlists(context, limit=100, offset=0),
         lambda context: get_watchlist_by_name(context, "Core"),
         lambda context: get_watchlist_by_id(context, uuid4()),
     ],

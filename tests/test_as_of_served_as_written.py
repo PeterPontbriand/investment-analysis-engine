@@ -76,7 +76,7 @@ def test_an_as_of_added_through_the_api_is_read_back_as_given_from_every_documen
         _add_through_api(client, watchlist_id, given)
         refresh_id = UUID(offline_refresh("Dated")["refresh_id"])
 
-        watchlist = client.get(f"/v1/watchlists/{watchlist_id}", headers=AUTH).json()
+        watchlist = client.get(f"/v1/watchlists/{watchlist_id}/entries", headers=AUTH).json()
         ids = run_ids(isolated_cli_settings, refresh_id)
         runs = {method: client.get(f"/v1/runs/{ids[('SYNTH', method)]}", headers=AUTH).json() for method in _STRATEGIES}
         overviews = {
@@ -85,7 +85,7 @@ def test_an_as_of_added_through_the_api_is_read_back_as_given_from_every_documen
         }
         compared = client.get(f"/v1/refreshes/{refresh_id}/compare", headers=AUTH).json()
 
-    assert [entry["selection"]["as_of"] for entry in watchlist["entries"]] == [served] * 2
+    assert [entry["selection"]["as_of"] for entry in watchlist["items"]] == [served] * 2
     for method in _STRATEGIES:
         assert runs[method]["requested_as_of"] == served
         assert runs[method]["effective_as_of"] == served
@@ -128,7 +128,7 @@ def test_an_as_of_added_with_the_command_line_is_printed_as_given_in_every_json_
     }
     compared = json.loads(runner.invoke(app, ["runs", "compare", str(refresh_id), "--json"]).stdout)
 
-    assert [entry["selection"]["as_of"] for entry in watchlist["entries"]] == [served] * 2
+    assert [entry["selection"]["as_of"] for entry in watchlist["items"]] == [served] * 2
     for method in _STRATEGIES:
         assert shown[method]["requested_as_of"] == served
         assert shown[method]["effective_as_of"] == served

@@ -73,6 +73,12 @@ def test_unprefixed_names_are_not_read(unprefixed: str, tmp_path: Path, monkeypa
         "IAN_RELIABILITY_LIMITS__NO_SUCH_FIELD",
         "IAN_VERSION",
         "IAN_SEC_USER_AGENT",
+        "IAN_LOG_FILE_NAME",
+        "IAN_LOG_MAX_BYTES",
+        "IAN_LOG_ROTATION_WHEN",
+        "IAN_LOG_ROTATION_INTERVAL",
+        "IAN_LOG_BACKUP_COUNT",
+        "IAN_LOG_ENCODING",
     ],
 )
 def test_unknown_engine_variable_is_ignored_and_named_in_a_warning(

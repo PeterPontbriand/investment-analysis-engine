@@ -14,7 +14,7 @@ from pydantic.types import AwareDatetime, FutureDatetime, NaiveDatetime, PastDat
 from investment_analysis_engine.analysis.run_models import RunOutcome
 from investment_analysis_engine.application.provider_check import ProviderCheckFindings
 from investment_analysis_engine.application.refresh import build_refresh_document
-from investment_analysis_engine.cli_support import document_json, watchlist_json
+from investment_analysis_engine.cli_support import document_json
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.reporting.documents.shared_parts import UnreadableEntryDocument
 from investment_analysis_engine.reporting.documents.timestamp import DocumentAsOf, DocumentTimestamp
@@ -23,17 +23,22 @@ from investment_analysis_engine.strategies.graham_growth.selection import Graham
 from investment_analysis_engine.strategies.graham_number.selection import GrahamNumberSelection
 from investment_analysis_engine.strategies.momentum.selection import MomentumSelection
 from investment_analysis_engine.workspace.refresh import RefreshJobResult, RefreshSummary
-from investment_analysis_engine.workspace.runs import Watchlist, WatchlistEntry
+from investment_analysis_engine.workspace.runs import Watchlist, WatchlistEntry, WatchlistEntryPage, WatchlistSummary
 from investment_analysis_engine.workspace.strategy_types import AnalysisSelection, SelectionMember
 from investment_analysis_engine.workspace.watchlists import StoredSelectionError
 from investment_analysis_engine.workspace_documents.refresh import RefreshResultDocument, RefreshSummaryDocument
 from investment_analysis_engine.workspace_documents.runs import RunsListDocument, RunSummaryDocument
 from investment_analysis_engine.workspace_documents.watchlist import (
+    EntriesAddedDocument,
     WatchlistDeleteDocument,
     WatchlistDocument,
+    WatchlistEntriesDocument,
+    WatchlistListDocument,
     WatchlistRemovalDocument,
     WatchlistRenameDocument,
     build_unreadable_entry_document,
+    build_watchlist_document,
+    build_watchlist_entries_document,
 )
 from scripts.generate_schemas import DOCUMENTS, expected_schemas
 
@@ -46,6 +51,7 @@ _VERSIONED_WATCHLIST_FILES = (
     "watchlist-removal.schema.json",
     "watchlist-rename.schema.json",
     "watchlist.schema.json",
+    "watchlist-list.schema.json",
 )
 
 
@@ -112,10 +118,10 @@ def test_a_timestamp_keeps_the_offset_it_carries() -> None:
 
 
 @pytest.mark.parametrize("file_name", _VERSIONED_WATCHLIST_FILES)
-def test_each_watchlist_schema_is_version_two(file_name: str) -> None:
+def test_each_watchlist_schema_is_version_three(file_name: str) -> None:
     schema = json.loads(expected_schemas()[file_name])
     assert "unversioned" not in schema["description"]
-    assert schema["properties"]["schema_version"]["const"] == 2
+    assert schema["properties"]["schema_version"]["const"] == 3
     assert "schema_version" not in schema.get("required", [])
 
 
@@ -144,7 +150,7 @@ def test_the_refresh_summary_reuses_the_failure_envelopes_reason_codes() -> None
 
 
 def test_the_watchlist_selection_is_the_analysis_selection_union() -> None:
-    schema = json.loads(expected_schemas()["watchlist.schema.json"])
+    schema = json.loads(expected_schemas()["watchlist-entries.schema.json"])
     selection = schema["$defs"]["WatchlistEntryDocument"]["properties"]["selection"]
     assert "oneOf" in selection, (
         "the entry selection lost its oneOf over the selection models: the selection serializer in "
@@ -170,8 +176,31 @@ def _watchlist(*, updated_at: datetime | None) -> Watchlist:
         normalized_name="core",
         created_at=datetime(2026, 3, 4, 5, 6, 7, 8, tzinfo=UTC),
         updated_at=updated_at,
-        entries=tuple(WatchlistEntry(ticker=f"T{index}", selection=item) for index, item in enumerate(selections)),
+        entries=tuple(
+            WatchlistEntry(ticker=f"T{index}", selection=item, entry_id=uuid4())
+            for index, item in enumerate(selections)
+        ),
     )
+
+
+def _summary(watchlist: Watchlist) -> WatchlistSummary:
+    return WatchlistSummary(
+        watchlist_id=watchlist.watchlist_id,
+        display_name=watchlist.display_name,
+        entry_count=len(watchlist.entries),
+        created_at=watchlist.created_at,
+        updated_at=watchlist.updated_at,
+    )
+
+
+def _entries_json(watchlist: Watchlist) -> str:
+    """Write the whole watchlist as one page of the entries document, as ``watchlist show --json`` does."""
+    page = WatchlistEntryPage(summary=_summary(watchlist), first_index=1, entries=watchlist.entries, has_more=False)
+    return document_json(build_watchlist_entries_document(page))
+
+
+def _watchlist_document(watchlist: Watchlist) -> WatchlistDocument:
+    return build_watchlist_document(_summary(watchlist))
 
 
 def _selection_datetime_fields() -> set[str]:
@@ -207,12 +236,12 @@ def test_as_of_is_the_only_instant_in_any_selection_model() -> None:
 
 
 def _document_selections(watchlist: Watchlist) -> list[dict[str, Any]]:
-    document = json.loads(watchlist_json(watchlist))
-    selections: list[dict[str, Any]] = [entry["selection"] for entry in document["entries"]]
+    document = json.loads(_entries_json(watchlist))
+    selections: list[dict[str, Any]] = [entry["selection"] for entry in document["items"]]
     return selections
 
 
-def test_the_watchlist_document_matches_what_the_hand_built_dictionary_wrote() -> None:
+def test_the_entries_document_matches_what_the_hand_built_dictionary_wrote() -> None:
     """Apart from the spelling of ``as_of``, each selection is its own ``model_dump``; a non-UTC offset is kept."""
     watchlist = _watchlist(updated_at=datetime(2026, 3, 5, tzinfo=timezone(timedelta(hours=-4))))
     expected_selections = []
@@ -223,19 +252,25 @@ def test_the_watchlist_document_matches_what_the_hand_built_dictionary_wrote() -
             dumped["as_of"] = entry.selection.as_of.isoformat()  # type: ignore[union-attr]
         expected_selections.append(dumped)
     expected = {
-        "schema_version": 2,
-        "watchlist_id": str(watchlist.watchlist_id),
-        "display_name": "Core",
-        "created_at": watchlist.created_at.isoformat(),
-        "updated_at": "2026-03-05T00:00:00-04:00",
-        "entries": [
-            {"index": index, "ticker": entry.ticker, "selection": selection}
+        "schema_version": 1,
+        "watchlist": {
+            "schema_version": 3,
+            "watchlist_id": str(watchlist.watchlist_id),
+            "display_name": "Core",
+            "entry_count": 4,
+            "created_at": watchlist.created_at.isoformat(),
+            "updated_at": "2026-03-05T00:00:00-04:00",
+            "latest_refresh": None,
+        },
+        "items": [
+            {"entry_id": str(entry.entry_id), "index": index, "ticker": entry.ticker, "selection": selection}
             for index, (entry, selection) in enumerate(
                 zip(watchlist.entries, expected_selections, strict=True), start=1
             )
         ],
+        "has_more": False,
     }
-    assert watchlist_json(watchlist) == json.dumps(expected, ensure_ascii=False, allow_nan=False)
+    assert _entries_json(watchlist) == json.dumps(expected, ensure_ascii=False, allow_nan=False)
 
 
 @pytest.mark.parametrize("offset", [UTC, timezone(timedelta(hours=5, minutes=30))])
@@ -253,7 +288,7 @@ def test_a_selection_instant_is_written_with_its_offset_and_parses_back_to_the_s
         display_name="Core",
         normalized_name="core",
         created_at=datetime(2026, 3, 4, tzinfo=UTC),
-        entries=tuple(WatchlistEntry(ticker="A", selection=item) for item in selections),
+        entries=tuple(WatchlistEntry(ticker="A", selection=item, entry_id=uuid4()) for item in selections),
     )
     emitted = _document_selections(watchlist)
     written = "2026-08-01" if offset == UTC else instant.isoformat()
@@ -270,54 +305,55 @@ def test_an_absent_as_of_stays_null() -> None:
 
 
 def test_a_watchlist_never_changed_has_a_null_updated_at() -> None:
-    assert json.loads(watchlist_json(_watchlist(updated_at=None)))["updated_at"] is None
+    assert json.loads(_entries_json(_watchlist(updated_at=None)))["watchlist"]["updated_at"] is None
 
 
-def _unreadable() -> UnreadableEntryDocument:
-    return UnreadableEntryDocument(entry_number=2, ticker="KO", method_id="old_method", reason="it cannot be read")
+def test_the_delete_document_holds_the_watchlist_exactly_when_one_was_deleted() -> None:
+    document = _watchlist_document(_watchlist(updated_at=None))
+    WatchlistDeleteDocument(deleted=True, watchlist=document)
+    WatchlistDeleteDocument(deleted=False, watchlist=None)
+    for deleted, watchlist in ((True, None), (False, document)):
+        with pytest.raises(ValidationError, match="watchlist is set exactly when a watchlist was deleted"):
+            WatchlistDeleteDocument(deleted=deleted, watchlist=watchlist)
 
 
-def test_the_delete_document_requires_exactly_one_result_unless_nothing_was_deleted() -> None:
-    document = WatchlistDocument.model_validate(json.loads(watchlist_json(_watchlist(updated_at=None))))
-    WatchlistDeleteDocument(deleted=True, watchlist=document, unreadable=None)
-    WatchlistDeleteDocument(deleted=True, watchlist=None, unreadable=_unreadable())
-    WatchlistDeleteDocument(deleted=False, watchlist=None, unreadable=None)
-    with pytest.raises(ValidationError, match="exactly one of watchlist and unreadable"):
-        WatchlistDeleteDocument(deleted=True, watchlist=None, unreadable=None)
-    with pytest.raises(ValidationError, match="exactly one of watchlist and unreadable"):
-        WatchlistDeleteDocument(deleted=True, watchlist=document, unreadable=_unreadable())
-    with pytest.raises(ValidationError, match="null when nothing was deleted"):
-        WatchlistDeleteDocument(deleted=False, watchlist=document, unreadable=None)
-    with pytest.raises(ValidationError, match="null when nothing was deleted"):
-        WatchlistDeleteDocument(deleted=False, watchlist=None, unreadable=_unreadable())
-
-
-def test_the_rename_and_removal_documents_require_exactly_one_of_the_watchlist_and_the_unreadable_entry() -> None:
-    document = WatchlistDocument.model_validate(json.loads(watchlist_json(_watchlist(updated_at=None))))
-    WatchlistRenameDocument(watchlist=document, unreadable=None)
-    WatchlistRenameDocument(watchlist=None, unreadable=_unreadable())
-    WatchlistRemovalDocument(removed=0, watchlist=document, unreadable=None)
-    WatchlistRemovalDocument(removed=3, watchlist=None, unreadable=_unreadable())
-    for neither_or_both in ((None, None), (document, _unreadable())):
-        with pytest.raises(ValidationError, match="exactly one of watchlist and unreadable"):
-            WatchlistRenameDocument(watchlist=neither_or_both[0], unreadable=neither_or_both[1])
-        with pytest.raises(ValidationError, match="exactly one of watchlist and unreadable"):
-            WatchlistRemovalDocument(removed=1, watchlist=neither_or_both[0], unreadable=neither_or_both[1])
-
-
-def test_every_watchlist_document_is_versioned() -> None:
-    document = WatchlistDocument.model_validate(json.loads(watchlist_json(_watchlist(updated_at=None))))
-    assert document.schema_version == 2
-    assert json.loads(watchlist_json(_watchlist(updated_at=None)))["schema_version"] == 2
-    assert WatchlistDeleteDocument(deleted=False, watchlist=None, unreadable=None).model_dump(mode="json") == {
-        "schema_version": 2,
+def test_every_watchlist_document_is_versioned_and_the_write_documents_hold_no_entries() -> None:
+    document = _watchlist_document(_watchlist(updated_at=None))
+    assert document.schema_version == 3
+    assert "entries" not in document.model_dump()
+    assert json.loads(_entries_json(_watchlist(updated_at=None)))["schema_version"] == 1
+    assert WatchlistDeleteDocument(deleted=False, watchlist=None).model_dump(mode="json") == {
+        "schema_version": 3,
         "deleted": False,
         "watchlist": None,
-        "unreadable": None,
     }
+    assert WatchlistRenameDocument(watchlist=document).model_dump(mode="json")["schema_version"] == 3
+    assert WatchlistRemovalDocument(removed=0, watchlist=document).model_dump(mode="json")["schema_version"] == 3
+    assert EntriesAddedDocument(watchlist=document, warnings=()).schema_version == 2
+    assert WatchlistListDocument(items=(), has_more=False).schema_version == 3
+
+
+def test_an_entries_document_needs_an_entry_id_for_every_entry() -> None:
+    watchlist = _watchlist(updated_at=None)
+    entry = watchlist.entries[0].model_copy(update={"entry_id": None})
+    page = WatchlistEntryPage(summary=_summary(watchlist), first_index=1, entries=(entry,), has_more=False)
+    with pytest.raises(ValueError, match="always has an entry ID"):
+        build_watchlist_entries_document(page)
+
+
+def test_an_entries_page_numbers_its_entries_from_its_first_index() -> None:
+    watchlist = _watchlist(updated_at=None)
+    page = WatchlistEntryPage(
+        summary=_summary(watchlist), first_index=101, entries=watchlist.entries[:2], has_more=True
+    )
+    document = build_watchlist_entries_document(page)
+    assert [item.index for item in document.items] == [101, 102]
+    assert document.has_more is True
+    assert document.watchlist.entry_count == 4
 
 
 def test_an_unreadable_entry_document_needs_an_error_that_names_its_entry() -> None:
+    entry_id = uuid4()
     named = StoredSelectionError(
         "its stored selection is not valid JSON",
         watchlist_name="Core",
@@ -325,9 +361,10 @@ def test_an_unreadable_entry_document_needs_an_error_that_names_its_entry() -> N
         ticker="KO",
         method="old",
         method_id="old_method",
+        entry_id=entry_id,
     )
     assert build_unreadable_entry_document(named) == UnreadableEntryDocument(
-        entry_number=2, ticker="KO", method_id="old_method", reason=str(named)
+        entry_id=entry_id, entry_number=2, ticker="KO", method_id="old_method", reason=str(named)
     )
     with pytest.raises(ValueError, match="names its entry"):
         build_unreadable_entry_document(StoredSelectionError("its stored selection is not valid JSON"))
@@ -443,12 +480,20 @@ def test_the_generator_publishes_the_watchlist_documents_and_the_other_workspace
     assert {
         name: model
         for name, model in DOCUMENTS
-        if name in {*_VERSIONED_WATCHLIST_FILES, "refresh-summary.schema.json", "runs-list.schema.json"}
+        if name
+        in {
+            *_VERSIONED_WATCHLIST_FILES,
+            "watchlist-entries.schema.json",
+            "refresh-summary.schema.json",
+            "runs-list.schema.json",
+        }
     } == {
         "watchlist.schema.json": WatchlistDocument,
+        "watchlist-list.schema.json": WatchlistListDocument,
         "watchlist-delete.schema.json": WatchlistDeleteDocument,
         "watchlist-removal.schema.json": WatchlistRemovalDocument,
         "watchlist-rename.schema.json": WatchlistRenameDocument,
+        "watchlist-entries.schema.json": WatchlistEntriesDocument,
         "runs-list.schema.json": RunsListDocument,
         "refresh-summary.schema.json": RefreshSummaryDocument,
     }

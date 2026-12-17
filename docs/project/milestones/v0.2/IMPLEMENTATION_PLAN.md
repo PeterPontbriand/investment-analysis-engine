@@ -146,7 +146,8 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
 - **Scope:** `/v1`, the published schemas, the command line, the settings and the MCP adapter's operation list.
 - **Branch:** `feat/frz-1-shape-changes` (FRZ.1), `feat/frz-2-additions` (FRZ.2), `docs/frz-3-descriptions` (FRZ.3),
   `ci/frz-4-additive-check` (FRZ.4).
-- **Detail:** [Appendix G](#appendix-g-api-review-decisions). ⚠ no slice plan yet.
+- **Detail:** [Appendix G](#appendix-g-api-review-decisions); FRZ.1's build choices are in
+  [Appendix H](#appendix-h-frz1-build-choices). ⚠ no slice plan yet.
 
 ### 20. Release 1.0.0
 
@@ -1219,3 +1220,25 @@ for them, and one release is cheaper for the desktop than two.
   FZ2 in FRZ.1.
 - **Plan:** row 19 gets the decision list as an appendix and a branch per part; row 20 loses the additive-change check
   (FZ14).
+
+## Appendix H. FRZ.1 build choices
+
+These choices settle details that the approved decisions (Appendix G) leave open. They were made while FRZ.1 was built.
+
+- **The watchlist document holds no entries.** `GET /v1/watchlists/{watchlist_id}`, `watchlist create --json` and every
+  write document carry the watchlist document, version 3: the watchlist's summary (`entry_count` and `latest_refresh`
+  included). Entries come only from the new watchlist entries document, version 1, which nests the watchlist document.
+- **A write reads no entry.** A rename, a removal, a delete and an add answer the watchlist's summary, so the write
+  documents lose `unreadable` and their `null` watchlist. An unreadable entry no longer makes a rename, a removal or a
+  delete exit `1` on the command line. `watchlist show`, and the entries page that holds the entry, name it.
+- **The failure document names the entry's ID.** `unreadable` gains `entry_id`, so the failure document becomes version
+  18.
+- **Entry IDs.** Migration `0017_watchlist_entry_ids` gives each stored entry a random UUID. A removal keeps the IDs of the
+  entries that stay. The repository makes entry IDs with its own generator, apart from the watchlist IDs.
+- **Order.** Watchlists are listed in the order they were created. Schedules stay in the order of the watchlist name.
+- **The schedule list.** Its key `schedules` becomes `items`, beside `has_more`, as in every other page (version 2).
+- **The command line.** `watchlist list`, `watchlist show` and `schedule list` take `--limit` and `--offset` with the
+  API's bounds. `watchlist show` names the part of the watchlist a page holds and the `--offset` of the next page.
+  `remove-entry` keeps the 1-based position, which a person reads from `watchlist show`. The write commands print the
+  watchlist's name, ID and entry count instead of its entries.
+- **The OpenAPI description.** `limit` and `offset` declare their defaults beside their bounds.

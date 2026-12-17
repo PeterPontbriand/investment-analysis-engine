@@ -38,7 +38,7 @@ An empty watchlist like this one has nothing to refresh yet. Add entries with `a
 ian watchlist add-selection momentum "Core Holdings" AAPL MSFT KO
 ```
 
-Add `--json` to `create` to print only the created watchlist as the `watchlist show --json` document; a failure writes the failure document described in [USAGE](USAGE.md#--json--machine-readable-output) to standard output, and nothing is written to standard error.
+`create` prints the new watchlist's name, ID and entry count. Add `--json` to `create` to print only the watchlist document, described by `schemas/watchlist.schema.json`; a failure writes the failure document described in [USAGE](USAGE.md#--json--machine-readable-output) to standard output, and nothing is written to standard error.
 
 Each strategy's options are in the Watchlist options section of its guide, linked from the table below. A method that needs your own assumptions still needs them here: Graham Growth Value requires `--expected-growth`/`--aaa-yield` whether you run it directly or add it to a watchlist, and omitting either is a usage error from the command line (exit `2`), not a silently-unselected method:
 
@@ -66,13 +66,17 @@ Entries (4):
 
 Entries are grouped by ticker by default; `--group-by method` groups them by method instead — useful once a watchlist has several tickers sharing the same handful of methods. Either way, the number in front of each entry is the same 1-based index `remove-entry` expects, so what you see is exactly what you'd type back in.
 
-Add `--json` to `watchlist show` for the complete, machine-readable document — a flat, ordered list of entries, each carrying that same 1-based `index`:
+`watchlist show` shows at most 100 entries at a time. `--limit` sets how many (1 to 500), and `--offset` sets how many entries to skip first. When the page does not hold the whole watchlist, the heading says which entries it holds, for example `Entries 1 to 100 of 250:`, and the last line tells you the `--offset` that shows the next ones.
+
+Add `--json` to `watchlist show` for the machine-readable document: one page of entries, each carrying that same 1-based `index`:
 
 ```bash
 ian watchlist show "Core Holdings" --json
 ```
 
-The document is described by `schemas/watchlist.schema.json`, which `watchlist show --json` and `watchlist create --json` share, and which the document of an add nests. Its first key is `schema_version` (currently `2`). Its `created_at` and `updated_at` (`null` until the watchlist is first changed) are written with their UTC offset, as `+00:00`. Each entry's `selection` is the stored selection of that entry's method, told apart by its `method_id`; its `as_of`, when set, is written the same way (`+00:00`; it was `Z` before the workspace documents were typed, so a reader that matched the literal `Z` must accept the offset form).
+The document is described by `schemas/watchlist-entries.schema.json`. Its keys are `schema_version` (currently `1`), `watchlist`, `items` and `has_more`. `watchlist` is the watchlist document, described by `schemas/watchlist.schema.json`: `schema_version` (currently `3`), `watchlist_id`, `display_name`, `entry_count`, `created_at`, `updated_at` (`null` until the watchlist is first changed) and `latest_refresh`. It holds no entries. `watchlist create --json` prints the same watchlist document, and every document of a change nests it. Each item of `items` holds `entry_id`, `index`, `ticker` and `selection`. `entry_id` is the entry's stable ID. The entry keeps it when an entry before it is removed, while its `index` changes. `has_more` is `true` when more entries follow the page. Each timestamp is written with its UTC offset, as `+00:00`. Each entry's `selection` is the stored selection of that entry's method, told apart by its `method_id`; its `as_of`, when set, is written the same way (`+00:00`; it was `Z` before the workspace documents were typed, so a reader that matched the literal `Z` must accept the offset form).
+
+If the page holds an entry saved by an earlier version that this version can no longer read, `watchlist show` fails. The message names the entry and the `remove-entry` command that removes it, and the exit code is `1`. With `--json`, the failure document names the entry in `unreadable`, with its `entry_id`. Other pages of the same watchlist are still shown.
 
 List every watchlist you have:
 
@@ -81,13 +85,13 @@ ian watchlist list
 ian watchlist list --json
 ```
 
-`watchlist list --json` prints one JSON object, described by `schemas/watchlist-list.schema.json`. Its keys are `schema_version` (currently `2`) and `items`, one entry per watchlist; the list is not paged. Each entry ends with `latest_refresh`: the most recent refresh of that watchlist, as `runs refreshes --json` states it, or `null` when the watchlist has none. The text list shows the same refresh as one more line. Each `created_at` and `updated_at` is written with its UTC offset, as `+00:00` (`updated_at` is `null` until the watchlist is first changed).
+`watchlist list` shows the watchlists in the order you created them, at most 100 at a time. `--limit` (1 to 500) and `--offset` page through them, as they do for `watchlist show`. `watchlist list --json` prints one JSON object, described by `schemas/watchlist-list.schema.json`. Its keys are `schema_version` (currently `3`), `items`, one entry per watchlist of the page, and `has_more`, which is `true` when more watchlists follow the page. Each entry ends with `latest_refresh`: the most recent refresh of that watchlist, as `runs refreshes --json` states it, or `null` when the watchlist has none. The text list shows the same refresh as one more line. Each `created_at` and `updated_at` is written with its UTC offset, as `+00:00` (`updated_at` is `null` until the watchlist is first changed).
 
 ```json
-{"schema_version": 2, "items": [{"watchlist_id": "5d0c...", "display_name": "Core Holdings", "entry_count": 4, "created_at": "2026-09-19T14:00:02+00:00", "updated_at": null, "latest_refresh": null}]}
+{"schema_version": 3, "items": [{"watchlist_id": "5d0c...", "display_name": "Core Holdings", "entry_count": 4, "created_at": "2026-09-19T14:00:02+00:00", "updated_at": null, "latest_refresh": null}], "has_more": false}
 ```
 
-An empty store prints `{"schema_version": 2, "items": []}`. Before this object existed the command printed the bare array of items, so a program that read the array reads `items` instead.
+An empty store prints `{"schema_version": 3, "items": [], "has_more": false}`.
 
 ### Adding, removing, and comparing entries
 
@@ -97,7 +101,7 @@ Add one method across one or more tickers to an existing watchlist with `add-sel
 ian watchlist add-selection graham-number "Core Holdings" AAPL MSFT
 ```
 
-After the entries are added, `add-selection` checks each new ticker once with the data sources, using the stored profile with no request when it is recent. A ticker that could not be confirmed is still added, and the command prints the watchlist and then a `Warnings:` section with one line for it, and exits 0:
+After the entries are added, `add-selection` checks each new ticker once with the data sources, using the stored profile with no request when it is recent. A ticker that could not be confirmed is still added, and the command prints the watchlist's name, ID and entry count and then a `Warnings:` section with one line for it, and exits 0:
 
 ```text
 Warnings:
@@ -125,7 +129,7 @@ ian watchlist remove-ticker "Core Holdings" KO
 ian watchlist remove-method "Core Holdings" --analysis graham-number
 ```
 
-Add `--json` to `add-selection` to print the entries-added document, described by `schemas/entries-added.schema.json`, on standard output: `schema_version` (currently `1`), `watchlist` (the updated watchlist, as the `watchlist show --json` document) and `warnings` (empty when every ticker was confirmed; see above). Add `--json` to `remove-entry`, `remove-ticker` or `remove-method` to print the removal document, described by `schemas/watchlist-removal.schema.json`: `schema_version` (currently `2`), `removed` (the number of entries removed, 0 when nothing matched), `watchlist` (the watchlist read back, as the `watchlist show --json` document) and `unreadable`. After a removal the confirmation (`Removed 1 entry for KO from watchlist 'Core Holdings'.`, or `No entries for ZZZ in watchlist 'Core Holdings'.` when there was nothing to remove) goes to standard error, so standard output holds only the document. If the watchlist holds an entry saved by an earlier version that this version can no longer read, a removal still happens. Its confirmation goes to standard error and, with `--json`, standard output holds the removal document with `watchlist` set to `null` and `unreadable` naming the first such entry (`entry_number`, `ticker`, `method_id` as stored, and a `reason` that names no command), with exit `1`. Exactly one of `watchlist` and `unreadable` is set. Without `--json` the message that names the entry and the `remove-entry` command that removes it goes to standard error, with exit `1`. `add-selection` writes nothing to such a watchlist and reports the same failure. A rejected argument or a missing watchlist writes the failure document in every case.
+Each of these commands prints its confirmation and then the watchlist's name, ID and entry count. `watchlist show` lists the entries. Add `--json` to `add-selection` to print the entries-added document, described by `schemas/entries-added.schema.json`, on standard output: `schema_version` (currently `2`), `watchlist` (the watchlist document after the add) and `warnings` (empty when every ticker was confirmed; see above). Add `--json` to `remove-entry`, `remove-ticker` or `remove-method` to print the removal document, described by `schemas/watchlist-removal.schema.json`: `schema_version` (currently `3`), `removed` (the number of entries removed, 0 when nothing matched) and `watchlist` (the watchlist document after the removal). After a removal the confirmation (`Removed 1 entry for KO from watchlist 'Core Holdings'.`, or `No entries for ZZZ in watchlist 'Core Holdings'.` when there was nothing to remove) goes to standard error, so standard output holds only the document. A removal reads no entry, so an entry saved by an earlier version that this version can no longer read never stops it, and the exit code is `0`. `add-selection` writes nothing to a watchlist that holds such an entry, and reports the failure that names the entry. A rejected argument or a missing watchlist writes the failure document in every case.
 
 Every command that removes entries starts with `remove-`, and text output names methods by the same hyphenated names you type (the `--analysis` values in the [strategy table](#strategies-and-their-watchlist-options)). `--json` output keeps the stored method identifiers, listed in the same table, which never change.
 
@@ -135,11 +139,11 @@ Every command that removes entries starts with `remove-`, and text output names 
 ian watchlist rename "Core Holdings" "Long-Term Holdings"
 ```
 
-Renaming is not destructive, so it never asks for confirmation. It prints `Renamed watchlist 'Core Holdings' to 'Long-Term Holdings'.` and then the renamed watchlist as `watchlist show` would. With `--json` it prints only the rename document, described by `schemas/watchlist-rename.schema.json`, whose keys are `schema_version` (currently `2`), `watchlist` (the `watchlist show --json` document) and `unreadable`; on a failure it prints the failure document described in [USAGE](USAGE.md#--json--machine-readable-output). The watchlist keeps its ID and its entries. Changing only the capitalization (`core holdings` to `Core Holdings`) is allowed; renaming to another watchlist's name is exit `1`, and a blank new name is an `invalid_parameter` failure (exit `1`).
+Renaming is not destructive, so it never asks for confirmation. It prints `Renamed watchlist 'Core Holdings' to 'Long-Term Holdings'.` and then the renamed watchlist's name, ID and entry count. With `--json` it prints only the rename document, described by `schemas/watchlist-rename.schema.json`, whose keys are `schema_version` (currently `3`) and `watchlist` (the watchlist document); on a failure it prints the failure document described in [USAGE](USAGE.md#--json--machine-readable-output). The watchlist keeps its ID and its entries. Changing only the capitalization (`core holdings` to `Core Holdings`) is allowed; renaming to another watchlist's name is exit `1`, and a blank new name is an `invalid_parameter` failure (exit `1`).
 
 Saved Analysis Runs keep the name the watchlist had when they ran, by design: each run stores its own snapshot of the watchlist's name and ID, and a rename changes neither the snapshot nor anything else about a saved run. Today `runs list` and `runs show` do not print that snapshot.
 
-If the watchlist holds an entry saved by an earlier version that this version can no longer read, the rename still happens. The command then prints the confirmation, followed by the one-line error that names the unreadable entry and the `remove-entry` command that removes it, and exits `1`; with `--json`, the confirmation goes to stderr and stdout holds the rename document with `watchlist` set to `null` and `unreadable` naming the entry, with exit `1`.
+A rename reads no entry, so an entry saved by an earlier version that this version can no longer read never stops it, and the exit code is `0`. `watchlist show` names such an entry.
 
 ### Deleting a watchlist
 
@@ -161,16 +165,16 @@ An unknown name is exit `1`, like every other watchlist command. For idempotent 
 ian watchlist delete "Scratch" --yes --missing-ok
 ```
 
-`--json` prints one document, with `watchlist` holding the same document `watchlist show --json` prints for the watchlist as it was just before deletion (or `null` when nothing was deleted). `deleted` is false only for `--missing-ok` on a name that does not exist; then `watchlist` and `unreadable` are both `null`:
+`--json` prints one document, with `watchlist` holding the watchlist document for the watchlist as it was just before deletion (or `null` when nothing was deleted). `deleted` is false only for `--missing-ok` on a name that does not exist; then `watchlist` is `null`:
 
 ```text
-{"schema_version": 2, "deleted": true, "watchlist": {...}, "unreadable": null}
-{"schema_version": 2, "deleted": false, "watchlist": null, "unreadable": null}
+{"schema_version": 3, "deleted": true, "watchlist": {...}}
+{"schema_version": 3, "deleted": false, "watchlist": null}
 ```
 
 The document is described by `schemas/watchlist-delete.schema.json`. It no longer has `requested_name`: you passed the name.
 
-A watchlist holding an entry saved by an earlier version, which this version can no longer read, is still deleted. In text mode that succeeds quietly. With `--json` the confirmation goes to stderr, stdout holds the delete document with `deleted` true, `watchlist` `null` and `unreadable` naming the entry, and the exit code is `1`.
+A watchlist holding an entry saved by an earlier version, which this version can no longer read, is still deleted, and the exit code is `0`.
 
 ### Strategies and their watchlist options
 

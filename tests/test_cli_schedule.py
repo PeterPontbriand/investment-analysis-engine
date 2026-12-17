@@ -45,11 +45,11 @@ def test_set_show_list_and_remove_a_schedule() -> None:
         "09:30",
         "America/Toronto",
     )
-    assert _json("schedule", "list")["schedules"] == [document]
+    assert _json("schedule", "list")["items"] == [document]
 
     removed = runner.invoke(app, ["schedule", "remove", "Core"])
     assert removed.stdout == "Removed the schedule of watchlist 'Core'.\n"
-    assert _json("schedule", "list")["schedules"] == []
+    assert _json("schedule", "list")["items"] == []
 
 
 def test_a_rejected_option_is_reported_under_its_own_spelling() -> None:
@@ -66,7 +66,7 @@ def test_a_rejected_option_is_reported_under_its_own_spelling() -> None:
         failure = json.loads(result.stdout)
         assert failure["reason_code"] == "invalid_parameter"
         assert failure["parameters"] == [name]
-    assert _json("schedule", "list")["schedules"] == []
+    assert _json("schedule", "list")["items"] == []
 
 
 def test_a_missing_watchlist_or_schedule_is_a_failure() -> None:

@@ -49,14 +49,22 @@ def _create(name: str) -> None:
     assert result.exit_code == 0, result.output
 
 
+def _shown(name: str) -> str:
+    """Return the text of ``watchlist show``, which lists the entries a write command only counts."""
+    result = runner.invoke(app, ["watchlist", "show", name])
+    assert result.exit_code == 0, result.output
+    return normalize_cli_output(result.output)
+
+
 def test_watchlist_create_starts_with_no_entries() -> None:
     """Amendment A1 (§12): creation no longer materializes any default selection."""
     result = runner.invoke(app, ["watchlist", "create", "My Watch"])
     assert result.exit_code == 0
     output = normalize_cli_output(result.output)
     assert "My Watch" in output
-    assert "Entries (0):" in output
-    assert "(none)" in output
+    assert "Entries: 0" in output
+    assert "Entries (0):" in _shown("My Watch")
+    assert "(none)" in _shown("My Watch")
 
 
 def test_watchlist_create_duplicate_name_exits_1() -> None:
@@ -95,8 +103,8 @@ def test_watchlist_show_empty_text_and_json() -> None:
     result = runner.invoke(app, ["watchlist", "show", "My Watch", "--json"])
     assert result.exit_code == 0
     payload = json.loads(result.output)
-    assert payload["display_name"] == "My Watch"
-    assert payload["entries"] == []
+    assert payload["watchlist"]["display_name"] == "My Watch"
+    assert (payload["items"], payload["has_more"]) == ([], False)
 
 
 def test_watchlist_show_missing_exits_1() -> None:
@@ -110,7 +118,8 @@ def test_watchlist_add_selection_adds_one_method_across_multiple_tickers() -> No
     _create("Momentum Watch")
     result = runner.invoke(app, ["watchlist", "add-selection", "momentum", "Momentum Watch", "AAPL", "MSFT"])
     assert result.exit_code == 0, result.output
-    output = normalize_cli_output(result.output)
+    assert "Entries: 2" in normalize_cli_output(result.output)
+    output = _shown("Momentum Watch")
     assert "Entries (2):" in output
     assert "AAPL" in output
     assert "MSFT" in output
@@ -164,7 +173,7 @@ def test_watchlist_add_selection_graham_growth_adds_with_its_assumptions() -> No
         ],
     )
     assert result.exit_code == 0, result.output
-    output = normalize_cli_output(result.output)
+    output = _shown("Growth Watch")
     assert "graham-growth:" in output
     assert "graham_growth_value" not in output
     assert "expected_growth=6.0" in output
@@ -179,7 +188,7 @@ def test_watchlist_add_selection_momentum_persists_as_of_and_no_cache() -> None:
     )
     assert result.exit_code == 0, result.output
     payload = json.loads(runner.invoke(app, ["watchlist", "show", "Point In Time", "--json"]).output)
-    selection = payload["entries"][0]["selection"]
+    selection = payload["items"][0]["selection"]
     assert selection["as_of"] == "2026-08-01"
     assert selection["use_cache"] is False
     assert selection["config_schema_version"] == 2
@@ -221,7 +230,7 @@ def test_watchlist_add_selection_fcf_growth_adds_with_flags() -> None:
         ],
     )
     assert result.exit_code == 0, result.output
-    output = normalize_cli_output(result.output)
+    output = _shown("FCF Watch")
     assert "fcf-growth:" in output
     assert "reported_fcf_eps_cagr" not in output
     assert "currency=EUR" in output
@@ -261,7 +270,7 @@ def test_watchlist_add_selection_appends_and_allows_the_same_method_twice() -> N
         ],
     )
     assert result.exit_code == 0, result.output
-    output = normalize_cli_output(result.output)
+    output = _shown("Compare")
     assert "Entries (2):" in output
     assert "bvps_override=12.5" in output
 
@@ -291,8 +300,8 @@ def test_watchlist_remove_entry_by_1_based_index_and_renumbers_survivors() -> No
 
     result = runner.invoke(app, ["watchlist", "remove-entry", "Trimmed", "1"])
     assert result.exit_code == 0, result.output
-    output = normalize_cli_output(result.output)
-    assert output.startswith("Removed 1 entry from watchlist 'Trimmed'.")
+    assert normalize_cli_output(result.output).startswith("Removed 1 entry from watchlist 'Trimmed'.")
+    output = _shown("Trimmed")
     assert "Entries (2):" in output
     assert "[1] " in output  # MSFT renumbered down to display index 1
     assert "[2] " in output
@@ -332,8 +341,8 @@ def test_watchlist_remove_removes_every_entry_for_a_ticker_across_methods() -> N
 
     result = runner.invoke(app, ["watchlist", "remove-ticker", "Bulk By Ticker", "AAPL"])
     assert result.exit_code == 0, result.output
-    confirmation, *listing_lines = result.output.splitlines()
-    listing = " ".join(listing_lines)
+    confirmation = result.output.splitlines()[0]
+    listing = _shown("Bulk By Ticker")
     assert confirmation == "Removed 2 entries for AAPL from watchlist 'Bulk By Ticker'."
     assert "Entries (1):" in listing
     assert "MSFT" in listing
@@ -349,7 +358,7 @@ def test_watchlist_remove_of_an_absent_ticker_says_so_and_exits_0() -> None:
     assert result.exit_code == 0, result.output
     output = normalize_cli_output(result.output)
     assert output.startswith("No entries for AAPL in watchlist 'Nothing To Remove'.")
-    assert "Entries (1):" in output
+    assert "Entries: 1" in output
 
 
 def test_watchlist_remove_missing_watchlist_exits_1() -> None:
@@ -372,8 +381,10 @@ def test_watchlist_disable_removes_every_entry_for_a_method_across_tickers() -> 
 
     result = runner.invoke(app, ["watchlist", "remove-method", "Bulk By Method", "--analysis", "momentum"])
     assert result.exit_code == 0, result.output
-    output = normalize_cli_output(result.output)
-    assert output.startswith("Removed 2 entries for momentum from watchlist 'Bulk By Method'.")
+    assert normalize_cli_output(result.output).startswith(
+        "Removed 2 entries for momentum from watchlist 'Bulk By Method'."
+    )
+    output = _shown("Bulk By Method")
     assert "Entries (1):" in output
     assert "graham-number:" in output
     assert "momentum:" not in output
@@ -425,8 +436,8 @@ def test_watchlist_show_json_uses_the_same_1_based_index_as_text_and_remove_entr
     result = runner.invoke(app, ["watchlist", "show", "Indexed", "--json"])
     assert result.exit_code == 0, result.output
     payload = json.loads(result.output)
-    assert [item["index"] for item in payload["entries"]] == [1, 2]
-    assert "position" not in payload["entries"][0]
+    assert [item["index"] for item in payload["items"]] == [1, 2]
+    assert "position" not in payload["items"][0]
 
 
 def test_watchlist_commands_have_no_config_file_flag() -> None:
@@ -985,7 +996,7 @@ def test_watchlist_show_json_keeps_the_canonical_method_id() -> None:
     assert "graham_number" not in text
 
     payload = json.loads(runner.invoke(app, ["watchlist", "show", "Canonical Json", "--json"]).output)
-    assert payload["entries"][0]["selection"]["method_id"] == "graham_number"
+    assert payload["items"][0]["selection"]["method_id"] == "graham_number"
 
 
 def test_removal_confirmation_lines_name_the_alias_never_the_canonical_id() -> None:
@@ -1040,19 +1051,14 @@ def test_watchlist_delete_with_yes_deletes_and_says_runs_are_kept() -> None:
     assert "No watchlists exist yet." in _listed_names()
 
 
-def test_watchlist_delete_json_carries_the_watchlist_show_document() -> None:
+def test_watchlist_delete_json_carries_the_watchlist_document_of_watchlist_show() -> None:
     _seed_for_delete()
     shown = json.loads(runner.invoke(app, ["watchlist", "show", "Scratch", "--json"]).output)
 
     result = runner.invoke(app, ["watchlist", "delete", "Scratch", "--yes", "--json"])
 
     assert result.exit_code == 0, result.output
-    assert json.loads(result.stdout) == {
-        "schema_version": 2,
-        "deleted": True,
-        "watchlist": shown,
-        "unreadable": None,
-    }
+    assert json.loads(result.stdout) == {"schema_version": 3, "deleted": True, "watchlist": shown["watchlist"]}
 
 
 def test_watchlist_delete_non_interactive_without_yes_is_a_usage_error_and_changes_nothing(
@@ -1126,12 +1132,7 @@ def test_watchlist_delete_missing_ok_on_an_unknown_name_exits_0_in_text_and_json
 
     json_result = runner.invoke(app, ["watchlist", "delete", "Nonexistent", "--yes", "--missing-ok", "--json"])
     assert json_result.exit_code == 0, json_result.output
-    assert json.loads(json_result.stdout) == {
-        "schema_version": 2,
-        "deleted": False,
-        "watchlist": None,
-        "unreadable": None,
-    }
+    assert json.loads(json_result.stdout) == {"schema_version": 3, "deleted": False, "watchlist": None}
 
 
 def test_watchlist_delete_missing_ok_on_an_existing_watchlist_deletes_normally() -> None:
@@ -1160,7 +1161,7 @@ def test_watchlist_delete_help_has_no_storage_side_effects() -> None:
         assert runner.invoke(app, ["watchlist", "delete", "--help"]).exit_code == 0
 
 
-def test_watchlist_rename_prints_the_confirmation_then_the_renamed_watchlist() -> None:
+def test_watchlist_rename_prints_the_confirmation_then_the_renamed_watchlists_summary() -> None:
     _seed_for_delete("Old Name")
 
     result = runner.invoke(app, ["watchlist", "rename", "old name", "New Name"])
@@ -1168,9 +1169,9 @@ def test_watchlist_rename_prints_the_confirmation_then_the_renamed_watchlist() -
     assert result.exit_code == 0, result.output
     confirmation, *listing = result.output.splitlines()
     assert confirmation == "Renamed watchlist 'old name' to 'New Name'."
+    assert (listing[0], listing[-1]) == ("Watchlist: New Name", "Entries: 2")
     shown = runner.invoke(app, ["watchlist", "show", "New Name"])
-    assert "\n".join(listing).strip() == shown.output.strip()
-    assert "Watchlist: New Name" in shown.output
+    assert shown.output.startswith("\n".join(listing[:2]))
     assert runner.invoke(app, ["watchlist", "show", "Old Name"]).exit_code == 1
 
 
@@ -1182,13 +1183,14 @@ def test_watchlist_rename_json_prints_only_the_rename_result_document() -> None:
 
     assert result.exit_code == 0, result.output
     result_document = json.loads(result.stdout)
-    assert list(result_document) == ["schema_version", "watchlist", "unreadable"]
-    assert result_document["schema_version"] == 2
-    assert result_document["unreadable"] is None
+    assert list(result_document) == ["schema_version", "watchlist"]
+    assert result_document["schema_version"] == 3
     document = result_document["watchlist"]
     assert document["display_name"] == "New Name"
-    assert document["watchlist_id"] == before["watchlist_id"]
-    assert document["entries"] == before["entries"]
+    assert document["watchlist_id"] == before["watchlist"]["watchlist_id"]
+    assert document["entry_count"] == before["watchlist"]["entry_count"]
+    after = json.loads(runner.invoke(app, ["watchlist", "show", "New Name", "--json"]).output)
+    assert after["items"] == before["items"]
 
 
 def test_watchlist_rename_case_only_and_identical_names_succeed() -> None:
@@ -1288,8 +1290,8 @@ _UNEXPECTED = [
 @pytest.mark.parametrize(
     ("typed", "target", "json_flag"),
     [
-        ("watchlist show", (SQLiteWatchlistRepository, "get"), True),
-        ("watchlist list", (SQLiteWatchlistRepository, "list"), False),
+        ("watchlist show", (SQLiteWatchlistRepository, "entries_page"), True),
+        ("watchlist list", (SQLiteWatchlistRepository, "list_page"), False),
         ("runs list", (SQLiteAnalysisRunRepository, "list"), True),
     ],
 )
@@ -1323,7 +1325,7 @@ def test_an_exception_without_its_own_code_is_an_unexpected_failure_with_one_fix
 def test_an_exception_that_declares_its_own_code_keeps_its_own_message() -> None:
     _create("Core")
     with patch(
-        "investment_analysis_engine.workspace.repositories.watchlists.SQLiteWatchlistRepository.get",
+        "investment_analysis_engine.workspace.repositories.watchlists.SQLiteWatchlistRepository.entries_page",
         side_effect=WatchlistNotFoundError("own message"),
     ):
         result = runner.invoke(app, ["watchlist", "show", "Core", "--json"])
@@ -1335,7 +1337,7 @@ def test_an_exception_that_declares_its_own_code_keeps_its_own_message() -> None
 def test_a_deliberate_exit_passes_through_the_catch_all() -> None:
     _create("Core")
     with patch(
-        "investment_analysis_engine.workspace.repositories.watchlists.SQLiteWatchlistRepository.get",
+        "investment_analysis_engine.workspace.repositories.watchlists.SQLiteWatchlistRepository.entries_page",
         side_effect=typer.Exit(7),
     ):
         result = runner.invoke(app, ["watchlist", "show", "Core"])

@@ -19,10 +19,11 @@ from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.failures import SavingFailureError, describe_failure
 from investment_analysis_engine.application.runs import replay_run_document
 from investment_analysis_engine.application.selections import FIXED_SELECTION_FIELDS, build_selection, selection_schema
-from investment_analysis_engine.application.watchlists import get_watchlist_by_name
+from investment_analysis_engine.application.watchlists import get_watchlist_by_name, get_watchlist_summary
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.config.component_settings import clear_component_settings_cache
 from investment_analysis_engine.strategy_wiring import STRATEGIES, StrategyDescriptor
+from investment_analysis_engine.workspace.watchlists import WatchlistName
 from investment_analysis_engine.workspace_documents.watchlist import build_watchlist_document
 from scripts.generate_schemas import SCHEMA_DIRECTORY
 from tests.api._support import AUTH, client_for, filled_template, runs_by_alias, store
@@ -66,6 +67,14 @@ def _add(client: TestClient, watchlist_id: object, descriptor: StrategyDescripto
     )
 
 
+def _entries(client: TestClient, watchlist_id: object) -> list[dict[str, object]]:
+    """Return every entry of a watchlist, read through the entries endpoint."""
+    response = client.get(f"/v1/watchlists/{watchlist_id}/entries", headers=AUTH)
+    assert response.status_code == 200, response.text
+    items: list[dict[str, object]] = response.json()["items"]
+    return items
+
+
 def _retire(settings: ProjectSettings, ticker: str) -> None:
     """Rewrite one stored entry into a shape this version cannot read."""
     path = settings.database_url.removeprefix("sqlite:///")
@@ -78,7 +87,7 @@ def _failure(response: httpx2.Response, status: int, code: str) -> dict[str, obj
     assert response.status_code == status, response.text
     body: dict[str, object] = response.json()
     assert body["reason_code"] == code
-    assert body["schema_version"] == 17
+    assert body["schema_version"] == 18
     return body
 
 
@@ -159,8 +168,9 @@ def test_creating_a_watchlist_answers_201_with_the_watchlist_document(isolated_c
 
     assert created.status_code == 201
     assert created.json() == shown.json()
-    assert created.json()["schema_version"] == 2
-    assert (created.json()["display_name"], created.json()["entries"]) == ("Core", [])
+    assert created.json()["schema_version"] == 3
+    assert (created.json()["display_name"], created.json()["entry_count"]) == ("Core", 0)
+    assert "entries" not in created.json()
 
 
 def test_creating_a_watchlist_with_a_used_name_is_a_409_and_a_blank_name_a_400_with_its_rule(
@@ -198,8 +208,8 @@ def test_renaming_answers_the_rename_document_and_names_its_parameter_name(
         not_a_uuid = client.patch("/v1/watchlists/nope", json={"name": "Main"}, headers=AUTH)
 
     assert renamed.status_code == 200
-    assert list(renamed.json()) == ["schema_version", "watchlist", "unreadable"]
-    assert renamed.json()["unreadable"] is None
+    assert list(renamed.json()) == ["schema_version", "watchlist"]
+    assert renamed.json()["schema_version"] == 3
     assert renamed.json()["watchlist"]["display_name"] == "Main"
     failure = _failure(blank, 400, "invalid_parameter")
     assert failure["parameters"] == ["name"]
@@ -217,7 +227,7 @@ def test_deleting_answers_the_delete_document_and_a_missing_watchlist_is_a_404(
         deleted = client.delete(f"/v1/watchlists/{created['watchlist_id']}", headers=AUTH)
         again = client.delete(f"/v1/watchlists/{created['watchlist_id']}", headers=AUTH)
 
-    assert deleted.json() == {"schema_version": 2, "deleted": True, "watchlist": created, "unreadable": None}
+    assert deleted.json() == {"schema_version": 3, "deleted": True, "watchlist": created}
     _failure(again, 404, "watchlist_not_found")
 
 
@@ -234,14 +244,10 @@ def test_renaming_and_deleting_a_watchlist_with_an_unreadable_entry_commit_and_a
 
     for response in (renamed, deleted):
         assert response.status_code == 200
-        assert response.json()["watchlist"] is None
-        unreadable = response.json()["unreadable"]
-        assert (unreadable["entry_number"], unreadable["ticker"], unreadable["method_id"]) == (
+        assert (response.json()["watchlist"]["display_name"], response.json()["watchlist"]["entry_count"]) == (
+            "Main",
             1,
-            "MSFT",
-            descriptor.method_id,
         )
-        assert "ian " not in unreadable["reason"]
     assert deleted.json()["deleted"] is True
 
 
@@ -255,21 +261,23 @@ def test_adding_entries_stores_one_entry_per_normalized_ticker_for_every_strateg
     with client_for(isolated_cli_settings) as client:
         created = _create(client)
         response = _add(client, created["watchlist_id"], descriptor, " ko ", "msft")
+        entries = _entries(client, created["watchlist_id"])
 
     stored = get_watchlist_by_name(_context(isolated_cli_settings), "Core")
+    summary = get_watchlist_summary(_context(isolated_cli_settings), WatchlistName("Core"))
     assert response.status_code == 200
     assert response.json() == json.loads(
         json.dumps(
             {
-                "schema_version": 1,
-                "watchlist": build_watchlist_document(stored).model_dump(mode="json"),
+                "schema_version": 2,
+                "watchlist": build_watchlist_document(summary).model_dump(mode="json"),
                 "warnings": [],
             },
             ensure_ascii=False,
         )
     )
-    assert [entry["ticker"] for entry in response.json()["watchlist"]["entries"]] == ["KO", "MSFT"]
-    assert [entry["index"] for entry in response.json()["watchlist"]["entries"]] == [1, 2]
+    assert [(entry["ticker"], entry["index"]) for entry in entries] == [("KO", 1), ("MSFT", 2)]
+    assert [entry["entry_id"] for entry in entries] == [str(entry.entry_id) for entry in stored.entries]
     assert {entry.selection.method_id for entry in stored.entries} == {descriptor.method_id}
 
 
@@ -285,12 +293,12 @@ def test_an_omitted_selection_field_takes_its_configured_value(isolated_cli_sett
             json={"method_id": descriptor.method_id, "tickers": ["KO"], "selection": fields},
             headers=AUTH,
         )
+        selection = _entries(client, created["watchlist_id"])[0]["selection"]
 
     expected = build_selection(_context(isolated_cli_settings), descriptor.method_id, fields)
     assert response.status_code == 200
-    assert response.json()["watchlist"]["entries"][0]["selection"] == expected.model_dump(mode="json") | {
-        "as_of": response.json()["watchlist"]["entries"][0]["selection"]["as_of"]
-    }
+    assert isinstance(selection, dict)
+    assert selection == expected.model_dump(mode="json") | {"as_of": selection["as_of"]}
 
 
 def test_a_selection_as_of_is_text_parsed_under_its_path(isolated_cli_settings: ProjectSettings) -> None:
@@ -305,9 +313,10 @@ def test_a_selection_as_of_is_text_parsed_under_its_path(isolated_cli_settings: 
         empty = client.post(url, json=body | {"selection": fields | {"as_of": " "}}, headers=AUTH)
         number = client.post(url, json=body | {"selection": fields | {"as_of": 5}}, headers=AUTH)
         naive = client.post(url, json=body | {"selection": fields | {"as_of": "2025-12-31T10:00:00"}}, headers=AUTH)
+        stored = _entries(client, created["watchlist_id"])
 
     assert ok.status_code == 200
-    assert ok.json()["watchlist"]["entries"][0]["selection"]["as_of"] == "2025-12-31"
+    assert stored[0]["selection"]["as_of"] == "2025-12-31"  # type: ignore[index]
     failure = _failure(bad_text, 400, "invalid_parameter")
     assert failure["parameters"] == ["selection.as_of"]
     assert failure["errors"][0]["rule"] == "selection.as_of_syntax"  # type: ignore[index]
@@ -418,30 +427,35 @@ def _seeded(client: TestClient) -> str:
     return watchlist_id
 
 
-def test_removing_an_entry_answers_the_removal_document_with_the_count(isolated_cli_settings: ProjectSettings) -> None:
+def test_removing_an_entry_by_its_id_answers_the_removal_document_and_the_others_keep_their_ids(
+    isolated_cli_settings: ProjectSettings,
+) -> None:
     with client_for(isolated_cli_settings) as client:
         watchlist_id = _seeded(client)
-        removed = client.delete(f"/v1/watchlists/{watchlist_id}/entries/2", headers=AUTH)
+        before = _entries(client, watchlist_id)
+        removed = client.delete(f"/v1/watchlists/{watchlist_id}/entries/{before[1]['entry_id']}", headers=AUTH)
+        after = _entries(client, watchlist_id)
 
     assert removed.status_code == 200
-    assert list(removed.json()) == ["schema_version", "removed", "watchlist", "unreadable"]
-    assert removed.json()["removed"] == 1
-    assert [entry["ticker"] for entry in removed.json()["watchlist"]["entries"]] == ["KO", "KO"]
+    assert list(removed.json()) == ["schema_version", "removed", "watchlist"]
+    assert (removed.json()["schema_version"], removed.json()["removed"]) == (3, 1)
+    assert removed.json()["watchlist"]["entry_count"] == 2
+    assert [(entry["entry_id"], entry["index"]) for entry in after] == [
+        (before[0]["entry_id"], 1),
+        (before[2]["entry_id"], 2),
+    ]
 
 
-def test_removing_an_entry_that_is_missing_or_numbered_badly_fails(isolated_cli_settings: ProjectSettings) -> None:
+def test_removing_an_entry_that_is_missing_or_named_badly_fails(isolated_cli_settings: ProjectSettings) -> None:
     with client_for(isolated_cli_settings) as client:
         watchlist_id = _seeded(client)
-        beyond = client.delete(f"/v1/watchlists/{watchlist_id}/entries/9", headers=AUTH)
-        zero = client.delete(f"/v1/watchlists/{watchlist_id}/entries/0", headers=AUTH)
-        text = client.delete(f"/v1/watchlists/{watchlist_id}/entries/two", headers=AUTH)
-        missing = client.delete(f"/v1/watchlists/{_MISSING}/entries/1", headers=AUTH)
+        beyond = client.delete(f"/v1/watchlists/{watchlist_id}/entries/{_MISSING}", headers=AUTH)
+        number = client.delete(f"/v1/watchlists/{watchlist_id}/entries/2", headers=AUTH)
+        missing = client.delete(f"/v1/watchlists/{_MISSING}/entries/{_MISSING}", headers=AUTH)
 
     _failure(beyond, 404, "watchlist_entry_not_found")
-    failure = _failure(zero, 400, "invalid_parameter")
-    assert failure["parameters"] == ["entry_number"]
-    assert failure["errors"][0]["rule"] == "watchlist.entry_number_below_one"  # type: ignore[index]
-    assert _failure(text, 400, "invalid_parameter")["errors"] is None
+    failure = _failure(number, 400, "invalid_parameter")
+    assert (failure["parameters"], failure["errors"]) == (["entry_id"], None)
     _failure(missing, 404, "watchlist_not_found")
 
 
@@ -466,13 +480,13 @@ def test_removing_by_ticker_or_method_counts_the_removed_entries_and_is_idempote
     assert by_ticker.json()["removed"] == 2
     assert nothing.json()["removed"] == 0
     assert by_method.json()["removed"] == 1
-    assert by_method.json()["watchlist"]["entries"] == []
+    assert by_method.json()["watchlist"]["entry_count"] == 0
     assert _failure(empty, 400, "invalid_parameter")["parameters"] == ["tickers"]
     assert _failure(undeclared, 400, "invalid_parameter")["parameters"] == ["method_id"]
     _failure(missing, 404, "watchlist_not_found")
 
 
-def test_a_removal_beside_an_unreadable_entry_commits_and_answers_200_with_the_entry(
+def test_a_removal_beside_an_unreadable_entry_commits_and_the_entries_page_names_that_entry(
     isolated_cli_settings: ProjectSettings,
 ) -> None:
     first, second = STRATEGIES[0], STRATEGIES[1]
@@ -481,14 +495,23 @@ def test_a_removal_beside_an_unreadable_entry_commits_and_answers_200_with_the_e
         watchlist_id = str(created["watchlist_id"])
         assert _add(client, watchlist_id, first, "KO").status_code == 200
         assert _add(client, watchlist_id, second, "MSFT").status_code == 200
+        ko, msft = (entry["entry_id"] for entry in _entries(client, watchlist_id))
         _retire(isolated_cli_settings, "MSFT")
-        removed = client.delete(f"/v1/watchlists/{watchlist_id}/entries/1", headers=AUTH)
+        removed = client.delete(f"/v1/watchlists/{watchlist_id}/entries/{ko}", headers=AUTH)
+        shown = client.get(f"/v1/watchlists/{watchlist_id}/entries", headers=AUTH)
 
     assert removed.status_code == 200
     document = removed.json()
-    assert (document["removed"], document["watchlist"]) == (1, None)
-    assert document["unreadable"]["ticker"] == "MSFT"
-    assert document["unreadable"]["method_id"] == second.method_id
+    assert (document["removed"], document["watchlist"]["entry_count"]) == (1, 1)
+    unreadable = _failure(shown, 409, "stored_selection_unreadable")["unreadable"]
+    assert isinstance(unreadable, dict)
+    assert (unreadable["entry_id"], unreadable["entry_number"], unreadable["ticker"], unreadable["method_id"]) == (
+        msft,
+        1,
+        "MSFT",
+        second.method_id,
+    )
+    assert "ian " not in unreadable["reason"]
 
 
 # --- the selection form (J7) -----------------------------------------------------------------------------------------

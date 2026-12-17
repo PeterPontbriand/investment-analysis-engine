@@ -40,7 +40,7 @@ def test_a_schedule_is_set_read_listed_and_removed(isolated_cli_settings: Projec
         gone = client.get(f"/v1/watchlists/{watchlist_id}/schedule", headers=AUTH)
         after = client.get("/v1/schedules", headers=AUTH).json()
 
-    assert before == {"schema_version": 1, "schedules": []}
+    assert before == {"schema_version": 2, "items": [], "has_more": False}
     document = set_response.json()
     assert set_response.status_code == 200
     assert list(document) == [
@@ -60,11 +60,11 @@ def test_a_schedule_is_set_read_listed_and_removed(isolated_cli_settings: Projec
     )
     assert datetime.fromisoformat(document["next_run_at"]) > datetime.now(UTC)
     assert read.json() == document
-    assert listed == {"schema_version": 1, "schedules": [document]}
+    assert listed == {"schema_version": 2, "items": [document], "has_more": False}
     assert removed.status_code == 200
     assert removed.json() == document
     _failure(gone, 404, "schedule_not_found")
-    assert after["schedules"] == []
+    assert after["items"] == []
 
 
 def test_setting_a_schedule_again_replaces_it(isolated_cli_settings: ProjectSettings) -> None:
@@ -74,7 +74,23 @@ def test_setting_a_schedule_again_replaces_it(isolated_cli_settings: ProjectSett
         replaced = _put(client, watchlist_id, {"days": ["sun"], "local_time": "23:00", "time_zone": "UTC"})
         listed = client.get("/v1/schedules", headers=AUTH).json()
     assert replaced.json()["days"] == ["sun"]
-    assert [item["local_time"] for item in listed["schedules"]] == ["23:00"]
+    assert [item["local_time"] for item in listed["items"]] == ["23:00"]
+
+
+def test_the_schedule_list_pages_with_limit_and_offset(isolated_cli_settings: ProjectSettings) -> None:
+    first = _watchlist(isolated_cli_settings, "First")
+    second = _watchlist(isolated_cli_settings, "Second")
+    with client_for(isolated_cli_settings) as client:
+        _put(client, first, _BODY)
+        _put(client, second, _BODY)
+        page = client.get("/v1/schedules", params={"limit": 1}, headers=AUTH).json()
+        rest = client.get("/v1/schedules", params={"limit": 1, "offset": 1}, headers=AUTH).json()
+        refused = client.get("/v1/schedules", params={"limit": 0}, headers=AUTH)
+
+    assert (len(page["items"]), page["has_more"]) == (1, True)
+    assert (len(rest["items"]), rest["has_more"]) == (1, False)
+    assert {page["items"][0]["watchlist_id"], rest["items"][0]["watchlist_id"]} == {first, second}
+    assert (refused.status_code, refused.json()["parameters"]) == (400, ["limit"])
 
 
 def test_a_rejected_value_names_its_parameter_and_an_unknown_watchlist_is_not_found(
@@ -104,7 +120,7 @@ def test_a_rejected_value_names_its_parameter_and_an_unknown_watchlist_is_not_fo
     assert extra.status_code == 400
     _failure(missing, 404, "watchlist_not_found")
     _failure(missing_read, 404, "watchlist_not_found")
-    assert stored["schedules"] == []  # a rejected request changed nothing
+    assert stored["items"] == []  # a rejected request changed nothing
 
 
 def test_a_schedule_goes_with_its_watchlist(isolated_cli_settings: ProjectSettings) -> None:
@@ -112,7 +128,7 @@ def test_a_schedule_goes_with_its_watchlist(isolated_cli_settings: ProjectSettin
     with client_for(isolated_cli_settings) as client:
         _put(client, watchlist_id, _BODY)
         assert client.delete(f"/v1/watchlists/{watchlist_id}", headers=AUTH).status_code == 200
-        assert client.get("/v1/schedules", headers=AUTH).json()["schedules"] == []
+        assert client.get("/v1/schedules", headers=AUTH).json()["items"] == []
 
 
 def test_reading_needs_read_and_changing_needs_edit(isolated_cli_settings: ProjectSettings) -> None:
@@ -128,7 +144,7 @@ def test_reading_needs_read_and_changing_needs_edit(isolated_cli_settings: Proje
     _failure(refused_remove, 403, "scope_not_granted")
     assert accepted.status_code == 200
     assert read.status_code == 200
-    assert len(read.json()["schedules"]) == 1
+    assert len(read.json()["items"]) == 1
 
 
 def test_the_status_of_the_service_shows_the_next_scheduled_run_and_ian_serve_shows_none(

@@ -116,12 +116,17 @@ class SQLiteWatchlistRepository:
         alias_for: AliasResolver,
         clock: Callable[[], datetime] | None = None,
         id_factory: Callable[[], UUID] | None = None,
+        entry_id_factory: Callable[[], UUID] | None = None,
     ) -> None:
-        """Retain a caller-owned database, the alias resolver and the injected clock/ID generator."""
+        """Retain a caller-owned database, the alias resolver and the injected clock and ID generators.
+
+        ``id_factory`` makes watchlist IDs and ``entry_id_factory`` makes entry IDs; each defaults to ``uuid4``.
+        """
         self._database = database
         self._alias_for = alias_for
         self._clock = clock if clock is not None else utc_now
         self._id_factory = id_factory if id_factory is not None else uuid4
+        self._entry_id_factory = entry_id_factory if entry_id_factory is not None else uuid4
 
     def create(self, spec: WatchlistSpec) -> Watchlist:
         """Create a watchlist with no entries.
@@ -362,7 +367,7 @@ class SQLiteWatchlistRepository:
                         "method_id": selection.method_id,
                         "config_schema_version": selection.config_schema_version,
                         "selection_json": encode_selection(selection),
-                        "entry_id": str(self._id_factory()),
+                        "entry_id": str(self._entry_id_factory()),
                     }
                     for offset, (ticker, selection) in enumerate(normalized_entries)
                 ]

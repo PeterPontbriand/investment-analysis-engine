@@ -143,7 +143,8 @@ def test_each_watchlist_carries_its_latest_refresh_or_null(isolated_cli_settings
     assert items["Quiet"]["latest_refresh"] is None
     assert items["Core"]["latest_refresh"]["refresh_id"] == str(FIRST)  # the queued one is the latest activity
     assert items["Core"]["latest_refresh"]["end_state"] == "queued"
-    assert {item.display_name: item.latest_refresh is None for item in list_watchlists(context)} == {
+    summaries = list_watchlists(context, limit=100, offset=0).summaries
+    assert {item.display_name: item.latest_refresh is None for item in summaries} == {
         "Core": False,
         "Quiet": True,
     }

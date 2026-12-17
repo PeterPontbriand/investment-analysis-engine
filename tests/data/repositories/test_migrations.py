@@ -106,9 +106,8 @@ def test_workspace_revision_downgrade_retains_predecessor_data(tmp_path: Path) -
             )
         command.upgrade(config, "head")
         with database.read() as connection:
-            assert (
-                connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0017_watchlist_entry_ids"
-            )
+            version = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
+            assert version == "0017_watchlist_entry_ids"
     finally:
         database.close()
 
