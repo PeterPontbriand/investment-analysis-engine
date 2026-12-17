@@ -1,10 +1,13 @@
 """The watchlist operations: reads, and the actions that create, rename, delete and edit a watchlist.
 
 Each action checks its arguments before it opens the database (so a rejected argument is reported even when the
-database is not ready), then does its write and, where it returns the watchlist, its read-back in one transaction.
+database is not ready), then does its write and reads the watchlist's summary back in one transaction. A summary
+decodes no entry, so a write never depends on an entry this version cannot read. Each summary that an operation
+returns carries the watchlist's latest refresh.
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Final
@@ -13,21 +16,29 @@ from uuid import UUID
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.database import open_database
 from investment_analysis_engine.application.parameters import ActionParameterError
+from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.core.strategy_errors import find, require
 from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from investment_analysis_engine.strategy_wiring import BY_METHOD_ID
 from investment_analysis_engine.workspace.repositories.analysis_runs import SQLiteAnalysisRunRepository
 from investment_analysis_engine.workspace.repositories.watchlists import (
-    DeletedWatchlist,
     DuplicateEntryError,
     RemovedEntries,
-    RenamedWatchlist,
     SQLiteWatchlistRepository,
 )
-from investment_analysis_engine.workspace.runs import RefreshQuery, Watchlist, WatchlistSummary
+from investment_analysis_engine.workspace.runs import (
+    RefreshQuery,
+    Watchlist,
+    WatchlistEntryPage,
+    WatchlistSummary,
+    WatchlistSummaryPage,
+)
 from investment_analysis_engine.workspace.strategy_types import AnalysisSelection
 from investment_analysis_engine.workspace.watchlists import (
+    WATCHLIST_PAGE_MAX_LIMIT,
+    WATCHLIST_PAGE_MIN_LIMIT,
+    WatchlistId,
     WatchlistNotFoundError,
     WatchlistRef,
     WatchlistSpec,
@@ -70,25 +81,70 @@ def watchlist_repository(database: SQLiteDatabase) -> SQLiteWatchlistRepository:
     return SQLiteWatchlistRepository(database, alias_for=_stored_method_alias)
 
 
-def list_watchlists(context: ApplicationContext) -> tuple[WatchlistSummary, ...]:
-    """Return a summary of every watchlist, each with its latest refresh.
+@dataclass(frozen=True)
+class PageQueryNames:
+    """The caller's spelling of a page's two parameters, used in every message and in ``parameters``."""
+
+    limit: str
+    offset: str
+
+
+def check_page(names: PageQueryNames, *, limit: int, offset: int) -> None:
+    """Reject a page of watchlists, of a watchlist's entries or of schedules that is out of bounds.
+
+    Raises:
+        InvalidParameterError: If ``limit`` is outside its bounds or ``offset`` is negative; the limit is checked
+            first.
+    """
+    if not WATCHLIST_PAGE_MIN_LIMIT <= limit <= WATCHLIST_PAGE_MAX_LIMIT:
+        raise InvalidParameterError(
+            f"{names.limit} must be between {WATCHLIST_PAGE_MIN_LIMIT} and {WATCHLIST_PAGE_MAX_LIMIT}.",
+            parameters=(names.limit,),
+        )
+    if offset < 0:
+        raise InvalidParameterError(f"{names.offset} must be 0 or greater.", parameters=(names.offset,))
+
+
+def _with_latest_refresh(runs: SQLiteAnalysisRunRepository, summary: WatchlistSummary) -> WatchlistSummary:
+    """Return ``summary`` with its latest refresh: the one with the latest activity, or none."""
+    latest = next(iter(runs.list_refreshes(RefreshQuery(watchlist_id=summary.watchlist_id, limit=1)).summaries), None)
+    return summary.model_copy(update={"latest_refresh": latest})
+
+
+def _completed(database: SQLiteDatabase, summary: WatchlistSummary) -> WatchlistSummary:
+    """Return a summary read in ``database`` with its latest refresh."""
+    return _with_latest_refresh(SQLiteAnalysisRunRepository(database), summary)
+
+
+def list_watchlists(context: ApplicationContext, *, limit: int, offset: int) -> WatchlistSummaryPage:
+    """Return one page of watchlist summaries, each with its latest refresh, in creation order.
 
     The latest refresh is the one with the latest activity: its end, else its latest stored run, else its start.
+    The caller checks the page with :func:`check_page`.
     """
     with open_database(context) as database:
         runs = SQLiteAnalysisRunRepository(database)
-        summaries = watchlist_repository(database).list()
-        return tuple(
-            summary.model_copy(
-                update={
-                    "latest_refresh": next(
-                        iter(runs.list_refreshes(RefreshQuery(watchlist_id=summary.watchlist_id, limit=1)).summaries),
-                        None,
-                    )
-                }
-            )
-            for summary in summaries
+        page = watchlist_repository(database).list_page(limit=limit, offset=offset)
+        return WatchlistSummaryPage(
+            summaries=tuple(_with_latest_refresh(runs, summary) for summary in page.summaries),
+            has_more=page.has_more,
         )
+
+
+def get_watchlist_entries(
+    context: ApplicationContext, ref: WatchlistRef, *, limit: int, offset: int
+) -> WatchlistEntryPage:
+    """Return one page of a watchlist's entries, with the watchlist's summary and its latest refresh.
+
+    The caller checks the page with :func:`check_page`.
+
+    Raises:
+        WatchlistNotFoundError: If no watchlist matches ``ref``.
+        StoredSelectionError: If an entry of the page cannot be read; it names the entry.
+    """
+    with open_database(context) as database:
+        page = watchlist_repository(database).entries_page(ref, limit=limit, offset=offset)
+        return page.model_copy(update={"summary": _completed(database, page.summary)})
 
 
 def get_watchlist_by_name(context: ApplicationContext, name: str) -> Watchlist:
@@ -167,8 +223,8 @@ def entry_key(ticker: str, selection: AnalysisSelection) -> tuple[str, str]:
     return normalize_ticker(ticker), encode_selection(selection)
 
 
-def create_watchlist(context: ApplicationContext, name: str) -> Watchlist:
-    """Create a watchlist with no entries.
+def create_watchlist(context: ApplicationContext, name: str) -> WatchlistSummary:
+    """Create a watchlist with no entries and return its summary.
 
     Raises:
         ActionParameterError: If ``name`` is blank (parameter ``name``); nothing is opened or written.
@@ -176,14 +232,13 @@ def create_watchlist(context: ApplicationContext, name: str) -> Watchlist:
     """
     _check_watchlist_name(name)
     with open_database(context) as database:
-        return watchlist_repository(database).create(WatchlistSpec(display_name=name))
+        repository = watchlist_repository(database)
+        created = repository.create(WatchlistSpec(display_name=name))
+        return repository.summary(WatchlistId(created.watchlist_id))
 
 
-def rename_watchlist(context: ApplicationContext, ref: WatchlistRef, new_name: str) -> RenamedWatchlist:
-    """Rename a watchlist and read it back in the same transaction.
-
-    The result holds exactly one of the renamed watchlist and the error that makes one of its entries
-    unreadable; the rename is committed either way.
+def rename_watchlist(context: ApplicationContext, ref: WatchlistRef, new_name: str) -> WatchlistSummary:
+    """Rename a watchlist and return its summary, read back in the same transaction.
 
     Raises:
         ActionParameterError: If ``new_name`` is blank (parameter ``new_name``); nothing is opened or written.
@@ -192,17 +247,17 @@ def rename_watchlist(context: ApplicationContext, ref: WatchlistRef, new_name: s
     """
     _check_watchlist_name(new_name, parameter="new_name")
     with open_database(context) as database:
-        return watchlist_repository(database).rename(ref, new_name)
+        return _completed(database, watchlist_repository(database).rename(ref, new_name))
 
 
-def delete_watchlist(context: ApplicationContext, ref: WatchlistRef) -> DeletedWatchlist:
-    """Delete a watchlist and its entries; saved Analysis Runs are kept.
+def delete_watchlist(context: ApplicationContext, ref: WatchlistRef) -> WatchlistSummary:
+    """Delete a watchlist and its entries, and return its summary as it was; saved Analysis Runs are kept.
 
     Raises:
         WatchlistNotFoundError: If no watchlist matches ``ref``.
     """
     with open_database(context) as database:
-        return watchlist_repository(database).delete(ref)
+        return _completed(database, watchlist_repository(database).delete(ref))
 
 
 def get_watchlist_summary(context: ApplicationContext, ref: WatchlistRef) -> WatchlistSummary:
@@ -212,13 +267,13 @@ def get_watchlist_summary(context: ApplicationContext, ref: WatchlistRef) -> Wat
         WatchlistNotFoundError: If no watchlist matches ``ref``.
     """
     with open_database(context) as database:
-        return watchlist_repository(database).summary(ref)
+        return _completed(database, watchlist_repository(database).summary(ref))
 
 
 def add_watchlist_entries(
     context: ApplicationContext, ref: WatchlistRef, entries: Sequence[tuple[str, AnalysisSelection]]
-) -> Watchlist:
-    """Append one entry per (ticker, selection) pair and return the watchlist.
+) -> WatchlistSummary:
+    """Append one entry per (ticker, selection) pair and return the watchlist's summary.
 
     Nothing is written when the watchlist holds an entry this version cannot read.
 
@@ -246,7 +301,7 @@ def add_watchlist_entries(
         raise ActionParameterError.several(repeated)
     with open_database(context) as database:
         try:
-            return watchlist_repository(database).add_entries(ref, entries)
+            return _completed(database, watchlist_repository(database).add_entries(ref, entries))
         except DuplicateEntryError as exc:
             raise ActionParameterError.several(
                 [
@@ -257,7 +312,7 @@ def add_watchlist_entries(
 
 
 def remove_watchlist_entry(context: ApplicationContext, ref: WatchlistRef, entry_number: int) -> RemovedEntries:
-    """Remove the entry with the 1-based ``entry_number`` and read the watchlist back in the same transaction.
+    """Remove the entry with the 1-based ``entry_number`` and read the summary back in the same transaction.
 
     Raises:
         ActionParameterError: If ``entry_number`` is below 1 (parameter ``entry_number``).
@@ -271,11 +326,27 @@ def remove_watchlist_entry(context: ApplicationContext, ref: WatchlistRef, entry
             rule="watchlist.entry_number_below_one",
         )
     with open_database(context) as database:
-        return watchlist_repository(database).remove_entry(ref, entry_number - 1)
+        return _removed(database, watchlist_repository(database).remove_entry(ref, entry_number - 1))
+
+
+def remove_watchlist_entry_by_id(context: ApplicationContext, ref: WatchlistRef, entry_id: UUID) -> RemovedEntries:
+    """Remove the entry with the stable ``entry_id`` and read the summary back in the same transaction.
+
+    Raises:
+        WatchlistNotFoundError: If no watchlist matches ``ref``.
+        WatchlistEntryNotFoundError: If the watchlist has no entry with that ID.
+    """
+    with open_database(context) as database:
+        return _removed(database, watchlist_repository(database).remove_entry_by_id(ref, entry_id))
+
+
+def _removed(database: SQLiteDatabase, removed: RemovedEntries) -> RemovedEntries:
+    """Return a removal's result with the summary's latest refresh."""
+    return RemovedEntries(removed=removed.removed, summary=_completed(database, removed.summary))
 
 
 def remove_watchlist_tickers(context: ApplicationContext, ref: WatchlistRef, tickers: Sequence[str]) -> RemovedEntries:
-    """Remove every entry for the given tickers (idempotent) and read the watchlist back in the same transaction.
+    """Remove every entry for the given tickers (idempotent) and read the summary back in the same transaction.
 
     Raises:
         ActionParameterError: If ``tickers`` is empty or holds a blank ticker (parameter ``tickers``); nothing is
@@ -288,11 +359,11 @@ def remove_watchlist_tickers(context: ApplicationContext, ref: WatchlistRef, tic
         )
     _check_tickers(tickers)
     with open_database(context) as database:
-        return watchlist_repository(database).remove_entries_for_ticker(ref, tickers)
+        return _removed(database, watchlist_repository(database).remove_entries_for_ticker(ref, tickers))
 
 
 def remove_watchlist_method(context: ApplicationContext, ref: WatchlistRef, method_id: str) -> RemovedEntries:
-    """Remove every entry for ``method_id`` (idempotent) and read the watchlist back in the same transaction.
+    """Remove every entry for ``method_id`` (idempotent) and read the summary back in the same transaction.
 
     Raises:
         ActionParameterError: If ``method_id`` is not a declared method (parameter ``method_id``); nothing is opened.
@@ -303,22 +374,26 @@ def remove_watchlist_method(context: ApplicationContext, ref: WatchlistRef, meth
             "{method_id} is not a declared method.", parameters=("method_id",), rule="watchlist.undeclared_method"
         )
     with open_database(context) as database:
-        return watchlist_repository(database).remove_entries_for_method(ref, method_id)
+        return _removed(database, watchlist_repository(database).remove_entries_for_method(ref, method_id))
 
 
 __all__ = [
     "DuplicateTwin",
+    "PageQueryNames",
     "alias_for_method_id",
     "add_watchlist_entries",
+    "check_page",
     "create_watchlist",
     "delete_watchlist",
     "duplicate_entry_error",
     "entry_key",
     "get_watchlist_by_id",
     "get_watchlist_by_name",
+    "get_watchlist_entries",
     "get_watchlist_summary",
     "list_watchlists",
     "remove_watchlist_entry",
+    "remove_watchlist_entry_by_id",
     "remove_watchlist_method",
     "remove_watchlist_tickers",
     "rename_watchlist",

@@ -153,11 +153,11 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
 - **Problem:** the desktop application, the MCP adapter and the assistant need an engine with a stable promise.
 - **Decision:** release candidates `1.0.0rc1` and onward, then `v1.0.0`, as N1 to N5 and N20 state. After rc1 only
   fixes go in; a change to `/v1` needs the project owner's approval and a new release candidate.
-- **Scope:** the stability promise of N2 to N4 in the user documents; the OpenAPI baseline, which the CI check of
-  row 19 (FZ14) compares with; the release checks of N5, which include that `install_engine.py` installs, updates and
-  uninstalls on clean Windows, macOS and Linux runners (EI15); release notes for every release candidate. The engine's
-  freeze does not wait for the suite installer. The desktop's `1.0.0` reaches people through the suite installer's `1.0.0`
-  (EI17).
+- **Scope:** the stability promise of N2 to N4 in the user documents, where N3's list also names `ian evaluate`
+  (FZ6); the OpenAPI baseline, which the CI check of row 19 (FZ14) compares with; the release checks of N5, which
+  include that `install_engine.py` installs, updates and uninstalls on clean Windows, macOS and Linux runners (EI15);
+  release notes for every release candidate. The engine's freeze does not wait for the suite installer. The desktop's
+  `1.0.0` reaches people through the suite installer's `1.0.0` (EI17).
 - **Branch:** to be set.
 - **Detail:** ⚠ no slice plan yet.
 

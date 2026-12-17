@@ -82,7 +82,7 @@ class FailureEnvelope(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[17] = 17
+    schema_version: Literal[18] = 18
     status: FailureStatus
     reason_code: FailureReasonCode
     reason: str
@@ -116,7 +116,7 @@ class FailureEnvelope(BaseModel):
         default=None,
         description=(
             "Set exactly when reason_code is stored_selection_unreadable and the failure names the entry it concerns: "
-            "that entry's position, ticker and stored method, and why this version cannot read it; null otherwise."
+            "that entry's ID, position, ticker and stored method, and why this version cannot read it; null otherwise."
         ),
     )
     result: None = Field(default=None, description="Always null, so success and failure share top-level keys.")

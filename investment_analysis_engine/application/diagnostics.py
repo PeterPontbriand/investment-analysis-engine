@@ -22,6 +22,7 @@ from investment_analysis_engine.application.database_care import (
 )
 from investment_analysis_engine.application.service import read_credential
 from investment_analysis_engine.application.service_store import load_store
+from investment_analysis_engine.config import LOG_FILE_NAME
 from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.data.repositories.database_errors import DatabaseError
 from investment_analysis_engine.workspace_documents.service import (
@@ -105,7 +106,7 @@ def build_diagnostic_report(
     names = tuple(user.name for user in store.users if user.name)
     credential = read_credential(settings.config_dir)
     lines = tuple(
-        scrub(line, credential=credential, names=names) for line in log_tail(settings.log_dir / settings.log_file_name)
+        scrub(line, credential=credential, names=names) for line in log_tail(settings.log_dir / LOG_FILE_NAME)
     )
     return DiagnosticReportDocument(
         generated_at=utc_now(),

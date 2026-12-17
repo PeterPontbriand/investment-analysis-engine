@@ -320,7 +320,9 @@ watchlist_entries = sa.Table(
     sa.Column("method_id", sa.TEXT(), nullable=False),
     sa.Column("config_schema_version", sa.INTEGER(), nullable=False),
     sa.Column("selection_json", sa.TEXT(), nullable=False),
+    sa.Column("entry_id", sa.TEXT(), nullable=False),
     sa.PrimaryKeyConstraint("watchlist_id", "position", name="pk_watchlist_entries"),
+    sa.UniqueConstraint("entry_id", name="uq_watchlist_entries_entry_id"),
     sa.ForeignKeyConstraint(
         ["watchlist_id"], ["watchlists.watchlist_id"], ondelete="CASCADE", name="fk_watchlist_entries_watchlist_id"
     ),
@@ -336,6 +338,7 @@ watchlist_entries = sa.Table(
         "json_valid(selection_json) AND json_type(selection_json) = 'object'",
         name="ck_watchlist_entries_selection_json_object",
     ),
+    sa.CheckConstraint("length(entry_id) = 36", name="ck_watchlist_entries_entry_id_uuid"),
 )
 
 analysis_runs = sa.Table(

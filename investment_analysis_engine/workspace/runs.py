@@ -262,20 +262,17 @@ class RefreshPage(_FrozenModel):
 
 
 class WatchlistEntry(_FrozenModel):
-    """One (ticker, selection) pair within a watchlist, addressed by its own position.
+    """One (ticker, selection) pair within a watchlist.
 
-    An entry's position is its index within its watchlist's ``entries`` tuple —
-    there is no separate stored position field on the entry itself, mirroring
-    how the previous ``members``/``selections`` tuples never carried one
-    either. The same ``selection.method_id`` may appear on more than one
-    entry, whether for different tickers or for the same ticker with a
-    different provider/configuration (Amendment A1, §12): unlike the
-    superseded model, a watchlist no longer restricts itself to one
-    selection per method.
+    An entry's position is its index within its watchlist's ``entries`` tuple. ``entry_id`` is the stable ID a stored
+    entry keeps for its whole life, whatever happens to the entries before it; it is ``None`` for an entry that is not
+    stored, such as one of a refresh of a list of entries. The same ``selection.method_id`` may appear on more than one
+    entry, whether for different tickers or for the same ticker with a different configuration.
     """
 
     ticker: str
     selection: AnalysisSelection
+    entry_id: UUID | None = None
 
 
 class Watchlist(_FrozenModel):
@@ -321,6 +318,25 @@ class WatchlistSummary(_FrozenModel):
     latest_refresh: RefreshSummary | None = None
 
 
+class WatchlistEntryPage(_FrozenModel):
+    """One page of a stored watchlist's entries, in watchlist order, with the watchlist's summary.
+
+    ``first_index`` is the 1-based position of the first entry of the page; the page's entries follow it without a gap.
+    """
+
+    summary: WatchlistSummary
+    first_index: int = Field(ge=1)
+    entries: tuple[WatchlistEntry, ...]
+    has_more: bool
+
+
+class WatchlistSummaryPage(_FrozenModel):
+    """One page of watchlist summaries and whether more follow it."""
+
+    summaries: tuple[WatchlistSummary, ...]
+    has_more: bool
+
+
 __all__ = [
     "PROJECTION_VERSION",
     "RUN_QUERY_MAX_LIMIT",
@@ -337,8 +353,10 @@ __all__ = [
     "RunPage",
     "RunQuery",
     "RunSchemaVersion",
-    "reads_run_schema_version",
     "Watchlist",
     "WatchlistEntry",
+    "WatchlistEntryPage",
     "WatchlistSummary",
+    "WatchlistSummaryPage",
+    "reads_run_schema_version",
 ]

@@ -43,12 +43,16 @@ class ScheduleDocument(BaseModel):
 
 
 class ScheduleListDocument(BaseModel):
-    """Every schedule of a workspace, ordered by watchlist name."""
+    """One page of a workspace's schedules, ordered by watchlist name.
+
+    Version 2 makes it a page: ``schedules`` becomes ``items``, and ``has_more`` is added.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
-    schedules: tuple[ScheduleDocument, ...] = Field(description="Each schedule, ordered by watchlist name.")
+    schema_version: Literal[2] = 2
+    items: tuple[ScheduleDocument, ...] = Field(description="The page's schedules, ordered by watchlist name.")
+    has_more: bool = Field(description="True when at least one more schedule follows this page.")
 
 
 def build_schedule_document(schedule: Schedule, now: datetime) -> ScheduleDocument:
@@ -63,9 +67,13 @@ def build_schedule_document(schedule: Schedule, now: datetime) -> ScheduleDocume
     )
 
 
-def build_schedule_list_document(schedules: Sequence[Schedule], now: datetime) -> ScheduleListDocument:
-    """Build the list document from schedules, keeping their order."""
-    return ScheduleListDocument(schedules=tuple(build_schedule_document(item, now) for item in schedules))
+def build_schedule_list_document(
+    schedules: Sequence[Schedule], now: datetime, *, has_more: bool
+) -> ScheduleListDocument:
+    """Build one page of the list document from schedules, keeping their order."""
+    return ScheduleListDocument(
+        items=tuple(build_schedule_document(item, now) for item in schedules), has_more=has_more
+    )
 
 
 __all__ = [

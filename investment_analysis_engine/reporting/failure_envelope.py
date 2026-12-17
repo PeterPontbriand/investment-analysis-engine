@@ -61,7 +61,11 @@ def _unreadable_entry(cause: BaseException) -> UnreadableEntryDocument | None:
     if facts is None:
         return None
     return UnreadableEntryDocument(
-        entry_number=facts.entry_number, ticker=facts.ticker, method_id=facts.method_id, reason=facts.reason
+        entry_id=facts.entry_id,
+        entry_number=facts.entry_number,
+        ticker=facts.ticker,
+        method_id=facts.method_id,
+        reason=facts.reason,
     )
 
 

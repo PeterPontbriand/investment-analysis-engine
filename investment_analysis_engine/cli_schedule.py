@@ -17,15 +17,21 @@ from investment_analysis_engine.application.schedules import (
     remove_schedule,
     set_schedule,
 )
+from investment_analysis_engine.application.watchlists import PageQueryNames, check_page
 from investment_analysis_engine.cli_support import (
     application_context,
     document_json,
+    parameter_failures,
     watchlist_action,
     workspace_failures,
 )
 from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.workspace.schedules import Schedule
-from investment_analysis_engine.workspace.watchlists import WatchlistName
+from investment_analysis_engine.workspace.watchlists import (
+    WATCHLIST_PAGE_DEFAULT_LIMIT,
+    WATCHLIST_PAGE_MAX_LIMIT,
+    WatchlistName,
+)
 from investment_analysis_engine.workspace_documents.schedules import (
     build_schedule_document,
     build_schedule_list_document,
@@ -54,20 +60,36 @@ def _report(schedule: Schedule, *, json_output: bool, now: datetime) -> None:
         typer.echo(_line(schedule, now))
 
 
+_PAGE_QUERY_NAMES = PageQueryNames(limit="--limit", offset="--offset")
+
+
 @schedule_app.command("list")
-def schedule_list(*, json_output: Annotated[bool, _JSON_OPTION] = False) -> None:
-    """List the schedule of every watchlist that has one."""
+def schedule_list(
+    *,
+    limit: Annotated[
+        int, typer.Option("--limit", help=f"Maximum rows (1-{WATCHLIST_PAGE_MAX_LIMIT}).")
+    ] = WATCHLIST_PAGE_DEFAULT_LIMIT,
+    offset: Annotated[int, typer.Option("--offset", help="Rows to skip.")] = 0,
+    json_output: Annotated[bool, _JSON_OPTION] = False,
+) -> None:
+    """List the schedules of the watchlists that have one, one page at a time."""
+    with parameter_failures(json_output=json_output):
+        check_page(_PAGE_QUERY_NAMES, limit=limit, offset=offset)
     with workspace_failures("schedule list", json_output=json_output):
-        schedules = list_schedules(application_context())
+        schedules, has_more = list_schedules(application_context(), limit=limit, offset=offset)
     now = utc_now()
     if json_output:
-        typer.echo(document_json(build_schedule_list_document(schedules, now)))
+        typer.echo(document_json(build_schedule_list_document(schedules, now, has_more=has_more)))
         return
     if not schedules:
-        typer.echo("No watchlist has a schedule. Set one with `ian schedule set`.")
+        typer.echo(
+            "No watchlist has a schedule. Set one with `ian schedule set`." if offset == 0 else "No more schedules."
+        )
         return
     for schedule in schedules:
         typer.echo(_line(schedule, now))
+    if has_more:
+        typer.echo(f"More schedules follow; show them with --offset {offset + len(schedules)}.")
 
 
 @schedule_app.command("show")

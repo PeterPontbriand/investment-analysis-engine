@@ -158,11 +158,14 @@ from investment_analysis_engine.application.selections import build_selection
 from investment_analysis_engine.application.service_store import ServiceStoreUnreadableError, load_store
 from investment_analysis_engine.application.users import build_user_document, set_name_and_email
 from investment_analysis_engine.application.watchlists import (
+    PageQueryNames,
+    check_page,
     create_watchlist,
     delete_watchlist,
-    get_watchlist_by_id,
+    get_watchlist_entries,
+    get_watchlist_summary,
     list_watchlists,
-    remove_watchlist_entry,
+    remove_watchlist_entry_by_id,
     remove_watchlist_method,
     remove_watchlist_tickers,
     rename_watchlist,
@@ -191,7 +194,7 @@ from investment_analysis_engine.reporting.failure_envelope import failure_envelo
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
 from investment_analysis_engine.workspace.strategy_types import SelectionMember
-from investment_analysis_engine.workspace.watchlists import WatchlistId
+from investment_analysis_engine.workspace.watchlists import WATCHLIST_PAGE_DEFAULT_LIMIT, WatchlistId
 from investment_analysis_engine.workspace_documents.refreshes import (
     build_refreshes_list_document,
     build_stored_refresh_document,
@@ -208,6 +211,7 @@ from investment_analysis_engine.workspace_documents.watchlist import (
     build_removal_document,
     build_rename_document,
     build_watchlist_document,
+    build_watchlist_entries_document,
     build_watchlist_list_document,
 )
 
@@ -220,6 +224,7 @@ _RUN_QUERY_NAMES = RunQueryNames(
     ticker="ticker", method="method_id", outcome="outcome", refresh_id="refresh_id", limit="limit", offset="offset"
 )
 _REFRESH_QUERY_NAMES = RefreshQueryNames(watchlist="watchlist_id", limit="limit", offset="offset")
+_PAGE_QUERY_NAMES = PageQueryNames(limit="limit", offset="offset")
 _TEXT_MODES: Mapping[str, TextPresentationMode] = {
     "concise": PresentationMode.CONCISE,
     "details": PresentationMode.DETAILS,
@@ -508,12 +513,28 @@ def _help_references() -> Operation:
     return lambda _context, _parameters: document
 
 
-def _watchlists(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
-    return build_watchlist_list_document(list_watchlists(context))
+def _page(parameters: RequestParameters) -> tuple[int, int]:
+    """Return the checked ``limit`` and ``offset`` of a page of watchlists, entries or schedules."""
+    limit = _integer(parameters, "limit", WATCHLIST_PAGE_DEFAULT_LIMIT)
+    offset = _integer(parameters, "offset", 0)
+    check_page(_PAGE_QUERY_NAMES, limit=limit, offset=offset)
+    return limit, offset
+
+
+def _watchlists(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    limit, offset = _page(parameters)
+    page = list_watchlists(context, limit=limit, offset=offset)
+    return build_watchlist_list_document(page.summaries, has_more=page.has_more)
 
 
 def _watchlist(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
-    return build_watchlist_document(get_watchlist_by_id(context, _uuid(parameters, "watchlist_id", "watchlist")))
+    return build_watchlist_document(get_watchlist_summary(context, _watchlist_ref(parameters)))
+
+
+def _watchlist_entries(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    ref = _watchlist_ref(parameters)
+    limit, offset = _page(parameters)
+    return build_watchlist_entries_document(get_watchlist_entries(context, ref, limit=limit, offset=offset))
 
 
 def _runs(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
@@ -648,8 +669,10 @@ def _delete(context: ApplicationContext, parameters: RequestParameters) -> BaseM
     return build_delete_document(delete_watchlist(context, _watchlist_ref(parameters)))
 
 
-def _schedules(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
-    return build_schedule_list_document(list_schedules(context), utc_now())
+def _schedules(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    limit, offset = _page(parameters)
+    schedules, has_more = list_schedules(context, limit=limit, offset=offset)
+    return build_schedule_list_document(schedules, utc_now(), has_more=has_more)
 
 
 def _get_schedule(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
@@ -679,10 +702,8 @@ def _add_entries(context: ApplicationContext, parameters: RequestParameters) -> 
 
 def _remove_entry(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
     ref = _watchlist_ref(parameters)
-    value = parameters.path["entry_number"]
-    if _INTEGER.fullmatch(value) is None:
-        raise InvalidParameterError("entry_number must be an integer.", parameters=("entry_number",))
-    return build_removal_document(remove_watchlist_entry(context, ref, int(value)))
+    entry_id = _uuid(parameters, "entry_id", "entry")
+    return build_removal_document(remove_watchlist_entry_by_id(context, ref, entry_id))
 
 
 def _remove_tickers(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
@@ -964,6 +985,7 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
         "list_strategies": _strategies,
         "list_watchlists": _watchlists,
         "get_watchlist": _watchlist,
+        "list_watchlist_entries": _watchlist_entries,
         "list_runs": _runs,
         "list_refreshes": _refreshes,
         "get_refresh": _get_refresh,

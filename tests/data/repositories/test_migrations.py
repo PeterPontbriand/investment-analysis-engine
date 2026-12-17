@@ -74,7 +74,7 @@ def test_cli_schema_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
                 )
                 assert set(tables) == expected
                 versions = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars().all()
-                assert versions == ([] if operation == "downgrade" else ["0016_schedules"])
+                assert versions == ([] if operation == "downgrade" else ["0017_watchlist_entry_ids"])
         finally:
             database.close()
     assert not unused.exists()
@@ -107,7 +107,7 @@ def test_workspace_revision_downgrade_retains_predecessor_data(tmp_path: Path) -
         command.upgrade(config, "head")
         with database.read() as connection:
             assert (
-                connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0016_schedules"
+                connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0017_watchlist_entry_ids"
             )
     finally:
         database.close()
@@ -233,7 +233,7 @@ def test_borrowed_transaction_is_not_committed_or_closed(tmp_path: Path) -> None
             assert not connection.closed
             assert connection.in_transaction()
             revision = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-            assert revision == "0016_schedules"
+            assert revision == "0017_watchlist_entry_ids"
             raise RuntimeError("outer rollback")
 
     try:
@@ -569,7 +569,7 @@ def test_telemetry_revision_drops_the_events_of_an_engine_0_2_0a7_database(tmp_p
                 "INSERT INTO watchlists VALUES ('watchlist-1','core','Core','2026-09-15T12:00:00.000000Z',NULL)"
             )
 
-        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0016_schedules")
+        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0017_watchlist_entry_ids")
         assert ensure_database_ready(database) is ReadinessOutcome.READY
         with database.read() as connection:
             tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
@@ -646,5 +646,41 @@ def test_refresh_records_revision_keeps_stored_runs_and_adds_an_empty_table(tmp_
             assert connection.exec_driver_sql("SELECT count(*) FROM analysis_runs").scalar_one() == 1
         assert "refresh_records" not in tables
         assert "ix_refresh_records_watchlist" not in indexes
+    finally:
+        database.close()
+
+
+def test_entry_ids_revision_gives_each_stored_entry_its_own_id_and_downgrades(tmp_path: Path) -> None:
+    path = tmp_path / "entry-ids.sqlite3"
+    config = migration_config(path)
+    command.upgrade(config, "0016_schedules")
+    database = SQLiteDatabase(ProjectSettings(database_url=f"sqlite:///{path.as_posix()}"))
+    try:
+        with database.transaction() as connection:
+            connection.exec_driver_sql(
+                "INSERT INTO watchlists (watchlist_id, normalized_name, display_name, created_at, updated_at) "
+                f"VALUES ('{_WATCHLIST_ID}', 'core', 'Core', '2026-01-01T00:00:00.000000Z', NULL)"
+            )
+            for position, ticker in enumerate(("KO", "MSFT", "AAPL")):
+                connection.exec_driver_sql(
+                    "INSERT INTO watchlist_entries (watchlist_id, position, ticker, method_id, config_schema_version, "
+                    f"selection_json) VALUES ('{_WATCHLIST_ID}', {position}, '{ticker}', 'graham_number', 1, '{{}}')"
+                )
+        command.upgrade(config, "head")
+        with database.read() as connection:
+            rows = connection.exec_driver_sql(
+                "SELECT position, ticker, entry_id FROM watchlist_entries ORDER BY position"
+            ).all()
+        assert [(row[0], row[1]) for row in rows] == [(0, "KO"), (1, "MSFT"), (2, "AAPL")]
+        assert len({UUID(row[2]) for row in rows}) == 3
+        assert ensure_database_ready(database) is ReadinessOutcome.READY
+        with pytest.raises(IntegrityError), database.transaction() as connection:
+            connection.exec_driver_sql(f"UPDATE watchlist_entries SET entry_id = '{rows[0][2]}' WHERE position = 1")
+        command.downgrade(config, "0016_schedules")
+        with database.read() as connection:
+            columns = [row[1] for row in connection.exec_driver_sql("PRAGMA table_info('watchlist_entries')")]
+            tickers = connection.exec_driver_sql("SELECT ticker FROM watchlist_entries ORDER BY position").scalars()
+            assert list(tickers) == ["KO", "MSFT", "AAPL"]
+        assert "entry_id" not in columns
     finally:
         database.close()

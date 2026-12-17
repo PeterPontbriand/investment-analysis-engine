@@ -44,7 +44,7 @@ load_all_component_settings(ApplicationContext(settings=settings))
 app = typer.Typer(
     help="Analyze financial data with transparent calculations and supporting evidence.", add_completion=False
 )
-app.add_typer(database_app, name="db", hidden=True)
+app.add_typer(database_app, name="db")
 register_workspace_commands(app)
 register_sample_workspace_commands(app)
 register_user_commands(app)

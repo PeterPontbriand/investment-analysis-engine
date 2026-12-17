@@ -186,6 +186,23 @@ class _EngineEnvSource(EnvSettingsSource):
         return super()._load_env_vars()
 
 
+LOG_FILE_NAME: Final = "app.log"
+"""The name of the application log in the log folder."""
+
+LOG_MAX_BYTES: Final = 1 * 1024 * 1024
+"""The size at which the log file rotates before its day ends: one megabyte."""
+
+LOG_ROTATION_WHEN: Final = "D"
+LOG_ROTATION_INTERVAL: Final = 1
+"""The log file rotates once a day."""
+
+LOG_BACKUP_COUNT: Final = 5
+"""The number of rotated log files kept."""
+
+LOG_ENCODING: Final = "utf-8"
+"""The text encoding of the log file."""
+
+
 class ProjectSettings(BaseSettings):
     """Application configuration loaded from environment variables and config tables.
 
@@ -217,14 +234,14 @@ class ProjectSettings(BaseSettings):
         ),
     )
 
-    # Human-readable operational logging
-    log_level: str = "INFO"
-    log_file_name: str = "app.log"
-    log_max_bytes: int = 1 * 1024 * 1024  # 1MB per file
-    log_backup_count: int = 5
-    log_encoding: str = "utf-8"
-    log_when: str = "D"  # Rotate daily
-    log_interval: int = 1
+    # Human-readable operational logging. The file name, size, rotation and encoding are the LOG_* constants above.
+    log_level: str = Field(
+        default="INFO",
+        description=(
+            "The lowest level of the records the application log keeps: DEBUG, INFO, WARNING, ERROR or CRITICAL; "
+            "INFO by default. Read as IAN_LOG_LEVEL."
+        ),
+    )
 
     # Database Configuration
     database_url: str = Field(

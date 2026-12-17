@@ -116,10 +116,13 @@ def get_schedule(context: ApplicationContext, ref: WatchlistRef) -> Schedule:
         return SQLiteScheduleRepository(database).get(ref)
 
 
-def list_schedules(context: ApplicationContext) -> tuple[Schedule, ...]:
-    """Return every schedule of the workspace, ordered by watchlist name."""
+def list_schedules(context: ApplicationContext, *, limit: int, offset: int) -> tuple[tuple[Schedule, ...], bool]:
+    """Return one page of the workspace's schedules, ordered by watchlist name, and whether more follow it.
+
+    The caller checks the page with :func:`~investment_analysis_engine.application.watchlists.check_page`.
+    """
     with open_database(context) as database:
-        return SQLiteScheduleRepository(database).list()
+        return SQLiteScheduleRepository(database).list_page(limit=limit, offset=offset)
 
 
 def remove_schedule(context: ApplicationContext, ref: WatchlistRef) -> Schedule:

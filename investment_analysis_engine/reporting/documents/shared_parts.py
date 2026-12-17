@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from datetime import date
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
@@ -519,6 +520,9 @@ def price_comparison_part(comparison: PriceComparison | None) -> PriceComparison
 class UnreadableEntryDocument(DocumentPart):
     """The first entry of a watchlist that this version cannot read, and why."""
 
+    entry_id: UUID = Field(
+        description="The entry's stable ID, which DELETE /v1/watchlists/{watchlist_id}/entries/{entry_id} takes."
+    )
     entry_number: int = Field(description="The 1-based position of the entry.")
     ticker: str
     method_id: str = Field(description="The method identifier as stored; this version may no longer declare it.")

@@ -35,10 +35,12 @@ from investment_analysis_engine.application.runs import (
     replay_run_text,
 )
 from investment_analysis_engine.application.watchlists import (
+    PageQueryNames,
     alias_for_method_id,
+    check_page,
     create_watchlist,
     delete_watchlist,
-    get_watchlist_by_name,
+    get_watchlist_entries,
     get_watchlist_summary,
     list_watchlists,
     remove_watchlist_entry,
@@ -54,8 +56,8 @@ from investment_analysis_engine.cli_support import (
     parameter_failures,
     presentation_mode,
     watchlist_action,
-    watchlist_json,
-    watchlist_text,
+    watchlist_page_text,
+    watchlist_summary_text,
     workspace_failures,
 )
 from investment_analysis_engine.config.paths import is_windows
@@ -66,7 +68,7 @@ from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.strategy_wiring import BY_ALIAS
 from investment_analysis_engine.workspace.refresh import DEFAULT_WORKERS, MAX_WORKERS, MIN_WORKERS
 from investment_analysis_engine.workspace.refresh_records import RefreshRecord
-from investment_analysis_engine.workspace.repositories.watchlists import DeletedWatchlist, RemovedEntries
+from investment_analysis_engine.workspace.repositories.watchlists import RemovedEntries
 from investment_analysis_engine.workspace.runs import (
     AnalysisRunSummary,
     RefreshPage,
@@ -75,6 +77,8 @@ from investment_analysis_engine.workspace.runs import (
     WatchlistSummary,
 )
 from investment_analysis_engine.workspace.watchlists import (
+    WATCHLIST_PAGE_DEFAULT_LIMIT,
+    WATCHLIST_PAGE_MAX_LIMIT,
     WatchlistId,
     WatchlistName,
     WatchlistNotFoundError,
@@ -87,6 +91,8 @@ from investment_analysis_engine.workspace_documents.watchlist import (
     build_delete_document,
     build_removal_document,
     build_rename_document,
+    build_watchlist_document,
+    build_watchlist_entries_document,
     build_watchlist_list_document,
 )
 
@@ -163,7 +169,7 @@ def watchlist_create(
     """
     with watchlist_action("watchlist create", _CREATE_PARAMETERS, json_output=json_output):
         watchlist = create_watchlist(application_context(), name)
-    typer.echo(watchlist_json(watchlist) if json_output else watchlist_text(watchlist))
+    typer.echo(document_json(build_watchlist_document(watchlist)) if json_output else watchlist_summary_text(watchlist))
 
 
 def _plural_entries(count: int) -> str:
@@ -180,23 +186,16 @@ def _removal_confirmation(count: int, name: str, subject: str | None) -> str:
 
 
 def _report_removal(removed: RemovedEntries, confirmation: str, *, json_output: bool) -> None:
-    """Report a removal that has already committed: the confirmation, then the watchlist read back with it.
+    """Report a removal that has already committed: the confirmation, then the watchlist's summary.
 
     The confirmation goes to standard output, or to standard error with ``json_output`` so that standard output
-    holds only the document. If another entry cannot be read, the removal stands: the text error naming the next
-    unreadable entry and the command that removes it follows, or with ``json_output`` the removal document carries the
-    entry, and the command exits 1.
+    holds only the document.
     """
     typer.echo(confirmation, err=json_output)
     if json_output:
         typer.echo(document_json(build_removal_document(removed)))
-        if removed.unreadable is not None:
-            raise typer.Exit(code=1)
         return
-    if removed.watchlist is None:
-        assert removed.unreadable is not None  # exactly one of watchlist and unreadable is set
-        fail_with(removed.unreadable, json_output=False)
-    typer.echo(watchlist_text(removed.watchlist))
+    typer.echo(watchlist_summary_text(removed.summary))
 
 
 @watchlist_app.command("remove-entry")
@@ -279,7 +278,7 @@ def watchlist_delete(
     with parameter_failures(json_output=json_output):
         if not yes and not _stdin_is_interactive():
             raise InvalidParameterError("--yes is required when input is not interactive.", parameters=("--yes",))
-    deleted: DeletedWatchlist | None = None
+    deleted: WatchlistSummary | None = None
     context = application_context()
     with workspace_failures("watchlist delete", json_output=json_output):
         try:
@@ -312,11 +311,7 @@ def watchlist_delete(
     if not json_output:
         typer.echo(confirmation)
         return
-    if deleted.unreadable is not None:
-        typer.echo(confirmation, err=True)
     typer.echo(document_json(build_delete_document(deleted)))
-    if deleted.unreadable is not None:
-        raise typer.Exit(code=1)
 
 
 @watchlist_app.command("rename")
@@ -329,39 +324,41 @@ def watchlist_rename(
     """Rename a watchlist. Saved Analysis Runs keep the name it had when they ran."""
     with watchlist_action("watchlist rename", _RENAME_PARAMETERS, json_output=json_output):
         renamed = rename_watchlist(application_context(), WatchlistName(name), new_name)
-    confirmation = f"Renamed watchlist {name!r} to {new_name.strip()!r}."
     if json_output:
-        if renamed.unreadable is not None:
-            typer.echo(confirmation, err=True)
         typer.echo(document_json(build_rename_document(renamed)))
-        if renamed.unreadable is not None:
-            raise typer.Exit(code=1)
         return
-    typer.echo(confirmation)
-    if renamed.watchlist is None:
-        assert renamed.unreadable is not None  # exactly one of watchlist and unreadable is set
-        fail_with(renamed.unreadable, json_output=False)
-    typer.echo(watchlist_text(renamed.watchlist))
+    typer.echo(f"Renamed watchlist {name!r} to {new_name.strip()!r}.")
+    typer.echo(watchlist_summary_text(renamed))
+
+
+_PAGE_QUERY_NAMES = PageQueryNames(limit="--limit", offset="--offset")
+_LIMIT_HELP = f"Maximum rows (1-{WATCHLIST_PAGE_MAX_LIMIT})."
 
 
 @watchlist_app.command("list")
 def watchlist_list(
     *,
+    limit: Annotated[int, typer.Option("--limit", help=_LIMIT_HELP)] = WATCHLIST_PAGE_DEFAULT_LIMIT,
+    offset: Annotated[int, typer.Option("--offset", help="Rows to skip.")] = 0,
     json_output: Annotated[
-        bool, typer.Option("--json", help="Emit one JSON object holding the watchlist summaries.")
+        bool, typer.Option("--json", help="Emit one JSON object holding a page of watchlist summaries.")
     ] = False,
 ) -> None:
-    """List every watchlist with its entry count."""
+    """List the watchlists with their entry counts, oldest first, one page at a time."""
+    with parameter_failures(json_output=json_output):
+        check_page(_PAGE_QUERY_NAMES, limit=limit, offset=offset)
     with workspace_failures("watchlist list", json_output=json_output):
-        summaries = list_watchlists(application_context())
+        page = list_watchlists(application_context(), limit=limit, offset=offset)
     if json_output:
-        typer.echo(document_json(build_watchlist_list_document(summaries)))
+        typer.echo(document_json(build_watchlist_list_document(page.summaries, has_more=page.has_more)))
         return
-    if not summaries:
-        typer.echo("No watchlists exist yet.")
+    if not page.summaries:
+        typer.echo("No watchlists exist yet." if offset == 0 else "No more watchlists.")
         return
-    for summary in summaries:
+    for summary in page.summaries:
         typer.echo(_summary_line(summary))
+    if page.has_more:
+        typer.echo(f"More watchlists follow; show them with --offset {offset + len(page.summaries)}.")
 
 
 @watchlist_app.command("show")
@@ -371,16 +368,25 @@ def watchlist_show(
     group_by: Annotated[
         str, typer.Option("--group-by", help="Group text output by 'ticker' (default) or 'method'.")
     ] = "ticker",
-    json_output: Annotated[bool, typer.Option("--json", help="Emit the complete watchlist document.")] = False,
+    limit: Annotated[int, typer.Option("--limit", help=_LIMIT_HELP)] = WATCHLIST_PAGE_DEFAULT_LIMIT,
+    offset: Annotated[int, typer.Option("--offset", help="Entries to skip.")] = 0,
+    json_output: Annotated[
+        bool, typer.Option("--json", help="Emit one JSON object holding a page of the watchlist's entries.")
+    ] = False,
 ) -> None:
-    """Show one watchlist's entries, numbered from 1 (see 'remove-entry')."""
+    """Show one page of a watchlist's entries, numbered from 1 (see 'remove-entry')."""
     normalized_group_by = group_by.strip().lower()
     with parameter_failures(json_output=json_output):
         if normalized_group_by not in ("ticker", "method"):
             raise InvalidParameterError("--group-by must be 'ticker' or 'method'.", parameters=("--group-by",))
+        check_page(_PAGE_QUERY_NAMES, limit=limit, offset=offset)
     with workspace_failures("watchlist show", json_output=json_output):
-        watchlist = get_watchlist_by_name(application_context(), name)
-    typer.echo(watchlist_json(watchlist) if json_output else watchlist_text(watchlist, group_by=normalized_group_by))
+        page = get_watchlist_entries(application_context(), WatchlistName(name), limit=limit, offset=offset)
+    typer.echo(
+        document_json(build_watchlist_entries_document(page))
+        if json_output
+        else watchlist_page_text(page, group_by=normalized_group_by)
+    )
 
 
 @runs_app.command("list")
