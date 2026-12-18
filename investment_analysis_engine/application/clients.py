@@ -29,6 +29,7 @@ from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.core.scopes import ALL_SCOPES, Scope, ordered_scopes
+from investment_analysis_engine.workspace.refresh_records import ORIGIN_API, ORIGIN_COMMAND_LINE, ORIGIN_SCHEDULE
 from investment_analysis_engine.workspace_documents.users import (
     ClientDocument,
     ClientListDocument,
@@ -43,6 +44,9 @@ TOKEN_BYTES: Final = 32
 
 MAX_CLIENT_NAME_LENGTH: Final = 100
 """The most characters a client's name may have."""
+
+RESERVED_CLIENT_NAMES: Final = frozenset({ORIGIN_API, ORIGIN_COMMAND_LINE, ORIGIN_SCHEDULE})
+"""The words the engine writes as the origin of a refresh that no client started; no client may take one."""
 
 COMMAND_LINE_CLIENT_NAME: Final = "command line"
 """The name of the caller when a command acts directly on the store, as the administrator."""
@@ -92,7 +96,7 @@ def new_token() -> str:
 
 
 def validate_client_name(name: str, *, parameter: str = "name") -> str:
-    """Return ``name`` trimmed, or refuse it when it is empty, too long or has a control character.
+    """Return ``name`` trimmed, or refuse it when it is empty, too long, has a control character or is reserved.
 
     Raises:
         InvalidParameterError: If the name is refused.
@@ -107,6 +111,12 @@ def validate_client_name(name: str, *, parameter: str = "name") -> str:
     if any(unicodedata.category(character).startswith("C") for character in trimmed):
         raise InvalidParameterError(
             "The client name must not contain line breaks or other control characters.", parameters=(parameter,)
+        )
+    if trimmed in RESERVED_CLIENT_NAMES:
+        raise InvalidParameterError(
+            f"The client name must not be {', '.join(sorted(RESERVED_CLIENT_NAMES))}: "
+            "the engine uses these words for refreshes that no client started.",
+            parameters=(parameter,),
         )
     return trimmed
 

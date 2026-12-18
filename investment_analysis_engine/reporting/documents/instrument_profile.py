@@ -16,6 +16,7 @@ from investment_analysis_engine.reporting.documents.license_marks import (
     classes_of_providers,
     whole_document_marks,
 )
+from investment_analysis_engine.reporting.documents.outside_text import outside_text
 from investment_analysis_engine.reporting.documents.shared_parts import ListingVenuePart, identity_listing_venue_part
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 from investment_analysis_engine.reporting.listing_venue_text import part_venue_text
@@ -44,7 +45,7 @@ class InstrumentProfileDocument(BaseModel):
             "A profile that has not been checked within the configured freshness window is still served."
         )
     )
-    instrument_name: str | None = Field(description="The instrument's name; null when no provider gave one.")
+    instrument_name: str | None = outside_text("The instrument's name; null when no provider gave one.")
     listing_venue: ListingVenuePart | None = Field(
         description=(
             "The exchange or venue the instrument is listed on, as the data provider reports it, with the reviewed "

@@ -355,7 +355,10 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "GET",
         "/v1/refreshes",
         "list_refreshes",
-        "List past refreshes, most recently completed first.",
+        (
+            "List past refreshes, latest activity first: the end, else the latest run, else the start, else the time "
+            "it was queued."
+        ),
         (
             _query("watchlist_id", "Only refreshes that ran this watchlist.", ("format", "uuid")),
             _limit(DEFAULT_RUNS_LIMIT, RUN_QUERY_MAX_LIMIT),

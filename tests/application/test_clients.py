@@ -157,3 +157,9 @@ def test_names_need_not_be_unique(tmp_path: Path) -> None:
     register_client(tmp_path, administrator, name="Desktop", scopes=(Scope.READ,), origin=None)
 
     assert [client.name for client in load_store(tmp_path).clients] == ["Desktop", "Desktop"]
+
+
+@pytest.mark.parametrize("word", ["schedule", "api", "command_line", " schedule "])
+def test_a_client_cannot_take_a_word_the_engine_writes_as_a_refresh_origin(tmp_path: Path, word: str) -> None:
+    with pytest.raises(InvalidParameterError, match="must not be api, command_line, schedule"):
+        register_client(tmp_path, _administrator(tmp_path), name=word, scopes=(Scope.READ,), origin=None)

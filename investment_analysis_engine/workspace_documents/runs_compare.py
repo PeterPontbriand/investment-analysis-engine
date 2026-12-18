@@ -28,7 +28,12 @@ from investment_analysis_engine.analysis.run_models import RunOutcome
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.data.license_classes import LicenseClass
-from investment_analysis_engine.reporting.documents.strategy_document import StrategyDocumentTail
+from investment_analysis_engine.reporting.documents.license_marks import provider_ids_in
+from investment_analysis_engine.reporting.documents.outside_text import outside_text
+from investment_analysis_engine.reporting.documents.strategy_document import (
+    StrategyDocumentHeader,
+    StrategyDocumentTail,
+)
 from investment_analysis_engine.reporting.documents.timestamp import DocumentAsOf, DocumentTimestamp
 from investment_analysis_engine.reporting.headline import (
     CellKind,
@@ -58,6 +63,7 @@ from investment_analysis_engine.workspace_documents.refreshes import (
     EntryCountField,
     NotStartedCountField,
     OriginField,
+    OriginKindField,
     RefreshOutcomeCountsDocument,
     StartedAtField,
     UnexpectedProblemCountField,
@@ -175,8 +181,23 @@ class CompareHeadlineDocument(_Document):
     taxonomy: str | None = Field(description="The filing taxonomy; null where the run records none.")
 
 
+EFFECTIVE_AS_OF_DESCRIPTION = (
+    "The instant the run answers for: the point in time it asked for, or the moment it ran when it asked for now. "
+    "A date when the run asked for a date. Null when the run has no stored result to read it from."
+)
+PROVIDERS_DESCRIPTION = (
+    "The IDs of the data providers whose data the run used, sorted, as GET /v1/info lists them. Empty when the run "
+    "has no stored result to read them from."
+)
+
+
 class CompareRunDocument(_Document):
-    """One stored run in the table."""
+    """One stored run in the table.
+
+    Version 10 of the table adds ``effective_as_of`` and ``providers`` to each run, and ``origin_kind`` to the
+    refresh. A run's two fields are read from the stored run's own document: no provider is asked and nothing is
+    recalculated.
+    """
 
     analysis_run_id: UUID
     outcome: RunOutcome = Field(description="The run's outcome, read from its stored envelope.")
@@ -187,6 +208,8 @@ class CompareRunDocument(_Document):
         description="The run's cells; null when headline_unavailable is set."
     )
     headline_unavailable: HeadlineUnavailable | None = Field(description="Why the run has no headline, if it has none.")
+    effective_as_of: DocumentAsOf | None = Field(description=EFFECTIVE_AS_OF_DESCRIPTION)
+    providers: tuple[str, ...] = Field(description=PROVIDERS_DESCRIPTION)
 
     @model_validator(mode="after")
     def _one_of_headline_or_reason(self) -> Self:
@@ -229,15 +252,16 @@ class RunsCompareDocument(_Document):
     ``schema_version`` is this document's own lineage and is independent of every other document's.
     """
 
-    schema_version: Literal[9] = 9
+    schema_version: Literal[10] = 10
     refresh_id: UUID
     watchlist_id: UUID | None = Field(description=WATCHLIST_ID_DESCRIPTION)
-    watchlist_name: str | None = Field(description=WATCHLIST_NAME_DESCRIPTION)
+    watchlist_name: str | None = outside_text(WATCHLIST_NAME_DESCRIPTION)
     first_completed_at: DocumentTimestamp | None = Field(description=FIRST_COMPLETED_DESCRIPTION)
     last_completed_at: DocumentTimestamp | None = Field(description=LAST_COMPLETED_DESCRIPTION)
     run_count: int = Field(ge=0, description=RUN_COUNT_DESCRIPTION)
     outcome_counts: RefreshOutcomeCountsDocument
     origin: OriginField
+    origin_kind: OriginKindField
     started_at: StartedAtField
     ended_at: EndedAtField
     end_state: EndStateField
@@ -294,6 +318,8 @@ class RunHeadline:
     headline: CompareHeadlineDocument | None
     unavailable: HeadlineUnavailable | None
     requested_as_of: datetime | None = None
+    effective_as_of: datetime | None = None
+    providers: tuple[str, ...] = ()
 
 
 def _versions_supported(row: Mapping[str, Any], codec: EvidenceCodec) -> bool:
@@ -405,12 +431,29 @@ def resolve_headline(record: StoredRecord, column: CompareColumn | None) -> RunH
         ) from exc
     if evidence is None:
         return RunHeadline(None, "no_result_stored", run.requested_as_of)
-    marks = _cell_marks(run, evidence, column)
-    return RunHeadline(_headline_document(column.headline(evidence), marks), None, run.requested_as_of)
+    facts = _document_facts(run, evidence, column)
+    return RunHeadline(
+        _headline_document(column.headline(evidence), facts.marks),
+        None,
+        run.requested_as_of,
+        facts.effective_as_of,
+        facts.providers,
+    )
 
 
-def _cell_marks(run: AnalysisRun, evidence: object, column: CompareColumn) -> Mapping[str, tuple[LicenseClass, ...]]:
-    """Return the license classes of each headline cell, read from the run's own document.
+@dataclass(frozen=True)
+class _DocumentFacts:
+    """What a run's own strategy document gives besides its headline: cell marks, boundary and providers."""
+
+    marks: Mapping[str, tuple[LicenseClass, ...]]
+    effective_as_of: datetime
+    providers: tuple[str, ...]
+
+
+def _document_facts(run: AnalysisRun, evidence: object, column: CompareColumn) -> _DocumentFacts:
+    """Return the facts of the run's own document.
+
+    They are the license classes of each headline cell, the effective boundary and the providers the document names.
 
     Raises:
         InvalidStoredRunError: If the strategy's document does not mark its headline cells.
@@ -420,9 +463,13 @@ def _cell_marks(run: AnalysisRun, evidence: object, column: CompareColumn) -> Ma
     )
     selection = run.effective_config if run.effective_config is not None else run.requested_config
     document = column.document(inputs, evidence, selection)
-    if not isinstance(document, StrategyDocumentTail):
+    if not isinstance(document, StrategyDocumentTail) or not isinstance(document, StrategyDocumentHeader):
         raise InvalidStoredRunError(f"The {column.label} document does not mark its headline cells.")
-    return document.headline_license_classes()
+    return _DocumentFacts(
+        marks=document.headline_license_classes(),
+        effective_as_of=document.effective_as_of,
+        providers=tuple(sorted(provider_ids_in(document))),
+    )
 
 
 def strategy_document(analysis_id: str, method_id: str, column: CompareColumn | None) -> CompareStrategyDocument:
@@ -485,6 +532,8 @@ def build_runs_compare(refresh: StoredRefresh, columns: Sequence[CompareColumn])
             requested_as_of=resolved[run.analysis_run_id].requested_as_of,
             headline=resolved[run.analysis_run_id].headline,
             headline_unavailable=resolved[run.analysis_run_id].unavailable,
+            effective_as_of=resolved[run.analysis_run_id].effective_as_of,
+            providers=resolved[run.analysis_run_id].providers,
         )
         for run in runs
     }

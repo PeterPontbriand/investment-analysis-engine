@@ -126,7 +126,7 @@ class ClientRegistrationRequest(RequestBody):
     name: str = Field(
         description=(
             "The application's name, as the person sees it in the list of clients; up to 100 characters, no control "
-            "characters. Names need not be unique."
+            "characters. Names need not be unique, but schedule, api and command_line are reserved."
         )
     )
     scopes: list[Annotated[Scope, Strict(False)]] = Field(

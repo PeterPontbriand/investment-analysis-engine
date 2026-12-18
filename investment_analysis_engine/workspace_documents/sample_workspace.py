@@ -15,6 +15,8 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from investment_analysis_engine.reporting.documents.outside_text import outside_text
+
 type WorkspaceKindName = Literal["user", "sample"]
 """The kinds of workspace: one that holds the user's own data, and one that holds a copy of the sample."""
 
@@ -44,8 +46,8 @@ class WorkspaceDocument(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     schema_version: Literal[1] = 1
-    name: str = Field(
-        description="The workspace's name, which a request names in the IAN-Workspace header; default is your own."
+    name: str = outside_text(
+        "The workspace's name, which a request names in the IAN-Workspace header; default is your own."
     )
     kind: WorkspaceKindName = Field(
         description="user for a workspace of the user's own data, sample for a sample copy."

@@ -234,7 +234,7 @@ def list_runs(context: ApplicationContext, query: RunQuery) -> RunPage:
 
 
 def list_refreshes(context: ApplicationContext, query: RefreshQuery) -> RefreshPage:
-    """Return the page of refresh summaries matching ``query``, most recently completed first, and whether more follow.
+    """Return the page of refresh summaries matching ``query``, latest activity first, and whether more follow.
 
     A refresh is the stored runs that share a refresh ID, so the counts are of stored runs only: a stopped refresh
     shows fewer runs, and a refresh run without saving does not appear.

@@ -46,12 +46,14 @@ def test_the_overview_of_a_saved_run_of_each_strategy_is_its_headline(
         "completed_at",
         "refresh_id",
         "requested_as_of",
+        "effective_as_of",
+        "providers",
         "strategy",
         "headline",
         "headline_unavailable",
         "license_classes",
     ]
-    assert document["schema_version"] == 5
+    assert document["schema_version"] == 6
     cell_classes = {item for cell in document["headline"]["cells"] for item in cell["license_classes"]}
     assert set(document["license_classes"]["parts"].get("headline", [])) == cell_classes
     assert (document["analysis_run_id"], document["ticker"], document["outcome"]) == (
@@ -69,6 +71,13 @@ def test_the_overview_of_a_saved_run_of_each_strategy_is_its_headline(
     }
     assert (document["headline"] is None) != (document["headline_unavailable"] is None)
     assert document["headline"] is not None, "A stored run of a declared strategy has a headline."
+    assert document["effective_as_of"] is not None, "A run with a stored result states the instant it answers for."
+    if document["requested_as_of"] is not None:
+        assert document["effective_as_of"] == document["requested_as_of"]
+    providers = document["providers"]
+    assert providers == sorted(set(providers))
+    identity_provider = document["security_identity"]["provider_id"]
+    assert identity_provider is None or identity_provider in providers
     cells = document["headline"]["cells"]
     assert cells
     for cell in cells:

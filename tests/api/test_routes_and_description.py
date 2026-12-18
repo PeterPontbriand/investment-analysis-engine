@@ -167,3 +167,10 @@ def test_origins_are_scheme_host_and_optional_port_only() -> None:
         "http://ho st",
     ):
         assert normalize_origin(rejected) is None, rejected
+
+
+def test_the_refreshes_list_states_the_order_it_serves() -> None:
+    summary = openapi_description()["paths"]["/v1/refreshes"]["get"]["summary"]
+
+    assert "latest activity first" in summary
+    assert "most recently completed" not in summary

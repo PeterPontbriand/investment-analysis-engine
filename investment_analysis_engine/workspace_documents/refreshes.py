@@ -2,6 +2,7 @@
 
 Version 2 adds the facts of a refresh's stored record (its origin, start, end, end state and counts) to each item, lists
 a refresh that has a record and no stored run, and lets ``first_completed_at`` and ``last_completed_at`` be null for it.
+Version 3 adds ``origin_kind``, the origin as a code.
 """
 
 from collections.abc import Mapping, Sequence
@@ -12,8 +13,15 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from investment_analysis_engine.analysis.run_models import RunOutcome
+from investment_analysis_engine.reporting.documents.outside_text import outside_text
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
-from investment_analysis_engine.workspace.refresh_records import RefreshRecord, RefreshRecordState
+from investment_analysis_engine.workspace.refresh_records import (
+    ORIGIN_API,
+    ORIGIN_COMMAND_LINE,
+    ORIGIN_SCHEDULE,
+    RefreshRecord,
+    RefreshRecordState,
+)
 from investment_analysis_engine.workspace.runs import RefreshSummary
 
 type RefreshEndState = Literal["queued", "completed", "stopped", "failed", "interrupted"]
@@ -29,6 +37,35 @@ REFRESH_END_STATE_TERMS: Final[Mapping[str, str]] = MappingProxyType(
     }
 )
 """The glossary term that explains each end state."""
+
+type RefreshOriginKind = Literal["schedule", "client", "api", "command_line"]
+"""What kind of starter began a refresh: the schedule, a registered client, an API caller that named no client, or the
+command line."""
+
+REFRESH_ORIGIN_KIND_TERMS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "schedule": "refresh-origin-schedule",
+        "client": "refresh-origin-client",
+        "api": "refresh-origin-api",
+        "command_line": "refresh-origin-command-line",
+    }
+)
+"""The glossary term that explains each origin kind."""
+
+_ORIGIN_KINDS: Final[Mapping[str, RefreshOriginKind]] = MappingProxyType(
+    {ORIGIN_SCHEDULE: "schedule", ORIGIN_API: "api", ORIGIN_COMMAND_LINE: "command_line"}
+)
+"""The origin kind of each origin word the engine itself writes; every other origin is a client's name."""
+
+
+def origin_kind_of(origin: str) -> RefreshOriginKind:
+    """Return the kind of starter that ``origin`` names.
+
+    The engine refuses the three words ``schedule``, ``api`` and ``command_line`` as client names, so a refresh whose
+    origin is any other text was started by a client.
+    """
+    return _ORIGIN_KINDS.get(origin, "client")
+
 
 _END_STATES: Final[Mapping[RefreshRecordState, RefreshEndState]] = MappingProxyType(
     {
@@ -66,7 +103,17 @@ class RefreshOutcomeCountsDocument(BaseModel):
 
 type OriginField = Annotated[
     str | None,
-    Field(description="What started the refresh: command_line, api or the name a client gave; null without a record."),
+    outside_text("What started the refresh: command_line, api or the name a client gave; null without a record."),
+]
+type OriginKindField = Annotated[
+    RefreshOriginKind | None,
+    Field(
+        description=(
+            "What kind of starter began the refresh: schedule, client, api (a caller that named no client) or "
+            "command_line; null without a record. Read this field to tell a scheduled refresh from one a client "
+            "started, because origin holds a client's own name."
+        )
+    ),
 ]
 type StartedAtField = Annotated[
     DocumentTimestamp | None,
@@ -121,6 +168,7 @@ class RefreshRecordFieldsDocument(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     origin: OriginField
+    origin_kind: OriginKindField
     started_at: StartedAtField
     ended_at: EndedAtField
     end_state: EndStateField
@@ -136,12 +184,13 @@ class RefreshSummaryItemDocument(BaseModel):
 
     refresh_id: UUID
     watchlist_id: UUID | None = Field(description=WATCHLIST_ID_DESCRIPTION)
-    watchlist_name: str | None = Field(description=WATCHLIST_NAME_DESCRIPTION)
+    watchlist_name: str | None = outside_text(WATCHLIST_NAME_DESCRIPTION)
     first_completed_at: DocumentTimestamp | None = Field(description=FIRST_COMPLETED_DESCRIPTION)
     last_completed_at: DocumentTimestamp | None = Field(description=LAST_COMPLETED_DESCRIPTION)
     run_count: int = Field(ge=0, description=RUN_COUNT_DESCRIPTION)
     outcome_counts: RefreshOutcomeCountsDocument
     origin: OriginField
+    origin_kind: OriginKindField
     started_at: StartedAtField
     ended_at: EndedAtField
     end_state: EndStateField
@@ -151,11 +200,14 @@ class RefreshSummaryItemDocument(BaseModel):
 
 
 class RefreshesListDocument(BaseModel):
-    """The whole ``runs refreshes --json`` output: one page of refreshes, most recently completed first."""
+    """The whole ``runs refreshes --json`` output: one page of refreshes, latest activity first.
+
+    Latest activity is the end of the refresh, else its latest run, else its start, else the time it was queued.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
+    schema_version: Literal[3] = 3
     has_more: bool = Field(description="True when at least one more refresh follows this page for the same filter.")
     items: tuple[RefreshSummaryItemDocument, ...]
 
@@ -173,6 +225,7 @@ def record_fields(record: RefreshRecord | None) -> RefreshRecordFieldsDocument:
     if record is None:
         return RefreshRecordFieldsDocument(
             origin=None,
+            origin_kind=None,
             started_at=None,
             ended_at=None,
             end_state=None,
@@ -182,6 +235,7 @@ def record_fields(record: RefreshRecord | None) -> RefreshRecordFieldsDocument:
         )
     return RefreshRecordFieldsDocument(
         origin=record.origin,
+        origin_kind=origin_kind_of(record.origin),
         started_at=record.started_at,
         ended_at=record.ended_at,
         end_state=_END_STATES.get(record.state),
@@ -213,11 +267,14 @@ def build_refreshes_list_document(summaries: Sequence[RefreshSummary], *, has_mo
 
 
 class StoredRefreshDocument(BaseModel):
-    """One refresh read by its ID: the same item the refreshes list holds, with its own version."""
+    """One refresh read by its ID: the same item the refreshes list holds, with its own version.
+
+    Version 2 adds ``origin_kind`` to the item.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
     refresh: RefreshSummaryItemDocument
 
 
@@ -228,12 +285,15 @@ def build_stored_refresh_document(summary: RefreshSummary) -> StoredRefreshDocum
 
 __all__ = [
     "REFRESH_END_STATE_TERMS",
+    "REFRESH_ORIGIN_KIND_TERMS",
     "EndStateField",
     "EndedAtField",
     "EntryCountField",
     "NotStartedCountField",
     "OriginField",
+    "OriginKindField",
     "RefreshEndState",
+    "RefreshOriginKind",
     "StartedAtField",
     "UnexpectedProblemCountField",
     "FIRST_COMPLETED_DESCRIPTION",
@@ -242,6 +302,7 @@ __all__ = [
     "WATCHLIST_ID_DESCRIPTION",
     "WATCHLIST_NAME_DESCRIPTION",
     "StoredRefreshDocument",
+    "origin_kind_of",
     "RefreshOutcomeCountsDocument",
     "RefreshRecordFieldsDocument",
     "RefreshSummaryItemDocument",

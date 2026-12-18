@@ -30,6 +30,7 @@ _JOB_KEYS = [
     "refresh_id",
     "watchlist_id",
     "origin",
+    "origin_kind",
     "state",
     "totals",
     "events",
@@ -138,7 +139,7 @@ def test_each_strategy_is_refreshed_through_the_endpoints_from_a_list_of_entries
     summary = ended["summary"]
     assert isinstance(summary, dict)
     assert summary["schema_version"] == 5
-    assert ended["schema_version"] == 4
+    assert ended["schema_version"] == 5
     assert (summary["watchlist_id"], summary["watchlist_name"]) == (None, None)
     assert ended["failure"] is None
     assert latest == ended

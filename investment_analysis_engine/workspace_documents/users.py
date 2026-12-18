@@ -9,6 +9,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from investment_analysis_engine.core.scopes import Scope
+from investment_analysis_engine.reporting.documents.outside_text import outside_text
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 
 
@@ -19,8 +20,8 @@ class UserDocument(BaseModel):
 
     schema_version: Literal[1] = 1
     user_id: UUID = Field(description="The user's ID, which never changes.")
-    name: str | None = Field(description="The user's name; null until it is set.")
-    email: str | None = Field(description="The user's email address; null until it is set.")
+    name: str | None = outside_text("The user's name; null until it is set.")
+    email: str | None = outside_text("The user's email address; null until it is set.")
     administrator: bool = Field(description="Whether the user is the engine's administrator, its first user.")
     sec_identity_configured: bool = Field(
         description=(
@@ -37,7 +38,7 @@ class ClientDocument(BaseModel):
 
     schema_version: Literal[1] = 1
     client_id: UUID = Field(description="The client's ID, which names it to change or remove it.")
-    name: str = Field(description="The name the application registered with; names need not be unique.")
+    name: str = outside_text("The name the application registered with; names need not be unique.")
     scopes: tuple[Scope, ...] = Field(
         description=(
             "What the client may do, in the order read, analyze, edit, admin, engine_admin. read: every GET. "

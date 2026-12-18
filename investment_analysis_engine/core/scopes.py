@@ -31,8 +31,10 @@ ALL_SCOPES: Final[tuple[Scope, ...]] = tuple(Scope)
 SCOPE_NAMES: Final[tuple[str, ...]] = tuple(scope.value for scope in Scope)
 """Every scope's name, in the fixed order."""
 
-SCOPE_TERMS: Final[Mapping[str, str]] = MappingProxyType({scope.value: "scope" for scope in Scope})
-"""The glossary term that explains each scope; the scopes share one entry."""
+SCOPE_TERMS: Final[Mapping[str, str]] = MappingProxyType(
+    {scope.value: f"scope-{scope.value.replace('_', '-')}" for scope in Scope}
+)
+"""The glossary term that explains each scope; ``scope`` is the general entry for the idea."""
 
 
 def ordered_scopes(scopes: Collection[Scope]) -> tuple[Scope, ...]:

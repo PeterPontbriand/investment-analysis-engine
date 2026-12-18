@@ -25,6 +25,7 @@ from pydantic_core import CoreSchema
 
 from investment_analysis_engine.core.entry_warnings import EntryWarning, EntryWarningCode, fill_template
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
+from investment_analysis_engine.reporting.documents.outside_text import outside_text
 from investment_analysis_engine.reporting.documents.shared_parts import UnreadableEntryDocument
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp, document_json_value
 from investment_analysis_engine.workspace.repositories.watchlists import RemovedEntries
@@ -195,7 +196,7 @@ class WatchlistSummaryDocument(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     watchlist_id: UUID
-    display_name: str
+    display_name: str = outside_text("The watchlist's name, which the user or a client chose.")
     entry_count: int
     created_at: DocumentTimestamp
     updated_at: DocumentTimestamp | None = Field(description="Null until the watchlist is first changed.")
@@ -220,7 +221,7 @@ class WatchlistDocument(BaseModel):
 
     schema_version: Literal[3] = 3
     watchlist_id: UUID
-    display_name: str
+    display_name: str = outside_text("The watchlist's name, which the user or a client chose.")
     entry_count: int
     created_at: DocumentTimestamp
     updated_at: DocumentTimestamp | None = Field(description="Null until the watchlist is first changed.")

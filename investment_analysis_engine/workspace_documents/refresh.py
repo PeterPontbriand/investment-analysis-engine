@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from investment_analysis_engine.analysis.run_models import RunOutcome
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.provider_check_element import ProviderCheckItem, require_unique_providers
+from investment_analysis_engine.reporting.documents.outside_text import outside_text
 
 
 class RefreshResultDocument(BaseModel):
@@ -75,8 +76,8 @@ class RefreshSummaryDocument(BaseModel):
     schema_version: Literal[5] = 5
     refresh_id: UUID
     watchlist_id: UUID | None = Field(description="The watchlist refreshed; null for a refresh of a list of entries.")
-    watchlist_name: str | None = Field(
-        description="The watchlist's name when it was refreshed; null exactly when watchlist_id is."
+    watchlist_name: str | None = outside_text(
+        "The watchlist's name when it was refreshed; null exactly when watchlist_id is."
     )
     results: tuple[RefreshResultDocument, ...]
     counts: dict[str, int] = Field(

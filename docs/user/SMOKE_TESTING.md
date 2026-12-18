@@ -260,7 +260,7 @@ ian runs refreshes
 ian runs refreshes --json
 ```
 
-Expect two refreshes, most recently completed first, each headed by its refresh ID and named `Smoke Test`, with the number of stored runs and the count of each outcome. The refresh from B9 comes first and the one from B5 second, and the refresh ID of B5 matches. The JSON form is one document that parses and carries an integer `schema_version`, `has_more` set to `false` and one item for each refresh.
+Expect two refreshes, latest activity first, each headed by its refresh ID and named `Smoke Test`, with the number of stored runs and the count of each outcome. The refresh from B9 comes first and the one from B5 second, and the refresh ID of B5 matches. The JSON form is one document that parses and carries an integer `schema_version`, `has_more` set to `false` and one item for each refresh.
 
 B11. Delete the watchlist:
 
