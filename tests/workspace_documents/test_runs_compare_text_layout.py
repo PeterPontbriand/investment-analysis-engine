@@ -94,6 +94,8 @@ def _run(
         requested_as_of=None,
         headline=headline,
         headline_unavailable=None if cells is not None else unavailable,
+        effective_as_of=None,
+        providers=(),
     )
 
 
@@ -107,6 +109,7 @@ def _document(labels: Sequence[str], rows: dict[str, Sequence[CompareRunDocument
         run_count=1,
         outcome_counts=RefreshOutcomeCountsDocument(completed=1, unavailable=0, not_applicable=0, failed=0),
         origin=None,
+        origin_kind=None,
         started_at=None,
         ended_at=None,
         end_state=None,

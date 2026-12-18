@@ -21,8 +21,10 @@ from investment_analysis_engine.application.refresh import build_refresh_result_
 from investment_analysis_engine.application.refresh_jobs import EventRecorder, RefreshJobView
 from investment_analysis_engine.application.strategy_run import StrategyRun
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
+from investment_analysis_engine.reporting.documents.outside_text import outside_text
 from investment_analysis_engine.workspace.refresh import RefreshJobFinished, RefreshJobStarted, RefreshProgress
 from investment_analysis_engine.workspace_documents.refresh import RefreshResultDocument, RefreshSummaryDocument
+from investment_analysis_engine.workspace_documents.refreshes import RefreshOriginKind, origin_kind_of
 
 type RefreshEventKind = Literal["started", "finished"]
 """Whether a refresh job's event records a job starting or finishing."""
@@ -89,15 +91,21 @@ class RefreshJobDocument(BaseModel):
     ``state`` is an open vocabulary: ``queued``, ``running``, ``stopping``, ``completed``, ``stopped`` and ``failed``.
     ``summary`` is set for ``completed`` and ``stopped``, ``failure`` for ``failed``; the events already recorded are
     kept in either case. A job stopped while it was queued has a summary with no result. Version 4 adds ``origin`` and
-    the state ``queued``.
+    the state ``queued``. Version 5 adds ``origin_kind``.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[4] = 4
+    schema_version: Literal[5] = 5
     refresh_id: UUID = Field(description="The refresh's ID, which is the job's and the ID of every run it saves.")
     watchlist_id: UUID | None = Field(description="The watchlist refreshed; null for a refresh of a list of entries.")
-    origin: str = Field(description="What started the refresh: command_line, api or the name a client gave.")
+    origin: str = outside_text("What started the refresh: command_line, api or the name a client gave.")
+    origin_kind: RefreshOriginKind = Field(
+        description=(
+            "What kind of starter began the refresh: schedule, client, api (a caller that named no client) or "
+            "command_line. Read this field to tell a scheduled refresh from one a client started."
+        )
+    )
     state: str = Field(
         description=(
             "queued, running, stopping, completed, stopped or failed; treat any other value as running. A queued job "
@@ -178,6 +186,7 @@ def build_job_document(
         refresh_id=view.refresh_id,
         watchlist_id=view.watchlist_id,
         origin=view.origin,
+        origin_kind=origin_kind_of(view.origin),
         state=view.state.value,
         totals=RefreshTotalsDocument(
             total=view.totals.admitted + view.totals.remaining,

@@ -9,6 +9,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from investment_analysis_engine.reporting.documents.outside_text import outside_text
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 from investment_analysis_engine.workspace_documents.database_care import DatabaseStatusDocument
 from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceKindName
@@ -73,7 +74,7 @@ class DiagnosticWorkspaceDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    name: str = Field(description="The workspace's name.")
+    name: str = outside_text("The workspace's name.")
     kind: WorkspaceKindName = Field(description="Whether the workspace is the user's own or a sample.")
 
 

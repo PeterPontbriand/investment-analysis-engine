@@ -98,6 +98,8 @@ def test_a_run_has_a_headline_or_the_reason_it_has_none_and_not_both() -> None:
             requested_as_of=None,
             headline=None,
             headline_unavailable=None,
+            effective_as_of=None,
+            providers=(),
         )
 
 

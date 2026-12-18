@@ -142,6 +142,38 @@ What a connected application may do: read your data, run analyses and refreshes,
 
 Each connected application has only the permissions it was given. A request for anything else is refused, and nothing changes. Only the user can give a permission, and only one the user holds. See [connected application](#client).
 
+Related terms: [read permission](#scope-read), [analyze permission](#scope-analyze), [edit permission](#scope-edit), [data care permission](#scope-admin), [application care permission](#scope-engine-admin).
+
+<a id="scope-read"></a>
+### Read Permission
+The permission to look at your saved data without changing it: watchlists, saved runs, settings and the state of your data.
+
+An application with only this permission cannot start an analysis or a refresh and cannot change anything. See [permission](#scope).
+
+<a id="scope-analyze"></a>
+### Analyze Permission
+The permission to run analyses, look up tickers and start refreshes. These ask data sources for data and save runs.
+
+It does not allow changing watchlists or caring for your data. See [permission](#scope).
+
+<a id="scope-edit"></a>
+### Edit Permission
+The permission to change what you keep by hand: your watchlists and their entries, your schedules, the workspace an application works in, and your name and email.
+
+See [permission](#scope).
+
+<a id="scope-admin"></a>
+### Data Care Permission
+The permission to care for your own saved data and your own connected applications: to back up, restore, upgrade or erase the data, and to add, change or remove a connected application.
+
+Erasing data and removing a connected application cannot be undone, so give this permission with care. See [permission](#scope) and [backup](#backup).
+
+<a id="scope-engine-admin"></a>
+### Application Care Permission
+The permission to care for the application itself, such as stopping it. Only the administrator's connected applications can hold it.
+
+See [permission](#scope).
+
 <a id="database-state"></a>
 ### Database State
 Whether your saved data is ready to use. It can be ready, missing, new, in need of a one-time upgrade, or incompatible with this version of the application.
@@ -1436,6 +1468,28 @@ It is the outcome of a run whose calculation status is [invalid input](#status-i
 A refresh that is waiting because another refresh is running. It has not started, so none of its entries has run.
 
 Refreshes run one at a time, in the order they were started, because data sources limit how many requests they accept. A queued refresh starts by itself when the one before it ends. Stopping a queued refresh removes it from the line; see [refresh stopped](#refresh-stopped).
+
+<a id="refresh-origin-schedule"></a>
+### Refresh Started by a Schedule
+A refresh that this application started by itself, because a watchlist's schedule was due.
+
+A scheduled refresh runs only while this application runs. See [refresh queued](#refresh-queued).
+
+<a id="refresh-origin-client"></a>
+### Refresh Started by a Connected Application
+A refresh that a connected application started on your behalf, such as the desktop application or an assistant.
+
+The refresh's origin names the application. See [connected application](#client).
+
+<a id="refresh-origin-api"></a>
+### Refresh Started Without an Application Name
+A refresh that a program started without a registered name, so the application cannot say which program it was.
+
+See [connected application](#client).
+
+<a id="refresh-origin-command-line"></a>
+### Refresh Started from the Command Line
+A refresh that you started by typing the command in a terminal.
 
 <a id="refresh-completed"></a>
 ### Refresh Completed

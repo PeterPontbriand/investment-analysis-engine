@@ -62,7 +62,7 @@ def test_one_refresh_is_read_by_its_id_from_its_record_when_it_saved_no_run(
     assert response.status_code == 200
     document = response.json()
     assert list(document) == ["schema_version", "refresh"]
-    assert document["schema_version"] == 1
+    assert document["schema_version"] == 2
     assert document["refresh"] == listed[0]
     assert document["refresh"] == {
         "refresh_id": str(FIRST),
@@ -73,6 +73,7 @@ def test_one_refresh_is_read_by_its_id_from_its_record_when_it_saved_no_run(
         "run_count": 0,
         "outcome_counts": {"completed": 0, "unavailable": 0, "not_applicable": 0, "failed": 0},
         "origin": "api",
+        "origin_kind": "api",
         "started_at": document["refresh"]["started_at"],
         "ended_at": document["refresh"]["ended_at"],
         "end_state": "stopped",

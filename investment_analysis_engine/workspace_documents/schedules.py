@@ -11,6 +11,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from investment_analysis_engine.reporting.documents.outside_text import outside_text
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 from investment_analysis_engine.workspace.schedules import Schedule, next_due
 
@@ -22,7 +23,7 @@ class ScheduleDocument(BaseModel):
 
     schema_version: Literal[1] = 1
     watchlist_id: UUID = Field(description="The watchlist the schedule refreshes.")
-    watchlist_name: str = Field(description="The watchlist's display name now.")
+    watchlist_name: str = outside_text("The watchlist's display name now.")
     days: tuple[str, ...] = Field(
         description=(
             "The days of the week on which the engine refreshes the watchlist, in week order, Monday first: each one "

@@ -299,6 +299,8 @@ def _compare_run(result: PiotroskiResult) -> CompareRunDocument:
         requested_as_of=None,
         headline=_headline_document(headline_piotroski(result), {"score": (), "completeness": ()}),
         headline_unavailable=None,
+        effective_as_of=None,
+        providers=(),
     )
 
 
@@ -312,6 +314,7 @@ def test_the_side_by_side_table_shows_the_score_and_completeness_cells() -> None
         run_count=1,
         outcome_counts=RefreshOutcomeCountsDocument(completed=1, unavailable=0, not_applicable=0, failed=0),
         origin=None,
+        origin_kind=None,
         started_at=None,
         ended_at=None,
         end_state=None,

@@ -900,6 +900,11 @@
         "user",
         "client",
         "scope",
+        "scope-read",
+        "scope-analyze",
+        "scope-edit",
+        "scope-admin",
+        "scope-engine-admin",
         "database-state",
         "backup",
         "database-upgrade",
@@ -1161,6 +1166,10 @@
         "unavailable-by-design",
         "outcome-failed",
         "refresh-queued",
+        "refresh-origin-schedule",
+        "refresh-origin-client",
+        "refresh-origin-api",
+        "refresh-origin-command-line",
         "refresh-completed",
         "refresh-stopped",
         "refresh-failed",
@@ -2676,6 +2685,30 @@
       "group": "outcomes-statuses-and-reasons",
       "name": "Refresh Interrupted"
     },
+    "refresh-origin-api": {
+      "body": "See [connected application](help:terms/client).",
+      "definition": "A refresh that a program started without a registered name, so the application cannot say which program it was.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Refresh Started Without an Application Name"
+    },
+    "refresh-origin-client": {
+      "body": "The refresh's origin names the application. See [connected application](help:terms/client).",
+      "definition": "A refresh that a connected application started on your behalf, such as the desktop application or an assistant.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Refresh Started by a Connected Application"
+    },
+    "refresh-origin-command-line": {
+      "body": "",
+      "definition": "A refresh that you started by typing the command in a terminal.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Refresh Started from the Command Line"
+    },
+    "refresh-origin-schedule": {
+      "body": "A scheduled refresh runs only while this application runs. See [refresh queued](help:terms/refresh-queued).",
+      "definition": "A refresh that this application started by itself, because a watchlist's schedule was due.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Refresh Started by a Schedule"
+    },
     "refresh-queued": {
       "body": "Refreshes run one at a time, in the order they were started, because data sources limit how many requests they accept. A queued refresh starts by itself when the one before it ends. Stopping a queued refresh removes it from the line; see [refresh stopped](help:terms/refresh-stopped).",
       "definition": "A refresh that is waiting because another refresh is running. It has not started, so none of its entries has run.",
@@ -2737,10 +2770,40 @@
       "name": "Sample Workspace"
     },
     "scope": {
-      "body": "Each connected application has only the permissions it was given. A request for anything else is refused, and nothing changes. Only the user can give a permission, and only one the user holds. See [connected application](help:terms/client).",
+      "body": "Each connected application has only the permissions it was given. A request for anything else is refused, and nothing changes. Only the user can give a permission, and only one the user holds. See [connected application](help:terms/client).\n\nRelated terms: [read permission](help:terms/scope-read), [analyze permission](help:terms/scope-analyze), [edit permission](help:terms/scope-edit), [data care permission](help:terms/scope-admin), [application care permission](help:terms/scope-engine-admin).",
       "definition": "What a connected application may do: read your data, run analyses and refreshes, change watchlists and your name and email, care for your saved data, or care for this application itself.",
       "group": "local-research-workspace",
       "name": "Permission"
+    },
+    "scope-admin": {
+      "body": "Erasing data and removing a connected application cannot be undone, so give this permission with care. See [permission](help:terms/scope) and [backup](help:terms/backup).",
+      "definition": "The permission to care for your own saved data and your own connected applications: to back up, restore, upgrade or erase the data, and to add, change or remove a connected application.",
+      "group": "local-research-workspace",
+      "name": "Data Care Permission"
+    },
+    "scope-analyze": {
+      "body": "It does not allow changing watchlists or caring for your data. See [permission](help:terms/scope).",
+      "definition": "The permission to run analyses, look up tickers and start refreshes. These ask data sources for data and save runs.",
+      "group": "local-research-workspace",
+      "name": "Analyze Permission"
+    },
+    "scope-edit": {
+      "body": "See [permission](help:terms/scope).",
+      "definition": "The permission to change what you keep by hand: your watchlists and their entries, your schedules, the workspace an application works in, and your name and email.",
+      "group": "local-research-workspace",
+      "name": "Edit Permission"
+    },
+    "scope-engine-admin": {
+      "body": "See [permission](help:terms/scope).",
+      "definition": "The permission to care for the application itself, such as stopping it. Only the administrator's connected applications can hold it.",
+      "group": "local-research-workspace",
+      "name": "Application Care Permission"
+    },
+    "scope-read": {
+      "body": "An application with only this permission cannot start an analysis or a refresh and cannot change anything. See [permission](help:terms/scope).",
+      "definition": "The permission to look at your saved data without changing it: watchlists, saved runs, settings and the state of your data.",
+      "group": "local-research-workspace",
+      "name": "Read Permission"
     },
     "score-complete": {
       "body": "See [Complete Score / Partial Score](help:terms/complete-and-partial-score) for the whole set of values.",

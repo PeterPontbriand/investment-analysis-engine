@@ -46,6 +46,7 @@ from investment_analysis_engine.data.listing_venue import (
     read_listing_venue,
 )
 from investment_analysis_engine.data.security_identity import IdentityResolutionStatus, SecurityIdentityResolution
+from investment_analysis_engine.reporting.documents.outside_text import outside_text
 from investment_analysis_engine.reporting.documents.timestamp import DocumentAsOf, DocumentTimestamp
 
 JsonNumber = Annotated[
@@ -92,7 +93,7 @@ class SecurityIdentityPart(DocumentPart):
     """The identity snapshot a run retains; every descriptive field is null when the provider returned none."""
 
     ticker: str
-    instrument_name: str | None
+    instrument_name: str | None = outside_text("The instrument's name as the data provider wrote it; null when none.")
     listing_venue: ListingVenuePart | None
     issuer_identifier: str | None
     instrument_identifier: str | None
@@ -136,7 +137,7 @@ class DiagnosticPart(DocumentPart):
     field_name: str
     stage: str
     outcome: str
-    message: str
+    message: str = outside_text("The diagnostic message; it can quote a data provider.")
 
 
 class ProviderDiagnosticPart(DocumentPart):
@@ -145,7 +146,7 @@ class ProviderDiagnosticPart(DocumentPart):
     field_name: str
     stage: str
     outcome: str
-    message: str
+    message: str = outside_text("The diagnostic message; it can quote the data provider named in provider_id.")
     provider_id: str
 
 

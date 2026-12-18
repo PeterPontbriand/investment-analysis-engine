@@ -20,11 +20,13 @@ from investment_analysis_engine.api.term_references import (
     SHARED_CODE_TERMS,
     code_terms_by_component,
 )
+from investment_analysis_engine.core.scopes import SCOPE_TERMS, Scope
 from investment_analysis_engine.data.instrument_profile import INSTRUMENT_KIND_TERMS, InstrumentKind
 from investment_analysis_engine.help.bundle import TERM_LINK_PREFIX, HelpBundle, load_help_bundle
 from investment_analysis_engine.help.locales import DEFAULT_LOCALE
 from investment_analysis_engine.reporting.headline import CELL_STATUS_TERMS
 from investment_analysis_engine.strategy_wiring import STRATEGIES, StrategyDescriptor
+from investment_analysis_engine.workspace_documents.refreshes import REFRESH_ORIGIN_KIND_TERMS
 from scripts.repository_root import REPOSITORY_ROOT
 from scripts.strategy_conformance import PRODUCTION, SiteContext, site_glossary_terms
 from scripts.strategy_sites import strategy_names
@@ -297,3 +299,19 @@ def test_every_instrument_kind_has_its_own_glossary_term() -> None:
     assert len(set(terms.values())) == len(InstrumentKind), "Each kind has an entry of its own."
     assert set(terms.values()) <= set(_bundle().terms)
     assert "instrument-kind" not in terms.values(), "The overview entry explains no value."
+
+
+def test_every_scope_has_its_own_glossary_term() -> None:
+    terms = {scope: SCOPE_TERMS[scope.value] for scope in Scope}
+
+    assert set(SCOPE_TERMS) == {scope.value for scope in Scope}
+    assert len(set(terms.values())) == len(Scope), "Each scope has an entry of its own."
+    assert set(terms.values()) <= set(_bundle().terms)
+    assert "scope" not in terms.values(), "The general entry explains no single scope."
+    assert "scope" in _bundle().terms
+
+
+def test_every_refresh_origin_kind_has_its_own_glossary_term() -> None:
+    assert set(REFRESH_ORIGIN_KIND_TERMS) == {"schedule", "client", "api", "command_line"}
+    assert len(set(REFRESH_ORIGIN_KIND_TERMS.values())) == len(REFRESH_ORIGIN_KIND_TERMS)
+    assert set(REFRESH_ORIGIN_KIND_TERMS.values()) <= set(_bundle().terms)

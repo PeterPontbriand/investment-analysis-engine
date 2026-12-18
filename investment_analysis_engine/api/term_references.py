@@ -40,7 +40,7 @@ from investment_analysis_engine.workspace_documents.database_care import (
     DATABASE_STATE_TERMS,
     UPGRADE_OUTCOME_TERMS,
 )
-from investment_analysis_engine.workspace_documents.refreshes import REFRESH_END_STATE_TERMS
+from investment_analysis_engine.workspace_documents.refreshes import REFRESH_END_STATE_TERMS, REFRESH_ORIGIN_KIND_TERMS
 from investment_analysis_engine.workspace_documents.runs_compare import HEADLINE_UNAVAILABLE_TERMS
 from investment_analysis_engine.workspace_documents.sample_workspace import WORKSPACE_TERMS
 
@@ -70,6 +70,7 @@ SHARED_CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = {
     "ReasonCode": REASON_CODE_TERMS,
     "RefreshEndState": REFRESH_END_STATE_TERMS,
     "RefreshEventKind": REFRESH_EVENT_KIND_TERMS,
+    "RefreshOriginKind": REFRESH_ORIGIN_KIND_TERMS,
     "RunOutcome": RUN_OUTCOME_TERMS,
     "Scope": SCOPE_TERMS,
     "ShareCountBasis": SHARE_COUNT_BASIS_TERMS,

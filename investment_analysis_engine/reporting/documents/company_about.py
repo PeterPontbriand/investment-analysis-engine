@@ -17,6 +17,7 @@ from investment_analysis_engine.reporting.documents.license_marks import (
     classes_of_providers,
     whole_document_marks,
 )
+from investment_analysis_engine.reporting.documents.outside_text import outside_text
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 
 
@@ -25,8 +26,8 @@ class ChiefExecutivePart(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    name: str = Field(description="The chief executive's name, as the data source writes it.")
-    title: str | None = Field(description="The chief executive's title, as the data source writes it; null when none.")
+    name: str = outside_text("The chief executive's name, as the data source writes it.")
+    title: str | None = outside_text("The chief executive's title, as the data source writes it; null when none.")
 
 
 class CompanyAboutDocument(BaseModel):
@@ -48,20 +49,18 @@ class CompanyAboutDocument(BaseModel):
     provider_id: str = Field(
         description="The data source that gave the details; /v1/info lists the data sources with their names."
     )
-    description: str | None = Field(
-        description="What the company does, in the data source's words, with line breaks kept; null when none."
+    description: str | None = outside_text(
+        "What the company does, in the data source's words, with line breaks kept; null when none."
     )
-    website: str | None = Field(description="The company's web address, an http or https address; null when none.")
-    country: str | None = Field(description="The country the company is based in, as the data source writes it.")
+    website: str | None = outside_text("The company's web address, an http or https address; null when none.")
+    country: str | None = outside_text("The country the company is based in, as the data source writes it.")
     employees: int | None = Field(description="The number of full-time employees; null when none is given.")
     chief_executive: ChiefExecutivePart | None = Field(
         description="The company's chief executive; null when the data source names none."
     )
-    industry: str | None = Field(
-        description=(
-            "The industry the data source places the company in, as it writes it; no classification scheme is "
-            "applied, and null when none is given."
-        )
+    industry: str | None = outside_text(
+        "The industry the data source places the company in, as it writes it; no classification scheme is applied, "
+        "and null when none is given."
     )
     license_classes: LicenseClassesPart = Field(
         description="The license class of the data source that gave the details. The document is marked as a whole."

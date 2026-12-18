@@ -32,6 +32,8 @@ from investment_analysis_engine.workspace.codecs import (
 from investment_analysis_engine.workspace.repositories.analysis_runs import StoredRun
 from investment_analysis_engine.workspace.repositories.run_envelope import envelope_text
 from investment_analysis_engine.workspace_documents.runs_compare import (
+    EFFECTIVE_AS_OF_DESCRIPTION,
+    PROVIDERS_DESCRIPTION,
     CompareColumn,
     CompareHeadlineDocument,
     CompareStrategyDocument,
@@ -44,12 +46,13 @@ from investment_analysis_engine.workspace_documents.runs_compare import (
 class RunOverviewDocument(BaseModel):
     """The whole run overview: what a run is, how it ended and its headline, or why it has none.
 
-    ``schema_version`` is this document's own lineage and is independent of every other document's.
+    ``schema_version`` is this document's own lineage and is independent of every other document's. Version 6 adds
+    ``effective_as_of`` and ``providers``.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[5] = 5
+    schema_version: Literal[6] = 6
     analysis_run_id: UUID
     ticker: str
     security_identity: SecurityIdentityPart = Field(
@@ -67,6 +70,8 @@ class RunOverviewDocument(BaseModel):
     requested_as_of: DocumentAsOf | None = Field(
         description="The point in time the run asked for, as it was asked: a date or an instant; null means now."
     )
+    effective_as_of: DocumentAsOf | None = Field(description=EFFECTIVE_AS_OF_DESCRIPTION)
+    providers: tuple[str, ...] = Field(description=PROVIDERS_DESCRIPTION)
     strategy: CompareStrategyDocument = Field(description="The strategy that produced the run.")
     headline: CompareHeadlineDocument | None = Field(
         description="The run's cells; null when headline_unavailable is set."
@@ -167,6 +172,8 @@ def build_run_overview(record: StoredRun, column: CompareColumn | None) -> RunOv
         completed_at=record.completed_at,
         refresh_id=record.refresh_id,
         requested_as_of=resolved.requested_as_of,
+        effective_as_of=resolved.effective_as_of,
+        providers=tuple(sorted(set(resolved.providers) | provider_ids_in(identity))),
         strategy=strategy_document(record.analysis_id, record.method_id, column),
         headline=resolved.headline,
         headline_unavailable=resolved.unavailable,

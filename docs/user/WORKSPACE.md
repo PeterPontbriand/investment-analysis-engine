@@ -367,7 +367,7 @@ ian runs show 3f9b... --json
 
 ### Listing past refreshes
 
-`runs refreshes` lists the refreshes your saved runs came from, most recently completed first. Each line gives the refresh ID, when its last run completed, the watchlist it ran (or `list of entries`), the number of runs and how many ended in each outcome:
+`runs refreshes` lists the refreshes your saved runs came from, latest activity first (the end of the refresh, else its latest run, else its start, else the time it was queued). Each line gives the refresh ID, when its last run completed, the watchlist it ran (or `list of entries`), the number of runs and how many ended in each outcome:
 
 ```bash
 ian runs refreshes

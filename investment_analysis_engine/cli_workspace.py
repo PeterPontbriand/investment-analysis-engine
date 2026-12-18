@@ -448,7 +448,7 @@ def runs_refreshes(
         bool, typer.Option("--json", help="Emit one JSON object holding a page of refresh summaries.")
     ] = False,
 ) -> None:
-    """List past refreshes, most recently completed first, counted from their stored runs."""
+    """List past refreshes, latest activity first, counted from their stored runs."""
     with parameter_failures(json_output=json_output):
         query = build_refresh_query(names=_REFRESH_QUERY_NAMES, watchlist_id=None, limit=limit, offset=offset)
     with workspace_failures("runs refreshes", json_output=json_output):

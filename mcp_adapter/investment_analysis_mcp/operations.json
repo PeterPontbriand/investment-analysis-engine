@@ -915,7 +915,7 @@
     "limit",
     "offset"
    ],
-   "summary": "List past refreshes, most recently completed first."
+   "summary": "List past refreshes, latest activity first: the end, else the latest run, else the start, else the time it was queued."
   },
   {
    "body_parameters": null,
@@ -1172,7 +1172,7 @@
     "additionalProperties": false,
     "properties": {
      "name": {
-      "description": "The application's name, as the person sees it in the list of clients; up to 100 characters, no control characters. Names need not be unique.",
+      "description": "The application's name, as the person sees it in the list of clients; up to 100 characters, no control characters. Names need not be unique, but schedule, api and command_line are reserved.",
       "title": "Name",
       "type": "string"
      },
