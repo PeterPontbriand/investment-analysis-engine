@@ -52,8 +52,16 @@ def test_create_json_writes_only_the_created_watchlist_document() -> None:
 
     document = json.loads(stdout)
     assert (code, stderr) == (0, "")
-    assert (document["display_name"], document["updated_at"], document["entries"]) == ("Core", None, [])
-    assert list(document) == ["schema_version", "watchlist_id", "display_name", "created_at", "updated_at", "entries"]
+    assert (document["display_name"], document["updated_at"], document["entry_count"]) == ("Core", None, 0)
+    assert list(document) == [
+        "schema_version",
+        "watchlist_id",
+        "display_name",
+        "entry_count",
+        "created_at",
+        "updated_at",
+        "latest_refresh",
+    ]
 
 
 def test_add_selection_json_with_several_tickers_writes_the_document_with_all_of_them() -> None:
@@ -62,9 +70,10 @@ def test_add_selection_json_with_several_tickers_writes_the_document_with_all_of
 
     document = json.loads(stdout)
     assert (code, stderr) == (0, "")
-    assert (document["schema_version"], document["warnings"]) == (1, [])
-    assert [entry["ticker"] for entry in document["watchlist"]["entries"]] == ["KO", "MSFT"]
-    assert [entry["index"] for entry in document["watchlist"]["entries"]] == [1, 2]
+    assert (document["schema_version"], document["warnings"]) == (2, [])
+    assert document["watchlist"]["entry_count"] == 2
+    shown = json.loads(_run("watchlist", "show", "Core", "--json")[1])
+    assert [(entry["ticker"], entry["index"]) for entry in shown["items"]] == [("KO", 1), ("MSFT", 2)]
 
 
 def test_create_json_failures_write_the_failure_document_and_nothing_to_standard_error() -> None:
@@ -90,7 +99,7 @@ def test_add_selection_json_writes_the_entries_added_document() -> None:
     document = json.loads(stdout)
     assert (code, stderr) == (0, "")
     watchlist = document["watchlist"]
-    assert (watchlist["display_name"], [entry["ticker"] for entry in watchlist["entries"]]) == ("Core", ["KO"])
+    assert (watchlist["display_name"], watchlist["entry_count"]) == ("Core", 1)
     assert watchlist["updated_at"] is not None
     assert document["warnings"] == []
 
@@ -137,13 +146,15 @@ def test_a_removal_with_json_confirms_on_standard_error_and_writes_the_removal_d
     code, stdout, stderr = _run("watchlist", *arguments, "--json")
 
     result = json.loads(stdout)
-    document = result["watchlist"]
     assert (code, stderr) == (0, confirmation)
-    assert list(result) == ["schema_version", "removed", "watchlist", "unreadable"]
-    assert (result["schema_version"], result["unreadable"]) == (2, None)
+    assert list(result) == ["schema_version", "removed", "watchlist"]
+    assert result["schema_version"] == 3
     assert result["removed"] == 3 - len(remaining)
-    assert [entry["ticker"] for entry in document["entries"]] == remaining
-    assert [entry["index"] for entry in document["entries"]] == list(range(1, len(remaining) + 1))
+    assert result["watchlist"]["entry_count"] == len(remaining)
+    shown = json.loads(_run("watchlist", "show", "Core", "--json")[1])
+    assert [(entry["ticker"], entry["index"]) for entry in shown["items"]] == [
+        (ticker, index) for index, ticker in enumerate(remaining, start=1)
+    ]
 
 
 def test_a_removal_without_json_still_confirms_on_standard_output_before_the_watchlist() -> None:
@@ -153,6 +164,7 @@ def test_a_removal_without_json_still_confirms_on_standard_output_before_the_wat
 
     assert (code, stderr) == (0, "")
     assert stdout.splitlines()[:2] == ["Removed 1 entry for KO from watchlist 'Core'.", "Watchlist: Core"]
+    assert stdout.splitlines()[-1] == "Entries: 2"
 
 
 @pytest.mark.parametrize(
@@ -164,7 +176,7 @@ def test_a_removal_without_json_still_confirms_on_standard_output_before_the_wat
     ],
     ids=["remove-ticker", "remove-entry", "remove-method"],
 )
-def test_a_removal_with_json_and_another_unreadable_entry_commits_and_writes_the_removal_document(
+def test_a_removal_with_json_beside_an_unreadable_entry_commits_and_writes_the_removal_document(
     arguments: list[str], confirmation: str, isolated_cli_settings: ProjectSettings
 ) -> None:
     assert _run("watchlist", "create", "Core")[0] == 0
@@ -175,15 +187,8 @@ def test_a_removal_with_json_and_another_unreadable_entry_commits_and_writes_the
     code, stdout, stderr = _run("watchlist", *arguments, "--json")
 
     document = json.loads(stdout)
-    assert (code, stderr) == (1, confirmation)
-    assert document["schema_version"] == 2
-    assert document["removed"] == 1
-    assert document["watchlist"] is None
-    unreadable = document["unreadable"]
-    assert (unreadable["entry_number"], unreadable["ticker"]) == (1, "MSFT")
-    assert unreadable["method_id"] == "reported_fcf_eps_cagr"
-    assert unreadable["reason"].startswith("Watchlist 'Core', entry 1 (MSFT, fcf-growth): ")
-    assert "ian " not in unreadable["reason"]
+    assert (code, stderr) == (0, confirmation)
+    assert (document["schema_version"], document["removed"], document["watchlist"]["entry_count"]) == (3, 1, 1)
     assert _tickers(isolated_cli_settings) == ["MSFT"]
 
 
@@ -196,7 +201,7 @@ def test_a_removal_with_json_and_another_unreadable_entry_commits_and_writes_the
     ],
     ids=["remove-ticker", "remove-entry", "remove-method"],
 )
-def test_a_removal_without_json_and_another_unreadable_entry_still_fails_with_the_remedy_on_standard_error(
+def test_a_removal_without_json_beside_an_unreadable_entry_commits_and_prints_the_summary(
     arguments: list[str], confirmation: str, isolated_cli_settings: ProjectSettings
 ) -> None:
     assert _run("watchlist", "create", "Core")[0] == 0
@@ -206,10 +211,13 @@ def test_a_removal_without_json_and_another_unreadable_entry_still_fails_with_th
 
     code, stdout, stderr = _run("watchlist", *arguments)
 
-    assert code == 1
-    assert stdout.splitlines() == [confirmation]
-    assert stderr.startswith("Watchlist 'Core', entry 1 (MSFT, fcf-growth): ")
-    assert stderr.endswith('Remove it with: ian watchlist remove-entry "Core" 1')
+    assert (code, stderr) == (0, "")
+    assert stdout.splitlines()[0] == confirmation
+    assert stdout.splitlines()[-1] == "Entries: 1"
+    shown_code, _shown, shown_error = _run("watchlist", "show", "Core")
+    assert shown_code == 1
+    assert shown_error.startswith("Watchlist 'Core', entry 1 (MSFT, fcf-growth): ")
+    assert shown_error.endswith('Remove it with: ian watchlist remove-entry "Core" 1')
 
 
 def test_rename_and_delete_with_json_and_an_unreadable_entry_commit_and_write_their_result_document(
@@ -222,21 +230,18 @@ def test_rename_and_delete_with_json_and_an_unreadable_entry_commit_and_write_th
     code, stdout, stderr = _run("watchlist", "rename", "Core", "Main", "--json")
 
     renamed = json.loads(stdout)
-    assert (code, stderr) == (1, "Renamed watchlist 'Core' to 'Main'.")
-    assert (renamed["schema_version"], renamed["watchlist"]) == (2, None)
-    assert renamed["unreadable"]["method_id"] == "reported_fcf_eps_cagr"
+    assert (code, stderr) == (0, "")
+    assert (renamed["schema_version"], renamed["watchlist"]["display_name"]) == (3, "Main")
 
     code, stdout, stderr = _run("watchlist", "delete", "Main", "--yes", "--json")
 
     deleted = json.loads(stdout)
-    assert code == 1
-    assert stderr.startswith("Deleted watchlist 'Main'")
-    assert (deleted["schema_version"], deleted["deleted"], deleted["watchlist"]) == (2, True, None)
-    assert deleted["unreadable"]["entry_number"] == 1
+    assert (code, stderr) == (0, "")
+    assert (deleted["schema_version"], deleted["deleted"], deleted["watchlist"]["entry_count"]) == (3, True, 1)
     assert _tickers(isolated_cli_settings) == []
 
 
-def test_rename_and_delete_without_json_and_an_unreadable_entry_are_unchanged(
+def test_rename_without_json_beside_an_unreadable_entry_commits_and_prints_the_summary(
     isolated_cli_settings: ProjectSettings,
 ) -> None:
     assert _run("watchlist", "create", "Core")[0] == 0
@@ -245,8 +250,9 @@ def test_rename_and_delete_without_json_and_an_unreadable_entry_are_unchanged(
 
     code, stdout, stderr = _run("watchlist", "rename", "Core", "Main")
 
-    assert (code, stdout.splitlines()) == (1, ["Renamed watchlist 'Core' to 'Main'."])
-    assert stderr.endswith('Remove it with: ian watchlist remove-entry "Main" 1')
+    assert (code, stderr) == (0, "")
+    assert stdout.splitlines()[0] == "Renamed watchlist 'Core' to 'Main'."
+    assert stdout.splitlines()[-1] == "Entries: 1"
 
 
 def test_a_removal_with_json_that_fails_before_the_write_writes_the_failure_document(
@@ -320,3 +326,37 @@ def test_add_selection_prints_the_watchlist_and_then_each_warning(monkeypatch: p
     assert lines[0] == "Watchlist: Core"
     assert json_code == 0
     assert json.loads(document)["warnings"] == []
+
+
+def test_show_json_pages_the_entries_with_limit_and_offset() -> None:
+    _seed_core()
+
+    first = json.loads(_run("watchlist", "show", "Core", "--json", "--limit", "2")[1])
+    rest = json.loads(_run("watchlist", "show", "Core", "--json", "--limit", "2", "--offset", "2")[1])
+
+    assert (first["schema_version"], first["watchlist"]["entry_count"], first["has_more"]) == (1, 3, True)
+    assert [(entry["ticker"], entry["index"]) for entry in first["items"]] == [("KO", 1), ("MSFT", 2)]
+    assert [(entry["ticker"], entry["index"]) for entry in rest["items"]] == [("AAPL", 3)]
+    assert rest["has_more"] is False
+    assert len({entry["entry_id"] for entry in [*first["items"], *rest["items"]]}) == 3
+
+
+def test_show_text_names_the_part_of_the_watchlist_a_partial_page_holds() -> None:
+    _seed_core()
+
+    code, stdout, stderr = _run("watchlist", "show", "Core", "--limit", "2")
+
+    assert (code, stderr) == (0, "")
+    lines = stdout.splitlines()
+    assert "Entries 1 to 2 of 3:" in lines
+    assert lines[-1] == "More entries follow; show them with --offset 2."
+
+
+@pytest.mark.parametrize(("option", "value"), [("--limit", "0"), ("--limit", "501"), ("--offset", "-1")])
+def test_show_refuses_a_limit_or_offset_out_of_range(option: str, value: str) -> None:
+    _seed_core()
+
+    code, stdout, stderr = _run("watchlist", "show", "Core", "--json", option, value)
+
+    assert (code, stderr) == (1, "")
+    assert json.loads(stdout)["parameters"] == [option]

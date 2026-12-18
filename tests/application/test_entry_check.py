@@ -93,7 +93,7 @@ def test_a_mix_of_recognized_unrecognized_and_unchecked_tickers_adds_every_entry
 
     added = _add(context, "ko", "KOO", "MSFT")
 
-    assert [entry.ticker for entry in added.watchlist.entries] == ["KO", "KOO", "MSFT"]
+    assert added.watchlist.entry_count == 3
     assert _tickers(context) == ["KO", "KOO", "MSFT"]
     assert asked == ["KO", "KOO", "MSFT"]
     assert [(item.ticker, item.code, item.reason_code, item.message) for item in added.warnings] == [
@@ -207,7 +207,7 @@ def test_a_database_error_on_the_first_lookup_stops_the_check_and_the_add_still_
         for ticker in ("KO", "MSFT", "PG")
     ]
     assert _tickers(context) == ["KO", "MSFT", "PG"]
-    assert [entry.ticker for entry in added.watchlist.entries] == ["KO", "MSFT", "PG"]
+    assert added.watchlist.entry_count == 3
     assert any(record.exc_info is not None for record in caplog.records)
 
 

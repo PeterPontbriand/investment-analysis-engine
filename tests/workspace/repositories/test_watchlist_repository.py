@@ -23,14 +23,11 @@ from investment_analysis_engine.workspace.capture import ExecutionCapture
 from investment_analysis_engine.workspace.refresh import RefreshPolicy
 from investment_analysis_engine.workspace.repositories.analysis_runs import SQLiteAnalysisRunRepository
 from investment_analysis_engine.workspace.repositories.watchlists import (
-    DeletedWatchlist,
-    RemovedEntries,
-    RenamedWatchlist,
     SQLiteWatchlistRepository,
     WatchlistConflictError,
     WatchlistEntryNotFoundError,
 )
-from investment_analysis_engine.workspace.runs import Watchlist
+from investment_analysis_engine.workspace.runs import Watchlist, WatchlistSummary
 from investment_analysis_engine.workspace.strategy_types import AnalysisSelection
 from investment_analysis_engine.workspace.watchlists import (
     StoredSelectionError,
@@ -47,6 +44,7 @@ NOW = datetime(2026, 9, 18, 12, 0, 0, tzinfo=UTC)
 LATER = datetime(2026, 9, 18, 12, 5, 0, tzinfo=UTC)
 FIRST_ID = UUID("11111111-1111-4111-8111-111111111111")
 SECOND_ID = UUID("22222222-2222-4222-8222-222222222222")
+RAW_ENTRY_ID = UUID("33333333-3333-4333-8333-333333333333")
 
 
 @pytest.fixture
@@ -133,13 +131,15 @@ def test_list_orders_by_creation_and_reports_entry_count(repository: SQLiteWatch
 def test_add_entries_preserves_order_and_appends_after_current_max(repository: SQLiteWatchlistRepository) -> None:
     watchlist = repository.create(WatchlistSpec(display_name="Watch"))
     momentum = GrahamNumberSelection()
-    updated = repository.add_entries(WatchlistName(watchlist.display_name), [(" ko ", momentum), ("pfe", momentum)])
+    added = repository.add_entries(WatchlistName(watchlist.display_name), [(" ko ", momentum), ("pfe", momentum)])
+    assert added.entry_count == 2
+    updated = _read(repository, watchlist.display_name)
     assert [(entry.ticker, entry.selection.method_id) for entry in updated.entries] == [
         ("KO", "graham_number"),
         ("PFE", "graham_number"),
     ]
-    again = repository.add_entries(WatchlistName(updated.display_name), [("AAPL", momentum)])
-    assert [entry.ticker for entry in again.entries] == ["KO", "PFE", "AAPL"]
+    assert repository.add_entries(WatchlistName(updated.display_name), [("AAPL", momentum)]).entry_count == 3
+    assert [entry.ticker for entry in _read(repository, watchlist.display_name).entries] == ["KO", "PFE", "AAPL"]
 
 
 def test_add_entries_allows_the_same_method_twice_for_one_ticker_with_different_config(
@@ -149,7 +149,8 @@ def test_add_entries_allows_the_same_method_twice_for_one_ticker_with_different_
     watchlist = repository.create(WatchlistSpec(display_name="Watch"))
     plain = GrahamNumberSelection()
     with_override = GrahamNumberSelection(bvps_override=12.5)
-    updated = repository.add_entries(WatchlistName(watchlist.display_name), [("AAPL", plain), ("AAPL", with_override)])
+    repository.add_entries(WatchlistName(watchlist.display_name), [("AAPL", plain), ("AAPL", with_override)])
+    updated = _read(repository, watchlist.display_name)
     assert len(updated.entries) == 2
     assert all(entry.ticker == "AAPL" for entry in updated.entries)
     assert all(entry.selection.method_id == "graham_number" for entry in updated.entries)
@@ -180,12 +181,12 @@ def test_add_entries_missing_watchlist_raises(repository: SQLiteWatchlistReposit
 def test_add_entries_with_empty_sequence_is_a_no_op(repository: SQLiteWatchlistRepository) -> None:
     watchlist = repository.create(WatchlistSpec(display_name="Watch"))
     unchanged = repository.add_entries(WatchlistName(watchlist.display_name), [])
-    assert unchanged.entries == ()
+    assert unchanged.entry_count == 0
     assert unchanged.updated_at is None
 
 
 def _read(repository: SQLiteWatchlistRepository, name: str) -> Watchlist:
-    """Read a watchlist back after a removal, which returns nothing."""
+    """Read a watchlist and its entries back after a write, which returns only the watchlist's summary."""
     watchlist = repository.get(name)
     assert watchlist is not None
     return watchlist
@@ -194,7 +195,7 @@ def _read(repository: SQLiteWatchlistRepository, name: str) -> Watchlist:
 def test_remove_entry_removes_by_position_and_renumbers_survivors(repository: SQLiteWatchlistRepository) -> None:
     watchlist = repository.create(WatchlistSpec(display_name="Watch"))
     selection = GrahamNumberSelection()
-    watchlist = repository.add_entries(
+    repository.add_entries(
         WatchlistName(watchlist.display_name), [("KO", selection), ("PFE", selection), ("AAPL", selection)]
     )
     assert repository.remove_entry(WatchlistName(watchlist.display_name), 1).removed == 1
@@ -212,7 +213,7 @@ def test_remove_entry_out_of_range_raises_and_leaves_storage_unchanged(
     migrated_database: SQLiteDatabase, repository: SQLiteWatchlistRepository
 ) -> None:
     watchlist = repository.create(WatchlistSpec(display_name="Watch"))
-    watchlist = repository.add_entries(WatchlistName(watchlist.display_name), [("KO", GrahamNumberSelection())])
+    repository.add_entries(WatchlistName(watchlist.display_name), [("KO", GrahamNumberSelection())])
     with pytest.raises(WatchlistEntryNotFoundError):
         repository.remove_entry(WatchlistName(watchlist.display_name), 5)
     with migrated_database.read() as connection:
@@ -227,7 +228,7 @@ def test_remove_entry_missing_watchlist_raises(repository: SQLiteWatchlistReposi
 def test_remove_entries_for_ticker_is_idempotent_for_absent_tickers(repository: SQLiteWatchlistRepository) -> None:
     watchlist = repository.create(WatchlistSpec(display_name="Watch"))
     selection = GrahamNumberSelection()
-    watchlist = repository.add_entries(
+    repository.add_entries(
         WatchlistName(watchlist.display_name), [("KO", selection), ("PFE", selection), ("AAPL", selection)]
     )
     assert repository.remove_entries_for_ticker(WatchlistName(watchlist.display_name), ["PFE", "NOTHERE"]).removed == 1
@@ -242,7 +243,7 @@ def test_remove_entries_for_ticker_removes_every_entry_for_that_ticker(
     repository: SQLiteWatchlistRepository,
 ) -> None:
     watchlist = repository.create(WatchlistSpec(display_name="Watch"))
-    watchlist = repository.add_entries(
+    repository.add_entries(
         WatchlistName(watchlist.display_name),
         [
             ("AAPL", GrahamNumberSelection()),
@@ -261,14 +262,14 @@ def test_remove_entries_for_ticker_missing_watchlist_raises(repository: SQLiteWa
 
 def test_remove_entries_for_ticker_with_empty_sequence_is_a_no_op(repository: SQLiteWatchlistRepository) -> None:
     watchlist = repository.create(WatchlistSpec(display_name="Watch"))
-    watchlist = repository.add_entries(WatchlistName(watchlist.display_name), [("KO", GrahamNumberSelection())])
+    repository.add_entries(WatchlistName(watchlist.display_name), [("KO", GrahamNumberSelection())])
     assert repository.remove_entries_for_ticker(WatchlistName(watchlist.display_name), []).removed == 0
     assert [entry.ticker for entry in _read(repository, watchlist.display_name).entries] == ["KO"]
 
 
 def test_remove_entries_for_method_is_idempotent_for_absent_method(repository: SQLiteWatchlistRepository) -> None:
     watchlist = repository.create(WatchlistSpec(display_name="Watch"))
-    watchlist = repository.add_entries(
+    repository.add_entries(
         WatchlistName(watchlist.display_name),
         [
             ("KO", GrahamNumberSelection()),
@@ -364,6 +365,7 @@ def _store_raw_entry(database: SQLiteDatabase, watchlist_id: UUID, *, method_id:
                 method_id=method_id,
                 config_schema_version=1,
                 selection_json="{}",
+                entry_id=str(RAW_ENTRY_ID),
             )
         )
 
@@ -424,7 +426,7 @@ def _retire_entry(database: SQLiteDatabase, *, position: int) -> None:
         )
 
 
-def _seed_momentum(repository: SQLiteWatchlistRepository, name: str, tickers: list[str]) -> Watchlist:
+def _seed_momentum(repository: SQLiteWatchlistRepository, name: str, tickers: list[str]) -> WatchlistSummary:
     watchlist = repository.create(WatchlistSpec(display_name=name))
     momentum = MomentumSelection(short_window=2, long_window=3, rsi_period=14)
     return repository.add_entries(WatchlistName(watchlist.display_name), [(ticker, momentum) for ticker in tickers])
@@ -442,19 +444,16 @@ def _row_counts(database: SQLiteDatabase) -> tuple[int, int, int]:
 def test_delete_returns_the_pre_delete_aggregate_and_removes_everything(
     migrated_database: SQLiteDatabase, repository: SQLiteWatchlistRepository
 ) -> None:
-    watchlist = repository.create(WatchlistSpec(display_name="Doomed"))
+    created = repository.create(WatchlistSpec(display_name="Doomed"))
     watchlist = repository.add_entries(
-        WatchlistName(watchlist.display_name), [("KO", GrahamNumberSelection()), ("PFE", GrahamNumberSelection())]
+        WatchlistName(created.display_name), [("KO", GrahamNumberSelection()), ("PFE", GrahamNumberSelection())]
     )
     repository.create(WatchlistSpec(display_name="Survivor"))
 
     deleted = repository.delete(WatchlistName("  DOOMED "))
 
-    assert deleted.watchlist_id == watchlist.watchlist_id
-    assert deleted.display_name == "Doomed"
-    assert deleted.entry_count == 2
-    assert deleted.watchlist == watchlist
-    assert deleted.unreadable is None
+    assert deleted == watchlist
+    assert (deleted.display_name, deleted.entry_count) == ("Doomed", 2)
     assert repository.get("Doomed") is None
     assert [summary.display_name for summary in repository.list()] == ["Survivor"]
     assert _row_counts(migrated_database)[1] == 0
@@ -530,7 +529,7 @@ def test_the_cascade_alone_leaves_no_orphan_entries(
 def test_delete_commits_when_entries_were_stored_by_an_earlier_version(
     migrated_database: SQLiteDatabase, repository: SQLiteWatchlistRepository
 ) -> None:
-    """D6: delete counts stored entries and removes them without decoding any for its mutation."""
+    """D6: delete counts stored entries and removes them without decoding any."""
     watchlist = _seed_momentum(repository, "Old", ["AAPL", "MSFT", "KO"])
     _retire_entry(migrated_database, position=1)
     _retire_entry(migrated_database, position=2)
@@ -539,9 +538,6 @@ def test_delete_commits_when_entries_were_stored_by_an_earlier_version(
 
     assert deleted.watchlist_id == watchlist.watchlist_id
     assert deleted.entry_count == 3
-    assert deleted.watchlist is None
-    assert isinstance(deleted.unreadable, StoredSelectionError)
-    assert "entry 2 (MSFT, momentum)" in str(deleted.unreadable)
     assert repository.get("Old") is None
     assert _row_counts(migrated_database)[:2] == (0, 0)
 
@@ -561,18 +557,15 @@ def test_summary_counts_stored_entries_without_decoding_them(
         repository.summary(WatchlistName("Nonexistent"))
 
 
-def test_deleted_watchlist_holds_exactly_one_of_the_aggregate_or_the_error() -> None:
-    with pytest.raises(ValueError, match="exactly one"):
-        DeletedWatchlist(watchlist_id=FIRST_ID, display_name="X", entry_count=0, watchlist=None, unreadable=None)
-
-
 def test_rename_changes_the_name_keeps_the_id_and_entries_and_bumps_updated_at(
     migrated_database: SQLiteDatabase, repository: SQLiteWatchlistRepository
 ) -> None:
-    watchlist = _seed_momentum(repository, "Old Name", ["AAPL", "MSFT"])
+    _seed_momentum(repository, "Old Name", ["AAPL", "MSFT"])
+    watchlist = _read(repository, "Old Name")
     clocked = SQLiteWatchlistRepository(migrated_database, clock=lambda: LATER, alias_for=alias_for)
 
-    clocked.rename(WatchlistName("  old name "), "  New Name ")
+    summary = clocked.rename(WatchlistName("  old name "), "  New Name ")
+    assert (summary.display_name, summary.entry_count, summary.updated_at) == ("New Name", 2, LATER)
 
     assert repository.get("Old Name") is None
     renamed = repository.get("new name")
@@ -698,6 +691,7 @@ def test_an_unreadable_entry_error_carries_the_entry_as_fields_and_no_remedy(
 
     error = caught.value
     assert (error.watchlist_name, error.entry_number, error.ticker, error.method) == ("Old", 1, "KO", "graham-number")
+    assert error.entry_id == RAW_ENTRY_ID
     assert str(error).startswith("Watchlist 'Old', entry 1 (KO, graham-number): ")
     assert str(error).endswith(".")
     assert "ian " not in str(error)
@@ -709,9 +703,7 @@ def test_every_write_resolves_a_watchlist_id_as_it_resolves_its_name(repository:
     repository.add_entries(by_id, [("KO", GrahamNumberSelection()), ("PFE", GrahamNumberSelection())])
 
     assert repository.summary(by_id).entry_count == 2
-    renamed = repository.rename(by_id, "Renamed")
-    assert renamed.watchlist is not None
-    assert renamed.watchlist.display_name == "Renamed"
+    assert repository.rename(by_id, "Renamed").display_name == "Renamed"
     assert repository.remove_entry(by_id, 0).removed == 1
     assert repository.remove_entries_for_ticker(by_id, ["PFE"]).removed == 1
     assert repository.remove_entries_for_method(by_id, "graham_number").removed == 0
@@ -736,7 +728,7 @@ def test_a_write_to_an_unknown_id_reports_the_id(repository: SQLiteWatchlistRepo
         assert str(caught.value) == f"No watchlist with ID {missing.watchlist_id} exists."
 
 
-def test_a_rename_or_removal_commits_and_returns_the_unreadable_entry_instead_of_raising(
+def test_a_rename_or_removal_beside_an_unreadable_entry_commits_and_returns_the_summary(
     repository: SQLiteWatchlistRepository, migrated_database: SQLiteDatabase
 ) -> None:
     watchlist = repository.create(WatchlistSpec(display_name="Old"))
@@ -745,18 +737,126 @@ def test_a_rename_or_removal_commits_and_returns_the_unreadable_entry_instead_of
     renamed = repository.rename(WatchlistName("Old"), "New")
     removed = repository.remove_entries_for_ticker(WatchlistName("New"), ["NOTHERE"])
 
-    assert renamed.watchlist is None
-    assert renamed.unreadable is not None
-    assert (renamed.unreadable.watchlist_name, renamed.unreadable.entry_number) == ("New", 1)
-    assert (removed.removed, removed.watchlist) == (0, None)
+    assert (renamed.display_name, renamed.entry_count) == ("New", 1)
+    assert (removed.removed, removed.summary.entry_count) == (0, 1)
     assert repository.summary(WatchlistName("new")).display_name == "New"
 
 
-def test_a_result_holds_exactly_one_of_the_watchlist_and_the_error() -> None:
-    error = StoredSelectionError("its stored selection is not valid JSON")
+def _entry_ids(repository: SQLiteWatchlistRepository, name: str) -> list[UUID | None]:
+    return [entry.entry_id for entry in _read(repository, name).entries]
 
-    with pytest.raises(ValueError, match="exactly one"):
-        RenamedWatchlist(watchlist=None, unreadable=None)
-    with pytest.raises(ValueError, match="exactly one"):
-        RemovedEntries(removed=1, watchlist=None, unreadable=None)
-    assert RemovedEntries(removed=1, watchlist=None, unreadable=error).unreadable is error
+
+def test_each_added_entry_gets_its_own_id_and_a_removal_keeps_the_others(
+    repository: SQLiteWatchlistRepository,
+) -> None:
+    watchlist = repository.create(WatchlistSpec(display_name="Watch"))
+    selection = GrahamNumberSelection()
+    repository.add_entries(
+        WatchlistName(watchlist.display_name), [("KO", selection), ("PFE", selection), ("AAPL", selection)]
+    )
+    ko, pfe, aapl = _entry_ids(repository, "Watch")
+    assert None not in (ko, pfe, aapl)
+    assert len({ko, pfe, aapl}) == 3
+
+    repository.remove_entry(WatchlistName("Watch"), 0)
+
+    assert _entry_ids(repository, "Watch") == [pfe, aapl]
+
+
+def test_remove_entry_by_id_removes_that_entry_and_renumbers_the_rest(repository: SQLiteWatchlistRepository) -> None:
+    watchlist = repository.create(WatchlistSpec(display_name="Watch"))
+    selection = GrahamNumberSelection()
+    repository.add_entries(
+        WatchlistName(watchlist.display_name), [("KO", selection), ("PFE", selection), ("AAPL", selection)]
+    )
+    ko, pfe, aapl = _entry_ids(repository, "Watch")
+    assert pfe is not None
+
+    removed = repository.remove_entry_by_id(WatchlistId(watchlist.watchlist_id), pfe)
+
+    assert (removed.removed, removed.summary.entry_count) == (1, 2)
+    page = repository.entries_page(WatchlistName("Watch"), limit=10, offset=0)
+    assert [(entry.ticker, entry.entry_id) for entry in page.entries] == [("KO", ko), ("AAPL", aapl)]
+
+
+def test_remove_entry_by_id_of_an_unknown_id_raises_and_changes_nothing(
+    migrated_database: SQLiteDatabase, repository: SQLiteWatchlistRepository
+) -> None:
+    watchlist = repository.create(WatchlistSpec(display_name="Watch"))
+    repository.add_entries(WatchlistName(watchlist.display_name), [("KO", GrahamNumberSelection())])
+    before = _row_counts(migrated_database)
+
+    with pytest.raises(WatchlistEntryNotFoundError, match=f"no entry with ID {SECOND_ID}"):
+        repository.remove_entry_by_id(WatchlistName("Watch"), SECOND_ID)
+    with pytest.raises(WatchlistNotFoundError):
+        repository.remove_entry_by_id(WatchlistName("Nonexistent"), SECOND_ID)
+
+    assert _row_counts(migrated_database) == before
+
+
+def test_remove_entry_by_id_commits_beside_an_unreadable_entry(
+    repository: SQLiteWatchlistRepository, migrated_database: SQLiteDatabase
+) -> None:
+    watchlist = repository.create(WatchlistSpec(display_name="Old"))
+    _store_raw_entry(migrated_database, watchlist.watchlist_id, method_id="graham_number")
+
+    removed = repository.remove_entry_by_id(WatchlistName("Old"), RAW_ENTRY_ID)
+
+    assert (removed.removed, removed.summary.entry_count) == (1, 0)
+
+
+def test_list_page_pages_watchlists_in_creation_order(repository: SQLiteWatchlistRepository) -> None:
+    repository.create(WatchlistSpec(display_name="First"))
+    repository.create(WatchlistSpec(display_name="Second"))
+
+    first = repository.list_page(limit=1, offset=0)
+    second = repository.list_page(limit=1, offset=1)
+    past = repository.list_page(limit=5, offset=2)
+
+    assert ([summary.display_name for summary in first.summaries], first.has_more) == (["First"], True)
+    assert ([summary.display_name for summary in second.summaries], second.has_more) == (["Second"], False)
+    assert (past.summaries, past.has_more) == ((), False)
+
+
+@pytest.mark.parametrize(("limit", "offset"), [(0, 0), (1, -1)])
+def test_a_page_with_a_limit_below_one_or_a_negative_offset_is_refused(
+    repository: SQLiteWatchlistRepository, limit: int, offset: int
+) -> None:
+    repository.create(WatchlistSpec(display_name="Watch"))
+
+    with pytest.raises(ValueError, match="limit must be 1 or more"):
+        repository.list_page(limit=limit, offset=offset)
+    with pytest.raises(ValueError, match="limit must be 1 or more"):
+        repository.entries_page(WatchlistName("Watch"), limit=limit, offset=offset)
+
+
+def test_entries_page_numbers_entries_from_the_offset_and_says_when_more_follow(
+    repository: SQLiteWatchlistRepository,
+) -> None:
+    watchlist = repository.create(WatchlistSpec(display_name="Watch"))
+    selection = GrahamNumberSelection()
+    repository.add_entries(
+        WatchlistName(watchlist.display_name), [("KO", selection), ("PFE", selection), ("AAPL", selection)]
+    )
+
+    first = repository.entries_page(WatchlistName("watch"), limit=2, offset=0)
+    last = repository.entries_page(WatchlistId(watchlist.watchlist_id), limit=2, offset=2)
+
+    assert ([entry.ticker for entry in first.entries], first.first_index, first.has_more) == (["KO", "PFE"], 1, True)
+    assert ([entry.ticker for entry in last.entries], last.first_index, last.has_more) == (["AAPL"], 3, False)
+    assert first.summary == last.summary
+    assert first.summary.entry_count == 3
+
+
+def test_entries_page_decodes_only_its_own_entries(
+    repository: SQLiteWatchlistRepository, migrated_database: SQLiteDatabase
+) -> None:
+    _seed_momentum(repository, "Old", ["AAPL", "MSFT", "KO"])
+    _retire_entry(migrated_database, position=2)
+
+    page = repository.entries_page(WatchlistName("Old"), limit=2, offset=0)
+
+    assert [entry.ticker for entry in page.entries] == ["AAPL", "MSFT"]
+    with pytest.raises(StoredSelectionError, match=r"entry 3 \(KO, momentum\)") as caught:
+        repository.entries_page(WatchlistName("Old"), limit=2, offset=2)
+    assert caught.value.entry_id is not None

@@ -48,9 +48,10 @@ def test_a_refusal_over_an_unreadable_entry_carries_that_entry(
 
     code, failure = _run(*arguments)
 
-    assert (code, failure["reason_code"], failure["schema_version"]) == (1, "stored_selection_unreadable", 17)
+    assert (code, failure["reason_code"], failure["schema_version"]) == (1, "stored_selection_unreadable", 18)
     unreadable = failure["unreadable"]
     assert isinstance(unreadable, dict)
+    assert isinstance(unreadable["entry_id"], str)
     assert (unreadable["entry_number"], unreadable["ticker"], unreadable["method_id"]) == (
         2,
         "MSFT",
@@ -59,20 +60,25 @@ def test_a_refusal_over_an_unreadable_entry_carries_that_entry(
     assert "entry 2 (MSFT, graham-number)" in normalize_cli_output(str(unreadable["reason"]))
 
 
-def test_the_entry_reason_matches_the_one_a_rename_reports_for_the_same_entry(
+def test_a_page_that_holds_only_readable_entries_is_served_and_names_the_entry_ids(
     isolated_cli_settings: ProjectSettings,
 ) -> None:
     _seed_with_an_unreadable_second_entry(isolated_cli_settings)
 
-    _, renamed = _run("watchlist", "rename", "Core", "Main", "--json")
-    _, refused = _run("watchlist", "show", "Main", "--json")
+    code, first = _run("watchlist", "show", "Core", "--json", "--limit", "1")
+    _, refused = _run("watchlist", "show", "Core", "--json", "--offset", "1")
+    _, last = _run("watchlist", "show", "Core", "--json", "--offset", "2")
 
-    shown = refused["unreadable"]
-    reported = renamed["unreadable"]
-    assert isinstance(shown, dict)
-    assert isinstance(reported, dict)
-    assert shown["reason"] == reported["reason"]
-    assert "ian " not in str(shown["reason"])
+    assert code == 0
+    items = first["items"]
+    assert isinstance(items, list)
+    assert [item["ticker"] for item in items] == ["KO"]
+    unreadable = refused["unreadable"]
+    assert isinstance(unreadable, dict)
+    assert unreadable["entry_number"] == 2
+    assert "ian " not in str(unreadable["reason"])
+    assert last["items"][0]["ticker"] == "AAPL"  # type: ignore[index]
+    assert len({items[0]["entry_id"], unreadable["entry_id"], last["items"][0]["entry_id"]}) == 3  # type: ignore[index]
 
 
 def test_every_other_failure_has_no_unreadable_entry(isolated_cli_settings: ProjectSettings) -> None:

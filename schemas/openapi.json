@@ -2039,8 +2039,8 @@
         "description": "The outcome of ``watchlist add-selection --json`` and of adding entries through the API.\n\nEvery entry is added whatever the warnings; a warning only says that a ticker could not be confirmed or is not in\nSEC EDGAR's ticker list.",
         "properties": {
           "schema_version": {
-            "const": 1,
-            "default": 1,
+            "const": 2,
+            "default": 2,
             "title": "Schema Version",
             "type": "integer"
           },
@@ -2053,7 +2053,8 @@
             "type": "array"
           },
           "watchlist": {
-            "$ref": "#/components/schemas/WatchlistDocument"
+            "$ref": "#/components/schemas/WatchlistDocument",
+            "description": "The watchlist after the add."
           }
         },
         "required": [
@@ -3638,8 +3639,8 @@
             "type": "null"
           },
           "schema_version": {
-            "const": 17,
-            "default": 17,
+            "const": 18,
+            "default": 18,
             "title": "Schema Version",
             "type": "integer"
           },
@@ -3669,7 +3670,7 @@
               }
             ],
             "default": null,
-            "description": "Set exactly when reason_code is stored_selection_unreadable and the failure names the entry it concerns: that entry's position, ticker and stored method, and why this version cannot read it; null otherwise."
+            "description": "Set exactly when reason_code is stored_selection_unreadable and the failure names the entry it concerns: that entry's ID, position, ticker and stored method, and why this version cannot read it; null otherwise."
           }
         },
         "required": [
@@ -8609,25 +8610,31 @@
       },
       "ScheduleListDocument": {
         "additionalProperties": false,
-        "description": "Every schedule of a workspace, ordered by watchlist name.",
+        "description": "One page of a workspace's schedules, ordered by watchlist name.\n\nVersion 2 makes it a page: ``schedules`` becomes ``items``, and ``has_more`` is added.",
         "properties": {
-          "schedules": {
-            "description": "Each schedule, ordered by watchlist name.",
+          "has_more": {
+            "description": "True when at least one more schedule follows this page.",
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "The page's schedules, ordered by watchlist name.",
             "items": {
               "$ref": "#/components/schemas/ScheduleDocument"
             },
-            "title": "Schedules",
+            "title": "Items",
             "type": "array"
           },
           "schema_version": {
-            "const": 1,
-            "default": 1,
+            "const": 2,
+            "default": 2,
             "title": "Schema Version",
             "type": "integer"
           }
         },
         "required": [
-          "schedules"
+          "items",
+          "has_more"
         ],
         "title": "ScheduleListDocument",
         "type": "object"
@@ -9149,6 +9156,12 @@
         "additionalProperties": false,
         "description": "The first entry of a watchlist that this version cannot read, and why.",
         "properties": {
+          "entry_id": {
+            "description": "The entry's stable ID, which DELETE /v1/watchlists/{watchlist_id}/entries/{entry_id} takes.",
+            "format": "uuid",
+            "title": "Entry Id",
+            "type": "string"
+          },
           "entry_number": {
             "description": "The 1-based position of the entry.",
             "title": "Entry Number",
@@ -9170,6 +9183,7 @@
           }
         },
         "required": [
+          "entry_id",
           "entry_number",
           "ticker",
           "method_id",
@@ -9271,28 +9285,18 @@
       },
       "WatchlistDeleteDocument": {
         "additionalProperties": false,
-        "description": "The outcome of ``watchlist delete --json``, with the watchlist it removed when there was one.\n\n``deleted`` is false, and ``watchlist`` and ``unreadable`` both null, only for ``--missing-ok`` on a name that does\nnot exist. Otherwise exactly one of ``watchlist`` and ``unreadable`` is set.",
+        "description": "The outcome of ``watchlist delete --json`` and of a delete through the API.\n\n``deleted`` is false, and ``watchlist`` null, only for ``--missing-ok`` on a name that does not exist.",
         "properties": {
           "deleted": {
+            "description": "Whether a watchlist was deleted.",
             "title": "Deleted",
             "type": "boolean"
           },
           "schema_version": {
-            "const": 2,
-            "default": 2,
+            "const": 3,
+            "default": 3,
             "title": "Schema Version",
             "type": "integer"
-          },
-          "unreadable": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UnreadableEntryDocument"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The first entry this version could not read; null when nothing was deleted."
           },
           "watchlist": {
             "anyOf": [
@@ -9303,20 +9307,19 @@
                 "type": "null"
               }
             ],
-            "description": "The deleted watchlist; null when an entry was unreadable or nothing was deleted."
+            "description": "The deleted watchlist as it was just before the delete; null when nothing was deleted."
           }
         },
         "required": [
           "deleted",
-          "watchlist",
-          "unreadable"
+          "watchlist"
         ],
         "title": "WatchlistDeleteDocument",
         "type": "object"
       },
       "WatchlistDocument": {
         "additionalProperties": false,
-        "description": "The complete watchlist, as every command that writes one with ``--json`` prints it.\n\nThese are ``watchlist show`` and ``create``; the API serves it for a watchlist and for a created watchlist, and the\nresult documents below nest it, the one of an add included.",
+        "description": "One watchlist: its identity, name, entry count, timestamps and latest refresh, and none of its entries.\n\n``watchlist create --json`` prints it, and the API serves it for a watchlist and for a created watchlist. Every\nwrite document nests it. ``GET /v1/watchlists/{watchlist_id}/entries`` serves the entries one page at a time.\nVersion 3 replaces ``entries`` with ``entry_count`` and ``latest_refresh``. The fields after ``schema_version``\nare the fields of the watchlist summary, in the same order.",
         "properties": {
           "created_at": {
             "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
@@ -9328,16 +9331,24 @@
             "title": "Display Name",
             "type": "string"
           },
-          "entries": {
-            "items": {
-              "$ref": "#/components/schemas/WatchlistEntryDocument"
-            },
-            "title": "Entries",
-            "type": "array"
+          "entry_count": {
+            "title": "Entry Count",
+            "type": "integer"
+          },
+          "latest_refresh": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefreshSummaryItemDocument"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The watchlist's refresh with the latest activity, as the refreshes list shows it; null when the watchlist has had no refresh."
           },
           "schema_version": {
-            "const": 2,
-            "default": 2,
+            "const": 3,
+            "default": 3,
             "title": "Schema Version",
             "type": "integer"
           },
@@ -9364,19 +9375,62 @@
         "required": [
           "watchlist_id",
           "display_name",
+          "entry_count",
           "created_at",
           "updated_at",
-          "entries"
+          "latest_refresh"
         ],
         "title": "WatchlistDocument",
         "type": "object"
       },
+      "WatchlistEntriesDocument": {
+        "additionalProperties": false,
+        "description": "The whole ``watchlist show --json`` output: one page of a watchlist's entries, in watchlist order.\n\nThe API serves it for ``GET /v1/watchlists/{watchlist_id}/entries``. The page fails with\n``stored_selection_unreadable`` when one of its entries cannot be read by this version; the failure names the\nentry, which ``DELETE /v1/watchlists/{watchlist_id}/entries/{entry_id}`` removes.",
+        "properties": {
+          "has_more": {
+            "description": "True when at least one more entry follows this page.",
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "The page's entries, in watchlist order.",
+            "items": {
+              "$ref": "#/components/schemas/WatchlistEntryDocument"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "watchlist": {
+            "$ref": "#/components/schemas/WatchlistDocument",
+            "description": "The watchlist the entries belong to."
+          }
+        },
+        "required": [
+          "watchlist",
+          "items",
+          "has_more"
+        ],
+        "title": "WatchlistEntriesDocument",
+        "type": "object"
+      },
       "WatchlistEntryDocument": {
         "additionalProperties": false,
-        "description": "One entry of a watchlist: its 1-based position, its ticker and the selection stored for it.",
+        "description": "One entry of a watchlist: its stable ID, its 1-based position, its ticker and the selection stored for it.",
         "properties": {
+          "entry_id": {
+            "description": "The entry's stable ID, which it keeps whatever happens to the entries before it. DELETE /v1/watchlists/{watchlist_id}/entries/{entry_id} removes the entry.",
+            "format": "uuid",
+            "title": "Entry Id",
+            "type": "string"
+          },
           "index": {
-            "description": "The 1-based position a user sees and passes to 'remove-entry'.",
+            "description": "The entry's 1-based position in the watchlist, as a person sees it and passes to 'ian watchlist remove-entry'. It changes when an entry before it is removed.",
             "title": "Index",
             "type": "integer"
           },
@@ -9421,6 +9475,7 @@
           }
         },
         "required": [
+          "entry_id",
           "index",
           "ticker",
           "selection"
@@ -9430,9 +9485,15 @@
       },
       "WatchlistListDocument": {
         "additionalProperties": false,
-        "description": "The whole ``watchlist list --json`` output: every watchlist's summary, in the order listed. It is not paged.\n\nVersion 2 adds ``latest_refresh`` to each item.",
+        "description": "The whole ``watchlist list --json`` output: one page of watchlist summaries, oldest first.\n\nVersion 3 makes it a page with ``has_more``.",
         "properties": {
+          "has_more": {
+            "description": "True when at least one more watchlist follows this page.",
+            "title": "Has More",
+            "type": "boolean"
+          },
           "items": {
+            "description": "The page's watchlists, oldest first.",
             "items": {
               "$ref": "#/components/schemas/WatchlistSummaryDocument"
             },
@@ -9440,14 +9501,15 @@
             "type": "array"
           },
           "schema_version": {
-            "const": 2,
-            "default": 2,
+            "const": 3,
+            "default": 3,
             "title": "Schema Version",
             "type": "integer"
           }
         },
         "required": [
-          "items"
+          "items",
+          "has_more"
         ],
         "title": "WatchlistListDocument",
         "type": "object"
@@ -9470,7 +9532,7 @@
       },
       "WatchlistRemovalDocument": {
         "additionalProperties": false,
-        "description": "The outcome of ``remove-entry``, ``remove-ticker`` and ``remove-method`` with ``--json``.",
+        "description": "The outcome of ``remove-entry``, ``remove-ticker`` and ``remove-method`` with ``--json``, and of the API.",
         "properties": {
           "removed": {
             "description": "The number of entries removed; 0 when nothing matched.",
@@ -9478,78 +9540,40 @@
             "type": "integer"
           },
           "schema_version": {
-            "const": 2,
-            "default": 2,
+            "const": 3,
+            "default": 3,
             "title": "Schema Version",
             "type": "integer"
           },
-          "unreadable": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UnreadableEntryDocument"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The first remaining entry this version cannot read; the removal is committed either way."
-          },
           "watchlist": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/WatchlistDocument"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The watchlist read back; null when an entry is unreadable."
+            "$ref": "#/components/schemas/WatchlistDocument",
+            "description": "The watchlist after the removal."
           }
         },
         "required": [
           "removed",
-          "watchlist",
-          "unreadable"
+          "watchlist"
         ],
         "title": "WatchlistRemovalDocument",
         "type": "object"
       },
       "WatchlistRenameDocument": {
         "additionalProperties": false,
-        "description": "The outcome of ``watchlist rename --json``: the renamed watchlist, or the entry that could not be read.",
+        "description": "The outcome of ``watchlist rename --json`` and of a rename through the API: the renamed watchlist.",
         "properties": {
           "schema_version": {
-            "const": 2,
-            "default": 2,
+            "const": 3,
+            "default": 3,
             "title": "Schema Version",
             "type": "integer"
           },
-          "unreadable": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UnreadableEntryDocument"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The first entry this version cannot read; the rename is committed either way."
-          },
           "watchlist": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/WatchlistDocument"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The renamed watchlist; null when an entry is unreadable."
+            "$ref": "#/components/schemas/WatchlistDocument",
+            "description": "The renamed watchlist."
           }
         },
         "required": [
-          "watchlist",
-          "unreadable"
+          "watchlist"
         ],
         "title": "WatchlistRenameDocument",
         "type": "object"
@@ -17487,18 +17511,21 @@
             "name": "limit",
             "required": false,
             "schema": {
-              "pattern": "^-?[0-9]+$",
-              "type": "string"
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
             }
           },
           {
-            "description": "Rows to skip; 0 when absent.",
+            "description": "Rows to skip, from 0; 0 when absent.",
             "in": "query",
             "name": "offset",
             "required": false,
             "schema": {
-              "pattern": "^-?[0-9]+$",
-              "type": "string"
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
             }
           }
         ],
@@ -18268,8 +18295,8 @@
             "name": "after",
             "required": false,
             "schema": {
-              "pattern": "^-?[0-9]+$",
-              "type": "string"
+              "minimum": 0,
+              "type": "integer"
             }
           }
         ],
@@ -19325,8 +19352,8 @@
             "name": "after",
             "required": false,
             "schema": {
-              "pattern": "^-?[0-9]+$",
-              "type": "string"
+              "minimum": 0,
+              "type": "integer"
             }
           }
         ],
@@ -19656,8 +19683,8 @@
             "name": "after",
             "required": false,
             "schema": {
-              "pattern": "^-?[0-9]+$",
-              "type": "string"
+              "minimum": 0,
+              "type": "integer"
             }
           }
         ],
@@ -20014,18 +20041,21 @@
             "name": "limit",
             "required": false,
             "schema": {
-              "pattern": "^-?[0-9]+$",
-              "type": "string"
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
             }
           },
           {
-            "description": "Rows to skip; 0 when absent.",
+            "description": "Rows to skip, from 0; 0 when absent.",
             "in": "query",
             "name": "offset",
             "required": false,
             "schema": {
-              "pattern": "^-?[0-9]+$",
-              "type": "string"
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
             }
           }
         ],
@@ -21865,7 +21895,31 @@
     "/v1/schedules": {
       "get": {
         "operationId": "list_schedules",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Maximum rows (1 to 500); 100 when absent.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip, from 0; 0 when absent.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -22210,7 +22264,7 @@
             }
           }
         },
-        "summary": "List the schedules of every watchlist that has one.",
+        "summary": "List the schedules of the watchlists that have one, one page at a time.",
         "x-ian-scope": "read"
       }
     },
@@ -24465,7 +24519,31 @@
     "/v1/watchlists": {
       "get": {
         "operationId": "list_watchlists",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Maximum rows (1 to 500); 100 when absent.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip, from 0; 0 when absent.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -24810,7 +24888,7 @@
             }
           }
         },
-        "summary": "List every watchlist.",
+        "summary": "List the watchlists one page at a time, oldest first.",
         "x-ian-scope": "read"
       },
       "post": {
@@ -25851,48 +25929,6 @@
               }
             }
           },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FailureEnvelope"
-                }
-              }
-            },
-            "description": "The stored data or the setup refuses the request: a name already in use, an entry this version cannot read, an empty watchlist to refresh, a refresh job already running, a setup the request needs that is missing, or no room for another user.",
-            "headers": {
-              "Cache-Control": {
-                "description": "no-store",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Content-Language": {
-                "description": "The tag of the locale the engine's text is in.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace": {
-                "description": "The name of the workspace the request used: default, or the one the request header named.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "IAN-Workspace-Kind": {
-                "description": "The kind of that workspace: user, or sample.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Vary": {
-                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
           "500": {
             "content": {
               "application/json": {
@@ -25978,7 +26014,7 @@
             }
           }
         },
-        "summary": "Show one watchlist.",
+        "summary": "Show one watchlist: its name, entry count and latest refresh. Its entries come one page at a time from GET /v1/watchlists/{watchlist_id}/entries.",
         "x-ian-scope": "read"
       },
       "patch": {
@@ -26396,6 +26432,432 @@
       }
     },
     "/v1/watchlists/{watchlist_id}/entries": {
+      "get": {
+        "operationId": "list_watchlist_entries",
+        "parameters": [
+          {
+            "description": "The watchlist's ID.",
+            "in": "path",
+            "name": "watchlist_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Maximum rows (1 to 500); 100 when absent.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip, from 0; 0 when absent.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistEntriesDocument"
+                }
+              }
+            },
+            "description": "The document.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "A rejected parameter, or a Host or Origin the server does not allow.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No valid bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "The challenge: Bearer.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The token does not grant the permission the endpoint needs.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No such resource or workspace, or, for a request that asks a data provider, no data provider has data for it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The endpoint does not accept this method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The stored data or the setup refuses the request: a name already in use, an entry this version cannot read, an empty watchlist to refresh, a refresh job already running, a setup the request needs that is missing, or no room for another user.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The database is busy.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List a watchlist's entries one page at a time, in watchlist order. A page that holds an entry this version cannot read is refused with stored_selection_unreadable, which names the entry.",
+        "x-ian-scope": "read"
+      },
       "post": {
         "operationId": "add_watchlist_entries",
         "parameters": [
@@ -26810,7 +27272,7 @@
         "x-ian-scope": "edit"
       }
     },
-    "/v1/watchlists/{watchlist_id}/entries/{entry_number}": {
+    "/v1/watchlists/{watchlist_id}/entries/{entry_id}": {
       "delete": {
         "operationId": "remove_watchlist_entry",
         "parameters": [
@@ -26825,12 +27287,12 @@
             }
           },
           {
-            "description": "The entry's 1-based number, as the watchlist document shows it.",
+            "description": "The entry's ID, as the entries list shows it.",
             "in": "path",
-            "name": "entry_number",
+            "name": "entry_id",
             "required": true,
             "schema": {
-              "pattern": "^-?[0-9]+$",
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -27179,7 +27641,7 @@
             }
           }
         },
-        "summary": "Remove one entry by its 1-based number.",
+        "summary": "Remove one entry by its stable ID. The entries after it move up one place; their IDs stay.",
         "x-ian-scope": "edit"
       }
     },
@@ -29347,7 +29809,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
@@ -29355,7 +29817,7 @@
                 }
               }
             },
-            "description": "The document.",
+            "description": "The document of what was created.",
             "headers": {
               "Cache-Control": {
                 "description": "no-store",

@@ -41,8 +41,30 @@ def test_every_route_declares_its_success_document_and_each_failure_status() -> 
             "start_refresh": 202,
             "stop_service": 202,
             "register_client": 201,
+            "create_workspace": 201,
         }.get(route.operation_id, 200)
         assert dict(route.responses)[400][0].__name__ == "FailureEnvelope"
+
+
+def test_every_paging_parameter_is_an_integer_with_its_bounds() -> None:
+    paging = [
+        (route.operation_id, parameter.name, parameter.schema_dict())
+        for route in ROUTES
+        for parameter in route.parameters
+        if parameter.name in {"limit", "offset", "after"}
+    ]
+
+    assert {operation for operation, name, _schema in paging if name == "limit"} >= {
+        "list_watchlists",
+        "list_watchlist_entries",
+        "list_schedules",
+        "list_runs",
+    }
+    for operation, name, schema in paging:
+        assert schema["type"] == "integer", (operation, name)
+        assert schema["minimum"] == (1 if name == "limit" else 0), (operation, name)
+        if name == "limit":
+            assert schema["maximum"] >= schema["default"] >= 1, operation
 
 
 def test_the_lookup_declares_the_statuses_of_a_provider_failure() -> None:

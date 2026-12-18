@@ -100,13 +100,13 @@ def test_a_sample_workspace_works_on_a_copy_and_deleting_it_leaves_the_users_wor
     create_workspace(context, user, "try", WorkspaceKind.SAMPLE)
     sample = _in(context, "try")
     create_watchlist(sample, "Added in the sample")
-    assert sorted(item.display_name for item in list_watchlists(sample)) == sorted(
+    assert sorted(item.display_name for item in list_watchlists(sample, limit=100, offset=0).summaries) == sorted(
         [SAMPLE_WATCHLIST, "Added in the sample"]
     )
-    assert [item.display_name for item in list_watchlists(context)] == ["Mine"]
+    assert [item.display_name for item in list_watchlists(context, limit=100, offset=0).summaries] == ["Mine"]
 
     delete_workspace(context, user, "try")
-    assert [item.display_name for item in list_watchlists(context)] == ["Mine"]
+    assert [item.display_name for item in list_watchlists(context, limit=100, offset=0).summaries] == ["Mine"]
     assert _tables(_own_database(context)) == before
     assert working_copies(context.settings) == ()
 
@@ -118,10 +118,12 @@ def test_several_sample_workspaces_start_from_the_same_sample_and_stay_apart(con
     create_workspace(context, user, "second", WorkspaceKind.SAMPLE)
     create_watchlist(_in(context, "first"), "Added in the first")
 
-    assert sorted(item.display_name for item in list_watchlists(_in(context, "first"))) == sorted(
-        [SAMPLE_WATCHLIST, "Added in the first"]
-    )
-    assert [item.display_name for item in list_watchlists(_in(context, "second"))] == [SAMPLE_WATCHLIST]
+    assert sorted(
+        item.display_name for item in list_watchlists(_in(context, "first"), limit=100, offset=0).summaries
+    ) == sorted([SAMPLE_WATCHLIST, "Added in the first"])
+    assert [item.display_name for item in list_watchlists(_in(context, "second"), limit=100, offset=0).summaries] == [
+        SAMPLE_WATCHLIST
+    ]
     assert len(working_copies(context.settings)) == 2
     assert [item.name for item in workspace_status(context, user).workspaces] == ["default", "first", "second"]
 
@@ -201,4 +203,6 @@ def test_an_older_schema_in_the_bundled_sample_is_upgraded_in_the_working_copy(
     )
 
     create_workspace(context, command_line_user_id(context), "try", WorkspaceKind.SAMPLE)  # the copy is upgraded
-    assert [item.display_name for item in list_watchlists(_in(context, "try"))] == [SAMPLE_WATCHLIST]
+    assert [item.display_name for item in list_watchlists(_in(context, "try"), limit=100, offset=0).summaries] == [
+        SAMPLE_WATCHLIST
+    ]

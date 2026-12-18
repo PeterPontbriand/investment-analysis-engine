@@ -9,7 +9,7 @@ import pytest
 
 from investment_analysis_engine.api.request_log import UNROUTED_PATTERN, path_pattern
 from investment_analysis_engine.application.service_store import load_store
-from investment_analysis_engine.config import ProjectSettings
+from investment_analysis_engine.config import LOG_FILE_NAME, ProjectSettings
 from tests.api._support import AUTH, TOKEN, client_for
 from tests.api.test_users_and_clients import CREDENTIAL_AUTH, _bearer, _register, service_client_for
 
@@ -145,7 +145,7 @@ def test_the_diagnostic_report_needs_the_engine_admin_scope_and_holds_no_secret_
     isolated_cli_settings: ProjectSettings, tmp_path: Path
 ) -> None:
     settings = isolated_cli_settings.model_copy(update={"log_dir": tmp_path / "logs"})
-    log_file = settings.log_dir / settings.log_file_name
+    log_file = settings.log_dir / LOG_FILE_NAME
     log_file.parent.mkdir(parents=True, exist_ok=True)
     log_file.write_text(
         "\n".join(

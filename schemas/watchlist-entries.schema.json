@@ -1,0 +1,946 @@
+{
+  "$defs": {
+    "AltmanSelection": {
+      "additionalProperties": false,
+      "description": "The Altman Z-Score selection: the shared point-in-time and cache fields.",
+      "properties": {
+        "analysis_id": {
+          "const": "altman",
+          "default": "altman",
+          "title": "Analysis Id",
+          "type": "string"
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "format": "date-time",
+                  "type": "string"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Run the analysis as of this date (the end of that day, UTC) or this moment, which needs a timezone offset; leave empty for the latest data.",
+          "title": "As of",
+          "x-term": "as-of-date"
+        },
+        "config_schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Config Schema Version",
+          "type": "integer"
+        },
+        "method_id": {
+          "const": "altman",
+          "default": "altman",
+          "title": "Method Id",
+          "type": "string"
+        },
+        "use_cache": {
+          "default": true,
+          "description": "Whether the analysis may read and write the local cache of fetched data.",
+          "title": "Use cached data",
+          "type": "boolean",
+          "x-term": "cache"
+        }
+      },
+      "title": "AltmanSelection",
+      "type": "object"
+    },
+    "EndStateField": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RefreshEndState"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "queued, completed, stopped, failed or interrupted; null while the refresh runs, and without a record. queued is not an end: the refresh waits to start. A client treats a value it does not know as unfinished."
+    },
+    "EndedAtField": {
+      "anyOf": [
+        {
+          "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When the refresh ended; null while it is queued or running, and without a record."
+    },
+    "EntryCountField": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The number of entries in the refresh; null without a record."
+    },
+    "FCFClassificationBasis": {
+      "description": "Free-cash-flow measure controlling classification.",
+      "enum": [
+        "total_fcf",
+        "fcf_per_share"
+      ],
+      "title": "FCFClassificationBasis",
+      "type": "string"
+    },
+    "FCFGrowthSelection": {
+      "additionalProperties": false,
+      "description": "Historical FCF/Earnings Growth request options, independent of Graham configs.",
+      "properties": {
+        "analysis_id": {
+          "const": "fcf_earnings_growth",
+          "default": "fcf_earnings_growth",
+          "title": "Analysis Id",
+          "type": "string"
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "format": "date-time",
+                  "type": "string"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Run the analysis as of this date (the end of that day, UTC) or this moment, which needs a timezone offset; leave empty for the latest data.",
+          "title": "As of",
+          "x-term": "as-of-date"
+        },
+        "config_schema_version": {
+          "const": 3,
+          "default": 3,
+          "title": "Config Schema Version",
+          "type": "integer"
+        },
+        "currency": {
+          "default": "USD",
+          "description": "Three-letter ISO 4217 code of the reporting currency the annual facts must use.",
+          "title": "Reporting currency",
+          "type": "string",
+          "x-term": "reporting-currency"
+        },
+        "method_id": {
+          "const": "reported_fcf_eps_cagr",
+          "default": "reported_fcf_eps_cagr",
+          "title": "Method Id",
+          "type": "string"
+        },
+        "policy": {
+          "$ref": "#/$defs/FCFPolicySnapshot",
+          "description": "The growth horizon, classification and forward-evidence rules.",
+          "title": "Growth policy",
+          "x-term": "fcf-growth-strategy"
+        },
+        "use_cache": {
+          "default": true,
+          "description": "Whether the analysis may read and write the local cache of fetched data.",
+          "title": "Use cached data",
+          "type": "boolean",
+          "x-term": "cache"
+        }
+      },
+      "title": "FCFGrowthSelection",
+      "type": "object"
+    },
+    "FCFPolicySnapshot": {
+      "additionalProperties": false,
+      "description": "Validated immutable copy of the existing FCF policy and its native enums.",
+      "properties": {
+        "classification_basis": {
+          "$ref": "#/$defs/FCFClassificationBasis",
+          "default": "total_fcf",
+          "description": "Whether growth is classified on total free cash flow or on free cash flow per share.",
+          "title": "Classification basis",
+          "x-term": "classification-basis"
+        },
+        "forward_policy": {
+          "$ref": "#/$defs/ForwardPolicy",
+          "default": "display_only",
+          "description": "How forward-looking evidence affects the result: shown only, required to confirm, or a hard gate.",
+          "title": "Forward policy",
+          "x-term": "forward-policy"
+        },
+        "historical_horizon": {
+          "$ref": "#/$defs/HistoricalHorizon",
+          "default": "longest_available",
+          "description": "How many elapsed years of history to require; the default picks the longest available up to five.",
+          "title": "Historical horizon",
+          "x-term": "historical-horizon"
+        }
+      },
+      "title": "FCFPolicySnapshot",
+      "type": "object"
+    },
+    "ForwardPolicy": {
+      "description": "How forward consensus evidence affects the headline result.",
+      "enum": [
+        "display_only",
+        "confirmation",
+        "hard_gate"
+      ],
+      "title": "ForwardPolicy",
+      "type": "string"
+    },
+    "GrahamGrowthSelection": {
+      "additionalProperties": false,
+      "description": "Graham growth-value selection requiring explicit growth and AAA yield percentages.",
+      "properties": {
+        "aaa_yield_override": {
+          "description": "Current AAA corporate-bond yield, in percentage points.",
+          "title": "AAA corporate bond yield",
+          "type": "number",
+          "x-term": "override"
+        },
+        "analysis_id": {
+          "const": "graham_growth_value",
+          "default": "graham_growth_value",
+          "title": "Analysis Id",
+          "type": "string"
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "format": "date-time",
+                  "type": "string"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Run the analysis as of this date (the end of that day, UTC) or this moment, which needs a timezone offset; leave empty for the latest data.",
+          "title": "As of",
+          "x-term": "as-of-date"
+        },
+        "config_schema_version": {
+          "const": 3,
+          "default": 3,
+          "title": "Config Schema Version",
+          "type": "integer"
+        },
+        "eps_basis": {
+          "$ref": "#/$defs/GrahamGrowthSelectionEPSBasis",
+          "default": "three_year_average",
+          "description": "Which earnings figure to use: the three-year average, or one completed fiscal year.",
+          "title": "EPS basis",
+          "x-term": "eps-basis"
+        },
+        "eps_override": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Earnings per share to use instead of the reported figure; leave empty to use it.",
+          "title": "Earnings per share override",
+          "x-term": "override"
+        },
+        "expected_growth": {
+          "description": "Expected annual earnings growth, in percentage points.",
+          "title": "Expected growth rate",
+          "type": "number",
+          "x-term": "expected-growth-rate"
+        },
+        "method_id": {
+          "const": "graham_growth_value",
+          "default": "graham_growth_value",
+          "title": "Method Id",
+          "type": "string"
+        },
+        "quote_override": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Share price to use instead of the current quote; leave empty to use the quote.",
+          "title": "Share price override",
+          "x-term": "override"
+        },
+        "use_cache": {
+          "default": true,
+          "description": "Whether the analysis may read and write the local cache of fetched data.",
+          "title": "Use cached data",
+          "type": "boolean",
+          "x-term": "cache"
+        }
+      },
+      "required": [
+        "expected_growth",
+        "aaa_yield_override"
+      ],
+      "title": "GrahamGrowthSelection",
+      "type": "object"
+    },
+    "GrahamGrowthSelectionEPSBasis": {
+      "enum": [
+        "three_year_average",
+        "fiscal_year"
+      ],
+      "type": "string"
+    },
+    "GrahamNumberSelection": {
+      "additionalProperties": false,
+      "description": "Immutable Graham Number selection with an optional book-value override.",
+      "properties": {
+        "analysis_id": {
+          "const": "graham_number",
+          "default": "graham_number",
+          "title": "Analysis Id",
+          "type": "string"
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "format": "date-time",
+                  "type": "string"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Run the analysis as of this date (the end of that day, UTC) or this moment, which needs a timezone offset; leave empty for the latest data.",
+          "title": "As of",
+          "x-term": "as-of-date"
+        },
+        "bvps_override": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Book value per share to use instead of the reported figure; leave empty to use it.",
+          "title": "Book value per share override",
+          "x-term": "override"
+        },
+        "config_schema_version": {
+          "const": 4,
+          "default": 4,
+          "title": "Config Schema Version",
+          "type": "integer"
+        },
+        "eps_override": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Earnings per share to use instead of the reported figure; leave empty to use it.",
+          "title": "Earnings per share override",
+          "x-term": "override"
+        },
+        "method_id": {
+          "const": "graham_number",
+          "default": "graham_number",
+          "title": "Method Id",
+          "type": "string"
+        },
+        "quote_override": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Share price to use instead of the current quote; leave empty to use the quote.",
+          "title": "Share price override",
+          "x-term": "override"
+        },
+        "use_cache": {
+          "default": true,
+          "description": "Whether the analysis may read and write the local cache of fetched data.",
+          "title": "Use cached data",
+          "type": "boolean",
+          "x-term": "cache"
+        }
+      },
+      "title": "GrahamNumberSelection",
+      "type": "object"
+    },
+    "HistoricalHorizon": {
+      "description": "Requested historical elapsed-year horizon for classification.",
+      "enum": [
+        "longest_available",
+        "3",
+        "4",
+        "5"
+      ],
+      "title": "HistoricalHorizon",
+      "type": "string"
+    },
+    "MomentumSelection": {
+      "additionalProperties": false,
+      "description": "Immutable snapshot of the effective Momentum configuration.\n\nThe canonical analysis/method identifiers are fixed to the contract matrix values\n(``momentum`` / ``sma_crossover``) and cannot be overridden or made to disagree\nwith one another. Window and RSI values are materialized from explicit inputs or\nthe current configured policy at creation time; later settings changes do not\naffect an existing selection. ``as_of`` and ``use_cache`` are persisted with the\nselection, so a saved or refreshed run reuses the boundary and cache choice it was\ncreated with.",
+      "properties": {
+        "analysis_id": {
+          "const": "momentum",
+          "default": "momentum",
+          "title": "Analysis Id",
+          "type": "string"
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "format": "date-time",
+                  "type": "string"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Run the analysis as of this date (the end of that day, UTC) or this moment, which needs a timezone offset; leave empty for the latest data.",
+          "title": "As of",
+          "x-term": "as-of-date"
+        },
+        "config_schema_version": {
+          "const": 2,
+          "default": 2,
+          "title": "Config Schema Version",
+          "type": "integer"
+        },
+        "long_window": {
+          "description": "Number of trading days in the long moving average; it must be larger than the short one.",
+          "exclusiveMinimum": 0,
+          "title": "Long window",
+          "type": "integer",
+          "x-term": "sma-windows"
+        },
+        "method_id": {
+          "const": "sma_crossover",
+          "default": "sma_crossover",
+          "title": "Method Id",
+          "type": "string"
+        },
+        "rsi_period": {
+          "description": "Number of trading days the relative strength index looks back over.",
+          "exclusiveMinimum": 0,
+          "title": "RSI period",
+          "type": "integer",
+          "x-term": "rsi"
+        },
+        "short_window": {
+          "description": "Number of trading days in the short moving average.",
+          "exclusiveMinimum": 0,
+          "title": "Short window",
+          "type": "integer",
+          "x-term": "sma-windows"
+        },
+        "use_cache": {
+          "default": true,
+          "description": "Whether the analysis may read and write the local cache of fetched data.",
+          "title": "Use cached data",
+          "type": "boolean",
+          "x-term": "cache"
+        }
+      },
+      "required": [
+        "short_window",
+        "long_window",
+        "rsi_period"
+      ],
+      "title": "MomentumSelection",
+      "type": "object"
+    },
+    "NotStartedCountField": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The number of entries that a stop left not started; null until the refresh ends, for an interrupted refresh, and without a record."
+    },
+    "OriginField": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What started the refresh: command_line, api or the name a client gave; null without a record."
+    },
+    "PiotroskiSelection": {
+      "additionalProperties": false,
+      "description": "The Piotroski F-Score selection: the shared point-in-time and cache fields.",
+      "properties": {
+        "analysis_id": {
+          "const": "piotroski",
+          "default": "piotroski",
+          "title": "Analysis Id",
+          "type": "string"
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "format": "date-time",
+                  "type": "string"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Run the analysis as of this date (the end of that day, UTC) or this moment, which needs a timezone offset; leave empty for the latest data.",
+          "title": "As of",
+          "x-term": "as-of-date"
+        },
+        "config_schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Config Schema Version",
+          "type": "integer"
+        },
+        "method_id": {
+          "const": "piotroski",
+          "default": "piotroski",
+          "title": "Method Id",
+          "type": "string"
+        },
+        "use_cache": {
+          "default": true,
+          "description": "Whether the analysis may read and write the local cache of fetched data.",
+          "title": "Use cached data",
+          "type": "boolean",
+          "x-term": "cache"
+        }
+      },
+      "title": "PiotroskiSelection",
+      "type": "object"
+    },
+    "RefreshEndState": {
+      "enum": [
+        "queued",
+        "completed",
+        "stopped",
+        "failed",
+        "interrupted"
+      ],
+      "type": "string"
+    },
+    "RefreshOutcomeCountsDocument": {
+      "additionalProperties": false,
+      "description": "How many of a refresh's stored runs ended in each outcome; one count for every outcome.",
+      "properties": {
+        "completed": {
+          "description": "Stored runs that ended completed.",
+          "minimum": 0,
+          "title": "Completed",
+          "type": "integer"
+        },
+        "failed": {
+          "description": "Stored runs that ended failed.",
+          "minimum": 0,
+          "title": "Failed",
+          "type": "integer"
+        },
+        "not_applicable": {
+          "description": "Stored runs that ended not applicable.",
+          "minimum": 0,
+          "title": "Not Applicable",
+          "type": "integer"
+        },
+        "unavailable": {
+          "description": "Stored runs that ended unavailable.",
+          "minimum": 0,
+          "title": "Unavailable",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "completed",
+        "unavailable",
+        "not_applicable",
+        "failed"
+      ],
+      "title": "RefreshOutcomeCountsDocument",
+      "type": "object"
+    },
+    "RefreshSummaryItemDocument": {
+      "additionalProperties": false,
+      "description": "One refresh, summarized from its stored runs and its stored record.",
+      "properties": {
+        "end_state": {
+          "$ref": "#/$defs/EndStateField"
+        },
+        "ended_at": {
+          "$ref": "#/$defs/EndedAtField"
+        },
+        "entry_count": {
+          "$ref": "#/$defs/EntryCountField"
+        },
+        "first_completed_at": {
+          "anyOf": [
+            {
+              "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the refresh's earliest stored run completed; null when it has no stored run.",
+          "title": "First Completed At"
+        },
+        "last_completed_at": {
+          "anyOf": [
+            {
+              "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the refresh's latest stored run completed; null when it has no stored run.",
+          "title": "Last Completed At"
+        },
+        "not_started_count": {
+          "$ref": "#/$defs/NotStartedCountField"
+        },
+        "origin": {
+          "$ref": "#/$defs/OriginField"
+        },
+        "outcome_counts": {
+          "$ref": "#/$defs/RefreshOutcomeCountsDocument"
+        },
+        "refresh_id": {
+          "format": "uuid",
+          "title": "Refresh Id",
+          "type": "string"
+        },
+        "run_count": {
+          "description": "The number of stored runs; a stopped refresh stores fewer, and a refresh can store none.",
+          "minimum": 0,
+          "title": "Run Count",
+          "type": "integer"
+        },
+        "started_at": {
+          "$ref": "#/$defs/StartedAtField"
+        },
+        "unexpected_problem_count": {
+          "$ref": "#/$defs/UnexpectedProblemCountField"
+        },
+        "watchlist_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The watchlist the refresh ran, as recorded when it ran; null for a refresh of a list of entries.",
+          "title": "Watchlist Id"
+        },
+        "watchlist_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The watchlist's name when the refresh ran, not its current name; null when watchlist_id is null.",
+          "title": "Watchlist Name"
+        }
+      },
+      "required": [
+        "refresh_id",
+        "watchlist_id",
+        "watchlist_name",
+        "first_completed_at",
+        "last_completed_at",
+        "run_count",
+        "outcome_counts",
+        "origin",
+        "started_at",
+        "ended_at",
+        "end_state",
+        "entry_count",
+        "unexpected_problem_count",
+        "not_started_count"
+      ],
+      "title": "RefreshSummaryItemDocument",
+      "type": "object"
+    },
+    "StartedAtField": {
+      "anyOf": [
+        {
+          "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When the refresh's first entry began; null while it is queued, and without a record."
+    },
+    "UnexpectedProblemCountField": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The number of entries that stopped because of an unexpected problem, before they produced an outcome; null until the refresh ends, for an interrupted refresh, and without a record."
+    },
+    "WatchlistDocument": {
+      "additionalProperties": false,
+      "description": "One watchlist: its identity, name, entry count, timestamps and latest refresh, and none of its entries.\n\n``watchlist create --json`` prints it, and the API serves it for a watchlist and for a created watchlist. Every\nwrite document nests it. ``GET /v1/watchlists/{watchlist_id}/entries`` serves the entries one page at a time.\nVersion 3 replaces ``entries`` with ``entry_count`` and ``latest_refresh``. The fields after ``schema_version``\nare the fields of the watchlist summary, in the same order.",
+      "properties": {
+        "created_at": {
+          "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "display_name": {
+          "title": "Display Name",
+          "type": "string"
+        },
+        "entry_count": {
+          "title": "Entry Count",
+          "type": "integer"
+        },
+        "latest_refresh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RefreshSummaryItemDocument"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The watchlist's refresh with the latest activity, as the refreshes list shows it; null when the watchlist has had no refresh."
+        },
+        "schema_version": {
+          "const": 3,
+          "default": 3,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until the watchlist is first changed.",
+          "title": "Updated At"
+        },
+        "watchlist_id": {
+          "format": "uuid",
+          "title": "Watchlist Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "watchlist_id",
+        "display_name",
+        "entry_count",
+        "created_at",
+        "updated_at",
+        "latest_refresh"
+      ],
+      "title": "WatchlistDocument",
+      "type": "object"
+    },
+    "WatchlistEntryDocument": {
+      "additionalProperties": false,
+      "description": "One entry of a watchlist: its stable ID, its 1-based position, its ticker and the selection stored for it.",
+      "properties": {
+        "entry_id": {
+          "description": "The entry's stable ID, which it keeps whatever happens to the entries before it. DELETE /v1/watchlists/{watchlist_id}/entries/{entry_id} removes the entry.",
+          "format": "uuid",
+          "title": "Entry Id",
+          "type": "string"
+        },
+        "index": {
+          "description": "The entry's 1-based position in the watchlist, as a person sees it and passes to 'ian watchlist remove-entry'. It changes when an entry before it is removed.",
+          "title": "Index",
+          "type": "integer"
+        },
+        "selection": {
+          "description": "The stored selection; its method_id says which strategy. Its as_of is a date when a date was given, else an instant with its UTC offset.",
+          "discriminator": {
+            "mapping": {
+              "altman": "#/$defs/AltmanSelection",
+              "graham_growth_value": "#/$defs/GrahamGrowthSelection",
+              "graham_number": "#/$defs/GrahamNumberSelection",
+              "piotroski": "#/$defs/PiotroskiSelection",
+              "reported_fcf_eps_cagr": "#/$defs/FCFGrowthSelection",
+              "sma_crossover": "#/$defs/MomentumSelection"
+            },
+            "propertyName": "method_id"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/MomentumSelection"
+            },
+            {
+              "$ref": "#/$defs/GrahamNumberSelection"
+            },
+            {
+              "$ref": "#/$defs/GrahamGrowthSelection"
+            },
+            {
+              "$ref": "#/$defs/FCFGrowthSelection"
+            },
+            {
+              "$ref": "#/$defs/PiotroskiSelection"
+            },
+            {
+              "$ref": "#/$defs/AltmanSelection"
+            }
+          ],
+          "title": "Selection"
+        },
+        "ticker": {
+          "title": "Ticker",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entry_id",
+        "index",
+        "ticker",
+        "selection"
+      ],
+      "title": "WatchlistEntryDocument",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The whole ``watchlist show --json`` output: one page of a watchlist's entries, in watchlist order.\n\nThe API serves it for ``GET /v1/watchlists/{watchlist_id}/entries``. The page fails with\n``stored_selection_unreadable`` when one of its entries cannot be read by this version; the failure names the\nentry, which ``DELETE /v1/watchlists/{watchlist_id}/entries/{entry_id}`` removes.",
+  "properties": {
+    "has_more": {
+      "description": "True when at least one more entry follows this page.",
+      "title": "Has More",
+      "type": "boolean"
+    },
+    "items": {
+      "description": "The page's entries, in watchlist order.",
+      "items": {
+        "$ref": "#/$defs/WatchlistEntryDocument"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "watchlist": {
+      "$ref": "#/$defs/WatchlistDocument",
+      "description": "The watchlist the entries belong to."
+    }
+  },
+  "required": [
+    "watchlist",
+    "items",
+    "has_more"
+  ],
+  "title": "WatchlistEntriesDocument",
+  "type": "object"
+}

@@ -29,7 +29,7 @@ from investment_analysis_engine.data.financial.facts import FinancialProviderErr
 from investment_analysis_engine.data.repositories.database_errors import DatabaseError
 from investment_analysis_engine.data.sec_edgar.financial_facts import SecEdgarFinancialFactsAdapter
 from investment_analysis_engine.strategy_wiring import sec_edgar_strategy_label
-from investment_analysis_engine.workspace.runs import Watchlist
+from investment_analysis_engine.workspace.runs import WatchlistSummary
 from investment_analysis_engine.workspace.strategy_types import AnalysisSelection
 from investment_analysis_engine.workspace.watchlists import WatchlistRef
 
@@ -45,12 +45,12 @@ class AddedEntries:
     """The watchlist after an add, and a warning for each ticker that could not be confirmed.
 
     Attributes:
-        watchlist: The watchlist with the new entries.
+        watchlist: The summary of the watchlist with the new entries.
         warnings: One warning for each unconfirmed ticker, in order of first appearance; empty when every ticker was
             confirmed.
     """
 
-    watchlist: Watchlist
+    watchlist: WatchlistSummary
     warnings: tuple[EntryWarning, ...]
 
 

@@ -11,7 +11,12 @@ separate membership list and selection list. Every mutation that removes one
 or more entries renumbers the survivors to stay contiguous from zero, so the
 stored ``position`` column always matches what a caller derives a 1-based,
 human-facing index from (``index = position + 1``) — there is never a gap
-left behind by a deletion.
+left behind by a deletion. Each entry also has an ``entry_id``, a random UUID
+that it keeps through every renumbering, so a client can name one entry
+whatever another client removed before it.
+
+A write answers the watchlist's summary, which decodes no entry, so a write
+never fails, and never reports, because of an entry this version cannot read.
 """
 
 from collections.abc import Callable, Sequence
@@ -29,7 +34,13 @@ from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.data.repositories.schema import watchlist_entries, watchlists
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
-from investment_analysis_engine.workspace.runs import Watchlist, WatchlistEntry, WatchlistSummary
+from investment_analysis_engine.workspace.runs import (
+    Watchlist,
+    WatchlistEntry,
+    WatchlistEntryPage,
+    WatchlistSummary,
+    WatchlistSummaryPage,
+)
 from investment_analysis_engine.workspace.strategy_types import AnalysisSelection
 from investment_analysis_engine.workspace.watchlists import (
     StoredSelectionError,
@@ -51,7 +62,7 @@ class WatchlistConflictError(ValueError):
 
 
 class WatchlistEntryNotFoundError(ValueError):
-    """The watchlist has no entry at the requested position."""
+    """The watchlist has no entry at the requested position, or none with the requested ID."""
 
     reason_code: ClassVar[FailureReasonCode] = FailureReasonCode.WATCHLIST_ENTRY_NOT_FOUND
 
@@ -72,63 +83,11 @@ class DuplicateEntryError(ValueError):
 
 
 @dataclass(frozen=True)
-class DeletedWatchlist:
-    """What :meth:`SQLiteWatchlistRepository.delete` removed.
-
-    The identity and stored entry count always come from the stored rows. Exactly one of
-    ``watchlist`` (every entry decoded, as it was immediately before deletion) and ``unreadable``
-    (the error for the first entry this version cannot decode) is set: deletion never depends on
-    decoding, so a watchlist holding an entry stored by an earlier version is still deleted.
-    """
-
-    watchlist_id: UUID
-    display_name: str
-    entry_count: int
-    watchlist: Watchlist | None
-    unreadable: StoredSelectionError | None
-
-    def __post_init__(self) -> None:
-        """Require exactly one of the decoded aggregate and the decoding error."""
-        if (self.watchlist is None) == (self.unreadable is None):
-            raise ValueError("DeletedWatchlist holds exactly one of watchlist and unreadable.")
-
-
-@dataclass(frozen=True)
-class RenamedWatchlist:
-    """What :meth:`SQLiteWatchlistRepository.rename` committed, read back in the same transaction.
-
-    Exactly one of ``watchlist`` (every entry decoded) and ``unreadable`` (the error for the first
-    entry this version cannot decode) is set: the rename never depends on decoding, so it commits
-    whatever the other entries hold.
-    """
-
-    watchlist: Watchlist | None
-    unreadable: StoredSelectionError | None
-
-    def __post_init__(self) -> None:
-        """Require exactly one of the decoded aggregate and the decoding error."""
-        if (self.watchlist is None) == (self.unreadable is None):
-            raise ValueError("RenamedWatchlist holds exactly one of watchlist and unreadable.")
-
-
-@dataclass(frozen=True)
 class RemovedEntries:
-    """What a removal committed, read back in the same transaction.
-
-    ``removed`` is the number of entries removed (0 for a no-op). Exactly one of ``watchlist`` (every
-    remaining entry decoded) and ``unreadable`` (the error for the first remaining entry this version
-    cannot decode) is set: a removal never depends on decoding, so it commits whatever the other
-    entries hold.
-    """
+    """What a removal committed: the number of entries removed (0 for a no-op) and the watchlist's summary after it."""
 
     removed: int
-    watchlist: Watchlist | None
-    unreadable: StoredSelectionError | None
-
-    def __post_init__(self) -> None:
-        """Require exactly one of the decoded aggregate and the decoding error."""
-        if (self.watchlist is None) == (self.unreadable is None):
-            raise ValueError("RemovedEntries holds exactly one of watchlist and unreadable.")
+    summary: WatchlistSummary
 
 
 def _normalize_name(name: str) -> str:
@@ -157,12 +116,17 @@ class SQLiteWatchlistRepository:
         alias_for: AliasResolver,
         clock: Callable[[], datetime] | None = None,
         id_factory: Callable[[], UUID] | None = None,
+        entry_id_factory: Callable[[], UUID] | None = None,
     ) -> None:
-        """Retain a caller-owned database, the alias resolver and the injected clock/ID generator."""
+        """Retain a caller-owned database, the alias resolver and the injected clock and ID generators.
+
+        ``id_factory`` makes watchlist IDs and ``entry_id_factory`` makes entry IDs; each defaults to ``uuid4``.
+        """
         self._database = database
         self._alias_for = alias_for
         self._clock = clock if clock is not None else utc_now
         self._id_factory = id_factory if id_factory is not None else uuid4
+        self._entry_id_factory = entry_id_factory if entry_id_factory is not None else uuid4
 
     def create(self, spec: WatchlistSpec) -> Watchlist:
         """Create a watchlist with no entries.
@@ -226,6 +190,65 @@ class SQLiteWatchlistRepository:
             summaries = [self._summarize(connection, row) for row in rows]
         return tuple(summaries)
 
+    def list_page(self, *, limit: int, offset: int) -> WatchlistSummaryPage:
+        """Return one page of watchlist summaries, ordered by creation then ID, and whether more follow it.
+
+        Raises:
+            ValueError: If ``limit`` is less than 1 or ``offset`` is negative.
+        """
+        if limit < 1 or offset < 0:
+            raise ValueError("limit must be 1 or more and offset 0 or more.")
+        with self._database.read() as connection:
+            rows = (
+                connection.execute(
+                    select(watchlists)
+                    .order_by(watchlists.c.created_at, watchlists.c.watchlist_id)
+                    .limit(limit + 1)
+                    .offset(offset)
+                )
+                .mappings()
+                .all()
+            )
+            summaries = tuple(self._summarize(connection, row) for row in rows[:limit])
+        return WatchlistSummaryPage(summaries=summaries, has_more=len(rows) > limit)
+
+    def entries_page(self, ref: WatchlistRef, *, limit: int, offset: int) -> WatchlistEntryPage:
+        """Return one page of a watchlist's entries in position order, decoding only the entries of the page.
+
+        Raises:
+            ValueError: If ``limit`` is less than 1 or ``offset`` is negative.
+            WatchlistNotFoundError: If no watchlist matches ``ref``.
+            StoredSelectionError: If an entry of the page cannot be read; it names the entry.
+        """
+        if limit < 1 or offset < 0:
+            raise ValueError("limit must be 1 or more and offset 0 or more.")
+        with self._database.read() as connection:
+            watchlist_id = self._find_id(connection, ref)
+            row = (
+                connection.execute(select(watchlists).where(watchlists.c.watchlist_id == watchlist_id)).mappings().one()
+            )
+            entry_rows = (
+                connection.execute(
+                    select(watchlist_entries)
+                    .where(watchlist_entries.c.watchlist_id == watchlist_id)
+                    .order_by(watchlist_entries.c.position)
+                    .limit(limit + 1)
+                    .offset(offset)
+                )
+                .mappings()
+                .all()
+            )
+            entries = tuple(
+                self._decode_entry(row["display_name"], index, entry_row)
+                for index, entry_row in enumerate(entry_rows[:limit], start=offset + 1)
+            )
+            return WatchlistEntryPage(
+                summary=self._summarize(connection, row),
+                first_index=offset + 1,
+                entries=entries,
+                has_more=len(entry_rows) > limit,
+            )
+
     @staticmethod
     def _summarize(connection: Connection, row: RowMapping) -> WatchlistSummary:
         """Build one summary from a watchlist row and a count of its stored entries, decoding none."""
@@ -254,48 +277,30 @@ class SQLiteWatchlistRepository:
             )
             return self._summarize(connection, row)
 
-    def delete(self, ref: WatchlistRef) -> DeletedWatchlist:
+    def delete(self, ref: WatchlistRef) -> WatchlistSummary:
         """Delete a watchlist and all its entries in one transaction, without decoding any entry.
 
-        Saved Analysis Runs are not touched: they carry their own snapshot of the watchlist's
-        identity. The entries are deleted explicitly and then the watchlist row; the schema's
-        cascade would also remove them. The decoded aggregate, if every entry can be read, is
-        loaded inside the transaction before the rows are removed. An unreadable entry is reported
-        in the result and never prevents or rolls back the deletion.
+        Saved Analysis Runs are not touched: they carry their own snapshot of the watchlist's identity. The entries are
+        deleted explicitly and then the watchlist row; the schema's cascade would also remove them. The result is the
+        watchlist's summary as it was immediately before deletion.
 
         Raises:
             WatchlistNotFoundError: If no watchlist matches ``ref``.
         """
         with self._database.transaction() as connection:
             watchlist_id = self._find_id(connection, ref)
-            row = (
-                connection.execute(select(watchlists).where(watchlists.c.watchlist_id == watchlist_id)).mappings().one()
-            )
-            entry_count = self._summarize(connection, row).entry_count
-            aggregate: Watchlist | None = None
-            unreadable: StoredSelectionError | None = None
-            try:
-                aggregate = self._load(connection, watchlist_id)
-            except StoredSelectionError as exc:
-                unreadable = exc
+            summary = self._summary_of(connection, watchlist_id)
             connection.execute(delete(watchlist_entries).where(watchlist_entries.c.watchlist_id == watchlist_id))
             connection.execute(delete(watchlists).where(watchlists.c.watchlist_id == watchlist_id))
-            return DeletedWatchlist(
-                watchlist_id=UUID(watchlist_id),
-                display_name=row["display_name"],
-                entry_count=entry_count,
-                watchlist=aggregate,
-                unreadable=unreadable,
-            )
+            return summary
 
-    def rename(self, ref: WatchlistRef, new_display_name: str) -> RenamedWatchlist:
-        """Change a watchlist's display name, keeping its ID and entries; no entry need be decodable.
+    def rename(self, ref: WatchlistRef, new_display_name: str) -> WatchlistSummary:
+        """Change a watchlist's display name, keeping its ID and entries; no entry is decoded.
 
         The new name is trimmed. Renaming to a different casing of the watchlist's own name is
         allowed and changes only ``display_name``. Renaming to the identical display name is a
-        no-op that leaves ``updated_at`` alone; any real change bumps it. The watchlist is read
-        back in the same transaction; an entry that cannot be decoded is returned, not raised, so
-        the rename still commits.
+        no-op that leaves ``updated_at`` alone; any real change bumps it. The result is the
+        watchlist's summary, read back in the same transaction.
 
         Raises:
             ValueError: If ``new_display_name`` is blank after trimming.
@@ -320,15 +325,14 @@ class SQLiteWatchlistRepository:
                     )
                 except IntegrityError as exc:
                     raise WatchlistConflictError(f"A watchlist named {new_display_name!r} already exists.") from exc
-            watchlist, unreadable = self._read_back(connection, watchlist_id)
-            return RenamedWatchlist(watchlist=watchlist, unreadable=unreadable)
+            return self._summary_of(connection, watchlist_id)
 
-    def add_entries(self, ref: WatchlistRef, entries: Sequence[tuple[str, AnalysisSelection]]) -> Watchlist:
-        """Append one entry per (ticker, selection) pair, after the current highest position.
+    def add_entries(self, ref: WatchlistRef, entries: Sequence[tuple[str, AnalysisSelection]]) -> WatchlistSummary:
+        """Append one entry per (ticker, selection) pair, after the current highest position, each with a new ID.
 
         Tickers are normalized; the whole batch is validated before any row
         is written, and applied in one transaction. An empty ``entries`` is a
-        no-op that still returns the current watchlist. A watchlist holding an
+        no-op that still returns the watchlist's summary. A watchlist holding an
         entry this version cannot read is refused: nothing is written. So is an
         entry that repeats a stored one, the same ticker with an equal selection;
         repeats within ``entries`` are the caller's to check.
@@ -363,19 +367,19 @@ class SQLiteWatchlistRepository:
                         "method_id": selection.method_id,
                         "config_schema_version": selection.config_schema_version,
                         "selection_json": encode_selection(selection),
+                        "entry_id": str(self._entry_id_factory()),
                     }
                     for offset, (ticker, selection) in enumerate(normalized_entries)
                 ]
                 connection.execute(watchlist_entries.insert(), rows)
                 self._touch(connection, watchlist_id)
-            return self._load(connection, watchlist_id)
+            return self._summary_of(connection, watchlist_id)
 
     def remove_entry(self, ref: WatchlistRef, position: int) -> RemovedEntries:
         """Remove exactly one entry by its stored 0-based position, renumbering survivors.
 
-        The result's ``removed`` is always 1. No entry need be decodable, so the removal commits even
-        when other entries can no longer be read: the watchlist is read back in the same transaction
-        and an entry that cannot be decoded is returned, not raised.
+        The result's ``removed`` is always 1. No entry is decoded, so the removal commits even when other entries can
+        no longer be read.
 
         Raises:
             WatchlistNotFoundError: If no watchlist matches ``ref``.
@@ -394,13 +398,34 @@ class SQLiteWatchlistRepository:
             self._touch(connection, watchlist_id)
             return self._removed(connection, watchlist_id, len(rows) - len(survivors))
 
+    def remove_entry_by_id(self, ref: WatchlistRef, entry_id: UUID) -> RemovedEntries:
+        """Remove exactly one entry by its stable ID, renumbering survivors.
+
+        The result's ``removed`` is always 1. No entry is decoded, so the removal commits even when other entries can
+        no longer be read.
+
+        Raises:
+            WatchlistNotFoundError: If no watchlist matches ``ref``.
+            WatchlistEntryNotFoundError: If the watchlist has no entry with ``entry_id``.
+        """
+        with self._database.transaction() as connection:
+            watchlist_id = self._find_id(connection, ref)
+            rows = self._entry_rows(connection, watchlist_id)
+            survivors = [row for row in rows if row["entry_id"] != str(entry_id)]
+            if len(survivors) == len(rows):
+                display_name = connection.execute(
+                    select(watchlists.c.display_name).where(watchlists.c.watchlist_id == watchlist_id)
+                ).scalar_one()
+                raise WatchlistEntryNotFoundError(f"Watchlist {display_name!r} has no entry with ID {entry_id}.")
+            self._replace_entries(connection, watchlist_id, survivors)
+            self._touch(connection, watchlist_id)
+            return self._removed(connection, watchlist_id, len(rows) - len(survivors))
+
     def remove_entries_for_ticker(self, ref: WatchlistRef, tickers: Sequence[str]) -> RemovedEntries:
         """Remove every entry for the given ticker(s); absent tickers are a no-op.
 
-        The result's ``removed`` is the number of entries removed (0 for a no-op). No entry need be
-        decodable, so the removal commits even when other entries can no longer be read: the watchlist
-        is read back in the same transaction and an entry that cannot be decoded is returned, not
-        raised.
+        The result's ``removed`` is the number of entries removed (0 for a no-op). No entry is decoded, so the
+        removal commits even when other entries can no longer be read.
 
         Raises:
             ValueError: If any ticker normalizes to empty.
@@ -422,10 +447,8 @@ class SQLiteWatchlistRepository:
     def remove_entries_for_method(self, ref: WatchlistRef, method_id: str) -> RemovedEntries:
         """Remove every entry for ``method_id``; absent is a no-op.
 
-        The result's ``removed`` is the number of entries removed (0 for a no-op). No entry need be
-        decodable, so the removal commits even when other entries can no longer be read: the watchlist
-        is read back in the same transaction and an entry that cannot be decoded is returned, not
-        raised.
+        The result's ``removed`` is the number of entries removed (0 for a no-op). No entry is decoded, so the
+        removal commits even when other entries can no longer be read.
 
         Raises:
             WatchlistNotFoundError: If no watchlist matches ``ref``.
@@ -441,18 +464,13 @@ class SQLiteWatchlistRepository:
             return self._removed(connection, watchlist_id, removed)
 
     def _removed(self, connection: Connection, watchlist_id: str, removed: int) -> RemovedEntries:
-        """Read the watchlist back in the open transaction and pair it with the count removed."""
-        watchlist, unreadable = self._read_back(connection, watchlist_id)
-        return RemovedEntries(removed=removed, watchlist=watchlist, unreadable=unreadable)
+        """Read the watchlist's summary back in the open transaction and pair it with the count removed."""
+        return RemovedEntries(removed=removed, summary=self._summary_of(connection, watchlist_id))
 
-    def _read_back(
-        self, connection: Connection, watchlist_id: str
-    ) -> tuple[Watchlist | None, StoredSelectionError | None]:
-        """Decode a watchlist in the open transaction; an unreadable entry is returned, not raised."""
-        try:
-            return self._load(connection, watchlist_id), None
-        except StoredSelectionError as exc:
-            return None, exc
+    def _summary_of(self, connection: Connection, watchlist_id: str) -> WatchlistSummary:
+        """Return the summary of a stored watchlist, read in the open transaction."""
+        row = connection.execute(select(watchlists).where(watchlists.c.watchlist_id == watchlist_id)).mappings().one()
+        return self._summarize(connection, row)
 
     def _touch(self, connection: Connection, watchlist_id: str) -> None:
         """Bump ``updated_at`` to the injected clock's current instant."""
@@ -514,6 +532,7 @@ class SQLiteWatchlistRepository:
                         "method_id": row["method_id"],
                         "config_schema_version": row["config_schema_version"],
                         "selection_json": row["selection_json"],
+                        "entry_id": row["entry_id"],
                     }
                     for position, row in enumerate(survivors)
                 ],
@@ -539,8 +558,9 @@ class SQLiteWatchlistRepository:
                 ticker=entry_row["ticker"],
                 method=method,
                 method_id=entry_row["method_id"],
+                entry_id=UUID(entry_row["entry_id"]),
             ) from exc
-        return WatchlistEntry(ticker=entry_row["ticker"], selection=selection)
+        return WatchlistEntry(ticker=entry_row["ticker"], selection=selection, entry_id=UUID(entry_row["entry_id"]))
 
     def _load(self, connection: Connection, watchlist_id: str) -> Watchlist:
         """Reconstruct one full watchlist from its two tables in position order."""
@@ -561,10 +581,8 @@ class SQLiteWatchlistRepository:
 
 
 __all__ = [
-    "DeletedWatchlist",
     "DuplicateEntryError",
     "RemovedEntries",
-    "RenamedWatchlist",
     "SQLiteWatchlistRepository",
     "WatchlistConflictError",
     "WatchlistEntryNotFoundError",

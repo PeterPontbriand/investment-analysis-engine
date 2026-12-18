@@ -112,6 +112,27 @@ class SQLiteScheduleRepository:
             )
         return tuple(_schedule_of(row) for row in rows)
 
+    def list_page(self, *, limit: int, offset: int) -> tuple[tuple[Schedule, ...], bool]:
+        """Return one page of schedules, ordered as :meth:`list` orders them, and whether more follow it.
+
+        Raises:
+            ValueError: If ``limit`` is less than 1 or ``offset`` is negative.
+        """
+        if limit < 1 or offset < 0:
+            raise ValueError("limit must be 1 or more and offset 0 or more.")
+        with self._database.read() as connection:
+            rows = (
+                connection.execute(
+                    _joined()
+                    .order_by(watchlists.c.normalized_name, watchlists.c.watchlist_id)
+                    .limit(limit + 1)
+                    .offset(offset)
+                )
+                .mappings()
+                .all()
+            )
+        return tuple(_schedule_of(row) for row in rows[:limit]), len(rows) > limit
+
     def remove(self, ref: WatchlistRef) -> Schedule:
         """Delete the watchlist's schedule and return what it was.
 

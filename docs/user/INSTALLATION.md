@@ -292,6 +292,30 @@ IAN_DATA_DIR="E:/FinancialData"
 
 The values `IAN_DATA_DIR`, `IAN_LOG_DIR` and the file path in `IAN_DATABASE_URL` must be absolute paths.
 
+These are all the variables the engine reads. From release 1.0.0 the engine keeps them; a variable that is not in this
+table can change in any release.
+
+| Variable | What it sets | Default |
+| :--- | :--- | :--- |
+| `SEC_USER_AGENT` | The name and email the command line sends to SEC EDGAR when no user is set (see [SEC EDGAR identification](#sec-edgar-identification)). | none |
+| `IAN_CONFIG_DIR` | The settings folder (see [Where the application keeps its files](#where-the-application-keeps-its-files)). | your system's settings folder |
+| `IAN_DATA_DIR` | The data folder, which holds the database. | your system's data folder |
+| `IAN_LOG_DIR` | The log folder, which holds `app.log`. | your system's log folder |
+| `IAN_RUNTIME_DIR` | The runtime folder (see [The runtime folder](#the-runtime-folder)). | your system's runtime folder |
+| `IAN_DATABASE_URL` | The database file, as a SQLite URL; it wins over `IAN_DATA_DIR` (see [Local Database Operations](DATABASE.md#choose-the-database-location)). | the database file in the data folder |
+| `IAN_DATABASE_BUSY_TIMEOUT_MS` | How long a command waits for a database that another program is writing, in milliseconds. | 5000 |
+| `IAN_HISTORICAL_CACHE_TTL_SECONDS` | How long stored price history is used again before it is asked for anew, in seconds (see [Cache behavior](DATABASE.md#cache-behavior)). | 3600 |
+| `IAN_FINANCIAL_CACHE_TTL_SECONDS` | How long stored financial statements are used again, in seconds. | no limit |
+| `IAN_QUOTE_CACHE_TTL_SECONDS` | How long a stored quote is used again, in seconds; 0 turns the reuse off. | 300 |
+| `IAN_INSTRUMENT_PROFILE_TTL_SECONDS` | How long a stored instrument profile is used again before a lookup asks Yahoo Finance anew, in seconds. | 2592000 (30 days) |
+| `IAN_PROVIDER_CHECK` | Whether a failure from a data provider is followed by one test request to that provider (see [An error starts with a line about Yahoo Finance or SEC EDGAR](#an-error-starts-with-a-line-about-yahoo-finance-or-sec-edgar)). | `true` |
+| `IAN_PROVIDER_CHECK_TIMEOUT_SECONDS` | The time limit of that test request, in seconds, from more than 0 to 60. | 10 |
+| `IAN_LOG_LEVEL` | The lowest level of the records the log keeps: `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. | `INFO` |
+| `IAN_WORKSPACE` | The workspace a command works in, as `--workspace` sets it (see [Usage](USAGE.md)). | `default` |
+
+The log file is named `app.log`. It starts a new file each day, and also when it reaches one megabyte, and keeps the
+last five. These values are fixed.
+
 At startup (including `ian --help`) the application checks the `IAN_` variables.
 
 An `IAN_` variable that matches no setting does not stop the application. It is usually a typo, or a setting that the engine no longer has, such as the `IAN_TELEMETRY_` settings. Another program can also use a variable that starts with `IAN_`. The application prints one sentence that names the variable to the error stream, writes the same sentence to the log, ignores the variable and goes on. Variables that start with `IAN_MCP_` belong to the MCP adapter, and the engine does not check them.

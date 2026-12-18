@@ -12,7 +12,15 @@ from queue import Queue
 from types import TracebackType
 from typing import Any, ClassVar, override
 
-from investment_analysis_engine.config import settings
+from investment_analysis_engine.config import (
+    LOG_BACKUP_COUNT,
+    LOG_ENCODING,
+    LOG_FILE_NAME,
+    LOG_MAX_BYTES,
+    LOG_ROTATION_INTERVAL,
+    LOG_ROTATION_WHEN,
+    settings,
+)
 
 # --- GLOBAL LOGGING SYSTEM STATE ---
 
@@ -208,14 +216,14 @@ def setup_global_logging() -> None:
 
     # 2. Instantiate File Handler
     settings.log_dir.mkdir(parents=True, exist_ok=True)
-    file_path = settings.log_dir / settings.log_file_name
+    file_path = settings.log_dir / LOG_FILE_NAME
     file_handler = ThreadSafeSizeAwareTimedRotatingFileHandler(
         filename=str(file_path),
-        max_bytes=settings.log_max_bytes,
-        when=settings.log_when,
-        interval=settings.log_interval,
-        backup_count=settings.log_backup_count,
-        encoding=settings.log_encoding,
+        max_bytes=LOG_MAX_BYTES,
+        when=LOG_ROTATION_WHEN,
+        interval=LOG_ROTATION_INTERVAL,
+        backup_count=LOG_BACKUP_COUNT,
+        encoding=LOG_ENCODING,
     )
     file_handler.setFormatter(file_formatter)
 

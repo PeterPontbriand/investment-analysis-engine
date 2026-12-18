@@ -84,7 +84,7 @@ def test_every_response_names_the_workspace_it_used_a_failure_and_a_rejected_req
     isolated_cli_settings: ProjectSettings,
 ) -> None:
     with client_for(isolated_cli_settings) as client:
-        assert _create(client, "try").status_code == 200
+        assert _create(client, "try").status_code == 201
         statuses = {
             "ok": _get(client, "/v1/info"),
             "unauthenticated": client.get("/v1/info"),
@@ -160,7 +160,7 @@ def test_a_workspace_name_is_unique_and_follows_the_rule(isolated_cli_settings: 
         spaced = _create(client, "has space")
         user_kind = _create(client, "other", "user")
 
-    assert first.status_code == 200
+    assert first.status_code == 201
     assert (again.status_code, again.json()["reason_code"]) == (409, "workspace_name_conflict")
     assert (default.status_code, default.json()["reason_code"]) == (409, "workspace_name_conflict")
     assert (spaced.status_code, spaced.json()["reason_code"]) == (400, "invalid_parameter")

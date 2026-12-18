@@ -50,6 +50,7 @@ from investment_analysis_engine.workspace_documents.watchlist import (
     EntriesAddedDocument,
     WatchlistDeleteDocument,
     WatchlistDocument,
+    WatchlistEntriesDocument,
     WatchlistListDocument,
     WatchlistRemovalDocument,
     WatchlistRenameDocument,
@@ -72,11 +73,8 @@ DOCUMENTS: Final = (
     FAILURE_DOCUMENT,
     JsonDocument("database-maintenance-report.schema.json", DatabaseMaintenanceReport, ("db status", "db upgrade")),
     JsonDocument("watchlist-list.schema.json", WatchlistListDocument, ("watchlist list",)),
-    JsonDocument(
-        "watchlist.schema.json",
-        WatchlistDocument,
-        ("watchlist show", "watchlist create"),
-    ),
+    JsonDocument("watchlist.schema.json", WatchlistDocument, ("watchlist create",)),
+    JsonDocument("watchlist-entries.schema.json", WatchlistEntriesDocument, ("watchlist show",)),
     JsonDocument("entries-added.schema.json", EntriesAddedDocument, ("watchlist add-selection",)),
     JsonDocument("watchlist-rename.schema.json", WatchlistRenameDocument, ("watchlist rename",)),
     JsonDocument(

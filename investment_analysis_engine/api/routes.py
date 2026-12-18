@@ -47,6 +47,8 @@ from investment_analysis_engine.reporting.documents.company_about import Company
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.instrument_profile import InstrumentProfileDocument
 from investment_analysis_engine.strategy_wiring import STRATEGIES
+from investment_analysis_engine.workspace.runs import RUN_QUERY_MAX_LIMIT
+from investment_analysis_engine.workspace.watchlists import WATCHLIST_PAGE_DEFAULT_LIMIT, WATCHLIST_PAGE_MAX_LIMIT
 from investment_analysis_engine.workspace_documents.database_care import (
     BackupDocument,
     BackupListDocument,
@@ -71,6 +73,7 @@ from investment_analysis_engine.workspace_documents.watchlist import (
     EntriesAddedDocument,
     WatchlistDeleteDocument,
     WatchlistDocument,
+    WatchlistEntriesDocument,
     WatchlistListDocument,
     WatchlistRemovalDocument,
     WatchlistRenameDocument,
@@ -166,7 +169,32 @@ def _ticker_path() -> ParameterSpec:
 
 
 def _after(description: str) -> ParameterSpec:
-    return ParameterSpec("after", "query", False, description, (("type", "string"), ("pattern", "^-?[0-9]+$")))
+    return ParameterSpec("after", "query", False, description, (("type", "integer"), ("minimum", 0)))
+
+
+def _limit(default: int, maximum: int) -> ParameterSpec:
+    return ParameterSpec(
+        "limit",
+        "query",
+        False,
+        f"Maximum rows (1 to {maximum}); {default} when absent.",
+        (("type", "integer"), ("minimum", 1), ("maximum", maximum), ("default", default)),
+    )
+
+
+def _offset() -> ParameterSpec:
+    return ParameterSpec(
+        "offset",
+        "query",
+        False,
+        "Rows to skip, from 0; 0 when absent.",
+        (("type", "integer"), ("minimum", 0), ("default", 0)),
+    )
+
+
+def _watchlist_page() -> tuple[ParameterSpec, ParameterSpec]:
+    """Return the page parameters of the watchlists, a watchlist's entries and the schedules."""
+    return (_limit(WATCHLIST_PAGE_DEFAULT_LIMIT, WATCHLIST_PAGE_MAX_LIMIT), _offset())
 
 
 def _query(name: str, description: str, *schema: tuple[str, Any], required: bool = False) -> ParameterSpec:
@@ -242,8 +270,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "GET",
         "/v1/watchlists",
         "list_watchlists",
-        "List every watchlist.",
-        (),
+        "List the watchlists one page at a time, oldest first.",
+        _watchlist_page(),
         _responses((WatchlistListDocument,), database=True),
         scope=Scope.READ,
     ),
@@ -251,9 +279,20 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "GET",
         "/v1/watchlists/{watchlist_id}",
         "get_watchlist",
-        "Show one watchlist.",
+        "Show one watchlist: its name, entry count and latest refresh. Its entries come one page at a time from "
+        "GET /v1/watchlists/{watchlist_id}/entries.",
         (_uuid_path("watchlist_id", "The watchlist's ID."),),
-        _responses((WatchlistDocument,), database=True, conflict=True),
+        _responses((WatchlistDocument,), database=True),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/watchlists/{watchlist_id}/entries",
+        "list_watchlist_entries",
+        "List a watchlist's entries one page at a time, in watchlist order. A page that holds an entry this version "
+        "cannot read is refused with stored_selection_unreadable, which names the entry.",
+        (_uuid_path("watchlist_id", "The watchlist's ID."), *_watchlist_page()),
+        _responses((WatchlistEntriesDocument,), database=True, conflict=True),
         scope=Scope.READ,
     ),
     RouteSpec(
@@ -266,12 +305,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
             _query("method_id", "Only runs of this method."),
             _query("outcome", "Only runs with this outcome."),
             _query("refresh_id", "Only runs saved by this refresh.", ("format", "uuid")),
-            _query(
-                "limit",
-                f"Maximum rows (1 to 100); {DEFAULT_RUNS_LIMIT} when absent.",
-                ("pattern", "^-?[0-9]+$"),
-            ),
-            _query("offset", f"Rows to skip; {DEFAULT_RUNS_OFFSET} when absent.", ("pattern", "^-?[0-9]+$")),
+            _limit(DEFAULT_RUNS_LIMIT, RUN_QUERY_MAX_LIMIT),
+            _offset(),
         ),
         _responses((RunsListDocument,), database=True),
         scope=Scope.READ,
@@ -323,12 +358,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "List past refreshes, most recently completed first.",
         (
             _query("watchlist_id", "Only refreshes that ran this watchlist.", ("format", "uuid")),
-            _query(
-                "limit",
-                f"Maximum rows (1 to 100); {DEFAULT_RUNS_LIMIT} when absent.",
-                ("pattern", "^-?[0-9]+$"),
-            ),
-            _query("offset", f"Rows to skip; {DEFAULT_RUNS_OFFSET} when absent.", ("pattern", "^-?[0-9]+$")),
+            _limit(DEFAULT_RUNS_LIMIT, RUN_QUERY_MAX_LIMIT),
+            _offset(),
         ),
         _responses((RefreshesListDocument,), database=True),
         scope=Scope.READ,
@@ -438,8 +469,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "GET",
         "/v1/schedules",
         "list_schedules",
-        "List the schedules of every watchlist that has one.",
-        (),
+        "List the schedules of the watchlists that have one, one page at a time.",
+        _watchlist_page(),
         _responses((ScheduleListDocument,), database=True),
         scope=Scope.READ,
     ),
@@ -486,18 +517,12 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
     ),
     RouteSpec(
         "DELETE",
-        "/v1/watchlists/{watchlist_id}/entries/{entry_number}",
+        "/v1/watchlists/{watchlist_id}/entries/{entry_id}",
         "remove_watchlist_entry",
-        "Remove one entry by its 1-based number.",
+        "Remove one entry by its stable ID. The entries after it move up one place; their IDs stay.",
         (
             _uuid_path("watchlist_id", "The watchlist's ID."),
-            ParameterSpec(
-                "entry_number",
-                "path",
-                True,
-                "The entry's 1-based number, as the watchlist document shows it.",
-                (("type", "string"), ("pattern", "^-?[0-9]+$")),
-            ),
+            _uuid_path("entry_id", "The entry's ID, as the entries list shows it."),
         ),
         _responses((WatchlistRemovalDocument,), database=True),
         scope=Scope.EDIT,
@@ -651,7 +676,7 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "Create a sample workspace: a fresh copy of the sample this engine ships, under a name the user chooses. A "
         "user may have several. Only a sample workspace can be created in this version.",
         (),
-        _responses((WorkspaceDocument,), database=True, conflict=True),
+        _responses((WorkspaceDocument,), database=True, status=201, conflict=True),
         WorkspaceRequest,
         scope=Scope.EDIT,
     ),

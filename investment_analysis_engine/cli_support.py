@@ -34,13 +34,10 @@ from investment_analysis_engine.reporting.documents.failure import FailureEnvelo
 from investment_analysis_engine.reporting.documents.strategy_document import strategy_document_json
 from investment_analysis_engine.reporting.failure_envelope import failure_envelope
 from investment_analysis_engine.reporting.presentation import PresentationMode, failure_document_json
-from investment_analysis_engine.workspace.runs import Watchlist, WatchlistEntry
+from investment_analysis_engine.workspace.runs import WatchlistEntry, WatchlistEntryPage, WatchlistSummary
 from investment_analysis_engine.workspace.strategy_types import AnalysisSelection, SelectionMember
 from investment_analysis_engine.workspace.watchlists import StoredSelectionError, WatchlistName
-from investment_analysis_engine.workspace_documents.watchlist import (
-    build_entries_added_document,
-    build_watchlist_document,
-)
+from investment_analysis_engine.workspace_documents.watchlist import build_entries_added_document
 
 logger = logging.getLogger(__name__)
 # Without a configured handler (``--no-logging``) Python's last-resort handler would write the logged failure and its
@@ -523,14 +520,28 @@ def entry_line(entry: WatchlistEntry, *, group_by: str) -> str:
     return selection_summary(entry.selection)
 
 
-def watchlist_text(watchlist: Watchlist, *, group_by: str = "ticker") -> str:
-    """Render a watchlist's entries, numbered from 1 and grouped by ticker or method."""
-    lines = [
-        f"Watchlist: {watchlist.display_name}",
-        f"ID: {watchlist.watchlist_id}",
-        f"Entries ({len(watchlist.entries)}):",
-    ]
-    if not watchlist.entries:
+def watchlist_summary_text(summary: WatchlistSummary) -> str:
+    """Render a watchlist's name, ID and number of entries."""
+    return "\n".join(
+        (f"Watchlist: {summary.display_name}", f"ID: {summary.watchlist_id}", f"Entries: {summary.entry_count}")
+    )
+
+
+def watchlist_page_text(page: WatchlistEntryPage, *, group_by: str = "ticker") -> str:
+    """Render one page of a watchlist's entries, numbered from 1 and grouped by ticker or method.
+
+    The numbers are the entries' positions in the whole watchlist. A line after the page names the ``--offset`` of the
+    next page when more entries follow.
+    """
+    summary = page.summary
+    last_index = page.first_index + len(page.entries) - 1
+    shown = (
+        f"Entries ({summary.entry_count}):"
+        if page.first_index == 1 and not page.has_more
+        else f"Entries {page.first_index} to {last_index} of {summary.entry_count}:"
+    )
+    lines = [f"Watchlist: {summary.display_name}", f"ID: {summary.watchlist_id}", shown]
+    if not page.entries:
         lines.append("  (none)")
         return "\n".join(lines)
 
@@ -540,11 +551,13 @@ def watchlist_text(watchlist: Watchlist, *, group_by: str = "ticker") -> str:
         else (lambda entry: entry.ticker)
     )
     groups: dict[str, list[tuple[int, WatchlistEntry]]] = {}
-    for index, entry in enumerate(watchlist.entries, start=1):
+    for index, entry in enumerate(page.entries, start=page.first_index):
         groups.setdefault(key_of(entry), []).append((index, entry))
     for key, members in groups.items():
         lines.append(f"  {key}:")
         lines.extend(f"    [{index}] {entry_line(entry, group_by=group_by)}" for index, entry in members)
+    if page.has_more:
+        lines.append(f"More entries follow; show them with --offset {last_index}.")
     return "\n".join(lines)
 
 
@@ -553,17 +566,12 @@ def document_json(document: BaseModel) -> str:
     return json.dumps(document.model_dump(mode="json"), ensure_ascii=False, allow_nan=False)
 
 
-def watchlist_json(watchlist: Watchlist) -> str:
-    """Emit the complete watchlist document."""
-    return document_json(build_watchlist_document(watchlist))
-
-
 _ADD_SELECTION_PARAMETERS = {"tickers": "TICKER"}
 
 
-def entries_added_text(watchlist: Watchlist, warnings: Sequence[EntryWarning]) -> str:
-    """Render the watchlist as ``watchlist show`` does, then a ``Warnings:`` section when there are warnings."""
-    lines = [watchlist_text(watchlist)]
+def entries_added_text(watchlist: WatchlistSummary, warnings: Sequence[EntryWarning]) -> str:
+    """Render the watchlist's summary, then a ``Warnings:`` section when there are warnings."""
+    lines = [watchlist_summary_text(watchlist)]
     if warnings:
         lines.append("Warnings:")
         lines.extend(f"  {warning.message}" for warning in warnings)

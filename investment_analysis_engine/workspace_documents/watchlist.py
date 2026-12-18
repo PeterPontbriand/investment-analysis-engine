@@ -1,9 +1,9 @@
-"""The watchlist documents: the ``watchlist`` commands that write ``--json``, and the API's action endpoints.
+"""The watchlist documents: the ``watchlist`` commands that write ``--json``, and the API's watchlist endpoints.
 
 Every document carries a ``schema_version``, except the entry and summary documents nested inside them. A change to a
-key, a type or a timestamp spelling is a listed output change in the slice that makes it, and the generated schema
-shows it. The rename, removal and delete result documents hold exactly one of ``watchlist`` and ``unreadable``: an
-action that committed its change reports an entry this version cannot read in ``unreadable`` instead of the watchlist.
+key, a type or a timestamp spelling is a listed output change in the change that makes it, and the generated schema
+shows it. A watchlist document holds the watchlist's summary and no entries: the entries come one page at a time, so
+no document grows without bound. Every write answers the watchlist document, which decodes no entry.
 """
 
 from collections.abc import Sequence
@@ -27,12 +27,8 @@ from investment_analysis_engine.core.entry_warnings import EntryWarning, EntryWa
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.reporting.documents.shared_parts import UnreadableEntryDocument
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp, document_json_value
-from investment_analysis_engine.workspace.repositories.watchlists import (
-    DeletedWatchlist,
-    RemovedEntries,
-    RenamedWatchlist,
-)
-from investment_analysis_engine.workspace.runs import Watchlist, WatchlistSummary
+from investment_analysis_engine.workspace.repositories.watchlists import RemovedEntries
+from investment_analysis_engine.workspace.runs import WatchlistEntryPage, WatchlistSummary
 from investment_analysis_engine.workspace.strategy_types import AnalysisSelection, SelectionMember
 from investment_analysis_engine.workspace.watchlists import StoredSelectionError
 from investment_analysis_engine.workspace_documents.refreshes import (
@@ -42,11 +38,22 @@ from investment_analysis_engine.workspace_documents.refreshes import (
 
 
 class WatchlistEntryDocument(BaseModel):
-    """One entry of a watchlist: its 1-based position, its ticker and the selection stored for it."""
+    """One entry of a watchlist: its stable ID, its 1-based position, its ticker and the selection stored for it."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    index: int = Field(description="The 1-based position a user sees and passes to 'remove-entry'.")
+    entry_id: UUID = Field(
+        description=(
+            "The entry's stable ID, which it keeps whatever happens to the entries before it. "
+            "DELETE /v1/watchlists/{watchlist_id}/entries/{entry_id} removes the entry."
+        )
+    )
+    index: int = Field(
+        description=(
+            "The entry's 1-based position in the watchlist, as a person sees it and passes to 'ian watchlist "
+            "remove-entry'. It changes when an entry before it is removed."
+        )
+    )
     ticker: str
     selection: AnalysisSelection = Field(
         description=(
@@ -83,23 +90,6 @@ class WatchlistEntryDocument(BaseModel):
         """
         del handler
         return document_json_value(value)
-
-
-class WatchlistDocument(BaseModel):
-    """The complete watchlist, as every command that writes one with ``--json`` prints it.
-
-    These are ``watchlist show`` and ``create``; the API serves it for a watchlist and for a created watchlist, and the
-    result documents below nest it, the one of an add included.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    schema_version: Literal[2] = 2
-    watchlist_id: UUID
-    display_name: str
-    created_at: DocumentTimestamp
-    updated_at: DocumentTimestamp | None = Field(description="Null until the watchlist is first changed.")
-    entries: tuple[WatchlistEntryDocument, ...]
 
 
 class EntryWarningDocument(BaseModel):
@@ -148,8 +138,8 @@ class EntriesAddedDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
-    watchlist: WatchlistDocument
+    schema_version: Literal[2] = 2
+    watchlist: "WatchlistDocument" = Field(description="The watchlist after the add.")
     warnings: tuple[EntryWarningDocument, ...] = Field(
         description=(
             "One warning for each ticker that could not be confirmed or is not in SEC EDGAR's ticker list; "
@@ -158,76 +148,44 @@ class EntriesAddedDocument(BaseModel):
     )
 
 
-def _exactly_one(watchlist: object | None, unreadable: object | None) -> None:
-    """Require exactly one of a result document's ``watchlist`` and ``unreadable``."""
-    if (watchlist is None) == (unreadable is None):
-        raise ValueError("exactly one of watchlist and unreadable is set.")
-
-
 class WatchlistRenameDocument(BaseModel):
-    """The outcome of ``watchlist rename --json``: the renamed watchlist, or the entry that could not be read."""
+    """The outcome of ``watchlist rename --json`` and of a rename through the API: the renamed watchlist."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
-    watchlist: WatchlistDocument | None = Field(description="The renamed watchlist; null when an entry is unreadable.")
-    unreadable: UnreadableEntryDocument | None = Field(
-        description="The first entry this version cannot read; the rename is committed either way."
-    )
-
-    @model_validator(mode="after")
-    def _consistent(self) -> Self:
-        """Require exactly one of ``watchlist`` and ``unreadable``."""
-        _exactly_one(self.watchlist, self.unreadable)
-        return self
+    schema_version: Literal[3] = 3
+    watchlist: "WatchlistDocument" = Field(description="The renamed watchlist.")
 
 
 class WatchlistRemovalDocument(BaseModel):
-    """The outcome of ``remove-entry``, ``remove-ticker`` and ``remove-method`` with ``--json``."""
+    """The outcome of ``remove-entry``, ``remove-ticker`` and ``remove-method`` with ``--json``, and of the API."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
+    schema_version: Literal[3] = 3
     removed: int = Field(description="The number of entries removed; 0 when nothing matched.")
-    watchlist: WatchlistDocument | None = Field(
-        description="The watchlist read back; null when an entry is unreadable."
-    )
-    unreadable: UnreadableEntryDocument | None = Field(
-        description="The first remaining entry this version cannot read; the removal is committed either way."
-    )
-
-    @model_validator(mode="after")
-    def _consistent(self) -> Self:
-        """Require exactly one of ``watchlist`` and ``unreadable``."""
-        _exactly_one(self.watchlist, self.unreadable)
-        return self
+    watchlist: "WatchlistDocument" = Field(description="The watchlist after the removal.")
 
 
 class WatchlistDeleteDocument(BaseModel):
-    """The outcome of ``watchlist delete --json``, with the watchlist it removed when there was one.
+    """The outcome of ``watchlist delete --json`` and of a delete through the API.
 
-    ``deleted`` is false, and ``watchlist`` and ``unreadable`` both null, only for ``--missing-ok`` on a name that does
-    not exist. Otherwise exactly one of ``watchlist`` and ``unreadable`` is set.
+    ``deleted`` is false, and ``watchlist`` null, only for ``--missing-ok`` on a name that does not exist.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
-    deleted: bool
-    watchlist: WatchlistDocument | None = Field(
-        description="The deleted watchlist; null when an entry was unreadable or nothing was deleted."
-    )
-    unreadable: UnreadableEntryDocument | None = Field(
-        description="The first entry this version could not read; null when nothing was deleted."
+    schema_version: Literal[3] = 3
+    deleted: bool = Field(description="Whether a watchlist was deleted.")
+    watchlist: "WatchlistDocument | None" = Field(
+        description="The deleted watchlist as it was just before the delete; null when nothing was deleted."
     )
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
-        """Require both to be null when nothing was deleted, and exactly one to be set otherwise."""
-        if self.deleted:
-            _exactly_one(self.watchlist, self.unreadable)
-        elif self.watchlist is not None or self.unreadable is not None:
-            raise ValueError("watchlist and unreadable are null when nothing was deleted.")
+        """Require the watchlist exactly when something was deleted."""
+        if self.deleted == (self.watchlist is None):
+            raise ValueError("watchlist is set exactly when a watchlist was deleted.")
         return self
 
 
@@ -249,19 +207,84 @@ class WatchlistSummaryDocument(BaseModel):
     )
 
 
-class WatchlistListDocument(BaseModel):
-    """The whole ``watchlist list --json`` output: every watchlist's summary, in the order listed. It is not paged.
+class WatchlistDocument(BaseModel):
+    """One watchlist: its identity, name, entry count, timestamps and latest refresh, and none of its entries.
 
-    Version 2 adds ``latest_refresh`` to each item.
+    ``watchlist create --json`` prints it, and the API serves it for a watchlist and for a created watchlist. Every
+    write document nests it. ``GET /v1/watchlists/{watchlist_id}/entries`` serves the entries one page at a time.
+    Version 3 replaces ``entries`` with ``entry_count`` and ``latest_refresh``. The fields after ``schema_version``
+    are the fields of the watchlist summary, in the same order.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
-    items: tuple[WatchlistSummaryDocument, ...]
+    schema_version: Literal[3] = 3
+    watchlist_id: UUID
+    display_name: str
+    entry_count: int
+    created_at: DocumentTimestamp
+    updated_at: DocumentTimestamp | None = Field(description="Null until the watchlist is first changed.")
+    latest_refresh: RefreshSummaryItemDocument | None = Field(
+        description=(
+            "The watchlist's refresh with the latest activity, as the refreshes list shows it; null when the watchlist "
+            "has had no refresh."
+        )
+    )
 
 
-def build_entries_added_document(watchlist: Watchlist, warnings: Sequence[EntryWarning]) -> EntriesAddedDocument:
+class WatchlistListDocument(BaseModel):
+    """The whole ``watchlist list --json`` output: one page of watchlist summaries, oldest first.
+
+    Version 3 makes it a page with ``has_more``.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[3] = 3
+    items: tuple[WatchlistSummaryDocument, ...] = Field(description="The page's watchlists, oldest first.")
+    has_more: bool = Field(description="True when at least one more watchlist follows this page.")
+
+
+class WatchlistEntriesDocument(BaseModel):
+    """The whole ``watchlist show --json`` output: one page of a watchlist's entries, in watchlist order.
+
+    The API serves it for ``GET /v1/watchlists/{watchlist_id}/entries``. The page fails with
+    ``stored_selection_unreadable`` when one of its entries cannot be read by this version; the failure names the
+    entry, which ``DELETE /v1/watchlists/{watchlist_id}/entries/{entry_id}`` removes.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1] = 1
+    watchlist: WatchlistDocument = Field(description="The watchlist the entries belong to.")
+    items: tuple[WatchlistEntryDocument, ...] = Field(description="The page's entries, in watchlist order.")
+    has_more: bool = Field(description="True when at least one more entry follows this page.")
+
+
+EntriesAddedDocument.model_rebuild()
+WatchlistRenameDocument.model_rebuild()
+WatchlistRemovalDocument.model_rebuild()
+WatchlistDeleteDocument.model_rebuild()
+
+
+def build_watchlist_summary_document(summary: WatchlistSummary) -> WatchlistSummaryDocument:
+    """Build the summary of one watchlist, as the watchlist list shows it."""
+    return WatchlistSummaryDocument(
+        watchlist_id=summary.watchlist_id,
+        display_name=summary.display_name,
+        entry_count=summary.entry_count,
+        created_at=summary.created_at,
+        updated_at=summary.updated_at,
+        latest_refresh=None if summary.latest_refresh is None else build_refresh_item_document(summary.latest_refresh),
+    )
+
+
+def build_watchlist_document(summary: WatchlistSummary) -> WatchlistDocument:
+    """Build the watchlist document from a watchlist's summary: the summary's fields and its own version."""
+    return WatchlistDocument.model_validate(dict(build_watchlist_summary_document(summary)))
+
+
+def build_entries_added_document(watchlist: WatchlistSummary, warnings: Sequence[EntryWarning]) -> EntriesAddedDocument:
     """Build the document of an add: the watchlist and one warning for each unconfirmed ticker."""
     return EntriesAddedDocument(
         watchlist=build_watchlist_document(watchlist),
@@ -279,75 +302,54 @@ def build_entries_added_document(watchlist: Watchlist, warnings: Sequence[EntryW
     )
 
 
-def build_watchlist_document(watchlist: Watchlist) -> WatchlistDocument:
-    """Build the watchlist document: the flat, ordered entry list, each carrying the 1-based index a user sees."""
-    return WatchlistDocument(
-        watchlist_id=watchlist.watchlist_id,
-        display_name=watchlist.display_name,
-        created_at=watchlist.created_at,
-        updated_at=watchlist.updated_at,
-        entries=tuple(
-            WatchlistEntryDocument(index=index, ticker=entry.ticker, selection=entry.selection)
-            for index, entry in enumerate(watchlist.entries, start=1)
-        ),
+def build_watchlist_entries_document(page: WatchlistEntryPage) -> WatchlistEntriesDocument:
+    """Build one page of a watchlist's entries, each carrying its stable ID and the 1-based index a user sees."""
+    items: list[WatchlistEntryDocument] = []
+    for index, entry in enumerate(page.entries, start=page.first_index):
+        if entry.entry_id is None:
+            raise ValueError("A stored entry always has an entry ID.")
+        items.append(
+            WatchlistEntryDocument(entry_id=entry.entry_id, index=index, ticker=entry.ticker, selection=entry.selection)
+        )
+    return WatchlistEntriesDocument(
+        watchlist=build_watchlist_document(page.summary), items=tuple(items), has_more=page.has_more
     )
 
 
 def build_unreadable_entry_document(error: StoredSelectionError) -> UnreadableEntryDocument:
     """Build the document of an unreadable entry from the repository's error, which names the entry."""
-    if error.entry_number is None or error.ticker is None or error.method_id is None:
+    if error.entry_number is None or error.ticker is None or error.method_id is None or error.entry_id is None:
         raise ValueError("An unreadable entry document needs an error that names its entry.")
     return UnreadableEntryDocument(
-        entry_number=error.entry_number, ticker=error.ticker, method_id=error.method_id, reason=str(error)
+        entry_id=error.entry_id,
+        entry_number=error.entry_number,
+        ticker=error.ticker,
+        method_id=error.method_id,
+        reason=str(error),
     )
 
 
-def _read_back(
-    watchlist: Watchlist | None, unreadable: StoredSelectionError | None
-) -> tuple[WatchlistDocument | None, UnreadableEntryDocument | None]:
-    """Return the documents of a write's read-back: the watchlist, or the entry that could not be read."""
-    return (
-        None if watchlist is None else build_watchlist_document(watchlist),
-        None if unreadable is None else build_unreadable_entry_document(unreadable),
-    )
-
-
-def build_rename_document(renamed: RenamedWatchlist) -> WatchlistRenameDocument:
+def build_rename_document(renamed: WatchlistSummary) -> WatchlistRenameDocument:
     """Build the rename result document."""
-    watchlist, unreadable = _read_back(renamed.watchlist, renamed.unreadable)
-    return WatchlistRenameDocument(watchlist=watchlist, unreadable=unreadable)
+    return WatchlistRenameDocument(watchlist=build_watchlist_document(renamed))
 
 
 def build_removal_document(removed: RemovedEntries) -> WatchlistRemovalDocument:
     """Build the removal result document."""
-    watchlist, unreadable = _read_back(removed.watchlist, removed.unreadable)
-    return WatchlistRemovalDocument(removed=removed.removed, watchlist=watchlist, unreadable=unreadable)
+    return WatchlistRemovalDocument(removed=removed.removed, watchlist=build_watchlist_document(removed.summary))
 
 
-def build_delete_document(deleted: DeletedWatchlist | None) -> WatchlistDeleteDocument:
+def build_delete_document(deleted: WatchlistSummary | None) -> WatchlistDeleteDocument:
     """Build the delete result document; ``None`` is the missing watchlist of ``--missing-ok``."""
     if deleted is None:
-        return WatchlistDeleteDocument(deleted=False, watchlist=None, unreadable=None)
-    watchlist, unreadable = _read_back(deleted.watchlist, deleted.unreadable)
-    return WatchlistDeleteDocument(deleted=True, watchlist=watchlist, unreadable=unreadable)
+        return WatchlistDeleteDocument(deleted=False, watchlist=None)
+    return WatchlistDeleteDocument(deleted=True, watchlist=build_watchlist_document(deleted))
 
 
-def build_watchlist_list_document(summaries: Sequence[WatchlistSummary]) -> WatchlistListDocument:
-    """Build the watchlist-list document from watchlist summaries, keeping their order."""
+def build_watchlist_list_document(summaries: Sequence[WatchlistSummary], *, has_more: bool) -> WatchlistListDocument:
+    """Build one page of the watchlist list from watchlist summaries, keeping their order."""
     return WatchlistListDocument(
-        items=tuple(
-            WatchlistSummaryDocument(
-                watchlist_id=item.watchlist_id,
-                display_name=item.display_name,
-                entry_count=item.entry_count,
-                created_at=item.created_at,
-                updated_at=item.updated_at,
-                latest_refresh=None
-                if item.latest_refresh is None
-                else build_refresh_item_document(item.latest_refresh),
-            )
-            for item in summaries
-        )
+        items=tuple(build_watchlist_summary_document(item) for item in summaries), has_more=has_more
     )
 
 
@@ -356,6 +358,7 @@ __all__ = [
     "EntryWarningDocument",
     "WatchlistDeleteDocument",
     "WatchlistDocument",
+    "WatchlistEntriesDocument",
     "WatchlistEntryDocument",
     "WatchlistListDocument",
     "WatchlistRemovalDocument",
@@ -367,5 +370,7 @@ __all__ = [
     "build_unreadable_entry_document",
     "build_entries_added_document",
     "build_watchlist_document",
+    "build_watchlist_entries_document",
     "build_watchlist_list_document",
+    "build_watchlist_summary_document",
 ]

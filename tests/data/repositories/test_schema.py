@@ -30,7 +30,7 @@ EXPECTED_COLUMNS = {
     ),
     "market_price_observations": "entry_key row_position index_value open high low close adj_close volume",
     "watchlists": "watchlist_id normalized_name display_name created_at updated_at",
-    "watchlist_entries": "watchlist_id position ticker method_id config_schema_version selection_json",
+    "watchlist_entries": "watchlist_id position ticker method_id config_schema_version selection_json entry_id",
     "analysis_runs": (
         "analysis_run_id refresh_id batch_position ticker analysis_id method_id outcome completed_at "
         "run_schema_version config_schema_version method_version result_schema_version evidence_codec_version "
@@ -276,6 +276,7 @@ def test_watchlist_entries_enforce_order_and_cascade(migrated_database: SQLiteDa
                 "method_id": "graham_number",
                 "config_schema_version": 1,
                 "selection_json": "{}",
+                "entry_id": "00000000-0000-4000-8000-000000000001",
             },
         )
     # A second entry at the same (watchlist_id, position) collides with the primary key,
@@ -290,6 +291,7 @@ def test_watchlist_entries_enforce_order_and_cascade(migrated_database: SQLiteDa
                 "method_id": "momentum",
                 "config_schema_version": 1,
                 "selection_json": "{}",
+                "entry_id": "00000000-0000-4000-8000-000000000002",
             },
         )
     with migrated_database.transaction() as connection:

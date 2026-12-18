@@ -544,8 +544,8 @@
     "properties": {
      "after": {
       "description": "The last event sequence already seen, from 0; 0 when absent.",
-      "pattern": "^-?[0-9]+$",
-      "type": "string"
+      "minimum": 0,
+      "type": "integer"
      }
     },
     "type": "object"
@@ -605,8 +605,8 @@
     "properties": {
      "after": {
       "description": "The last event sequence already seen, from 0; 0 when absent.",
-      "pattern": "^-?[0-9]+$",
-      "type": "string"
+      "minimum": 0,
+      "type": "integer"
      },
      "refresh_id": {
       "description": "The refresh's ID.",
@@ -850,7 +850,7 @@
     "watchlist_id"
    ],
    "query_parameters": [],
-   "summary": "Show one watchlist."
+   "summary": "Show one watchlist: its name, entry count and latest refresh. Its entries come one page at a time from GET /v1/watchlists/{watchlist_id}/entries."
   },
   {
    "body_parameters": null,
@@ -886,14 +886,17 @@
     "additionalProperties": false,
     "properties": {
      "limit": {
+      "default": 20,
       "description": "Maximum rows (1 to 100); 20 when absent.",
-      "pattern": "^-?[0-9]+$",
-      "type": "string"
+      "maximum": 100,
+      "minimum": 1,
+      "type": "integer"
      },
      "offset": {
-      "description": "Rows to skip; 0 when absent.",
-      "pattern": "^-?[0-9]+$",
-      "type": "string"
+      "default": 0,
+      "description": "Rows to skip, from 0; 0 when absent.",
+      "minimum": 0,
+      "type": "integer"
      },
      "watchlist_id": {
       "description": "Only refreshes that ran this watchlist.",
@@ -920,18 +923,21 @@
     "additionalProperties": false,
     "properties": {
      "limit": {
+      "default": 20,
       "description": "Maximum rows (1 to 100); 20 when absent.",
-      "pattern": "^-?[0-9]+$",
-      "type": "string"
+      "maximum": 100,
+      "minimum": 1,
+      "type": "integer"
      },
      "method_id": {
       "description": "Only runs of this method.",
       "type": "string"
      },
      "offset": {
-      "description": "Rows to skip; 0 when absent.",
-      "pattern": "^-?[0-9]+$",
-      "type": "string"
+      "default": 0,
+      "description": "Rows to skip, from 0; 0 when absent.",
+      "minimum": 0,
+      "type": "integer"
      },
      "outcome": {
       "description": "Only runs with this outcome.",
@@ -967,15 +973,32 @@
    "body_parameters": null,
    "input_schema": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "limit": {
+      "default": 100,
+      "description": "Maximum rows (1 to 500); 100 when absent.",
+      "maximum": 500,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "offset": {
+      "default": 0,
+      "description": "Rows to skip, from 0; 0 when absent.",
+      "minimum": 0,
+      "type": "integer"
+     }
+    },
     "type": "object"
    },
    "method": "GET",
    "name": "list_schedules",
    "path": "/v1/schedules",
    "path_parameters": [],
-   "query_parameters": [],
-   "summary": "List the schedules of every watchlist that has one."
+   "query_parameters": [
+    "limit",
+    "offset"
+   ],
+   "summary": "List the schedules of the watchlists that have one, one page at a time."
   },
   {
    "body_parameters": null,
@@ -995,15 +1018,73 @@
    "body_parameters": null,
    "input_schema": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "limit": {
+      "default": 100,
+      "description": "Maximum rows (1 to 500); 100 when absent.",
+      "maximum": 500,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "offset": {
+      "default": 0,
+      "description": "Rows to skip, from 0; 0 when absent.",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "watchlist_id": {
+      "description": "The watchlist's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "watchlist_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "list_watchlist_entries",
+   "path": "/v1/watchlists/{watchlist_id}/entries",
+   "path_parameters": [
+    "watchlist_id"
+   ],
+   "query_parameters": [
+    "limit",
+    "offset"
+   ],
+   "summary": "List a watchlist's entries one page at a time, in watchlist order. A page that holds an entry this version cannot read is refused with stored_selection_unreadable, which names the entry."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "limit": {
+      "default": 100,
+      "description": "Maximum rows (1 to 500); 100 when absent.",
+      "maximum": 500,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "offset": {
+      "default": 0,
+      "description": "Rows to skip, from 0; 0 when absent.",
+      "minimum": 0,
+      "type": "integer"
+     }
+    },
     "type": "object"
    },
    "method": "GET",
    "name": "list_watchlists",
    "path": "/v1/watchlists",
    "path_parameters": [],
-   "query_parameters": [],
-   "summary": "List every watchlist."
+   "query_parameters": [
+    "limit",
+    "offset"
+   ],
+   "summary": "List the watchlists one page at a time, oldest first."
   },
   {
    "body_parameters": null,
@@ -1185,9 +1266,9 @@
    "input_schema": {
     "additionalProperties": false,
     "properties": {
-     "entry_number": {
-      "description": "The entry's 1-based number, as the watchlist document shows it.",
-      "pattern": "^-?[0-9]+$",
+     "entry_id": {
+      "description": "The entry's ID, as the entries list shows it.",
+      "format": "uuid",
       "type": "string"
      },
      "watchlist_id": {
@@ -1198,19 +1279,19 @@
     },
     "required": [
      "watchlist_id",
-     "entry_number"
+     "entry_id"
     ],
     "type": "object"
    },
    "method": "DELETE",
    "name": "remove_watchlist_entry",
-   "path": "/v1/watchlists/{watchlist_id}/entries/{entry_number}",
+   "path": "/v1/watchlists/{watchlist_id}/entries/{entry_id}",
    "path_parameters": [
     "watchlist_id",
-    "entry_number"
+    "entry_id"
    ],
    "query_parameters": [],
-   "summary": "Remove one entry by its 1-based number."
+   "summary": "Remove one entry by its stable ID. The entries after it move up one place; their IDs stay."
   },
   {
    "body_parameters": [
@@ -1536,8 +1617,8 @@
     "properties": {
      "after": {
       "description": "The last event sequence already seen, from 0; 0 when absent.",
-      "pattern": "^-?[0-9]+$",
-      "type": "string"
+      "minimum": 0,
+      "type": "integer"
      },
      "refresh_id": {
       "description": "The refresh's ID.",

@@ -9,7 +9,7 @@ live in :mod:`investment_analysis_engine.workspace.runs`.
 
 import json
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import ClassVar, Final
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
@@ -18,6 +18,14 @@ from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.workspace.strategy_types import AnalysisSelection
 
 _SELECTION_ADAPTER: TypeAdapter[AnalysisSelection] = TypeAdapter(AnalysisSelection)
+
+WATCHLIST_PAGE_MIN_LIMIT: Final = 1
+WATCHLIST_PAGE_DEFAULT_LIMIT: Final = 100
+WATCHLIST_PAGE_MAX_LIMIT: Final = 500
+"""The bounds and the default of a page of watchlists, of a watchlist's entries and of schedules.
+
+A watchlist is a list a person keeps by hand, so most fit on one page of the default size.
+"""
 
 
 class StoredSelectionError(ValueError):
@@ -28,7 +36,8 @@ class StoredSelectionError(ValueError):
     knows which entry it was decoding. The repository, which does know, raises it again naming the
     entry: the message is then ``Watchlist 'Core', entry 2 (MSFT, momentum): <clause>.`` and the
     watchlist name, the 1-based entry number, the ticker, the method name and the stored method identifier are fields.
-    The message never names a command that removes the entry; a caller that offers one builds it from the fields.
+    ``entry_id`` is the stored entry's stable ID when the repository knows it. The message never names a command that
+    removes the entry; a caller that offers one builds it from the fields.
     """
 
     reason_code: ClassVar[FailureReasonCode] = FailureReasonCode.STORED_SELECTION_UNREADABLE
@@ -42,6 +51,7 @@ class StoredSelectionError(ValueError):
         ticker: str | None = None,
         method: str | None = None,
         method_id: str | None = None,
+        entry_id: UUID | None = None,
     ) -> None:
         """Keep the clause, or name the entry when all five of its fields are given."""
         named = (watchlist_name, entry_number, ticker, method, method_id)
@@ -57,6 +67,7 @@ class StoredSelectionError(ValueError):
         self.ticker = ticker
         self.method = method
         self.method_id = method_id
+        self.entry_id = entry_id
 
 
 class WatchlistNotFoundError(ValueError):
@@ -148,6 +159,9 @@ def decode_selection(method_id: str, config_schema_version: int, selection_json:
 
 
 __all__ = [
+    "WATCHLIST_PAGE_DEFAULT_LIMIT",
+    "WATCHLIST_PAGE_MAX_LIMIT",
+    "WATCHLIST_PAGE_MIN_LIMIT",
     "StoredSelectionError",
     "WatchlistId",
     "WatchlistName",

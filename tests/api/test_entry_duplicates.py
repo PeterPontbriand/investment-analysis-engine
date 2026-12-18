@@ -34,7 +34,7 @@ def test_a_repeat_within_one_request_is_a_400_and_nothing_is_written(isolated_cl
         "ticker": "KO",
         "strategy": _DESCRIPTOR.label,
     }
-    assert shown["entries"] == []
+    assert shown["entry_count"] == 0
 
 
 def test_a_repeat_of_a_stored_entry_is_a_400_and_another_selection_is_accepted(
@@ -59,4 +59,4 @@ def test_a_repeat_of_a_stored_entry_is_a_400_and_another_selection_is_accepted(
         f"is already in the watchlist for {_DESCRIPTOR.label} with the same as-of date and options."
     )
     assert other.status_code == 200
-    assert [entry["ticker"] for entry in other.json()["watchlist"]["entries"]] == ["KO", "KO"]
+    assert other.json()["watchlist"]["entry_count"] == 2

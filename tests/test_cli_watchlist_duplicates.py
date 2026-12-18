@@ -33,7 +33,7 @@ def test_a_ticker_repeated_within_one_add_is_refused_and_nothing_is_written() ->
         f"TICKER must not duplicate an entry: AAPL is listed twice for {_LABEL} with the same as-of date and options."
     )
     shown = runner.invoke(app, ["watchlist", "show", "Core", "--json"])
-    assert json.loads(shown.stdout)["entries"] == []
+    assert json.loads(shown.stdout)["items"] == []
 
 
 def test_an_entry_the_watchlist_already_holds_is_refused() -> None:
@@ -48,7 +48,7 @@ def test_an_entry_the_watchlist_already_holds_is_refused() -> None:
         "and options."
     )
     shown = runner.invoke(app, ["watchlist", "show", "Core", "--json"])
-    assert [entry["ticker"] for entry in json.loads(shown.stdout)["entries"]] == ["AAPL"]
+    assert [entry["ticker"] for entry in json.loads(shown.stdout)["items"]] == ["AAPL"]
 
 
 def test_the_json_failure_lists_each_duplicate_under_the_one_rule() -> None:
@@ -73,4 +73,4 @@ def test_the_same_ticker_and_method_under_a_different_selection_is_accepted() ->
 
     assert code == 0, output
     shown = runner.invoke(app, ["watchlist", "show", "Core", "--json"])
-    assert [entry["ticker"] for entry in json.loads(shown.stdout)["entries"]] == ["AAPL", "AAPL"]
+    assert [entry["ticker"] for entry in json.loads(shown.stdout)["items"]] == ["AAPL", "AAPL"]

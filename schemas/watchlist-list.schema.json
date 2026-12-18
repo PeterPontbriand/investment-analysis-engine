@@ -306,9 +306,15 @@
     }
   },
   "additionalProperties": false,
-  "description": "The whole ``watchlist list --json`` output: every watchlist's summary, in the order listed. It is not paged.\n\nVersion 2 adds ``latest_refresh`` to each item.",
+  "description": "The whole ``watchlist list --json`` output: one page of watchlist summaries, oldest first.\n\nVersion 3 makes it a page with ``has_more``.",
   "properties": {
+    "has_more": {
+      "description": "True when at least one more watchlist follows this page.",
+      "title": "Has More",
+      "type": "boolean"
+    },
     "items": {
+      "description": "The page's watchlists, oldest first.",
       "items": {
         "$ref": "#/$defs/WatchlistSummaryDocument"
       },
@@ -316,14 +322,15 @@
       "type": "array"
     },
     "schema_version": {
-      "const": 2,
-      "default": 2,
+      "const": 3,
+      "default": 3,
       "title": "Schema Version",
       "type": "integer"
     }
   },
   "required": [
-    "items"
+    "items",
+    "has_more"
   ],
   "title": "WatchlistListDocument",
   "type": "object"

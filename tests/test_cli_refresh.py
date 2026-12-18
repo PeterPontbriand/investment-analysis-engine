@@ -253,15 +253,17 @@ def test_printed_removal_command_removes_one_unreadable_entry_at_a_time(isolated
         command, name, index = match.groups()
         result = runner.invoke(app, [*command.split(), name, index])
         assert _stored_tickers(isolated_cli_settings) == remaining
-        output = normalize_cli_output(result.output)
+        assert result.exit_code == 0, result.output
+        assert normalize_cli_output(result.output).startswith("Removed 1 entry from watchlist 'Old Watch'.")
+        shown = runner.invoke(app, ["watchlist", "show", "Old Watch"])
+        output = normalize_cli_output(shown.output)
         if step < len(expected_next):
             ticker, next_index = expected_next[step]
-            assert result.exit_code == 1
-            assert output.startswith("Removed 1 entry from watchlist 'Old Watch'.")
+            assert shown.exit_code == 1
             assert f"entry {next_index} ({ticker}, momentum)" in output
             assert f'remove-entry "Old Watch" {next_index}' in output
         else:
-            assert result.exit_code == 0, output
+            assert shown.exit_code == 0, output
             assert "MSFT" in output
 
     final = runner.invoke(app, ["watchlist", "show", "Old Watch"])
@@ -278,11 +280,10 @@ def test_remove_by_ticker_commits_when_another_entry_is_unreadable(isolated_cli_
 
     result = runner.invoke(app, ["watchlist", "remove-ticker", "Old Watch", "AAPL"])
 
-    assert result.exit_code == 1
+    assert result.exit_code == 0, result.output
     output = normalize_cli_output(result.output)
     assert output.startswith("Removed 1 entry for AAPL from watchlist 'Old Watch'.")
-    assert "entry 2 (KO, momentum)" in output
-    assert 'remove-entry "Old Watch" 2' in output
+    assert output.endswith("Entries: 2")
     assert _stored_tickers(isolated_cli_settings) == ["MSFT", "KO"]
 
 
@@ -295,7 +296,7 @@ def test_remove_by_ticker_counts_every_entry_it_removes_when_another_is_unreadab
 
     result = runner.invoke(app, ["watchlist", "remove-ticker", "Old Watch", "AAPL"])
 
-    assert result.exit_code == 1
+    assert result.exit_code == 0, result.output
     assert normalize_cli_output(result.output).startswith("Removed 2 entries for AAPL from watchlist 'Old Watch'.")
     assert _stored_tickers(isolated_cli_settings) == ["KO"]
 
@@ -310,10 +311,10 @@ def test_remove_by_method_commits_when_another_entry_is_unreadable(isolated_cli_
 
     result = runner.invoke(app, ["watchlist", "remove-method", "Old Watch", "--analysis", "graham-number"])
 
-    assert result.exit_code == 1
+    assert result.exit_code == 0, result.output
     output = normalize_cli_output(result.output)
     assert output.startswith("Removed 1 entry for graham-number from watchlist 'Old Watch'.")
-    assert "entry 1 (AAPL, momentum)" in output
+    assert output.endswith("Entries: 1")
     assert _stored_tickers(isolated_cli_settings) == ["AAPL"]
 
 
@@ -621,23 +622,17 @@ def test_delete_prompt_shows_the_entry_count_without_decoding_unreadable_entries
     assert _stored_tickers(isolated_cli_settings) == ["AAPL", "MSFT"]
 
 
-def test_delete_json_with_an_unreadable_entry_deletes_reports_the_delete_document_and_exits_1(
+def test_delete_json_with_an_unreadable_entry_deletes_and_writes_the_delete_document(
     isolated_cli_settings: ProjectSettings,
 ) -> None:
     _store_momentum_entry_as_retired_version_one(isolated_cli_settings, "Old Watch", ["AAPL", "MSFT"], retired="MSFT")
 
     result = runner.invoke(app, ["watchlist", "delete", "Old Watch", "--yes", "--json"])
 
-    assert result.exit_code == 1
-    confirmation = normalize_cli_output(result.stderr)
-    assert confirmation.startswith("Deleted watchlist 'Old Watch' (ID ")
-    assert confirmation.endswith("2 entries). Saved Analysis Runs are kept.")
+    assert (result.exit_code, result.stderr) == (0, "")
     document = json.loads(result.stdout)
-    assert (document["schema_version"], document["deleted"], document["watchlist"]) == (2, True, None)
-    unreadable = document["unreadable"]
-    assert (unreadable["entry_number"], unreadable["ticker"], unreadable["method_id"]) == (2, "MSFT", "sma_crossover")
-    assert "entry 2 (MSFT, momentum): saved by an earlier version" in normalize_cli_output(unreadable["reason"])
-    assert "Remove it with" not in unreadable["reason"]
+    assert (document["schema_version"], document["deleted"]) == (3, True)
+    assert (document["watchlist"]["display_name"], document["watchlist"]["entry_count"]) == ("Old Watch", 2)
     assert _stored_tickers(isolated_cli_settings) == []
 
 
@@ -671,10 +666,12 @@ def test_rename_commits_when_an_entry_is_unreadable_and_remove_entry_then_restor
     _store_momentum_entry_as_retired_version_one(isolated_cli_settings, "Old Watch", ["AAPL", "MSFT"], retired="MSFT")
 
     result = runner.invoke(app, ["watchlist", "rename", "Old Watch", "Renamed"])
+    refused = runner.invoke(app, ["watchlist", "show", "Renamed"])
 
-    assert result.exit_code == 1
-    output = normalize_cli_output(result.output)
-    assert output.startswith("Renamed watchlist 'Old Watch' to 'Renamed'.")
+    assert result.exit_code == 0, result.output
+    assert normalize_cli_output(result.output).startswith("Renamed watchlist 'Old Watch' to 'Renamed'.")
+    assert refused.exit_code == 1
+    output = normalize_cli_output(refused.output)
     assert "Watchlist 'Renamed', entry 2 (MSFT, momentum)" in output
     assert 'Remove it with: ian watchlist remove-entry "Renamed" 2' in output
     assert runner.invoke(app, ["watchlist", "list"]).output.startswith("Renamed")
@@ -687,18 +684,18 @@ def test_rename_commits_when_an_entry_is_unreadable_and_remove_entry_then_restor
     assert "MSFT" not in shown.output
 
 
-def test_rename_json_with_an_unreadable_entry_renames_reports_the_rename_document_and_exits_1(
+def test_rename_json_with_an_unreadable_entry_renames_and_writes_the_rename_document(
     isolated_cli_settings: ProjectSettings,
 ) -> None:
     _store_momentum_entry_as_retired_version_one(isolated_cli_settings, "Old Watch", ["AAPL", "MSFT"], retired="MSFT")
 
     result = runner.invoke(app, ["watchlist", "rename", "Old Watch", "Renamed", "--json"])
+    refused = runner.invoke(app, ["watchlist", "show", "Renamed", "--json"])
 
-    assert result.exit_code == 1
-    assert normalize_cli_output(result.stderr) == "Renamed watchlist 'Old Watch' to 'Renamed'."
+    assert (result.exit_code, result.stderr) == (0, "")
     document = json.loads(result.stdout)
-    assert (document["schema_version"], document["watchlist"]) == (2, None)
-    unreadable = document["unreadable"]
+    assert (document["schema_version"], document["watchlist"]["display_name"]) == (3, "Renamed")
+    unreadable = json.loads(refused.stdout)["unreadable"]
     assert (unreadable["entry_number"], unreadable["ticker"], unreadable["method_id"]) == (2, "MSFT", "sma_crossover")
     assert "entry 2 (MSFT, momentum): saved by an earlier version" in normalize_cli_output(unreadable["reason"])
     assert "Remove it with" not in unreadable["reason"]
