@@ -418,8 +418,9 @@ def require_minimum_uv(ctx: Context) -> None:
     if found < MINIMUM_UV:
         needed = ".".join(str(part) for part in MINIMUM_UV)
         raise InstallError(
-            f"uv {'.'.join(str(part) for part in found)} is too old. Install uv {needed} or newer, "
-            "or run install.sh or install.ps1, which use a suitable uv. Nothing was changed."
+            f"uv {'.'.join(str(part) for part in found)} is too old. If you use the Investment Analysis Suite "
+            "Installer, update the installer first, then try again. Otherwise install uv "
+            f"{needed} or newer, or run install.sh or install.ps1, which use a suitable uv. Nothing was changed."
         )
 
 
