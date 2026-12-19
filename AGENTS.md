@@ -175,11 +175,12 @@ When editing a legacy file that currently uses a different logging pattern, do n
 - Mock external APIs in deterministic tests.
 - Tests close every socket, file, event loop and `HTTPError` they create; the suite fails on `ResourceWarning`. A leak warning can fail a test other than the one that created the object, because the warning is reported when the object is freed. The leak's source, for that case and for a failure reported at session end with no test named, is found by rerunning with `PYTHONTRACEMALLOC=25`.
 - Project target: ≥85% line coverage overall; new financial-analysis code should directly exercise meaningful branches and edge cases.
-- After each sub-slice (each implementation step that is reported as done) that touches Python source, tests, or a file the tooling actually parses/executes, run the slice check: the managed wrapper with `-Slice` / `--slice` (§10).
-- The slice check after each step is the local check before a push; for an agent the Stop hook (`scripts/agent_stop_hook.py`, configured in `.claude/settings.json`) runs it whenever a turn ends with unchecked changes. The pull request's CI is the full check (Ubuntu, Python 3.12 and 3.14, with coverage and the `slow` tests), and every Python version and operating system runs after merge. The wrapper with no mode option is for reproducing a CI failure, or when the project owner or a spec asks for it. Green CI and the slice check are what a pull request is reviewed against. A test that fails and then passes on one re-run with no code change needs no issue; the pull request text mentions the re-run. A test that fails repeatedly or persistently gets an issue the same day naming the runs (the flake rule; pytest has no quarantine tag in this repository).
+- After each sub-slice (each implementation step that is reported as done) that touches Python source, tests, or a file the tooling actually parses/executes, run the fast check in a cloud session, or the slice check on a PC: the managed wrapper with `-Fast` / `--fast` or `-Slice` / `--slice` (§10).
+- The fast check (cloud sessions) or the slice check (a PC) after each step is the local check before a push. The fast check runs every slice-check step, but pytest runs only the test files that `scripts/select_tests.py` picks for the changed files, so it takes about one minute. For an agent the Stop hook (`scripts/agent_stop_hook.py`, configured in `.claude/settings.json`) runs the fast check whenever a turn ends with unchecked changes. The pull request's CI is the full check (Ubuntu, Python 3.12 and 3.14, with coverage and the `slow` tests), and every Python version and operating system runs after merge. The wrapper with no mode option is for reproducing a CI failure, or when the project owner or a spec asks for it. Green CI and the fast or slice check are what a pull request is reviewed against. A test that fails and then passes on one re-run with no code change needs no issue; the pull request text mentions the re-run. A test that fails repeatedly or persistently gets an issue the same day naming the runs (the flake rule; pytest has no quarantine tag in this repository).
 - While working, run only the tests for the code you change: the matching files under `tests/` and any test file that names the changed module. Do not run the whole suite to find failures.
 - After a failure, rerun only what failed: name the failing tests, or use `--last-failed`. Never pass `-p no:cacheprovider` outside the gate scripts, because it disables `--last-failed`.
-- Run the slice check once at the end of each sub-slice. After a failed slice check, fix and rerun only the failing tests, then run the slice check once more.
+- Run the fast or slice check once at the end of each sub-slice. After a failed check, fix and rerun only the failing tests, then run the check once more.
+- A thread that waits for a check longer than three minutes, or for CI, first writes a checklist line that names the check, its start time in the project owner's time zone and its expected duration. It then ends its turn and lets the CI event wake it, or runs the check in the background. It never runs a command that only waits, such as `gh run watch` or a sleep loop, because the project owner then sees one silent "Running a command" for many minutes. A thread opens a pull request only after CI is green on its branch, started with `workflow_dispatch` when CI runs only on pull requests. A pull request that must exist earlier, for example to test a workflow, is opened as a draft and marked ready once CI is green, because an open pull request shows as ready for review.
 - The `-ExtraPython 3.14` / `--extra-python 3.14` pass is not part of either tier. CI on a pull request runs Ubuntu with Python 3.12 and 3.14, or, for a docs-only change, the documentation checks and pytest without `slow` tests; a push to `main` or a manual run runs Python 3.12, 3.13 and 3.14 on all three operating systems, and a failure there is reported in the open `main-red` issue. Use the extra pass only to reproduce a version-specific CI failure locally.
 - A change confined to non-executable declarative metadata (e.g. a single `pyproject.toml` project-metadata field such as `license`) or a prose-only documentation edit does not require the full pytest run — see `docs/project/README.md`'s Quality gates section for the exact boundary. When in doubt, run the slice check.
 - For a documentation-only change, run `python scripts/check_doc_links.py`, `python scripts/check_sequence_tables.py`, `python scripts/check_package_dependencies.py`, and both Ruff checks (`uv run ruff check .` and `uv run ruff format --check .`). Ruff also lints and formats Python code blocks in Markdown. CI runs pytest for every pull request and MyPy for every pull request that is not docs-only; the documentation-only local gate may omit those unless the change also affects code or test behavior. A change to a served document must also pass the commands that the [Quality gates](docs/project/README.md#quality-gates) section of `docs/project/README.md` names for it.
@@ -254,7 +255,7 @@ Managed agents must not use the Windows user-profile temp or UV cache paths for
 repository verification. Those locations may be inaccessible even when the
 interactive developer account can use them.
 
-There are two tiers (§7), both run by the wrapper matching the active shell from
+There are three tiers (§7), all run by the wrapper matching the active shell from
 any repository subdirectory.
 
 The full gate, to reproduce a CI failure or when asked:
@@ -262,7 +263,12 @@ The full gate, to reproduce a CI failure or when asked:
 - PowerShell: `& (Join-Path (git rev-parse --show-toplevel) 'scripts/run-quality-gates.ps1')`
 - Git Bash/Cline: `bash "$(git rev-parse --show-toplevel)/scripts/run-quality-gates.sh"`
 
-The slice check, after each sub-slice. It runs every step of the full gate except
+The fast check, after each sub-slice in a cloud session. It runs every step of the slice check, except that pytest runs only the test files that `scripts/select_tests.py` picks for the files changed against `origin/main`: none, a list, or the whole slice when the change can affect any test. Pull request CI runs the whole suite:
+
+- PowerShell: `& (Join-Path (git rev-parse --show-toplevel) 'scripts/run-quality-gates.ps1') -Fast`
+- Git Bash/Cline: `bash "$(git rev-parse --show-toplevel)/scripts/run-quality-gates.sh" --fast`
+
+The slice check, after each sub-slice on a PC. It runs every step of the full gate except
 that pytest runs with no coverage and leaves out tests marked `slow`, and it never
 runs the extra-interpreter pass:
 

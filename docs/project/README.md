@@ -96,7 +96,7 @@ The help bundle serves some user documents. Their rules are decided in [H24](mil
 
 ## Quality gates
 
-There are two local tiers, both for a change that touches Python source, tests, or any file the gate's own tooling actually parses or executes (this includes `pyproject.toml` fields that affect dependency resolution, build, or tool configuration). The **slice check** runs after each sub-slice: every step below, except that pytest runs with no coverage and leaves out tests marked `slow`. The slice check is the only local check before a push; for an agent, the Stop hook (`scripts/agent_stop_hook.py`) runs it whenever a turn ends with files changed since its last passing run. The pull request's CI is the full check (Ubuntu, Python 3.12 and 3.14, with coverage and the `slow` tests), and every Python version and operating system runs after merge. The **full gate** (the wrapper with no mode option) is for reproducing a CI failure, or when the project owner or a spec asks for it. Green CI and the slice check are what a pull request is reviewed against. The complete non-mutating repository gate:
+There are three local tiers, all for a change that touches Python source, tests, or any file the gate's own tooling actually parses or executes (this includes `pyproject.toml` fields that affect dependency resolution, build, or tool configuration). The **slice check** runs after each sub-slice: every step below, except that pytest runs with no coverage and leaves out tests marked `slow`. The **fast check** is the same, except that pytest runs only the test files that `scripts/select_tests.py` picks for the changed files; a cloud session runs it after each sub-slice, and the Stop hook (`scripts/agent_stop_hook.py`) runs it whenever a turn ends with files changed since its last passing run. The pull request's CI is the full check (Ubuntu, Python 3.12 and 3.14, with coverage and the `slow` tests), and every Python version and operating system runs after merge. The **full gate** (the wrapper with no mode option) is for reproducing a CI failure, or when the project owner or a spec asks for it. Green CI and the slice check are what a pull request is reviewed against. The complete non-mutating repository gate:
 
 ```bash
 python3 scripts/check_doc_links.py
@@ -129,7 +129,7 @@ The commands above are the ordinary developer and CI interface. Managed agents w
 bash "$(git rev-parse --show-toplevel)/scripts/run-quality-gates.sh"
 ```
 
-Add `-Slice` (PowerShell) or `--slice` (shell) for the slice check.
+Add `-Slice` (PowerShell) or `--slice` (shell) for the slice check, or `-Fast` or `--fast` for the fast check.
 
 The wrappers run the same gates in both modes with `uv run --no-sync`; the slice check differs only in pytest (no coverage, `-m "not slow"`, a step named `pytest slice`). They isolate writable pytest, coverage, Ruff, and UV artifacts under a unique ignored `/.tmp/quality-runs/` directory, and share one mypy cache at `/.tmp/mypy-cache`, so only the first run after a change is slow (deleting that folder resets it). They are safe for concurrent managed-agent runs and contain no machine-specific repository path. Developers with normal user-directory access do not need the wrappers.
 

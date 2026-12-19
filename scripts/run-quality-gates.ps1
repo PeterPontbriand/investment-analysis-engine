@@ -9,6 +9,12 @@ param(
     # with no coverage and leaves out tests marked "slow". It cannot be combined with -ExtraPython.
     [switch]$Slice,
 
+    # Fast check: the tier a cloud thread runs after each change. Every step of the slice check, except
+    # that pytest runs only the test files scripts/select_tests.py chooses for the files changed against
+    # origin/main (none, a list, or the whole slice). Pull request CI runs the whole suite. It cannot be
+    # combined with -Slice or -ExtraPython.
+    [switch]$Fast,
+
     # Upper bound on pytest worker processes (pytest-xdist). Each worker opens its own sockets, and
     # issue #116 is a Windows socket-buffer exhaustion failure, so the count is capped instead of
     # using every core. 0 runs pytest serially in one process.
@@ -36,8 +42,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-if ($Slice -and $ExtraPython) {
-    [Console]::Error.WriteLine("Usage: run-quality-gates.ps1 [-Slice | -ExtraPython <major.minor>] [-Workers <n>]; -Slice cannot be combined with -ExtraPython")
+if (([int][bool]$Slice + [int][bool]$Fast + [int][bool]$ExtraPython) -gt 1) {
+    [Console]::Error.WriteLine("Usage: run-quality-gates.ps1 [-Fast | -Slice | -ExtraPython <major.minor>] [-Workers <n>]; -Fast, -Slice and -ExtraPython cannot be combined")
     exit 2
 }
 
@@ -219,7 +225,7 @@ try {
     $env:COVERAGE_FILE = $coverageFile
 
     $pythonVersion, $pandasVersion = (Get-VersionInfo) -split '\|'
-    $modeName = if ($Slice) { "slice check" } else { "full gate" }
+    $modeName = if ($Slice) { "slice check" } elseif ($Fast) { "fast check" } else { "full gate" }
     Write-Gate "Quality gate ($modeName) on Python $pythonVersion, pandas $pandasVersion; pytest workers: up to $Workers (0 = serial)"
 
     # The Markdown checkers import only the standard library, so they run with system Python
@@ -255,24 +261,37 @@ try {
         "--cache-dir",
         $mypyCache
     )
-    $pytestName = if ($Slice) { "pytest slice (Python $pythonVersion)" } else { "pytest (Python $pythonVersion)" }
-    $modeArguments = if ($Slice) { @("-m", "not slow") } elseif ($ExtraPython) { @() } else { $coverageArguments }
-    Invoke-Step -Name $pytestName -Executable "uv" -Arguments (@(
-            "run",
-            "--no-sync",
-            "pytest",
-            "-o",
-            "addopts=",
-            "-p",
-            "no:cacheprovider",
-            "-rfEs",
-            "--durations=20"
-        ) + $workerArguments + $modeArguments + @(
-            "--basetemp=$pytestRoot",
-            "tests"
-        ))
+    $pytestName = if ($Slice) { "pytest slice (Python $pythonVersion)" } elseif ($Fast) { "pytest fast (Python $pythonVersion)" } else { "pytest (Python $pythonVersion)" }
+    $modeArguments = if ($Slice -or $Fast) { @("-m", "not slow") } elseif ($ExtraPython) { @() } else { $coverageArguments }
+    $testTargets = @("tests")
+    $runPytest = $true
+    if ($Fast) {
+        $selection = @(& uv run --no-sync python -m scripts.select_tests | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        if ($LASTEXITCODE -ne 0) { throw "scripts/select_tests.py failed" }
+        if ($selection.Count -eq 0) {
+            Write-Gate "No test file covers the changed files; pytest is skipped (CI runs the whole suite)."
+            $runPytest = $false
+        }
+        elseif (-not ($selection.Count -eq 1 -and $selection[0] -eq "ALL")) {
+            $testTargets = $selection
+            Write-Gate "Fast check selected $($selection.Count) test files."
+        }
+    }
+    if ($runPytest) {
+        Invoke-Step -Name $pytestName -Executable "uv" -Arguments (@(
+                "run",
+                "--no-sync",
+                "pytest",
+                "-o",
+                "addopts=",
+                "-p",
+                "no:cacheprovider",
+                "-rfEs",
+                "--durations=20"
+            ) + $workerArguments + $modeArguments + @("--basetemp=$pytestRoot") + $testTargets)
+    }
 
-    $passedLabel = if ($Slice) { "Slice check passed" } else { "Quality gates passed" }
+    $passedLabel = if ($Slice) { "Slice check passed" } elseif ($Fast) { "Fast check passed" } else { "Quality gates passed" }
     Write-Gate "$passedLabel on Python $pythonVersion, pandas $pandasVersion. Isolated artifacts: $runRoot"
 
     if ($ExtraPython) {

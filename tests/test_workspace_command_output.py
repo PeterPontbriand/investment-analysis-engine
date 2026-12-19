@@ -38,6 +38,7 @@ def test_every_stored_file_belongs_to_a_step() -> None:
     assert {path.stem for path in EXPECTED_DIRECTORY.glob("*.txt")} == set(cases())
 
 
+@pytest.mark.slow
 def test_the_scenario_is_deterministic() -> None:
     """Two runs give identical output, so a difference from the stored files is a real change."""
     assert [step.text() for step in run_scenario()] == [step.text() for step in run_scenario()]
