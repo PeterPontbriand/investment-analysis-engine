@@ -11,6 +11,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from investment_analysis_engine.reporting.documents.shared_fields import SCHEMA_VERSION_TEXT
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 
 type DatabaseStateName = Literal["ready", "missing", "fresh", "upgrade_required", "incompatible"]
@@ -49,7 +50,7 @@ class DatabaseStatusDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[3] = 3
+    schema_version: Literal[3] = Field(default=3, description=SCHEMA_VERSION_TEXT)
     state: DatabaseStateName = Field(
         description=(
             "ready: usable. missing: no database yet; the first use creates it. fresh: an empty database that the "
@@ -90,7 +91,7 @@ class BackupDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     id: str = Field(description="The backup's identifier, made from the time it was taken; the only way to name it.")
     created_at: DocumentTimestamp = Field(description="When the backup was taken, in UTC.")
     kind: BackupKindName = Field(
@@ -109,7 +110,7 @@ class BackupListDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     backups: list[BackupDocument] = Field(description="The backups, newest first.")
 
 
@@ -118,7 +119,7 @@ class DatabaseUpgradeDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     outcome: UpgradeOutcomeName = Field(
         description=(
             "upgraded: the database was brought up to date. initialized: a new database was created. ready: it was "

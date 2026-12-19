@@ -8,10 +8,13 @@ The same model backs a direct command and a ``runs show`` replay, which write th
 from datetime import date
 from typing import ClassVar, Final
 
+from pydantic import Field
+
 from investment_analysis_engine.core.constants import TrendStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.data.financial.provenance import SourceKind
 from investment_analysis_engine.reporting.documents.license_marks import LicenseDeclarations
+from investment_analysis_engine.reporting.documents.shared_fields import CACHE_SCHEMA_VERSION_TEXT
 from investment_analysis_engine.reporting.documents.shared_parts import DocumentPart, ExplanationPart, MetricResultPart
 from investment_analysis_engine.reporting.documents.strategy_document import (
     StrategyDocumentHeader,
@@ -37,14 +40,32 @@ class MomentumResultPart(DocumentPart):
     """
 
     trend: TrendStatus
-    current_price: float
+    current_price: float = Field(description="The latest closing price in the history, in the price currency.")
     price_basis: PriceBasis
-    short_sma: float | None
-    long_sma: float | None
-    sma_spread: float | None
-    sma_spread_percent: float | None
+    short_sma: float | None = Field(
+        description=(
+            "The short simple moving average of the price, in the price currency; null when the history is too short."
+        )
+    )
+    long_sma: float | None = Field(
+        description=(
+            "The long simple moving average of the price, in the price currency; null when the history is too short."
+        )
+    )
+    sma_spread: float | None = Field(
+        description=("The short average minus the long average, in the price currency; null when either is null.")
+    )
+    sma_spread_percent: float | None = Field(
+        description="The spread as a percent of the long average; null when the spread is null."
+    )
     trend_relationship: TrendRelationship | None
-    crossover_signal: float | None
+    crossover_signal: float | None = Field(
+        description=(
+            "The change in the trend at the latest price: 1.0 when the short average crossed "
+            "above the long average, -1.0 when it crossed below, 0.0 when it did not cross; null "
+            "when it cannot be told."
+        )
+    )
     crossover_result: MetricResultPart | None
     crossover_state: CrossoverState | None
     rsi: MetricResultPart
@@ -53,30 +74,46 @@ class MomentumResultPart(DocumentPart):
 class MomentumParametersPart(DocumentPart):
     """The windows and period the analysis used."""
 
-    short_window: int
-    long_window: int
-    rsi_period: int
+    short_window: int = Field(description="The number of trading days of the short moving average.")
+    long_window: int = Field(description="The number of trading days of the long moving average.")
+    rsi_period: int = Field(description="The number of trading days of the relative strength index.")
 
 
 class MomentumSourcePart(DocumentPart):
     """What the historical market data said about itself; every field is null when it said nothing."""
 
-    provider: str | None
-    data_as_of: date | None
-    interval: str | None
-    observation_count: int | None
-    currency: str | None
-    price_adjustment: str | None
+    provider: str | None = Field(
+        description=("The identifier of the data source that gave the history; null when it said nothing.")
+    )
+    data_as_of: date | None = Field(
+        description="The date of the latest price in the history, as YYYY-MM-DD; null when not known."
+    )
+    interval: str | None = Field(description="The length of one price bar, such as `1d`; null when not known.")
+    observation_count: int | None = Field(description="The number of price bars in the history; null when not known.")
+    currency: str | None = Field(description="The ISO 4217 currency code of the prices; null when not known.")
+    price_adjustment: str | None = Field(
+        description="How the prices are adjusted, such as for splits only; null when not known."
+    )
 
 
 class MomentumDataResolutionPart(DocumentPart):
     """Where the historical series came from at execution time."""
 
     source_kind: SourceKind
-    retrieved_at: DocumentTimestamp | None
-    cached_at: DocumentTimestamp | None
+    retrieved_at: DocumentTimestamp | None = Field(
+        description=(
+            "When the engine read the price history from its source, as an ISO 8601 UTC "
+            "timestamp; null when it was not read."
+        )
+    )
+    cached_at: DocumentTimestamp | None = Field(
+        description=(
+            "When the price history was stored in the cache, as an ISO 8601 UTC timestamp; null "
+            "when it was not read from the cache."
+        )
+    )
     resolved_at: DocumentTimestamp
-    cache_schema_version: int | None
+    cache_schema_version: int | None = Field(description=CACHE_SCHEMA_VERSION_TEXT)
 
 
 class MomentumBody(DocumentPart):
@@ -87,7 +124,11 @@ class MomentumBody(DocumentPart):
     """
 
     reason_code: ReasonCode | None
-    reason: str | None
+    reason: str | None = Field(
+        description=(
+            "Why the run has no result, or why the trend is unknown, in words for an investor; null otherwise."
+        )
+    )
     explanation: ExplanationPart | None
     result: MomentumResultPart | None
     parameters: MomentumParametersPart

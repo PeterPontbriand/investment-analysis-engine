@@ -55,7 +55,7 @@ import json
 from collections.abc import Mapping
 from typing import Any, ClassVar, Final, Self
 
-from pydantic import BaseModel, computed_field, model_validator
+from pydantic import BaseModel, Field, computed_field, model_validator
 
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.failure_classification import provider_failure_fits_status
@@ -68,6 +68,12 @@ from investment_analysis_engine.reporting.documents.license_marks import (
     LicenseDeclarations,
     mark_document,
     mark_headline,
+)
+from investment_analysis_engine.reporting.documents.shared_fields import (
+    ANALYSIS_ID_TEXT,
+    METHOD_ID_TEXT,
+    SCHEMA_VERSION_TEXT,
+    TICKER_TEXT,
 )
 from investment_analysis_engine.reporting.documents.shared_parts import (
     AnchorFilingPart,
@@ -130,14 +136,21 @@ name their own providers."""
 class StrategyDocumentHeader[AnalysisIdT: str, MethodIdT: str](DocumentPart):
     """The keys every strategy document begins with."""
 
-    schema_version: int
-    analysis: AnalysisIdT
-    method: MethodIdT
-    ticker: str
+    schema_version: int = Field(description=SCHEMA_VERSION_TEXT)
+    analysis: AnalysisIdT = Field(description=ANALYSIS_ID_TEXT)
+    method: MethodIdT = Field(description=METHOD_ID_TEXT)
+    ticker: str = Field(description=TICKER_TEXT)
     status: CalculationStatus
     provider_failure: ProviderFailure | None
-    provider_check: tuple[ProviderCheckItem, ...] | None
-    requested_as_of: DocumentAsOf | None
+    provider_check: tuple[ProviderCheckItem, ...] | None = Field(
+        description=(
+            "The result of the data source check the run made, one item for each source checked; "
+            "null when no check was made."
+        )
+    )
+    requested_as_of: DocumentAsOf | None = Field(
+        description=("The point-in-time boundary the caller asked for; null when the run used the current time.")
+    )
     effective_as_of: DocumentAsOf
     anchor_filing: AnchorFilingPart | None
     security_identity: SecurityIdentityPart
@@ -168,9 +181,13 @@ class StrategyDocumentTail(DocumentPart):
 
     LICENSE_DECLARATIONS: ClassVar[LicenseDeclarations] = LicenseDeclarations()
 
-    warnings: tuple[str, ...]
-    limitations: tuple[str, ...]
-    diagnostics: tuple[DiagnosticEntry, ...]
+    warnings: tuple[str, ...] = Field(description="Warnings about the run, in words for an investor.")
+    limitations: tuple[str, ...] = Field(
+        description="Limits of the method that apply to this result, in words for an investor."
+    )
+    diagnostics: tuple[DiagnosticEntry, ...] = Field(
+        description="One entry for each step of finding the inputs, in the order the steps ran."
+    )
 
     @model_validator(mode="before")
     @classmethod

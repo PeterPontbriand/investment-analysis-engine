@@ -16,6 +16,7 @@ from investment_analysis_engine.application.selections import selection_schema
 from investment_analysis_engine.config.component_settings import load_component_settings
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.core.strategy_errors import find
+from investment_analysis_engine.reporting.documents.shared_fields import SCHEMA_VERSION_TEXT
 from investment_analysis_engine.strategy_wiring import BY_METHOD_ID, StrategyDescriptor
 
 
@@ -24,7 +25,7 @@ class SelectionFormDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid", serialize_by_alias=True)
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     schema_: dict[str, JsonValue] = Field(
         alias="schema",
         description="The JSON Schema of the selection fields a request may carry, as schemas/selections publishes it.",

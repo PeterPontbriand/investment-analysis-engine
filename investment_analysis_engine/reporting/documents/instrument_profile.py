@@ -17,6 +17,7 @@ from investment_analysis_engine.reporting.documents.license_marks import (
     whole_document_marks,
 )
 from investment_analysis_engine.reporting.documents.outside_text import outside_text
+from investment_analysis_engine.reporting.documents.shared_fields import SCHEMA_VERSION_TEXT
 from investment_analysis_engine.reporting.documents.shared_parts import ListingVenuePart, identity_listing_venue_part
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 from investment_analysis_engine.reporting.listing_venue_text import part_venue_text
@@ -37,7 +38,7 @@ class InstrumentProfileDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[3] = 3
+    schema_version: Literal[3] = Field(default=3, description=SCHEMA_VERSION_TEXT)
     ticker: str = Field(description="The ticker the profile describes, trimmed and upper-cased.")
     refreshed_at: DocumentTimestamp = Field(
         description=(

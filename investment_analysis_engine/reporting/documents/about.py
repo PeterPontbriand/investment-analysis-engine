@@ -8,13 +8,15 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from investment_analysis_engine.reporting.documents.shared_fields import SCHEMA_VERSION_TEXT
+
 
 class AboutDocument(BaseModel):
     """What the running engine is: its version and, for a source checkout, where it is and which commit it is at."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     engine_version: str = Field(description="The installed version of the engine distribution.")
     installation_folder: str | None = Field(
         description=(

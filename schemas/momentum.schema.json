@@ -5,6 +5,7 @@
       "description": "The anchor annual filing, the date its next annual report was due and whether it is stale at the boundary.",
       "properties": {
         "accession": {
+          "description": "The SEC accession number of the filing, in the form `0000000000-00-000000`.",
           "title": "Accession",
           "type": "string"
         },
@@ -18,22 +19,27 @@
               "type": "null"
             }
           ],
+          "description": "The day the filing was made, as YYYY-MM-DD; null when not known.",
           "title": "Filing Date"
         },
         "form": {
+          "description": "The SEC form type of the filing, such as `10-K`.",
           "title": "Form",
           "type": "string"
         },
         "next_report_due": {
+          "description": "The day the next annual report is due, as YYYY-MM-DD.",
           "format": "date",
           "title": "Next Report Due",
           "type": "string"
         },
         "stale": {
+          "description": "True when that due day had passed at the boundary and no newer annual filing was found.",
           "title": "Stale",
           "type": "boolean"
         },
         "year_end": {
+          "description": "The last day of the fiscal year the filing covers, as YYYY-MM-DD.",
           "format": "date",
           "title": "Year End",
           "type": "string"
@@ -77,6 +83,7 @@
       "description": "One diagnostics entry that names no provider: a resolver event or the legacy identity entry.",
       "properties": {
         "field_name": {
+          "description": "The name of the input or capability the entry is about.",
           "title": "Field Name",
           "type": "string"
         },
@@ -87,10 +94,12 @@
           "x-ian-outside-text": true
         },
         "outcome": {
+          "description": "What happened at that step, such as `found` or `unavailable`.",
           "title": "Outcome",
           "type": "string"
         },
         "stage": {
+          "description": "The step that produced the entry, such as `provider` or `cache`.",
           "title": "Stage",
           "type": "string"
         }
@@ -260,10 +269,12 @@
           ]
         },
         "provider_id": {
+          "description": "The identifier of the data source, such as `yahoo_finance`.",
           "title": "Provider Id",
           "type": "string"
         },
         "provider_value": {
+          "description": "The kind as the data source wrote it.",
           "title": "Provider Value",
           "type": "string"
         },
@@ -360,6 +371,7 @@
           ]
         },
         "provider_value": {
+          "description": "The venue as the data source wrote it.",
           "title": "Provider Value",
           "type": "string"
         }
@@ -384,6 +396,7 @@
               "type": "null"
             }
           ],
+          "description": "Why the metric has no value, in words for an investor; null when it has a value.",
           "title": "Reason"
         },
         "reason_code": {
@@ -408,6 +421,7 @@
               "type": "null"
             }
           ],
+          "description": "The value of the metric; null when it has none.",
           "title": "Value"
         }
       },
@@ -443,6 +457,7 @@
               "type": "null"
             }
           ],
+          "description": "The version of the stored form the value was read from; null when it was not read from the cache.",
           "title": "Cache Schema Version"
         },
         "cached_at": {
@@ -456,6 +471,7 @@
               "type": "null"
             }
           ],
+          "description": "When the price history was stored in the cache, as an ISO 8601 UTC timestamp; null when it was not read from the cache.",
           "title": "Cached At"
         },
         "resolved_at": {
@@ -475,6 +491,7 @@
               "type": "null"
             }
           ],
+          "description": "When the engine read the price history from its source, as an ISO 8601 UTC timestamp; null when it was not read.",
           "title": "Retrieved At"
         },
         "source_kind": {
@@ -496,14 +513,17 @@
       "description": "The windows and period the analysis used.",
       "properties": {
         "long_window": {
+          "description": "The number of trading days of the long moving average.",
           "title": "Long Window",
           "type": "integer"
         },
         "rsi_period": {
+          "description": "The number of trading days of the relative strength index.",
           "title": "Rsi Period",
           "type": "integer"
         },
         "short_window": {
+          "description": "The number of trading days of the short moving average.",
           "title": "Short Window",
           "type": "integer"
         }
@@ -539,6 +559,7 @@
               "type": "null"
             }
           ],
+          "description": "The change in the trend at the latest price: 1.0 when the short average crossed above the long average, -1.0 when it crossed below, 0.0 when it did not cross; null when it cannot be told.",
           "title": "Crossover Signal"
         },
         "crossover_state": {
@@ -552,6 +573,7 @@
           ]
         },
         "current_price": {
+          "description": "The latest closing price in the history, in the price currency.",
           "title": "Current Price",
           "type": "number"
         },
@@ -564,6 +586,7 @@
               "type": "null"
             }
           ],
+          "description": "The long simple moving average of the price, in the price currency; null when the history is too short.",
           "title": "Long Sma"
         },
         "price_basis": {
@@ -581,6 +604,7 @@
               "type": "null"
             }
           ],
+          "description": "The short simple moving average of the price, in the price currency; null when the history is too short.",
           "title": "Short Sma"
         },
         "sma_spread": {
@@ -592,6 +616,7 @@
               "type": "null"
             }
           ],
+          "description": "The short average minus the long average, in the price currency; null when either is null.",
           "title": "Sma Spread"
         },
         "sma_spread_percent": {
@@ -603,6 +628,7 @@
               "type": "null"
             }
           ],
+          "description": "The spread as a percent of the long average; null when the spread is null.",
           "title": "Sma Spread Percent"
         },
         "trend": {
@@ -649,6 +675,7 @@
               "type": "null"
             }
           ],
+          "description": "The ISO 4217 currency code of the prices; null when not known.",
           "title": "Currency"
         },
         "data_as_of": {
@@ -661,6 +688,7 @@
               "type": "null"
             }
           ],
+          "description": "The date of the latest price in the history, as YYYY-MM-DD; null when not known.",
           "title": "Data As Of"
         },
         "interval": {
@@ -672,6 +700,7 @@
               "type": "null"
             }
           ],
+          "description": "The length of one price bar, such as `1d`; null when not known.",
           "title": "Interval"
         },
         "observation_count": {
@@ -683,6 +712,7 @@
               "type": "null"
             }
           ],
+          "description": "The number of price bars in the history; null when not known.",
           "title": "Observation Count"
         },
         "price_adjustment": {
@@ -694,6 +724,7 @@
               "type": "null"
             }
           ],
+          "description": "How the prices are adjusted, such as for splits only; null when not known.",
           "title": "Price Adjustment"
         },
         "provider": {
@@ -705,6 +736,7 @@
               "type": "null"
             }
           ],
+          "description": "The identifier of the data source that gave the history; null when it said nothing.",
           "title": "Provider"
         }
       },
@@ -766,6 +798,7 @@
       "description": "One diagnostics entry for an instrument-profile capability, which names the provider consulted.",
       "properties": {
         "field_name": {
+          "description": "The capability the data source was asked for.",
           "title": "Field Name",
           "type": "string"
         },
@@ -776,14 +809,17 @@
           "x-ian-outside-text": true
         },
         "outcome": {
+          "description": "What happened at that step, such as `found` or `unavailable`.",
           "title": "Outcome",
           "type": "string"
         },
         "provider_id": {
+          "description": "The identifier of the data source, such as `yahoo_finance`.",
           "title": "Provider Id",
           "type": "string"
         },
         "stage": {
+          "description": "The step that produced the entry, such as `provider` or `cache`.",
           "title": "Stage",
           "type": "string"
         }
@@ -803,6 +839,7 @@
       "description": "Why an analysis outcome is a provider failure: one of four codes and the inputs that caused it.\n\nThe same element is carried by the failure envelope and by every document that reports an analysis\noutcome. ``reason_code`` is the single code derived from the kinds in ``inputs``.",
       "properties": {
         "inputs": {
+          "description": "The inputs the failure affected; at least one.",
           "items": {
             "$ref": "#/$defs/ProviderFailureInput"
           },
@@ -918,6 +955,7 @@
               "type": "null"
             }
           ],
+          "description": "The identifier of the instrument, such as a FIGI; null when the data source gave none.",
           "title": "Instrument Identifier"
         },
         "instrument_name": {
@@ -942,6 +980,7 @@
               "type": "null"
             }
           ],
+          "description": "The identifier of the issuer, such as an SEC CIK number; null when the data source gave none.",
           "title": "Issuer Identifier"
         },
         "listing_venue": {
@@ -963,6 +1002,7 @@
               "type": "null"
             }
           ],
+          "description": "The identifier of the data source, such as `yahoo_finance`.",
           "title": "Provider Id"
         },
         "resolved_at": {
@@ -976,9 +1016,11 @@
               "type": "null"
             }
           ],
+          "description": "When the identity was resolved, as an ISO 8601 UTC timestamp; null when it was not.",
           "title": "Resolved At"
         },
         "ticker": {
+          "description": "The ticker symbol, in the engine's normal form (upper case).",
           "title": "Ticker",
           "type": "string"
         }
@@ -1032,6 +1074,7 @@
   "properties": {
     "analysis": {
       "const": "momentum",
+      "description": "The identifier of the analysis (the strategy) that produced the result.",
       "title": "Analysis",
       "type": "string"
     },
@@ -1056,6 +1099,7 @@
       ]
     },
     "diagnostics": {
+      "description": "One entry for each step of finding the inputs, in the order the steps ran.",
       "items": {
         "anyOf": [
           {
@@ -1109,6 +1153,7 @@
       "readOnly": true
     },
     "limitations": {
+      "description": "Limits of the method that apply to this result, in words for an investor.",
       "items": {
         "type": "string"
       },
@@ -1117,6 +1162,7 @@
     },
     "method": {
       "const": "sma_crossover",
+      "description": "The identifier of the method that produced the result, such as `momentum-sma-crossover`.",
       "title": "Method",
       "type": "string"
     },
@@ -1135,6 +1181,7 @@
           "type": "null"
         }
       ],
+      "description": "The result of the data source check the run made, one item for each source checked; null when no check was made.",
       "title": "Provider Check"
     },
     "provider_failure": {
@@ -1156,6 +1203,7 @@
           "type": "null"
         }
       ],
+      "description": "Why the run has no result, or why the trend is unknown, in words for an investor; null otherwise.",
       "title": "Reason"
     },
     "reason_code": {
@@ -1187,6 +1235,7 @@
           "type": "null"
         }
       ],
+      "description": "The point-in-time boundary the caller asked for; null when the run used the current time.",
       "title": "Requested As Of"
     },
     "result": {
@@ -1200,6 +1249,7 @@
       ]
     },
     "schema_version": {
+      "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
       "title": "Schema Version",
       "type": "integer"
     },
@@ -1213,10 +1263,12 @@
       "$ref": "#/$defs/CalculationStatus"
     },
     "ticker": {
+      "description": "The ticker symbol, in the engine's normal form (upper case).",
       "title": "Ticker",
       "type": "string"
     },
     "warnings": {
+      "description": "Warnings about the run, in words for an investor.",
       "items": {
         "type": "string"
       },

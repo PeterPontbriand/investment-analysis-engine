@@ -7,6 +7,7 @@
         "analysis_id": {
           "const": "altman",
           "default": "altman",
+          "description": "The identifier of the analysis (the strategy) that produced the result.",
           "title": "Analysis Id",
           "type": "string"
         },
@@ -36,12 +37,14 @@
         "config_schema_version": {
           "const": 1,
           "default": 1,
+          "description": "The version of the settings shape this selection uses.",
           "title": "Config Schema Version",
           "type": "integer"
         },
         "method_id": {
           "const": "altman",
           "default": "altman",
+          "description": "The identifier of the method that produced the result, such as `momentum-sma-crossover`.",
           "title": "Method Id",
           "type": "string"
         },
@@ -108,6 +111,7 @@
         "analysis_id": {
           "const": "fcf_earnings_growth",
           "default": "fcf_earnings_growth",
+          "description": "The identifier of the analysis (the strategy) that produced the result.",
           "title": "Analysis Id",
           "type": "string"
         },
@@ -137,6 +141,7 @@
         "config_schema_version": {
           "const": 3,
           "default": 3,
+          "description": "The version of the settings shape this selection uses.",
           "title": "Config Schema Version",
           "type": "integer"
         },
@@ -150,6 +155,7 @@
         "method_id": {
           "const": "reported_fcf_eps_cagr",
           "default": "reported_fcf_eps_cagr",
+          "description": "The identifier of the method that produced the result, such as `momentum-sma-crossover`.",
           "title": "Method Id",
           "type": "string"
         },
@@ -222,6 +228,7 @@
         "analysis_id": {
           "const": "graham_growth_value",
           "default": "graham_growth_value",
+          "description": "The identifier of the analysis (the strategy) that produced the result.",
           "title": "Analysis Id",
           "type": "string"
         },
@@ -251,6 +258,7 @@
         "config_schema_version": {
           "const": 3,
           "default": 3,
+          "description": "The version of the settings shape this selection uses.",
           "title": "Config Schema Version",
           "type": "integer"
         },
@@ -284,6 +292,7 @@
         "method_id": {
           "const": "graham_growth_value",
           "default": "graham_growth_value",
+          "description": "The identifier of the method that produced the result, such as `momentum-sma-crossover`.",
           "title": "Method Id",
           "type": "string"
         },
@@ -330,6 +339,7 @@
         "analysis_id": {
           "const": "graham_number",
           "default": "graham_number",
+          "description": "The identifier of the analysis (the strategy) that produced the result.",
           "title": "Analysis Id",
           "type": "string"
         },
@@ -373,6 +383,7 @@
         "config_schema_version": {
           "const": 4,
           "default": 4,
+          "description": "The version of the settings shape this selection uses.",
           "title": "Config Schema Version",
           "type": "integer"
         },
@@ -393,6 +404,7 @@
         "method_id": {
           "const": "graham_number",
           "default": "graham_number",
+          "description": "The identifier of the method that produced the result, such as `momentum-sma-crossover`.",
           "title": "Method Id",
           "type": "string"
         },
@@ -439,6 +451,7 @@
         "analysis_id": {
           "const": "momentum",
           "default": "momentum",
+          "description": "The identifier of the analysis (the strategy) that produced the result.",
           "title": "Analysis Id",
           "type": "string"
         },
@@ -468,6 +481,7 @@
         "config_schema_version": {
           "const": 2,
           "default": 2,
+          "description": "The version of the settings shape this selection uses.",
           "title": "Config Schema Version",
           "type": "integer"
         },
@@ -481,6 +495,7 @@
         "method_id": {
           "const": "sma_crossover",
           "default": "sma_crossover",
+          "description": "The identifier of the method that produced the result, such as `momentum-sma-crossover`.",
           "title": "Method Id",
           "type": "string"
         },
@@ -556,6 +571,7 @@
         "analysis_id": {
           "const": "piotroski",
           "default": "piotroski",
+          "description": "The identifier of the analysis (the strategy) that produced the result.",
           "title": "Analysis Id",
           "type": "string"
         },
@@ -585,12 +601,14 @@
         "config_schema_version": {
           "const": 1,
           "default": 1,
+          "description": "The version of the settings shape this selection uses.",
           "title": "Config Schema Version",
           "type": "integer"
         },
         "method_id": {
           "const": "piotroski",
           "default": "piotroski",
+          "description": "The identifier of the method that produced the result, such as `momentum-sma-crossover`.",
           "title": "Method Id",
           "type": "string"
         },
@@ -716,6 +734,7 @@
           "$ref": "#/$defs/RefreshOutcomeCountsDocument"
         },
         "refresh_id": {
+          "description": "The identifier of the refresh, a UUID.",
           "format": "uuid",
           "title": "Refresh Id",
           "type": "string"
@@ -821,6 +840,7 @@
           "x-ian-outside-text": true
         },
         "entry_count": {
+          "description": "The number of entries in the watchlist.",
           "title": "Entry Count",
           "type": "integer"
         },
@@ -838,6 +858,7 @@
         "schema_version": {
           "const": 3,
           "default": 3,
+          "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
           "title": "Schema Version",
           "type": "integer"
         },
@@ -856,6 +877,7 @@
           "title": "Updated At"
         },
         "watchlist_id": {
+          "description": "The identifier of the watchlist, a UUID.",
           "format": "uuid",
           "title": "Watchlist Id",
           "type": "string"
@@ -923,6 +945,7 @@
           "title": "Selection"
         },
         "ticker": {
+          "description": "The ticker symbol, in the engine's normal form (upper case).",
           "title": "Ticker",
           "type": "string"
         }
@@ -956,6 +979,7 @@
     "schema_version": {
       "const": 1,
       "default": 1,
+      "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
       "title": "Schema Version",
       "type": "integer"
     },

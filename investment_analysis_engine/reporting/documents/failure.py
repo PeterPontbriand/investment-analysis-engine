@@ -21,6 +21,7 @@ from investment_analysis_engine.core.failure_codes import (
 )
 from investment_analysis_engine.core.provider_check_element import ProviderCheckItem, require_check_matches_failure
 from investment_analysis_engine.core.provider_failure_element import ProviderFailure
+from investment_analysis_engine.reporting.documents.shared_fields import SCHEMA_VERSION_TEXT
 from investment_analysis_engine.reporting.documents.shared_parts import UnreadableEntryDocument
 
 
@@ -29,8 +30,8 @@ class FailureDiagnostic(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    rule: str
-    reason: str
+    rule: str = Field(description="The name of the check that failed.")
+    reason: str = Field(description="Why the check failed, in words for an investor.")
 
 
 class FailureRuleError(BaseModel):
@@ -82,10 +83,10 @@ class FailureEnvelope(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[18] = 18
-    status: FailureStatus
+    schema_version: Literal[18] = Field(default=18, description=SCHEMA_VERSION_TEXT)
+    status: FailureStatus = Field(description="The kind of failure.")
     reason_code: FailureReasonCode
-    reason: str
+    reason: str = Field(description="Why the request failed, in words for an investor.")
     analysis: str | None = Field(
         default=None,
         description="The analysis of a direct command; null for any other command and for an API response.",
@@ -120,7 +121,9 @@ class FailureEnvelope(BaseModel):
         ),
     )
     result: None = Field(default=None, description="Always null, so success and failure share top-level keys.")
-    diagnostics: tuple[FailureDiagnostic, ...] = ()
+    diagnostics: tuple[FailureDiagnostic, ...] = Field(
+        default=(), description="The checks that failed, in order; empty when none apply."
+    )
     database: FailureDatabase | None = Field(
         default=None, description="Set only for a database_* code; null otherwise."
     )

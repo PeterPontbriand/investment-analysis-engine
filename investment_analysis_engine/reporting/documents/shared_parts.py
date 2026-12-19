@@ -47,6 +47,29 @@ from investment_analysis_engine.data.listing_venue import (
 )
 from investment_analysis_engine.data.security_identity import IdentityResolutionStatus, SecurityIdentityResolution
 from investment_analysis_engine.reporting.documents.outside_text import outside_text
+from investment_analysis_engine.reporting.documents.shared_fields import (
+    ACCESSION_TEXT,
+    AVAILABLE_AT_TEXT,
+    BASIS_TEXT,
+    CACHE_SCHEMA_VERSION_TEXT,
+    CURRENCY_TEXT,
+    DIAGNOSTIC_FIELD_NAME_TEXT,
+    DIAGNOSTIC_OUTCOME_TEXT,
+    DIAGNOSTIC_STAGE_TEXT,
+    FIELD_NAME_TEXT,
+    INPUT_AS_OF_TEXT,
+    INPUT_NOTES_TEXT,
+    METRIC_REASON_TEXT,
+    OBSERVED_AT_TEXT,
+    PERIOD_END_TEXT,
+    PERIOD_START_TEXT,
+    PROVIDER_FIELD_TEXT,
+    PROVIDER_ID_TEXT,
+    RETRIEVED_AT_TEXT,
+    TICKER_TEXT,
+    TRANSFORMATION_TEXT,
+    UNITS_TEXT,
+)
 from investment_analysis_engine.reporting.documents.timestamp import DocumentAsOf, DocumentTimestamp
 
 JsonNumber = Annotated[
@@ -86,77 +109,85 @@ class ListingVenuePart(DocumentPart):
     """
 
     code: ListingVenue | None
-    provider_value: str
+    provider_value: str = Field(description="The venue as the data source wrote it.")
 
 
 class SecurityIdentityPart(DocumentPart):
     """The identity snapshot a run retains; every descriptive field is null when the provider returned none."""
 
-    ticker: str
+    ticker: str = Field(description=TICKER_TEXT)
     instrument_name: str | None = outside_text("The instrument's name as the data provider wrote it; null when none.")
     listing_venue: ListingVenuePart | None
-    issuer_identifier: str | None
-    instrument_identifier: str | None
-    provider_id: str | None
-    resolved_at: DocumentTimestamp | None
+    issuer_identifier: str | None = Field(
+        description=("The identifier of the issuer, such as an SEC CIK number; null when the data source gave none.")
+    )
+    instrument_identifier: str | None = Field(
+        description=("The identifier of the instrument, such as a FIGI; null when the data source gave none.")
+    )
+    provider_id: str | None = Field(description=PROVIDER_ID_TEXT)
+    resolved_at: DocumentTimestamp | None = Field(
+        description=("When the identity was resolved, as an ISO 8601 UTC timestamp; null when it was not.")
+    )
 
 
 class InstrumentKindPart(DocumentPart):
     """The instrument-kind evidence a provider returned: the raw provider value and the reviewed kind it maps to."""
 
     kind: InstrumentKind | None
-    provider_value: str
-    provider_id: str
+    provider_value: str = Field(description="The kind as the data source wrote it.")
+    provider_id: str = Field(description=PROVIDER_ID_TEXT)
     resolved_at: DocumentTimestamp
 
 
 class AnchorFilingPart(DocumentPart):
     """The anchor annual filing, the date its next annual report was due and whether it is stale at the boundary."""
 
-    year_end: date
-    form: str
-    accession: str
-    filing_date: date | None
-    next_report_due: date
-    stale: bool
+    year_end: date = Field(description="The last day of the fiscal year the filing covers, as YYYY-MM-DD.")
+    form: str = Field(description="The SEC form type of the filing, such as `10-K`.")
+    accession: str = Field(description=ACCESSION_TEXT)
+    filing_date: date | None = Field(description="The day the filing was made, as YYYY-MM-DD; null when not known.")
+    next_report_due: date = Field(description="The day the next annual report is due, as YYYY-MM-DD.")
+    stale: bool = Field(
+        description=("True when that due day had passed at the boundary and no newer annual filing was found.")
+    )
 
 
 class LeftOutYearPart(DocumentPart):
     """One fiscal year of one field left out of a series, with the reason."""
 
-    field: str
-    fiscal_year: int
-    period_end: date
+    field: str = Field(description="The name of the field the year was left out of.")
+    fiscal_year: int = Field(description="The fiscal year left out, as a four-digit year.")
+    period_end: date = Field(description="The last day of the period, as YYYY-MM-DD.")
     reason_code: ReasonCode
-    reason: str
+    reason: str = Field(description="Why the year was left out, in words for an investor.")
 
 
 class DiagnosticPart(DocumentPart):
     """One diagnostics entry that names no provider: a resolver event or the legacy identity entry."""
 
-    field_name: str
-    stage: str
-    outcome: str
+    field_name: str = Field(description=DIAGNOSTIC_FIELD_NAME_TEXT)
+    stage: str = Field(description=DIAGNOSTIC_STAGE_TEXT)
+    outcome: str = Field(description=DIAGNOSTIC_OUTCOME_TEXT)
     message: str = outside_text("The diagnostic message; it can quote a data provider.")
 
 
 class ProviderDiagnosticPart(DocumentPart):
     """One diagnostics entry for an instrument-profile capability, which names the provider consulted."""
 
-    field_name: str
-    stage: str
-    outcome: str
+    field_name: str = Field(description="The capability the data source was asked for.")
+    stage: str = Field(description=DIAGNOSTIC_STAGE_TEXT)
+    outcome: str = Field(description=DIAGNOSTIC_OUTCOME_TEXT)
     message: str = outside_text("The diagnostic message; it can quote the data provider named in provider_id.")
-    provider_id: str
+    provider_id: str = Field(description=PROVIDER_ID_TEXT)
 
 
 class MetricResultPart(DocumentPart):
     """One metric: its status, its value when the status is ok, and the reason it has none otherwise."""
 
     status: MetricStatus
-    value: float | None
+    value: float | None = Field(description="The value of the metric; null when it has none.")
     reason_code: ReasonCode | None
-    reason: str | None
+    reason: str | None = Field(description=METRIC_REASON_TEXT)
 
 
 class PriceConversionPart(DocumentPart):
@@ -188,70 +219,84 @@ def price_conversion_part(conversion: PriceConversion | None) -> PriceConversion
 class QuotePart(DocumentPart):
     """The optional current-quote attempt: ``ok``, ``not_attempted`` or the status of the failed lookup."""
 
-    status: str
-    reason: str | None
+    status: str = Field(description="`ok`, `not_attempted`, or the status of the failed lookup.")
+    reason: str | None = Field(
+        description="Why no quote is available, in words for an investor; null when there is one."
+    )
     provider_failure: ProviderFailureInput | None
 
 
 class ResolvedInputPart(DocumentPart):
     """One method input and where it came from, as the Graham documents write it."""
 
-    field_name: str
+    field_name: str = Field(description=FIELD_NAME_TEXT)
     value: JsonNumber
     source_kind: SourceKind
     origin_source_kind: SourceKind | None
-    basis: str | None
-    units: str | None
-    currency: str | None
-    provider_id: str | None
-    provider_field: str | None
-    observation_period_start: DocumentTimestamp | None
-    observation_period_end: DocumentTimestamp | None
-    observed_at: DocumentTimestamp | None
-    available_at: DocumentTimestamp | None
-    as_of: DocumentAsOf | None
-    retrieved_at: DocumentTimestamp | None
+    basis: str | None = Field(description=BASIS_TEXT)
+    units: str | None = Field(description=UNITS_TEXT)
+    currency: str | None = Field(description=CURRENCY_TEXT)
+    provider_id: str | None = Field(description=PROVIDER_ID_TEXT)
+    provider_field: str | None = Field(description=PROVIDER_FIELD_TEXT)
+    observation_period_start: DocumentTimestamp | None = Field(description=PERIOD_START_TEXT)
+    observation_period_end: DocumentTimestamp | None = Field(description=PERIOD_END_TEXT)
+    observed_at: DocumentTimestamp | None = Field(description=OBSERVED_AT_TEXT)
+    available_at: DocumentTimestamp | None = Field(description=AVAILABLE_AT_TEXT)
+    as_of: DocumentAsOf | None = Field(description=INPUT_AS_OF_TEXT)
+    retrieved_at: DocumentTimestamp | None = Field(description=RETRIEVED_AT_TEXT)
     resolved_at: DocumentTimestamp
-    cache_schema_version: int | None
-    notes: tuple[str, ...]
+    cache_schema_version: int | None = Field(description=CACHE_SCHEMA_VERSION_TEXT)
+    notes: tuple[str, ...] = Field(description=INPUT_NOTES_TEXT)
     lineage: LineagePart | None
 
 
 class LineagePart(DocumentPart):
     """How a derived input was composed from other inputs."""
 
-    transformation: str
-    components: tuple[ResolvedInputPart, ...]
+    transformation: str = Field(description=TRANSFORMATION_TEXT)
+    components: tuple[ResolvedInputPart, ...] = Field(description="The inputs the calculation combined.")
 
 
 class QuoteFreshnessPart(DocumentPart):
     """How recent the quote behind a price comparison was."""
 
-    status: QuoteFreshnessStatus
+    status: QuoteFreshnessStatus = Field(description="Whether the quote was recent enough to compare with the value.")
     evaluated_at: DocumentTimestamp
-    retrieved_at: DocumentTimestamp | None
-    retrieval_age_seconds: float | None
-    max_retrieval_age_seconds: float
-    market_observed_at: DocumentTimestamp | None
+    retrieved_at: DocumentTimestamp | None = Field(
+        description=("When the engine read the quote, as an ISO 8601 UTC timestamp; null when no quote was read.")
+    )
+    retrieval_age_seconds: float | None = Field(
+        description=("The age of the quote when it was checked, in seconds; null when no quote was read.")
+    )
+    max_retrieval_age_seconds: float = Field(
+        description="The greatest age, in seconds, at which a quote counts as recent."
+    )
+    market_observed_at: DocumentTimestamp | None = Field(
+        description=("When the market produced the quote, as an ISO 8601 UTC timestamp; null when not known.")
+    )
 
 
 class SecurityUnitEvidencePart(DocumentPart):
     """The evidence relating the filing's share unit to the quoted one."""
 
-    ticker: str
-    filing_unit_kind: str
-    quoted_unit_kind: str
-    underlying_shares_per_quoted_unit: float | None
-    provider_id: str
-    source: str
+    ticker: str = Field(description=TICKER_TEXT)
+    filing_unit_kind: str = Field(description="The kind of unit the filing counts shares in, such as a common share.")
+    quoted_unit_kind: str = Field(description="The kind of unit the price is quoted for, such as a depositary receipt.")
+    underlying_shares_per_quoted_unit: float | None = Field(
+        description="The number of filing shares behind one quoted unit; null when not known."
+    )
+    provider_id: str = Field(description=PROVIDER_ID_TEXT)
+    source: str = Field(description="Where the evidence came from.")
 
 
 class SecurityUnitDocumentPart(DocumentPart):
     """One filing document that supports the share-unit evidence."""
 
-    accession: str
-    url: str
-    context_ids: tuple[str, ...]
+    accession: str = Field(description=ACCESSION_TEXT)
+    url: str = Field(description="The address of the filing document.")
+    context_ids: tuple[str, ...] = Field(
+        description="The identifiers of the filing contexts that support the evidence."
+    )
     available_at: DocumentTimestamp
     retrieved_at: DocumentTimestamp
     listing_venue: ListingVenuePart | None
@@ -260,18 +305,27 @@ class SecurityUnitDocumentPart(DocumentPart):
 class SecurityUnitProvenancePart(DocumentPart):
     """The reviewed single-class inference behind the share-unit evidence."""
 
-    mapping_id: str
-    cik: str
-    class_title: str
-    documents: tuple[SecurityUnitDocumentPart, ...]
+    mapping_id: str = Field(description="The identifier of the reviewed mapping the inference used.")
+    cik: str = Field(description="The SEC CIK number of the filer, as a string of digits.")
+    class_title: str = Field(description="The title of the share class the inference found in the filing.")
+    documents: tuple[SecurityUnitDocumentPart, ...] = Field(
+        description="The filing documents that support the inference."
+    )
 
 
 class PriceComparisonPart(DocumentPart):
     """The relationship between a method's value and the current price, with the evidence behind it."""
 
-    status: PriceComparisonStatus
-    reason: str
-    percent: float | None
+    status: PriceComparisonStatus = Field(
+        description=("`available` when the price relationship could be calculated, `unavailable` when it could not.")
+    )
+    reason: str = Field(description="Why the relationship is available or unavailable, in words for an investor.")
+    percent: float | None = Field(
+        description=(
+            "The margin of safety in percent, (value - price) / value x 100: positive when the "
+            "price is below the value; null when unavailable."
+        )
+    )
     quote_freshness: QuoteFreshnessPart | None
     security_unit_evidence: SecurityUnitEvidencePart | None
     provenance: SecurityUnitProvenancePart | None
@@ -525,6 +579,6 @@ class UnreadableEntryDocument(DocumentPart):
         description="The entry's stable ID, which DELETE /v1/watchlists/{watchlist_id}/entries/{entry_id} takes."
     )
     entry_number: int = Field(description="The 1-based position of the entry.")
-    ticker: str
+    ticker: str = Field(description=TICKER_TEXT)
     method_id: str = Field(description="The method identifier as stored; this version may no longer declare it.")
     reason: str = Field(description="The state of the entry, in words for a person. It names no command.")

@@ -151,7 +151,7 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
   `ci/frz-4-additive-check` (FRZ.4).
 - **Detail:** [Appendix G](#appendix-g-api-review-decisions); FRZ.1's build choices are in
   [Appendix H](#appendix-h-frz1-build-choices) and FRZ.2's in [Appendix I](#appendix-i-frz2-build-choices), which also covers FZ12.
-  ⚠ no slice plan yet.
+  FRZ.3's are in [Appendix K](#appendix-k-frz3-build-choices). ⚠ no slice plan yet.
 
 ### 20. Release 1.0.0
 
@@ -1325,3 +1325,21 @@ SUI plan. This appendix records the two items that the engine builds, in one pul
 - **B2.** `ian-mcp setup --json` answers a refused settings folder with `outcome` `refused`, so no new outcome value
   exists.
 - **B3.** The adapter's version still equals the engine's version, so the release carries no new catalogue field.
+
+## Appendix K. FRZ.3 build choices
+
+These choices settle details that the approved decisions (Appendix G) leave open. They were made while FRZ.3 was built.
+
+- **What counts as described.** A property is described when it has a description of its own, or when it only refers
+  to a schema that has a description (the class's docstring). This covers a property typed as another document part,
+  such as `listing_venue`. A property of a plain type, a list or an enum needs its own description. Every query and
+  path parameter needs one.
+- **Shared fields are written once.** `reporting/documents/shared_fields.py` holds one text each for
+  `schema_version`, the ticker, the method, the analysis, the run, the refresh and the watchlist identifiers, the
+  data source identifier, the SEC accession number and the fields every resolved input shares. A document refers to
+  the constant, so the same field says the same thing in every document.
+- **No version change.** A description changes no value and no key, so no document version rises for it.
+- **The test.** `tests/api/test_schema_descriptions.py` checks the OpenAPI components, the parameters of every
+  operation, and each property in `schemas/*.schema.json` including its definitions. A new property without a
+  description fails it, so the count stays at zero.
+- **Release notes for `0.2.0a15`:** the descriptions need a line: the published schemas now describe every property.

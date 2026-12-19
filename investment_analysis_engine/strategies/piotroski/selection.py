@@ -7,6 +7,7 @@ from pydantic import AwareDatetime, Field
 from investment_analysis_engine.analysis.base_analyzer import AnalysisContext
 from investment_analysis_engine.analysis.selection_base import FrozenSelection
 from investment_analysis_engine.data.instrument_profile import InstrumentProfile
+from investment_analysis_engine.reporting.documents.shared_fields import ANALYSIS_ID_TEXT, METHOD_ID_TEXT
 from investment_analysis_engine.strategies.piotroski.vocabulary import (
     ANALYSIS_ID,
     CONFIG_SCHEMA_VERSION,
@@ -20,9 +21,11 @@ from investment_analysis_engine.strategies.piotroski.vocabulary import (
 class PiotroskiSelection(FrozenSelection):
     """The Piotroski F-Score selection: the shared point-in-time and cache fields."""
 
-    analysis_id: AnalysisId = ANALYSIS_ID
-    method_id: MethodId = METHOD_ID
-    config_schema_version: ConfigSchemaVersion = CONFIG_SCHEMA_VERSION
+    analysis_id: AnalysisId = Field(default=ANALYSIS_ID, description=ANALYSIS_ID_TEXT)
+    method_id: MethodId = Field(default=METHOD_ID, description=METHOD_ID_TEXT)
+    config_schema_version: ConfigSchemaVersion = Field(
+        default=CONFIG_SCHEMA_VERSION, description="The version of the settings shape this selection uses."
+    )
     as_of: AwareDatetime | None = Field(
         title="As of",
         default=None,

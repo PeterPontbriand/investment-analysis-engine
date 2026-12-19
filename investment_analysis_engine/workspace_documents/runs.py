@@ -7,6 +7,12 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from investment_analysis_engine.analysis.run_models import RunOutcome
+from investment_analysis_engine.reporting.documents.shared_fields import (
+    ANALYSIS_RUN_ID_TEXT,
+    METHOD_ID_TEXT,
+    SCHEMA_VERSION_TEXT,
+    TICKER_TEXT,
+)
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 from investment_analysis_engine.workspace.runs import AnalysisRunSummary
 
@@ -16,9 +22,9 @@ class RunSummaryDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    analysis_run_id: UUID
-    ticker: str
-    method_id: str
+    analysis_run_id: UUID = Field(description=ANALYSIS_RUN_ID_TEXT)
+    ticker: str = Field(description=TICKER_TEXT)
+    method_id: str = Field(description=METHOD_ID_TEXT)
     outcome: RunOutcome
     completed_at: DocumentTimestamp
     refresh_id: UUID | None = Field(
@@ -31,9 +37,9 @@ class RunsListDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
+    schema_version: Literal[2] = Field(default=2, description=SCHEMA_VERSION_TEXT)
     has_more: bool = Field(description="True when at least one more run follows this page for the same filters.")
-    items: tuple[RunSummaryDocument, ...]
+    items: tuple[RunSummaryDocument, ...] = Field(description="The saved runs of this page.")
 
 
 def build_runs_list_document(summaries: Sequence[AnalysisRunSummary], *, has_more: bool) -> RunsListDocument:

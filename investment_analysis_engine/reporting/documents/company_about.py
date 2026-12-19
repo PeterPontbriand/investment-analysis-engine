@@ -18,6 +18,7 @@ from investment_analysis_engine.reporting.documents.license_marks import (
     whole_document_marks,
 )
 from investment_analysis_engine.reporting.documents.outside_text import outside_text
+from investment_analysis_engine.reporting.documents.shared_fields import SCHEMA_VERSION_TEXT
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 
 
@@ -38,7 +39,7 @@ class CompanyAboutDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
+    schema_version: Literal[2] = Field(default=2, description=SCHEMA_VERSION_TEXT)
     ticker: str = Field(description="The ticker the details describe, trimmed and upper-cased.")
     refreshed_at: DocumentTimestamp = Field(
         description=(

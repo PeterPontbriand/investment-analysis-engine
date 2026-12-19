@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from investment_analysis_engine.analysis.run_models import RunOutcome
 from investment_analysis_engine.reporting.documents.outside_text import outside_text
+from investment_analysis_engine.reporting.documents.shared_fields import REFRESH_ID_TEXT, SCHEMA_VERSION_TEXT
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 from investment_analysis_engine.workspace.refresh_records import (
     ORIGIN_API,
@@ -182,7 +183,7 @@ class RefreshSummaryItemDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    refresh_id: UUID
+    refresh_id: UUID = Field(description=REFRESH_ID_TEXT)
     watchlist_id: UUID | None = Field(description=WATCHLIST_ID_DESCRIPTION)
     watchlist_name: str | None = outside_text(WATCHLIST_NAME_DESCRIPTION)
     first_completed_at: DocumentTimestamp | None = Field(description=FIRST_COMPLETED_DESCRIPTION)
@@ -207,9 +208,9 @@ class RefreshesListDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[3] = 3
+    schema_version: Literal[3] = Field(default=3, description=SCHEMA_VERSION_TEXT)
     has_more: bool = Field(description="True when at least one more refresh follows this page for the same filter.")
-    items: tuple[RefreshSummaryItemDocument, ...]
+    items: tuple[RefreshSummaryItemDocument, ...] = Field(description="The refreshes of this page, newest first.")
 
 
 def outcome_counts_document(summary: RefreshSummary) -> RefreshOutcomeCountsDocument:
@@ -274,7 +275,7 @@ class StoredRefreshDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
+    schema_version: Literal[2] = Field(default=2, description=SCHEMA_VERSION_TEXT)
     refresh: RefreshSummaryItemDocument
 
 

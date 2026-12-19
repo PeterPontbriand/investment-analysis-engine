@@ -12,6 +12,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
+from investment_analysis_engine.reporting.documents.shared_fields import SCHEMA_VERSION_TEXT
 from investment_analysis_engine.workspace.codecs import InvalidStoredRunError, stored_versions
 from investment_analysis_engine.workspace.repositories.analysis_runs import StoredRun
 from investment_analysis_engine.workspace.repositories.run_envelope import envelope_text
@@ -39,7 +40,7 @@ class RunRecordDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     engine_version: str = Field(description="The version of the engine that wrote this document.")
     database_id: UUID | None = Field(
         description=(

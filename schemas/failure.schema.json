@@ -41,10 +41,12 @@
       "description": "One failed historical-quality rule and its sanitized reason.",
       "properties": {
         "reason": {
+          "description": "Why the check failed, in words for an investor.",
           "title": "Reason",
           "type": "string"
         },
         "rule": {
+          "description": "The name of the check that failed.",
           "title": "Rule",
           "type": "string"
         }
@@ -210,6 +212,7 @@
       "description": "Why an analysis outcome is a provider failure: one of four codes and the inputs that caused it.\n\nThe same element is carried by the failure envelope and by every document that reports an analysis\noutcome. ``reason_code`` is the single code derived from the kinds in ``inputs``.",
       "properties": {
         "inputs": {
+          "description": "The inputs the failure affected; at least one.",
           "items": {
             "$ref": "#/$defs/ProviderFailureInput"
           },
@@ -298,6 +301,7 @@
           "type": "string"
         },
         "ticker": {
+          "description": "The ticker symbol, in the engine's normal form (upper case).",
           "title": "Ticker",
           "type": "string"
         }
@@ -343,6 +347,7 @@
     },
     "diagnostics": {
       "default": [],
+      "description": "The checks that failed, in order; empty when none apply.",
       "items": {
         "$ref": "#/$defs/FailureDiagnostic"
       },
@@ -423,6 +428,7 @@
       "description": "Set exactly when reason_code is one of the four provider failure codes; null otherwise."
     },
     "reason": {
+      "description": "Why the request failed, in words for an investor.",
       "title": "Reason",
       "type": "string"
     },
@@ -451,11 +457,13 @@
     "schema_version": {
       "const": 18,
       "default": 18,
+      "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
       "title": "Schema Version",
       "type": "integer"
     },
     "status": {
-      "$ref": "#/$defs/FailureStatus"
+      "$ref": "#/$defs/FailureStatus",
+      "description": "The kind of failure."
     },
     "ticker": {
       "anyOf": [

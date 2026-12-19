@@ -125,6 +125,7 @@
           "title": "Error"
         },
         "method_id": {
+          "description": "The identifier of the method that produced the result, such as `momentum-sma-crossover`.",
           "title": "Method Id",
           "type": "string"
         },
@@ -151,10 +152,12 @@
           "description": "The stable code of the failure; null unless the job stopped because of an unexpected problem or its outcome is failed."
         },
         "saved": {
+          "description": "True when the run was saved.",
           "title": "Saved",
           "type": "boolean"
         },
         "ticker": {
+          "description": "The ticker symbol, in the engine's normal form (upper case).",
           "title": "Ticker",
           "type": "string"
         }
@@ -210,11 +213,13 @@
       "title": "Provider Check"
     },
     "refresh_id": {
+      "description": "The identifier of the refresh, a UUID.",
       "format": "uuid",
       "title": "Refresh Id",
       "type": "string"
     },
     "results": {
+      "description": "One result for each work item of the refresh, in order.",
       "items": {
         "$ref": "#/$defs/RefreshResultDocument"
       },
@@ -224,6 +229,7 @@
     "schema_version": {
       "const": 5,
       "default": 5,
+      "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
       "title": "Schema Version",
       "type": "integer"
     },

@@ -84,6 +84,7 @@
           "type": "string"
         },
         "ticker": {
+          "description": "The ticker symbol, in the engine's normal form (upper case).",
           "title": "Ticker",
           "type": "string"
         }
@@ -308,6 +309,7 @@
           "$ref": "#/$defs/RefreshOutcomeCountsDocument"
         },
         "refresh_id": {
+          "description": "The identifier of the refresh, a UUID.",
           "format": "uuid",
           "title": "Refresh Id",
           "type": "string"
@@ -413,6 +415,7 @@
           "x-ian-outside-text": true
         },
         "entry_count": {
+          "description": "The number of entries in the watchlist.",
           "title": "Entry Count",
           "type": "integer"
         },
@@ -430,6 +433,7 @@
         "schema_version": {
           "const": 3,
           "default": 3,
+          "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
           "title": "Schema Version",
           "type": "integer"
         },
@@ -448,6 +452,7 @@
           "title": "Updated At"
         },
         "watchlist_id": {
+          "description": "The identifier of the watchlist, a UUID.",
           "format": "uuid",
           "title": "Watchlist Id",
           "type": "string"
@@ -471,6 +476,7 @@
     "schema_version": {
       "const": 2,
       "default": 2,
+      "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
       "title": "Schema Version",
       "type": "integer"
     },

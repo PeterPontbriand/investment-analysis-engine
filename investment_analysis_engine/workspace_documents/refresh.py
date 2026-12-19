@@ -17,6 +17,12 @@ from investment_analysis_engine.analysis.run_models import RunOutcome
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.provider_check_element import ProviderCheckItem, require_unique_providers
 from investment_analysis_engine.reporting.documents.outside_text import outside_text
+from investment_analysis_engine.reporting.documents.shared_fields import (
+    METHOD_ID_TEXT,
+    REFRESH_ID_TEXT,
+    SCHEMA_VERSION_TEXT,
+    TICKER_TEXT,
+)
 
 
 class RefreshResultDocument(BaseModel):
@@ -30,10 +36,10 @@ class RefreshResultDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    ticker: str
-    method_id: str
+    ticker: str = Field(description=TICKER_TEXT)
+    method_id: str = Field(description=METHOD_ID_TEXT)
     analysis_run_id: UUID | None = Field(description="The saved run; null when nothing was saved.")
-    saved: bool
+    saved: bool = Field(description="True when the run was saved.")
     outcome: RunOutcome | None = Field(
         description=(
             "How the job's run ended, whether or not it was saved; null for a job that stopped because of an "
@@ -73,13 +79,15 @@ class RefreshSummaryDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[5] = 5
-    refresh_id: UUID
+    schema_version: Literal[5] = Field(default=5, description=SCHEMA_VERSION_TEXT)
+    refresh_id: UUID = Field(description=REFRESH_ID_TEXT)
     watchlist_id: UUID | None = Field(description="The watchlist refreshed; null for a refresh of a list of entries.")
     watchlist_name: str | None = outside_text(
         "The watchlist's name when it was refreshed; null exactly when watchlist_id is."
     )
-    results: tuple[RefreshResultDocument, ...]
+    results: tuple[RefreshResultDocument, ...] = Field(
+        description="One result for each work item of the refresh, in order."
+    )
     counts: dict[str, int] = Field(
         description=(
             "How many jobs ended in each outcome. A job that stopped because of an unexpected problem, before it "
