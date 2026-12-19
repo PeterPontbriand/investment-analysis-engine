@@ -56,7 +56,7 @@ Appendix B explains the codes of the completed rows.
 | 17 | [Market capitalization across currencies (#415)](#17-market-capitalization-across-currencies) | Complete | 2026-12-12 |
 | 18 | [MCP adapter (MCP)](mcp/MCP_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-13 |
 | 18A | [Engine install support (INS)](#18a-engine-install-support) | Complete | 2026-12-14 |
-| 19 | [API review before the freeze (FRZ)](#19-api-review-before-the-freeze) | In progress | |
+| 19 | [API review before the freeze (FRZ)](#19-api-review-before-the-freeze) | Complete | 2026-12-19 |
 | 15D | [Simulated strategy contributor run](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Planned | |
 | 20 | [Release 1.0.0 (REL)](#20-release-100) | Planned | |
 | Deferred | [Remote access (SVC.9)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc9--remote-access) | Deferred | |
@@ -151,7 +151,7 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
   `ci/frz-4-additive-check` (FRZ.4).
 - **Detail:** [Appendix G](#appendix-g-api-review-decisions); FRZ.1's build choices are in
   [Appendix H](#appendix-h-frz1-build-choices) and FRZ.2's in [Appendix I](#appendix-i-frz2-build-choices), which also covers FZ12.
-  FRZ.3's are in [Appendix K](#appendix-k-frz3-build-choices). ⚠ no slice plan yet.
+  FRZ.3's are in [Appendix K](#appendix-k-frz3-build-choices) and FRZ.4's in [Appendix L](#appendix-l-frz4-build-choices). ⚠ no slice plan yet.
 
 ### 20. Release 1.0.0
 
@@ -159,7 +159,7 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
 - **Decision:** release candidates `1.0.0rc1` and onward, then `v1.0.0`, as N1 to N5 and N20 state. After rc1 only
   fixes go in; a change to `/v1` needs the project owner's approval and a new release candidate.
 - **Scope:** the stability promise of N2 to N4 in the user documents, where N3's list also names `ian evaluate`
-  (FZ6); the OpenAPI baseline, which the CI check of row 19 (FZ14) compares with; the release checks of N5, which
+  (FZ6); the OpenAPI baseline, `schemas/openapi.baseline.json`, which the CI check of row 19 (FZ14) compares with; the release checks of N5, which
   include that `install_engine.py` installs, updates and uninstalls on clean Windows, macOS and Linux runners (EI15);
   release notes for every release candidate. The engine's freeze does not wait for the suite installer. The desktop's
   `1.0.0` reaches people through the suite installer's `1.0.0` (EI17).
@@ -1343,3 +1343,24 @@ These choices settle details that the approved decisions (Appendix G) leave open
   operation, and each property in `schemas/*.schema.json` including its definitions. A new property without a
   description fails it, so the count stays at zero.
 - **Release notes for `0.2.0a15`:** the descriptions need a line: the published schemas now describe every property.
+
+## Appendix L. FRZ.4 build choices
+
+These choices settle details that the approved decisions (Appendix G) leave open. They were made while FRZ.4 was built.
+
+- **The check.** `scripts/check_api_additive.py` compares `schemas/openapi.json` with the baseline
+  `schemas/openapi.baseline.json`. It uses only the standard library. CI runs it in the documentation checks job, and
+  both quality-gate wrappers run it as a step.
+- **No baseline yet.** Until the baseline exists, the check says so and passes. Row 20's release candidate commits the
+  baseline, and from then on the check can fail. The unit tests of the check use small descriptions, and a test
+  compares the published description with the baseline once the baseline exists.
+- **What is not additive.** A path, operation, parameter, response status or property that is gone. A new required
+  parameter or request property. A request property or parameter that became required. A response property that is no
+  longer always present. A type that no longer accepts what it did (request) or that allows more (response). An enum
+  value that is gone. A constant that changed. A request limit that is tighter and a response limit that is looser. A
+  changed pattern.
+- **What is allowed.** A new path, operation, optional parameter, optional property, enum value or response status, and
+  new text. A `schema_version` may rise, because an additive change to a document raises it.
+- **A refresh of the baseline.** After a major release the baseline is replaced by hand in the change that makes the
+  non-additive change. Its pull request text says so.
+
