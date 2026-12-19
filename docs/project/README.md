@@ -104,6 +104,7 @@ python3 scripts/check_help_content.py
 python3 scripts/check_sequence_tables.py
 python3 scripts/check_package_dependencies.py
 python3 scripts/check_database_boundary.py
+python3 scripts/check_api_additive.py
 uv run python -m scripts.generate_openapi --check
 uv run python -m scripts.generate_help --check
 uv run ruff check .

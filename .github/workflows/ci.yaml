@@ -74,6 +74,9 @@ jobs:
       - name: Check Database Boundary
         run: python scripts/check_database_boundary.py
 
+      - name: Check the API Description Is Additive
+        run: python scripts/check_api_additive.py
+
   docs:
     name: Documentation checks and fast tests
     needs: changes
