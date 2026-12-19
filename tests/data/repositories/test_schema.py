@@ -50,7 +50,10 @@ EXPECTED_COLUMNS = {
         "refresh_id watchlist_id watchlist_name origin state queued_at started_at ended_at entry_count "
         "unexpected_problem_count not_started_count schema_version"
     ),
-    "schedules": "watchlist_id days local_time time_zone last_handled_at schema_version",
+    "schedules": (
+        "watchlist_id days local_time time_zone last_handled_at schema_version "
+        "last_due_at last_due_result last_refresh_id"
+    ),
 }
 
 

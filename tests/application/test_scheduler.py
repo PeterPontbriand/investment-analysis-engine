@@ -16,7 +16,7 @@ from investment_analysis_engine.application.schedules import get_schedule, set_s
 from investment_analysis_engine.application.watchlists import create_watchlist
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.workspace.refresh import EmptyRefreshTargetError
-from investment_analysis_engine.workspace.schedules import MAX_LATE
+from investment_analysis_engine.workspace.schedules import MAX_LATE, DueResult
 from investment_analysis_engine.workspace.watchlists import WatchlistName
 from tests.application._unready_database import unready_database_url
 
@@ -31,10 +31,11 @@ class _Starts:
         self.started: list[UUID] = []
         self.raises: Exception | None = None
 
-    def __call__(self, _context: ApplicationContext, watchlist_id: UUID) -> None:
+    def __call__(self, _context: ApplicationContext, watchlist_id: UUID) -> UUID:
         if self.raises is not None:
             raise self.raises
         self.started.append(watchlist_id)
+        return UUID(int=len(self.started))
 
 
 def _scheduled(settings: ProjectSettings) -> tuple[ApplicationContext, UUID]:
@@ -71,7 +72,13 @@ def test_a_due_refresh_starts_once_however_often_the_scheduler_looks(isolated_cl
     scheduler.tick(_DUE + timedelta(minutes=1))
     scheduler.tick(_DUE + timedelta(hours=3))
     assert starts.started == [watchlist_id]
-    assert get_schedule(context, WatchlistName("Core")).last_handled_at == _DUE
+    stored = get_schedule(context, WatchlistName("Core"))
+    assert stored.last_handled_at == _DUE
+    assert (stored.last_due_at, stored.last_due_result, stored.last_refresh_id) == (
+        _DUE,
+        DueResult.STARTED,
+        UUID(int=1),
+    )
 
 
 def test_a_run_missed_while_the_service_was_off_runs_once_when_it_is_less_than_24_hours_late(
@@ -97,7 +104,9 @@ def test_a_run_that_is_24_hours_late_or_more_is_skipped_and_not_made_up_later(
     assert any("is skipped" in record.getMessage() for record in caplog.records)
     scheduler.tick(_DUE + MAX_LATE + timedelta(minutes=5))
     assert starts.started == []
-    assert get_schedule(context, WatchlistName("Core")).last_handled_at == _DUE
+    stored = get_schedule(context, WatchlistName("Core"))
+    assert stored.last_handled_at == _DUE
+    assert (stored.last_due_at, stored.last_due_result, stored.last_refresh_id) == (_DUE, DueResult.SKIPPED_LATE, None)
 
 
 def test_several_missed_days_run_once_for_the_latest_due_instant(isolated_cli_settings: ProjectSettings) -> None:
@@ -119,7 +128,9 @@ def test_a_full_queue_leaves_the_instant_for_the_next_look(
     scheduler = _scheduler(context, starts)
     with caplog.at_level(logging.WARNING):
         scheduler.tick(_DUE + timedelta(minutes=1))
-    assert get_schedule(context, WatchlistName("Core")).last_handled_at == _SET_AT
+    waiting = get_schedule(context, WatchlistName("Core"))
+    assert waiting.last_handled_at == _SET_AT
+    assert (waiting.last_due_at, waiting.last_due_result, waiting.last_refresh_id) == (None, None, None)
     assert any("queue is full" in record.getMessage() for record in caplog.records)
     starts.raises = None
     scheduler.tick(_DUE + timedelta(minutes=2))
@@ -139,7 +150,9 @@ def test_a_start_that_fails_is_logged_and_not_tried_again_for_the_same_instant(
     starts.raises = None
     scheduler.tick(_DUE + timedelta(minutes=2))
     assert starts.started == []
-    assert get_schedule(context, WatchlistName("Core")).last_handled_at == _DUE
+    stored = get_schedule(context, WatchlistName("Core"))
+    assert stored.last_handled_at == _DUE
+    assert (stored.last_due_result, stored.last_refresh_id) == (DueResult.NOT_STARTED, None)
 
 
 def test_an_empty_watchlist_is_a_warning_without_a_traceback_and_the_instant_is_stored(
@@ -154,7 +167,9 @@ def test_an_empty_watchlist_is_a_warning_without_a_traceback_and_the_instant_is_
     warned = [record for record in caplog.records if "could not start" in record.getMessage()]
     assert [record.levelno for record in warned] == [logging.WARNING]
     assert warned[0].exc_info is None
-    assert get_schedule(context, WatchlistName("Core")).last_handled_at == _DUE
+    stored = get_schedule(context, WatchlistName("Core"))
+    assert stored.last_handled_at == _DUE
+    assert (stored.last_due_at, stored.last_due_result) == (_DUE, DueResult.NOT_STARTED)
 
 
 def test_a_database_that_is_not_ready_is_skipped_and_reported_once(
@@ -202,3 +217,17 @@ def test_the_thread_ticks_at_once_and_stops_when_asked(isolated_cli_settings: Pr
         threading.Event().wait(0.01)
     scheduler.stop()
     assert starts.started == [watchlist_id]
+
+
+def test_setting_the_schedule_again_clears_the_result_of_the_latest_due_time(
+    isolated_cli_settings: ProjectSettings,
+) -> None:
+    context, _ = _scheduled(isolated_cli_settings)
+    _scheduler(context, _Starts()).tick(_DUE + timedelta(minutes=1))
+    assert get_schedule(context, WatchlistName("Core")).last_due_result is DueResult.STARTED
+
+    with patch("investment_analysis_engine.application.schedules.utc_now", return_value=_DUE + timedelta(hours=1)):
+        set_schedule(context, WatchlistName("Core"), days=["fri"], local_time="10:00", time_zone="America/Toronto")
+
+    cleared = get_schedule(context, WatchlistName("Core"))
+    assert (cleared.last_due_at, cleared.last_due_result, cleared.last_refresh_id) == (None, None, None)

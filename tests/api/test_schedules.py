@@ -40,7 +40,7 @@ def test_a_schedule_is_set_read_listed_and_removed(isolated_cli_settings: Projec
         gone = client.get(f"/v1/watchlists/{watchlist_id}/schedule", headers=AUTH)
         after = client.get("/v1/schedules", headers=AUTH).json()
 
-    assert before == {"schema_version": 2, "items": [], "has_more": False}
+    assert before == {"schema_version": 3, "items": [], "has_more": False}
     document = set_response.json()
     assert set_response.status_code == 200
     assert list(document) == [
@@ -51,7 +51,11 @@ def test_a_schedule_is_set_read_listed_and_removed(isolated_cli_settings: Projec
         "local_time",
         "time_zone",
         "next_run_at",
+        "last_due_at",
+        "last_due_result",
+        "last_refresh_id",
     ]
+    assert (document["last_due_at"], document["last_due_result"], document["last_refresh_id"]) == (None, None, None)
     assert (document["watchlist_id"], document["watchlist_name"]) == (watchlist_id, "Core")
     assert (document["days"], document["local_time"], document["time_zone"]) == (
         ["mon", "wed"],
@@ -60,7 +64,7 @@ def test_a_schedule_is_set_read_listed_and_removed(isolated_cli_settings: Projec
     )
     assert datetime.fromisoformat(document["next_run_at"]) > datetime.now(UTC)
     assert read.json() == document
-    assert listed == {"schema_version": 2, "items": [document], "has_more": False}
+    assert listed == {"schema_version": 3, "items": [document], "has_more": False}
     assert removed.status_code == 200
     assert removed.json() == document
     _failure(gone, 404, "schedule_not_found")

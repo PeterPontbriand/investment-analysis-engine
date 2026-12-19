@@ -7,7 +7,9 @@ refresh through a function the caller gives, so a scheduled refresh joins the sa
 refresh record with the origin ``schedule``.
 
 A due instant is dealt with once. A run that is less than 24 hours late runs, and a later one is skipped and logged;
-either way the schedule remembers the instant, so a run is never repeated. Only when the queue is full is the instant
+either way the schedule remembers the instant, so a run is never repeated. It also remembers the result (``started``,
+``skipped_late`` or ``not_started``) and the refresh a started run began, so a client can tell that a run did not
+happen. Only when the queue is full is the instant
 left for the next tick, so the refresh still runs when a place frees within the 24 hours. When several due instants of
 one schedule passed while the service was off, only the latest counts, so a missed run runs once.
 """
@@ -26,7 +28,7 @@ from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.data.repositories.database_errors import DatabaseError
 from investment_analysis_engine.workspace.refresh import EmptyRefreshTargetError
 from investment_analysis_engine.workspace.repositories.schedules import SQLiteScheduleRepository
-from investment_analysis_engine.workspace.schedules import MAX_LATE, Schedule, latest_due, next_due
+from investment_analysis_engine.workspace.schedules import MAX_LATE, DueResult, Schedule, latest_due, next_due
 from investment_analysis_engine.workspace.watchlists import WatchlistNotFoundError
 
 logger = logging.getLogger(__name__)
@@ -34,8 +36,9 @@ logger = logging.getLogger(__name__)
 TICK_SECONDS: Final = 30.0
 """How often the scheduler looks at the schedules; a run starts at most this long after its due instant."""
 
-type StartScheduledRefresh = Callable[[ApplicationContext, UUID], None]
-"""Prepares and starts the refresh of a watchlist with the origin ``schedule``; it raises what a start raises."""
+type StartScheduledRefresh = Callable[[ApplicationContext, UUID], UUID]
+"""Prepares and starts the refresh of a watchlist with the origin ``schedule`` and returns the refresh's ID; it raises
+what a start raises."""
 
 
 class Scheduler:
@@ -113,7 +116,10 @@ class Scheduler:
         due = latest_due(schedule.spec, now)
         if due is None or due <= schedule.last_handled_at:
             return
+        refresh_id: UUID | None = None
+        result = DueResult.STARTED
         if now - due >= MAX_LATE:
+            result = DueResult.SKIPPED_LATE
             logger.info(
                 "The scheduled refresh of watchlist %r, due %s, is 24 hours or more late and is skipped.",
                 schedule.watchlist_name,
@@ -121,7 +127,7 @@ class Scheduler:
             )
         else:
             try:
-                self._start_refresh(self._context, schedule.watchlist_id)
+                refresh_id = self._start_refresh(self._context, schedule.watchlist_id)
             except RefreshJobRunningError:
                 logger.warning(
                     "The refresh queue is full; the scheduled refresh of watchlist %r waits for a place.",
@@ -129,18 +135,22 @@ class Scheduler:
                 )
                 return
             except (EmptyRefreshTargetError, WatchlistNotFoundError) as exc:
+                result = DueResult.NOT_STARTED
                 logger.warning(
                     "The scheduled refresh of watchlist %r could not start: %s", schedule.watchlist_name, exc
                 )
             except Exception:
+                result = DueResult.NOT_STARTED
                 logger.exception("The scheduled refresh of watchlist %r could not start.", schedule.watchlist_name)
-        self._remember(schedule, due)
+        self._remember(schedule, due, result, refresh_id)
 
-    def _remember(self, schedule: Schedule, due: datetime) -> None:
+    def _remember(self, schedule: Schedule, due: datetime, result: DueResult, refresh_id: UUID | None) -> None:
         """Record that ``due`` is dealt with; a failure to write leaves the instant to the next tick."""
         try:
             with open_database(self._context) as database:
-                SQLiteScheduleRepository(database).mark_handled(schedule.watchlist_id, schedule.last_handled_at, due)
+                SQLiteScheduleRepository(database).mark_handled(
+                    schedule.watchlist_id, schedule.last_handled_at, due, result, refresh_id
+                )
         except Exception:
             logger.exception("The scheduler could not record its progress on watchlist %r.", schedule.watchlist_name)
 

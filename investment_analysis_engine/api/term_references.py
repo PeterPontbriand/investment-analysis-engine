@@ -35,6 +35,7 @@ from investment_analysis_engine.data.instrument_profile import INSTRUMENT_KIND_T
 from investment_analysis_engine.data.license_classes import LICENSE_CLASS_TERMS
 from investment_analysis_engine.data.listing_venue import LISTING_VENUE_TERMS
 from investment_analysis_engine.reporting.headline import CELL_STATUS_TERMS
+from investment_analysis_engine.workspace.schedules import DUE_RESULT_TERMS
 from investment_analysis_engine.workspace_documents.database_care import (
     BACKUP_KIND_TERMS,
     DATABASE_STATE_TERMS,
@@ -67,6 +68,7 @@ SHARED_CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = {
     "ProviderFailureKind": PROVIDER_FAILURE_KIND_TERMS,
     "QuoteFreshnessStatus": QUOTE_FRESHNESS_STATUS_TERMS,
     "RateFailure": RATE_FAILURE_TERMS,
+    "DueResultName": DUE_RESULT_TERMS,
     "ReasonCode": REASON_CODE_TERMS,
     "RefreshEndState": REFRESH_END_STATE_TERMS,
     "RefreshEventKind": REFRESH_EVENT_KIND_TERMS,
