@@ -22,6 +22,11 @@ from investment_analysis_engine.application.refresh_jobs import EventRecorder, R
 from investment_analysis_engine.application.strategy_run import StrategyRun
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.outside_text import outside_text
+from investment_analysis_engine.reporting.documents.shared_fields import (
+    METHOD_ID_TEXT,
+    SCHEMA_VERSION_TEXT,
+    TICKER_TEXT,
+)
 from investment_analysis_engine.workspace.refresh import RefreshJobFinished, RefreshJobStarted, RefreshProgress
 from investment_analysis_engine.workspace_documents.refresh import RefreshResultDocument, RefreshSummaryDocument
 from investment_analysis_engine.workspace_documents.refreshes import RefreshOriginKind, origin_kind_of
@@ -46,11 +51,11 @@ class RefreshEventDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    sequence: int = Field(ge=1)
-    kind: RefreshEventKind
-    position: int = Field(ge=0)
-    ticker: str
-    method_id: str
+    sequence: int = Field(ge=1, description="The number of the event within the refresh, from 1.")
+    kind: RefreshEventKind = Field(description="`started` when a job of the refresh began, `finished` when it ended.")
+    position: int = Field(ge=0, description="The place of the entry in the refresh, counted from 0.")
+    ticker: str = Field(description=TICKER_TEXT)
+    method_id: str = Field(description=METHOD_ID_TEXT)
     result: RefreshResultDocument | None = Field(
         description="The job's entry as the refresh summary lists it; null for a started event."
     )
@@ -96,7 +101,7 @@ class RefreshJobDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[5] = 5
+    schema_version: Literal[5] = Field(default=5, description=SCHEMA_VERSION_TEXT)
     refresh_id: UUID = Field(description="The refresh's ID, which is the job's and the ID of every run it saves.")
     watchlist_id: UUID | None = Field(description="The watchlist refreshed; null for a refresh of a list of entries.")
     origin: str = outside_text("What started the refresh: command_line, api or the name a client gave.")

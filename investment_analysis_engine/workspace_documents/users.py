@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from investment_analysis_engine.core.scopes import Scope
 from investment_analysis_engine.reporting.documents.outside_text import outside_text
+from investment_analysis_engine.reporting.documents.shared_fields import SCHEMA_VERSION_TEXT
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 
 
@@ -18,7 +19,7 @@ class UserDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     user_id: UUID = Field(description="The user's ID, which never changes.")
     name: str | None = outside_text("The user's name; null until it is set.")
     email: str | None = outside_text("The user's email address; null until it is set.")
@@ -36,7 +37,7 @@ class ClientDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     client_id: UUID = Field(description="The client's ID, which names it to change or remove it.")
     name: str = outside_text("The name the application registered with; names need not be unique.")
     scopes: tuple[Scope, ...] = Field(
@@ -58,7 +59,7 @@ class ClientListDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     clients: tuple[ClientDocument, ...] = Field(description="Each registered client, oldest first.")
 
 
@@ -67,7 +68,7 @@ class ClientRegisteredDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     client: ClientDocument = Field(description="The client just registered.")
     token: str = Field(
         description=(

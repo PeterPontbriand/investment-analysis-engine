@@ -30,6 +30,14 @@ from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.data.license_classes import LicenseClass
 from investment_analysis_engine.reporting.documents.license_marks import provider_ids_in
 from investment_analysis_engine.reporting.documents.outside_text import outside_text
+from investment_analysis_engine.reporting.documents.shared_fields import (
+    ANALYSIS_ID_TEXT,
+    ANALYSIS_RUN_ID_TEXT,
+    METHOD_ID_TEXT,
+    REFRESH_ID_TEXT,
+    SCHEMA_VERSION_TEXT,
+    TICKER_TEXT,
+)
 from investment_analysis_engine.reporting.documents.strategy_document import (
     StrategyDocumentHeader,
     StrategyDocumentTail,
@@ -173,7 +181,9 @@ class CompareCellDocument(_Document):
 class CompareHeadlineDocument(_Document):
     """One run's headline: its cells, the fiscal period end it used and its taxonomy."""
 
-    cells: tuple[CompareCellDocument, ...]
+    cells: tuple[CompareCellDocument, ...] = Field(
+        description="One cell for each run of the row, in the order of the comparison's runs."
+    )
     period_end: DocumentTimestamp | None = Field(
         description="The fiscal period end the run used; null if not recorded."
     )
@@ -199,7 +209,7 @@ class CompareRunDocument(_Document):
     recalculated.
     """
 
-    analysis_run_id: UUID
+    analysis_run_id: UUID = Field(description=ANALYSIS_RUN_ID_TEXT)
     outcome: RunOutcome = Field(description="The run's outcome, read from its stored envelope.")
     requested_as_of: DocumentAsOf | None = Field(
         description="The point in time the run asked for, as it was asked: a date or an instant; null means now."
@@ -222,28 +232,28 @@ class CompareRunDocument(_Document):
 class CompareStrategyDocument(_Document):
     """One column group: a strategy present in the refresh."""
 
-    analysis_id: str
-    method_id: str
+    analysis_id: str = Field(description=ANALYSIS_ID_TEXT)
+    method_id: str = Field(description=METHOD_ID_TEXT)
     alias: str | None = Field(description="The strategy's command alias; null for a strategy no longer declared.")
     label: str = Field(description="The strategy's display name; its stored method identifier if no longer declared.")
     term: str | None = Field(
         description="The id of the glossary term that explains the strategy; null for a strategy no longer declared."
     )
-    declared: bool
+    declared: bool = Field(description="True when the engine declares this strategy for comparison.")
 
 
 class CompareEntryDocument(_Document):
     """One ticker's run of one strategy."""
 
-    method_id: str
+    method_id: str = Field(description=METHOD_ID_TEXT)
     run: CompareRunDocument | None = Field(description="The stored run; null when the ticker has none for this column.")
 
 
 class CompareRowDocument(_Document):
     """One ticker, with an entry for each strategy in column order."""
 
-    ticker: str
-    entries: tuple[CompareEntryDocument, ...]
+    ticker: str = Field(description=TICKER_TEXT)
+    entries: tuple[CompareEntryDocument, ...] = Field(description="One entry for each method compared for the ticker.")
 
 
 class RunsCompareDocument(_Document):
@@ -252,8 +262,8 @@ class RunsCompareDocument(_Document):
     ``schema_version`` is this document's own lineage and is independent of every other document's.
     """
 
-    schema_version: Literal[10] = 10
-    refresh_id: UUID
+    schema_version: Literal[10] = Field(default=10, description=SCHEMA_VERSION_TEXT)
+    refresh_id: UUID = Field(description=REFRESH_ID_TEXT)
     watchlist_id: UUID | None = Field(description=WATCHLIST_ID_DESCRIPTION)
     watchlist_name: str | None = outside_text(WATCHLIST_NAME_DESCRIPTION)
     first_completed_at: DocumentTimestamp | None = Field(description=FIRST_COMPLETED_DESCRIPTION)

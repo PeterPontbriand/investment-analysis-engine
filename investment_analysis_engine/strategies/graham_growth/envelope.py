@@ -7,12 +7,13 @@ The same model backs a direct command and a ``runs show`` replay, which write th
 
 from typing import ClassVar, Final, Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.data.sec_edgar.annual_series import SEC_PROVIDER_ID
 from investment_analysis_engine.reporting.documents.license_marks import LicenseDeclarations
+from investment_analysis_engine.reporting.documents.shared_fields import LEFT_OUT_YEARS_TEXT
 from investment_analysis_engine.reporting.documents.shared_parts import (
     DocumentPart,
     ExplanationPart,
@@ -33,8 +34,18 @@ DOCUMENT_SCHEMA_VERSION: Final = 17
 class GrahamGrowthResultPart(DocumentPart):
     """The computed value; null unless the calculation succeeded."""
 
-    growth_value: float | None
-    margin_of_safety_percent: float | None
+    growth_value: float | None = Field(
+        description=(
+            "The indicated value of one share by the growth formula, in the filing currency; null "
+            "when it cannot be computed."
+        )
+    )
+    margin_of_safety_percent: float | None = Field(
+        description=(
+            "The margin of safety in percent, (value - price) / value x 100: positive when the "
+            "price is below the value; null when there is no price."
+        )
+    )
 
 
 class GrahamGrowthInputsPart(DocumentPart):
@@ -49,9 +60,13 @@ class GrahamGrowthInputsPart(DocumentPart):
 class GrahamGrowthAssumptionsPart(DocumentPart):
     """The method assumptions the calculation used."""
 
-    base_pe: float
-    growth_multiplier: float
-    baseline_aaa_yield: float
+    base_pe: float = Field(
+        description=("The price-to-earnings ratio of a company with no growth, as a number of times earnings.")
+    )
+    growth_multiplier: float = Field(
+        description="The number of times earnings added for each percentage point of growth."
+    )
+    baseline_aaa_yield: float = Field(description="The AAA bond yield of the original formula, in percent.")
 
 
 class GrahamGrowthBody(DocumentPart):
@@ -59,11 +74,11 @@ class GrahamGrowthBody(DocumentPart):
 
     price_comparison: PriceComparisonPart | None
     reason_code: ReasonCode | None
-    reason: str | None
+    reason: str | None = Field(description="Why the run has no value, in words for an investor; null when it has one.")
     explanation: ExplanationPart | None
     result: GrahamGrowthResultPart
     inputs: GrahamGrowthInputsPart
-    left_out_years: tuple[LeftOutYearPart, ...]
+    left_out_years: tuple[LeftOutYearPart, ...] = Field(description=LEFT_OUT_YEARS_TEXT)
     method_assumptions: GrahamGrowthAssumptionsPart
     quote: QuotePart
 

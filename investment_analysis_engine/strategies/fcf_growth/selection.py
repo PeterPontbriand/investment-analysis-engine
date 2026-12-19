@@ -7,6 +7,7 @@ from pydantic import AwareDatetime, Field, field_validator, model_validator
 from investment_analysis_engine.analysis.base_analyzer import AnalysisContext
 from investment_analysis_engine.analysis.selection_base import FrozenSelection, SelectionRuleError
 from investment_analysis_engine.data.instrument_profile import InstrumentProfile
+from investment_analysis_engine.reporting.documents.shared_fields import ANALYSIS_ID_TEXT, METHOD_ID_TEXT
 from investment_analysis_engine.strategies.fcf_growth.models import FCFEarningsGrowthConfig, FCFEarningsGrowthPolicy
 from investment_analysis_engine.strategies.fcf_growth.vocabulary import (
     ANALYSIS_ID,
@@ -66,9 +67,11 @@ class FCFPolicySnapshot(FrozenSelection):
 class FCFGrowthSelection(FrozenSelection):
     """Historical FCF/Earnings Growth request options, independent of Graham configs."""
 
-    analysis_id: AnalysisId = ANALYSIS_ID
-    method_id: MethodId = METHOD_ID
-    config_schema_version: ConfigSchemaVersion = CONFIG_SCHEMA_VERSION
+    analysis_id: AnalysisId = Field(default=ANALYSIS_ID, description=ANALYSIS_ID_TEXT)
+    method_id: MethodId = Field(default=METHOD_ID, description=METHOD_ID_TEXT)
+    config_schema_version: ConfigSchemaVersion = Field(
+        default=CONFIG_SCHEMA_VERSION, description="The version of the settings shape this selection uses."
+    )
     policy: FCFPolicySnapshot = Field(
         title="Growth policy",
         default_factory=FCFPolicySnapshot,

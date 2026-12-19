@@ -18,6 +18,11 @@ from investment_analysis_engine.reporting.documents.license_marks import (
     ordered_classes,
     provider_ids_in,
 )
+from investment_analysis_engine.reporting.documents.shared_fields import (
+    ANALYSIS_RUN_ID_TEXT,
+    SCHEMA_VERSION_TEXT,
+    TICKER_TEXT,
+)
 from investment_analysis_engine.reporting.documents.shared_parts import (
     SecurityIdentityPart,
     identity_listing_venue_part,
@@ -52,9 +57,9 @@ class RunOverviewDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[6] = 6
-    analysis_run_id: UUID
-    ticker: str
+    schema_version: Literal[6] = Field(default=6, description=SCHEMA_VERSION_TEXT)
+    analysis_run_id: UUID = Field(description=ANALYSIS_RUN_ID_TEXT)
+    ticker: str = Field(description=TICKER_TEXT)
     security_identity: SecurityIdentityPart = Field(
         description=(
             "The identity snapshot the run retained when it ran. Show a ticker tied to this run with it, never with "

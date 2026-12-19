@@ -9,6 +9,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from investment_analysis_engine.reporting.documents.shared_fields import SCHEMA_VERSION_TEXT
+
 HealthVerdict = Literal[
     "ok", "unreachable", "rate_limited", "unexpected_response", "no_data", "not_configured", "failed"
 ]
@@ -57,5 +59,7 @@ class ProviderHealthDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[3] = 3
-    providers: tuple[ProviderHealthEntry, ...]
+    schema_version: Literal[3] = Field(default=3, description=SCHEMA_VERSION_TEXT)
+    providers: tuple[ProviderHealthEntry, ...] = Field(
+        description="One entry for each data source checked, in the order of the checks."
+    )

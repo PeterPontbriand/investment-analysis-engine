@@ -12,6 +12,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
+from investment_analysis_engine.reporting.documents.shared_fields import SCHEMA_VERSION_TEXT
 
 
 class DatabaseMaintenanceReport(BaseModel):
@@ -24,12 +25,24 @@ class DatabaseMaintenanceReport(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    command: Literal["db status", "db upgrade"]
+    command: Literal["db status", "db upgrade"] = Field(
+        description="The command that wrote the report: `db status` or `db upgrade`."
+    )
     status: Literal["success", "error"] = Field(description="Whether the operation ran, not whether it succeeded.")
-    database_path: str | None
-    state: str | None
-    current_revision: str | None
-    expected_revision: str | None
+    database_path: str | None = Field(
+        description=("The path of the database file, as the platform writes a path; null when none was found.")
+    )
+    state: str | None = Field(
+        description=(
+            "The state of the database, such as `ready` or `upgrade_required`; null when it could not be read."
+        )
+    )
+    current_revision: str | None = Field(
+        description="The revision of the database's layout; null when the database has none."
+    )
+    expected_revision: str | None = Field(
+        description="The revision of the layout this engine needs; null when it could not be found."
+    )
     reason_code: FailureReasonCode | None = Field(description="The stable code, or null when there is none.")
     reason: str = Field(description="A message for people; not stable.")
-    schema_version: Literal[3] = 3
+    schema_version: Literal[3] = Field(default=3, description=SCHEMA_VERSION_TEXT)

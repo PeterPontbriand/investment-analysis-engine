@@ -37,7 +37,9 @@ class ProviderFailure(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     reason_code: FailureReasonCode
-    inputs: tuple[ProviderFailureInput, ...] = Field(min_length=1)
+    inputs: tuple[ProviderFailureInput, ...] = Field(
+        min_length=1, description="The inputs the failure affected; at least one."
+    )
 
     @model_validator(mode="after")
     def _provider_code(self) -> Self:

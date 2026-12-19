@@ -12,6 +12,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from investment_analysis_engine.reporting.documents.outside_text import outside_text
+from investment_analysis_engine.reporting.documents.shared_fields import SCHEMA_VERSION_TEXT
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 from investment_analysis_engine.workspace.schedules import Schedule, next_due
 
@@ -28,7 +29,7 @@ class ScheduleDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
+    schema_version: Literal[2] = Field(default=2, description=SCHEMA_VERSION_TEXT)
     watchlist_id: UUID = Field(description="The watchlist the schedule refreshes.")
     watchlist_name: str = outside_text("The watchlist's display name now.")
     days: tuple[str, ...] = Field(
@@ -76,7 +77,7 @@ class ScheduleListDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[3] = 3
+    schema_version: Literal[3] = Field(default=3, description=SCHEMA_VERSION_TEXT)
     items: tuple[ScheduleDocument, ...] = Field(description="The page's schedules, ordered by watchlist name.")
     has_more: bool = Field(description="True when at least one more schedule follows this page.")
 

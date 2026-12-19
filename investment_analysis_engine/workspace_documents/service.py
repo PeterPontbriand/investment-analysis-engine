@@ -10,6 +10,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from investment_analysis_engine.reporting.documents.outside_text import outside_text
+from investment_analysis_engine.reporting.documents.shared_fields import SCHEMA_VERSION_TEXT
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 from investment_analysis_engine.workspace_documents.database_care import DatabaseStatusDocument
 from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceKindName
@@ -24,7 +25,7 @@ class ServiceFileDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     port: int = Field(ge=1, le=65535, description="The port on 127.0.0.1 where the service listens.")
     pid: int = Field(ge=1, description="The process ID of the service.")
     engine_version: str = Field(description="The version of the engine package that runs the service.")
@@ -52,7 +53,7 @@ class EngineStatusDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     engine_version: str = Field(description="The version of the engine package that answers.")
     started_at: DocumentTimestamp = Field(description="When this engine process started to serve, in UTC.")
     running_refresh_id: UUID | None = Field(
@@ -87,7 +88,7 @@ class DiagnosticReportDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     generated_at: DocumentTimestamp = Field(description="When the report was made, in UTC.")
     engine_version: str = Field(description="The version of the engine package that made the report.")
     python_version: str = Field(description="The version of the Python interpreter that runs the engine.")
@@ -117,7 +118,7 @@ class ServiceStatusDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
+    schema_version: Literal[2] = Field(default=2, description=SCHEMA_VERSION_TEXT)
     running: bool = Field(description="Whether a service answers for this user's settings folder.")
     service: ServiceFileDocument | None = Field(
         description="The running service's service file; null when no service runs."
@@ -139,7 +140,7 @@ class ServiceOriginsDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     origins: tuple[str, ...] = Field(
         description="Each allowed origin as scheme://host or scheme://host:port, lower-cased, in the order added."
     )
@@ -171,7 +172,7 @@ class ServiceUninstallDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     service_stopped: bool = Field(description="Whether a service ran and was stopped by this command.")
     login_start_removed: bool = Field(description="Whether the start at login was set and was removed.")
     clients_removed: int = Field(ge=0, description="How many registered clients were removed.")

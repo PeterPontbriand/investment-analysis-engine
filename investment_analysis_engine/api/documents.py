@@ -12,6 +12,7 @@ from investment_analysis_engine.data.provider_checks import PROVIDER_CHECKS
 from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.help.locales import LOCALES
 from investment_analysis_engine.reporting.documents.license_marks import LicenseClassesPart, whole_document_marks
+from investment_analysis_engine.reporting.documents.shared_fields import SCHEMA_VERSION_TEXT
 from investment_analysis_engine.reporting.documents.strategy_document import document_license_classes
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
@@ -75,7 +76,7 @@ class InfoDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[8] = 8
+    schema_version: Literal[8] = Field(default=8, description=SCHEMA_VERSION_TEXT)
     api_versions: tuple[str, ...] = Field(description="The API versions this engine serves, such as v1.")
     engine_version: str = Field(description="The version of the engine package.")
     features: tuple[str, ...] = Field(
@@ -116,7 +117,7 @@ class ServiceStopDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     state: Literal["stopping"] = Field(
         description=(
             "Always stopping: requests in flight and a running refresh get five seconds to finish, then the process "
@@ -141,8 +142,8 @@ class StrategiesDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
-    items: tuple[StrategyItem, ...]
+    schema_version: Literal[2] = Field(default=2, description=SCHEMA_VERSION_TEXT)
+    items: tuple[StrategyItem, ...] = Field(description="The strategies the engine supports.")
 
 
 class ReplayTextDocument(BaseModel):
@@ -150,7 +151,7 @@ class ReplayTextDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
+    schema_version: Literal[2] = Field(default=2, description=SCHEMA_VERSION_TEXT)
     mode: TextPresentationMode = Field(description="The presentation mode of the text.")
     text: str = Field(description="The text the mode shows, as the command line would print it.")
     license_classes: LicenseClassesPart = Field(
@@ -166,9 +167,9 @@ class AnalysisTextDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    concise: str
-    details: str
-    diagnostics: str
+    concise: str = Field(description="The short text form of the result, as the command line prints it.")
+    details: str = Field(description="The longer text form of the result, as the command line prints it with details.")
+    diagnostics: str = Field(description="The text form of the diagnostics, as the command line prints it.")
     license_classes: LicenseClassesPart = Field(
         description=(
             "The license classes of the provider data in the analysis document, which each text shows. The texts are "
@@ -185,7 +186,7 @@ class AnalysisDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
+    schema_version: Literal[2] = Field(default=2, description=SCHEMA_VERSION_TEXT)
     analysis_run_id: UUID | None = Field(description="The saved run's ID; null when the run was not saved.")
     document: SerializeAsAny[BaseModel] = Field(
         description="The strategy's document, as its command's --json writes it; its analysis key says which strategy."

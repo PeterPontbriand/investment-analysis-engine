@@ -67,6 +67,7 @@
   "description": "Versioned maintenance evidence independent of analysis-result documents.\n\nVersion 2 renamed the stable code from ``reason`` to ``reason_code`` and the message from\n``message`` to ``reason``. A reader of version 1 that branches on ``reason`` would silently read a\nmessage, so check ``schema_version`` first.",
   "properties": {
     "command": {
+      "description": "The command that wrote the report: `db status` or `db upgrade`.",
       "enum": [
         "db status",
         "db upgrade"
@@ -83,6 +84,7 @@
           "type": "null"
         }
       ],
+      "description": "The revision of the database's layout; null when the database has none.",
       "title": "Current Revision"
     },
     "database_path": {
@@ -94,6 +96,7 @@
           "type": "null"
         }
       ],
+      "description": "The path of the database file, as the platform writes a path; null when none was found.",
       "title": "Database Path"
     },
     "expected_revision": {
@@ -105,6 +108,7 @@
           "type": "null"
         }
       ],
+      "description": "The revision of the layout this engine needs; null when it could not be found.",
       "title": "Expected Revision"
     },
     "reason": {
@@ -126,6 +130,7 @@
     "schema_version": {
       "const": 3,
       "default": 3,
+      "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
       "title": "Schema Version",
       "type": "integer"
     },
@@ -138,6 +143,7 @@
           "type": "null"
         }
       ],
+      "description": "The state of the database, such as `ready` or `upgrade_required`; null when it could not be read.",
       "title": "State"
     },
     "status": {

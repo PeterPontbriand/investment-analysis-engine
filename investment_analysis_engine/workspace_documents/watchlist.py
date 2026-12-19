@@ -26,6 +26,12 @@ from pydantic_core import CoreSchema
 from investment_analysis_engine.core.entry_warnings import EntryWarning, EntryWarningCode, fill_template
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.reporting.documents.outside_text import outside_text
+from investment_analysis_engine.reporting.documents.shared_fields import (
+    ENTRY_COUNT_TEXT,
+    SCHEMA_VERSION_TEXT,
+    TICKER_TEXT,
+    WATCHLIST_ID_TEXT,
+)
 from investment_analysis_engine.reporting.documents.shared_parts import UnreadableEntryDocument
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp, document_json_value
 from investment_analysis_engine.workspace.repositories.watchlists import RemovedEntries
@@ -55,7 +61,7 @@ class WatchlistEntryDocument(BaseModel):
             "remove-entry'. It changes when an entry before it is removed."
         )
     )
-    ticker: str
+    ticker: str = Field(description=TICKER_TEXT)
     selection: AnalysisSelection = Field(
         description=(
             "The stored selection; its method_id says which strategy. Its as_of is a date when a date was given, "
@@ -102,7 +108,7 @@ class EntryWarningDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    ticker: str
+    ticker: str = Field(description=TICKER_TEXT)
     code: EntryWarningCode = Field(
         description="Why the ticker could not be confirmed, or that SEC EDGAR's list does not include it."
     )
@@ -139,7 +145,7 @@ class EntriesAddedDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
+    schema_version: Literal[2] = Field(default=2, description=SCHEMA_VERSION_TEXT)
     watchlist: "WatchlistDocument" = Field(description="The watchlist after the add.")
     warnings: tuple[EntryWarningDocument, ...] = Field(
         description=(
@@ -154,7 +160,7 @@ class WatchlistRenameDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[3] = 3
+    schema_version: Literal[3] = Field(default=3, description=SCHEMA_VERSION_TEXT)
     watchlist: "WatchlistDocument" = Field(description="The renamed watchlist.")
 
 
@@ -163,7 +169,7 @@ class WatchlistRemovalDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[3] = 3
+    schema_version: Literal[3] = Field(default=3, description=SCHEMA_VERSION_TEXT)
     removed: int = Field(description="The number of entries removed; 0 when nothing matched.")
     watchlist: "WatchlistDocument" = Field(description="The watchlist after the removal.")
 
@@ -176,7 +182,7 @@ class WatchlistDeleteDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[3] = 3
+    schema_version: Literal[3] = Field(default=3, description=SCHEMA_VERSION_TEXT)
     deleted: bool = Field(description="Whether a watchlist was deleted.")
     watchlist: "WatchlistDocument | None" = Field(
         description="The deleted watchlist as it was just before the delete; null when nothing was deleted."
@@ -195,9 +201,9 @@ class WatchlistSummaryDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    watchlist_id: UUID
+    watchlist_id: UUID = Field(description=WATCHLIST_ID_TEXT)
     display_name: str = outside_text("The watchlist's name, which the user or a client chose.")
-    entry_count: int
+    entry_count: int = Field(description=ENTRY_COUNT_TEXT)
     created_at: DocumentTimestamp
     updated_at: DocumentTimestamp | None = Field(description="Null until the watchlist is first changed.")
     latest_refresh: RefreshSummaryItemDocument | None = Field(
@@ -219,10 +225,10 @@ class WatchlistDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[3] = 3
-    watchlist_id: UUID
+    schema_version: Literal[3] = Field(default=3, description=SCHEMA_VERSION_TEXT)
+    watchlist_id: UUID = Field(description=WATCHLIST_ID_TEXT)
     display_name: str = outside_text("The watchlist's name, which the user or a client chose.")
-    entry_count: int
+    entry_count: int = Field(description=ENTRY_COUNT_TEXT)
     created_at: DocumentTimestamp
     updated_at: DocumentTimestamp | None = Field(description="Null until the watchlist is first changed.")
     latest_refresh: RefreshSummaryItemDocument | None = Field(
@@ -241,7 +247,7 @@ class WatchlistListDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[3] = 3
+    schema_version: Literal[3] = Field(default=3, description=SCHEMA_VERSION_TEXT)
     items: tuple[WatchlistSummaryDocument, ...] = Field(description="The page's watchlists, oldest first.")
     has_more: bool = Field(description="True when at least one more watchlist follows this page.")
 
@@ -256,7 +262,7 @@ class WatchlistEntriesDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     watchlist: WatchlistDocument = Field(description="The watchlist the entries belong to.")
     items: tuple[WatchlistEntryDocument, ...] = Field(description="The page's entries, in watchlist order.")
     has_more: bool = Field(description="True when at least one more entry follows this page.")

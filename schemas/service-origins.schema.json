@@ -13,6 +13,7 @@
     "schema_version": {
       "const": 1,
       "default": 1,
+      "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
       "title": "Schema Version",
       "type": "integer"
     }
