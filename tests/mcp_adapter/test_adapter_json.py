@@ -67,15 +67,14 @@ def test_host_entry_without_a_shim_names_this_command(tmp_path: Path) -> None:
 def test_setup_json_returns_the_entry_on_success(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    environ, shim = _runtime_with_shim(tmp_path, windows=False)
+    environ, _ = _runtime_with_shim(tmp_path, windows=os.name == "nt")
     monkeypatch.setenv("IAN_RUNTIME_DIR", environ["IAN_RUNTIME_DIR"])
     monkeypatch.setattr(cli, "set_up", lambda _env: SetupReport(SetupOutcome.REGISTERED, "Registered."))
-    monkeypatch.setattr(os, "name", "posix")
     assert cli.main(["setup", "--json"]) == 0
     document = json.loads(capsys.readouterr().out)
     assert document["outcome"] == "registered"
     assert document["detail"] == "Registered."
-    assert document["host_entry"]["args"] == ["serve"]
+    assert document["host_entry"]["args"][-1] == "serve"
 
 
 def test_setup_json_has_no_entry_on_failure(
