@@ -103,6 +103,7 @@ def _service(directory: Path) -> Iterator[subprocess.Popen[bytes]]:
                     stream.close()
 
 
+@pytest.mark.slow
 def test_one_service_runs_refuses_a_second_allows_added_origins_and_stops_through_the_api(tmp_path: Path) -> None:
     config = tmp_path / "config"
     with _service(tmp_path) as process:
@@ -179,6 +180,7 @@ def test_the_api_stop_answers_before_the_service_ends(tmp_path: Path) -> None:
     assert not (config / SERVICE_FILE_NAME).exists()
 
 
+@pytest.mark.slow
 def test_start_runs_the_service_in_the_background_and_a_second_start_finds_it(tmp_path: Path) -> None:
     config = tmp_path / "config"
     try:

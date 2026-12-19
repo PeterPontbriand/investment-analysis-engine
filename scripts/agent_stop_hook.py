@@ -1,8 +1,8 @@
-"""Claude Code Stop hook: run the slice check when an agent ends a turn with unchecked changes.
+"""Claude Code Stop hook: run the fast check when an agent ends a turn with unchecked changes.
 
 Claude Code runs this script when the implementer finishes responding and passes a JSON event on standard input. The
 script checks only when files changed since its last passing run: it runs the documentation checks for a
-documentation-only change and the slice check (the quality-gate wrapper with its slice option) otherwise. A failure is
+documentation-only change and the fast check (the quality-gate wrapper with its fast option) otherwise. A failure is
 written to standard error and the script exits with status 2, which makes Claude Code send it back to the agent. The
 script never loops (it exits at once when ``stop_hook_active`` is set) and stops the agent on issue #116 evidence.
 Standard library only.
@@ -93,7 +93,7 @@ def summarize_failure(output: str) -> str:
 
 
 def wrapper_command(platform: str) -> list[str]:
-    """Return the slice-check command for a platform name such as ``sys.platform``."""
+    """Return the fast-check command for a platform name such as ``sys.platform``."""
     if platform.startswith("win"):
         return [
             "powershell",
@@ -102,9 +102,9 @@ def wrapper_command(platform: str) -> list[str]:
             "Bypass",
             "-File",
             "scripts/run-quality-gates.ps1",
-            "-Slice",
+            "-Fast",
         ]
-    return ["bash", "scripts/run-quality-gates.sh", "--slice"]
+    return ["bash", "scripts/run-quality-gates.sh", "--fast"]
 
 
 def documentation_commands(python: str) -> list[list[str]]:
