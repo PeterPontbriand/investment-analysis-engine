@@ -101,7 +101,7 @@ The script puts the engine in the [runtime folder](#the-runtime-folder), starts 
    powershell -ExecutionPolicy Bypass -File .\install.ps1
    ```
 
-   The launcher uses the `uv` on your computer, or installs one `uv` version, which the launcher names, into the runtime folder. Then it runs
+   The launcher uses the `uv` on your computer when it is version 0.12.4 or newer. An older `uv` makes a service that opens a console window at each login. Otherwise the launcher installs one `uv` version, which it names, into the runtime folder. Then it runs
    `install_engine.py` with a Python 3.12 that `uv` manages. The launcher takes `install_engine.py` from its own folder, or downloads the
    newest release's copy. `--version 0.2.0a14` names a release instead; that version is only an example.
 3. Open a new terminal, and check:

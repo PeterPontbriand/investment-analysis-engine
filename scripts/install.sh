@@ -3,12 +3,14 @@
 #
 # Usage: sh install.sh [install_engine.py arguments]
 #
-# With no arguments it runs "install". It uses the uv that is on the PATH, or installs a pinned uv into the runtime
+# With no arguments it runs "install". It uses the uv that is on the PATH when it is version 0.12.4 or newer (older
+# versions make a service that opens a console window at each login), or installs a pinned uv into the runtime
 # folder, then runs install_engine.py with a uv-managed Python 3.12. install_engine.py is taken from the folder of
 # this file, or downloaded from the newest release (the release named by --version when that is given).
 set -eu
 
-UV_VERSION="0.11.32"
+UV_VERSION="0.12.9"
+MINIMUM_UV="0.12.4"
 REPOSITORY="PeterPontbriand/investment-analysis-engine"
 
 fail() {
@@ -46,7 +48,14 @@ for argument in "$@"; do
     previous="$argument"
 done
 
-if command -v uv >/dev/null 2>&1; then
+uv_is_recent() {
+    # uv_is_recent PROGRAM: succeed when PROGRAM reports a version of at least MINIMUM_UV.
+    found="$("$1" --version 2>/dev/null | sed -n 's/^uv \([0-9][0-9.]*\).*/\1/p' | head -n 1)"
+    [ -n "$found" ] || return 1
+    [ "$(printf '%s\n%s\n' "$MINIMUM_UV" "$found" | sort -t. -k1,1n -k2,2n -k3,3n | head -n 1)" = "$MINIMUM_UV" ]
+}
+
+if command -v uv >/dev/null 2>&1 && uv_is_recent "$(command -v uv)"; then
     uv="$(command -v uv)"
 else
     uv="$runtime/tools/uv-bin/uv"

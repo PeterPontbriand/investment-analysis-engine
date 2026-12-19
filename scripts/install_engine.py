@@ -28,6 +28,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -42,6 +43,10 @@ RUNTIME_FOLDER_NAME: Final = "investment-analysis-engine-runtime"
 RUNTIME_VARIABLE: Final = "IAN_RUNTIME_DIR"
 PYTHON_VERSION: Final = "3.12"
 """The Python that every install is built with. ``uv`` downloads it into the runtime folder."""
+MINIMUM_UV: Final = (0, 12, 4)
+"""The oldest ``uv`` that makes a ``pythonw.exe`` with no console window. Older versions copy ``python.exe``."""
+WINDOWS_GUI_SUBSYSTEM: Final = 2
+"""The subsystem value in the header of a Windows program that opens no console window."""
 RELEASES_URL: Final = "https://api.github.com/repos/PeterPontbriand/investment-analysis-engine/releases"
 ENGINE_WHEEL: Final = "investment_analysis_engine"
 ADAPTER_WHEEL: Final = "investment_analysis_mcp"
@@ -398,6 +403,46 @@ def next_install_id(ctx: Context, version: str) -> str:
     return f"{version}-{count}"
 
 
+def uv_version(ctx: Context) -> tuple[int, int, int]:
+    """Return the version of the ``uv`` program as three numbers."""
+    outcome = ctx.run([ctx.uv, "--version"], ctx.uv_environment())
+    match = re.search(r"(\d+)\.(\d+)\.(\d+)", outcome.stdout)
+    if outcome.code != 0 or match is None:
+        raise InstallError(f"{ctx.uv} did not report its version.")
+    return int(match[1]), int(match[2]), int(match[3])
+
+
+def require_minimum_uv(ctx: Context) -> None:
+    """Refuse a ``uv`` older than :data:`MINIMUM_UV`, because it builds a service that opens a console window."""
+    found = uv_version(ctx)
+    if found < MINIMUM_UV:
+        needed = ".".join(str(part) for part in MINIMUM_UV)
+        raise InstallError(
+            f"uv {'.'.join(str(part) for part in found)} is too old. Install uv {needed} or newer, "
+            "or run install.sh or install.ps1, which use a suitable uv. Nothing was changed."
+        )
+
+
+def pe_subsystem(path: Path) -> int:
+    """Return the subsystem value of the Windows program ``path``: 2 opens no console window, 3 opens one."""
+    data = path.read_bytes()[:4096]
+    offset = struct.unpack_from("<I", data, 0x3C)[0]
+    if data[offset : offset + 4] != b"PE\0\0":
+        raise InstallError(f"{path} is not a Windows program.")
+    return int(struct.unpack_from("<H", data, offset + 4 + 20 + 68)[0])
+
+
+def require_windowless_pythonw(ctx: Context, venv: Path) -> None:
+    """On Windows, refuse an environment whose ``pythonw.exe`` would open a console window at each login."""
+    if not ctx.windows:
+        return
+    pythonw = venv_executable(venv, "pythonw", windows=True)
+    if not pythonw.is_file() or pe_subsystem(pythonw) != WINDOWS_GUI_SUBSYSTEM:
+        raise InstallError(
+            f"{pythonw} is missing or would open a console window at each login. Update uv and install again."
+        )
+
+
 def run_uv(ctx: Context, args: Sequence[str | Path], what: str) -> None:
     """Run ``uv`` and raise with its last lines when it fails."""
     outcome = ctx.run([ctx.uv, *args], ctx.uv_environment())
@@ -416,6 +461,13 @@ def build_venv(ctx: Context, folder: Path, requirements: Path, wheel: Path, what
         f"Installing the {what} requirements",
     )
     run_uv(ctx, ["pip", "install", "--python", python, "--no-deps", wheel], f"Installing the {what} wheel")
+
+
+def build_engine_venv(ctx: Context, venv: Path, files: ReleaseFiles) -> None:
+    """Check ``uv``, build the engine environment of the release, and check that its service opens no console."""
+    require_minimum_uv(ctx)
+    build_venv(ctx, venv, files.requirements, files.engine_wheel, "engine")
+    require_windowless_pythonw(ctx, venv)
 
 
 def reported_version(ctx: Context, ian: Path) -> str:
@@ -646,7 +698,7 @@ def install(  # noqa: PLR0913
     folder = ctx.installs_dir / new
     try:
         ctx.runtime.mkdir(parents=True, exist_ok=True)
-        build_venv(ctx, folder / "venv", files.requirements, files.engine_wheel, "engine")
+        build_engine_venv(ctx, folder / "venv", files)
         ian = ian_of(ctx, new)
         if reported_version(ctx, ian) != files.version:
             raise InstallError(f"The new engine did not report version {files.version}.")
