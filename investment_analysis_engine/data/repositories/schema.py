@@ -724,6 +724,9 @@ schedules = sa.Table(
     sa.Column("time_zone", sa.TEXT(), nullable=False),
     sa.Column("last_handled_at", sa.TEXT(), nullable=False),
     sa.Column("schema_version", sa.INTEGER(), nullable=False),
+    sa.Column("last_due_at", sa.TEXT(), nullable=True),
+    sa.Column("last_due_result", sa.TEXT(), nullable=True),
+    sa.Column("last_refresh_id", sa.TEXT(), nullable=True),
     sa.PrimaryKeyConstraint("watchlist_id", name="pk_schedules"),
     sa.ForeignKeyConstraint(
         ["watchlist_id"], ["watchlists.watchlist_id"], ondelete="CASCADE", name="fk_schedules_watchlist_id"
@@ -742,5 +745,22 @@ schedules = sa.Table(
     ),
     sa.CheckConstraint(
         "typeof(schema_version) = 'integer' AND schema_version >= 1", name="ck_schedules_schema_version_range"
+    ),
+    sa.CheckConstraint(
+        "last_due_at IS NULL OR (length(last_due_at) = 27 AND last_due_at GLOB "
+        "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]."
+        "[0-9][0-9][0-9][0-9][0-9][0-9]Z' AND datetime(last_due_at) IS NOT NULL)",
+        name="ck_schedules_last_due_at_utc",
+    ),
+    sa.CheckConstraint(
+        "last_due_result IS NULL OR last_due_result IN ('started', 'skipped_late', 'not_started')",
+        name="ck_schedules_last_due_result_enum",
+    ),
+    sa.CheckConstraint("(last_due_at IS NULL) = (last_due_result IS NULL)", name="ck_schedules_last_due_pair"),
+    sa.CheckConstraint(
+        "last_refresh_id IS NULL OR last_due_result = 'started'", name="ck_schedules_last_refresh_started"
+    ),
+    sa.CheckConstraint(
+        "last_refresh_id IS NULL OR length(last_refresh_id) = 36", name="ck_schedules_last_refresh_id_uuid"
     ),
 )

@@ -1,5 +1,5 @@
 exit 0
 --- stdout
-{"schema_version": 3, "state": "ready", "current_revision": "0017_watchlist_entry_ids", "expected_revision": "0017_watchlist_entry_ids", "upgrade_needed": false, "backups": 4, "personal_use_data_stored": false, "database_id": "<uuid>", "saved_runs": 0, "size_bytes": <size>}
+{"schema_version": 3, "state": "ready", "current_revision": "0018_schedule_due_results", "expected_revision": "0018_schedule_due_results", "upgrade_needed": false, "backups": 4, "personal_use_data_stored": false, "database_id": "<uuid>", "saved_runs": 0, "size_bytes": <size>}
 --- stderr
 

@@ -74,7 +74,7 @@ def test_cli_schema_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
                 )
                 assert set(tables) == expected
                 versions = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars().all()
-                assert versions == ([] if operation == "downgrade" else ["0017_watchlist_entry_ids"])
+                assert versions == ([] if operation == "downgrade" else ["0018_schedule_due_results"])
         finally:
             database.close()
     assert not unused.exists()
@@ -107,7 +107,7 @@ def test_workspace_revision_downgrade_retains_predecessor_data(tmp_path: Path) -
         command.upgrade(config, "head")
         with database.read() as connection:
             version = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-            assert version == "0017_watchlist_entry_ids"
+            assert version == "0018_schedule_due_results"
     finally:
         database.close()
 
@@ -232,7 +232,7 @@ def test_borrowed_transaction_is_not_committed_or_closed(tmp_path: Path) -> None
             assert not connection.closed
             assert connection.in_transaction()
             revision = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-            assert revision == "0017_watchlist_entry_ids"
+            assert revision == "0018_schedule_due_results"
             raise RuntimeError("outer rollback")
 
     try:
@@ -568,7 +568,7 @@ def test_telemetry_revision_drops_the_events_of_an_engine_0_2_0a7_database(tmp_p
                 "INSERT INTO watchlists VALUES ('watchlist-1','core','Core','2026-09-15T12:00:00.000000Z',NULL)"
             )
 
-        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0017_watchlist_entry_ids")
+        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0018_schedule_due_results")
         assert ensure_database_ready(database) is ReadinessOutcome.READY
         with database.read() as connection:
             tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
@@ -681,5 +681,42 @@ def test_entry_ids_revision_gives_each_stored_entry_its_own_id_and_downgrades(tm
             tickers = connection.exec_driver_sql("SELECT ticker FROM watchlist_entries ORDER BY position").scalars()
             assert list(tickers) == ["KO", "MSFT", "AAPL"]
         assert "entry_id" not in columns
+    finally:
+        database.close()
+
+
+def test_schedule_due_results_revision_keeps_each_schedule_and_downgrades(tmp_path: Path) -> None:
+    path = tmp_path / "due-results.sqlite3"
+    config = migration_config(path)
+    command.upgrade(config, "0017_watchlist_entry_ids")
+    database = SQLiteDatabase(ProjectSettings(database_url=f"sqlite:///{path.as_posix()}"))
+    try:
+        with database.transaction() as connection:
+            connection.exec_driver_sql(
+                "INSERT INTO watchlists (watchlist_id, normalized_name, display_name, created_at, updated_at) "
+                f"VALUES ('{_WATCHLIST_ID}', 'core', 'Core', '2026-01-01T00:00:00.000000Z', NULL)"
+            )
+            connection.exec_driver_sql(
+                "INSERT INTO schedules (watchlist_id, days, local_time, time_zone, last_handled_at, schema_version) "
+                f"VALUES ('{_WATCHLIST_ID}', 'mon,wed', '09:30', 'America/Toronto', '2026-01-02T00:00:00.000000Z', 1)"
+            )
+        command.upgrade(config, "head")
+        with database.read() as connection:
+            row = connection.exec_driver_sql(
+                "SELECT days, local_time, last_handled_at, last_due_at, last_due_result, last_refresh_id FROM schedules"
+            ).one()
+        assert tuple(row) == ("mon,wed", "09:30", "2026-01-02T00:00:00.000000Z", None, None, None)
+        assert ensure_database_ready(database) is ReadinessOutcome.READY
+        with pytest.raises(IntegrityError), database.transaction() as connection:
+            connection.exec_driver_sql(
+                "UPDATE schedules SET last_due_at = '2026-01-05T14:30:00.000000Z', last_due_result = 'skipped_late', "
+                f"last_refresh_id = '{_WATCHLIST_ID}'"
+            )
+        command.downgrade(config, "0017_watchlist_entry_ids")
+        with database.read() as connection:
+            columns = [item[1] for item in connection.exec_driver_sql("PRAGMA table_info('schedules')")]
+            days = connection.exec_driver_sql("SELECT days FROM schedules").scalar_one()
+        assert days == "mon,wed"
+        assert "last_due_result" not in columns
     finally:
         database.close()

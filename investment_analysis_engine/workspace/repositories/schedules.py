@@ -18,6 +18,7 @@ from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 from investment_analysis_engine.workspace.repositories.refresh_records import encode_instant
 from investment_analysis_engine.workspace.schedules import (
     SCHEDULE_SCHEMA_VERSION,
+    DueResult,
     Schedule,
     ScheduleNotFoundError,
     ScheduleSpec,
@@ -45,10 +46,13 @@ def _schedule_of(row: RowMapping) -> Schedule:
             time_zone=row["time_zone"],
         ),
         last_handled_at=datetime.fromisoformat(row["last_handled_at"]),
+        last_due_at=None if row["last_due_at"] is None else datetime.fromisoformat(row["last_due_at"]),
+        last_due_result=None if row["last_due_result"] is None else DueResult(row["last_due_result"]),
+        last_refresh_id=None if row["last_refresh_id"] is None else UUID(row["last_refresh_id"]),
     )
 
 
-def _joined() -> Select[tuple[str, str, str, str, str, str]]:
+def _joined() -> Select[tuple[str, ...]]:
     """Return the select of a schedule with its watchlist's name."""
     return select(
         schedules.c.watchlist_id,
@@ -57,6 +61,9 @@ def _joined() -> Select[tuple[str, str, str, str, str, str]]:
         schedules.c.local_time,
         schedules.c.time_zone,
         schedules.c.last_handled_at,
+        schedules.c.last_due_at,
+        schedules.c.last_due_result,
+        schedules.c.last_refresh_id,
     ).select_from(schedules.join(watchlists, watchlists.c.watchlist_id == schedules.c.watchlist_id))
 
 
@@ -81,6 +88,9 @@ class SQLiteScheduleRepository:
                 "local_time": spec.local_time_text,
                 "time_zone": spec.time_zone,
                 "last_handled_at": encode_instant(now),
+                "last_due_at": None,
+                "last_due_result": None,
+                "last_refresh_id": None,
                 "schema_version": SCHEDULE_SCHEMA_VERSION,
             }
             changed = connection.execute(
@@ -146,22 +156,37 @@ class SQLiteScheduleRepository:
             connection.execute(delete(schedules).where(schedules.c.watchlist_id == watchlist_id))
             return removed
 
-    def mark_handled(self, watchlist_id: UUID, previous: datetime, handled: datetime) -> bool:
+    def mark_handled(  # noqa: PLR0913 - each argument is one fact of the due instant
+        self,
+        watchlist_id: UUID,
+        previous: datetime,
+        handled: datetime,
+        result: DueResult,
+        refresh_id: UUID | None = None,
+    ) -> bool:
         """Record that the scheduler dealt with the due instant ``handled``; return whether the row changed.
+
+        The instant, its ``result`` and the refresh it started (only for ``started``) are kept as the schedule's
+        latest due result.
 
         The write applies only while the row still holds ``previous``, so a schedule that a user replaced meanwhile
         keeps the progress of its replacement.
         """
         with self._database.transaction() as connection:
-            result = connection.execute(
+            changed = connection.execute(
                 update(schedules)
                 .where(
                     schedules.c.watchlist_id == str(watchlist_id),
                     schedules.c.last_handled_at == encode_instant(previous),
                 )
-                .values(last_handled_at=encode_instant(handled))
+                .values(
+                    last_handled_at=encode_instant(handled),
+                    last_due_at=encode_instant(handled),
+                    last_due_result=result.value,
+                    last_refresh_id=None if refresh_id is None else str(refresh_id),
+                )
             )
-            return bool(result.rowcount)
+            return bool(changed.rowcount)
 
     @staticmethod
     def _find_id(connection: Connection, ref: WatchlistRef) -> str:

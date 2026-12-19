@@ -1,5 +1,5 @@
 exit 0
 --- stdout
-Database: "<database>" State: initialized Revision: 0017_watchlist_entry_ids; expected: 0017_watchlist_entry_ids Database is ready.
+Database: "<database>" State: initialized Revision: 0018_schedule_due_results; expected: 0018_schedule_due_results Database is ready.
 --- stderr
 

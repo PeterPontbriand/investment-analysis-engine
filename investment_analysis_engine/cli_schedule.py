@@ -44,13 +44,26 @@ _WATCHLIST_ARGUMENT: Final = typer.Argument(help="Watchlist name.")
 _SET_PARAMETERS: Final = {"days": "--days", "local_time": "--local-time", "time_zone": "--time-zone"}
 
 
+_RESULT_TEXT: Final = {
+    "started": "a refresh started",
+    "skipped_late": "skipped, 24 hours or more late",
+    "not_started": "the refresh could not start",
+}
+
+
 def _line(schedule: Schedule, now: datetime) -> str:
     document = build_schedule_document(schedule, now)
     days = ",".join(document.days)
-    return (
+    line = (
         f"{document.watchlist_name}: {days} at {document.local_time} {document.time_zone}; "
         f"next run {document.next_run_at.isoformat(timespec='minutes')}"
     )
+    if document.last_due_at is None or document.last_due_result is None:
+        return line
+    last = f"last due {document.last_due_at.isoformat(timespec='minutes')}: {_RESULT_TEXT[document.last_due_result]}"
+    if document.last_refresh_id is not None:
+        last = f"{last} (refresh {document.last_refresh_id})"
+    return f"{line}; {last}"
 
 
 def _report(schedule: Schedule, *, json_output: bool, now: datetime) -> None:

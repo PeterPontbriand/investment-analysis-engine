@@ -10,7 +10,7 @@ from investment_analysis_engine.application.database import open_database
 from investment_analysis_engine.application.watchlists import create_watchlist, delete_watchlist
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.workspace.repositories.schedules import SQLiteScheduleRepository
-from investment_analysis_engine.workspace.schedules import ScheduleNotFoundError, ScheduleSpec, Weekday
+from investment_analysis_engine.workspace.schedules import DueResult, ScheduleNotFoundError, ScheduleSpec, Weekday
 from investment_analysis_engine.workspace.watchlists import WatchlistId, WatchlistName, WatchlistNotFoundError
 
 _NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
@@ -88,7 +88,9 @@ def test_progress_is_recorded_only_while_the_schedule_still_holds_the_expected_i
     with open_database(context) as database:
         schedules = SQLiteScheduleRepository(database)
         stored = schedules.set(WatchlistName("Core"), _SPEC, _NOW)
-        assert schedules.mark_handled(stored.watchlist_id, _NOW, due) is True
+        assert schedules.mark_handled(stored.watchlist_id, _NOW, due, DueResult.SKIPPED_LATE) is True
         assert schedules.get(WatchlistName("Core")).last_handled_at == due
-        assert schedules.mark_handled(stored.watchlist_id, _NOW, due + timedelta(days=1)) is False  # a stale caller
+        assert (
+            schedules.mark_handled(stored.watchlist_id, _NOW, due + timedelta(days=1), DueResult.SKIPPED_LATE) is False
+        )  # a stale caller
         assert schedules.get(WatchlistName("Core")).last_handled_at == due

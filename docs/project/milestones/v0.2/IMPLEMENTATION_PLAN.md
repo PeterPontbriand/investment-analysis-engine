@@ -147,7 +147,7 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
 - **Branch:** `feat/frz-1-shape-changes` (FRZ.1), `feat/frz-2-additions` (FRZ.2), `docs/frz-3-descriptions` (FRZ.3),
   `ci/frz-4-additive-check` (FRZ.4).
 - **Detail:** [Appendix G](#appendix-g-api-review-decisions); FRZ.1's build choices are in
-  [Appendix H](#appendix-h-frz1-build-choices) and FRZ.2's in [Appendix I](#appendix-i-frz2-build-choices).
+  [Appendix H](#appendix-h-frz1-build-choices) and FRZ.2's in [Appendix I](#appendix-i-frz2-build-choices), which also covers FZ12.
   ⚠ no slice plan yet.
 
 ### 20. Release 1.0.0
@@ -1275,3 +1275,19 @@ FZ12 is not built: it waits for the project owner's decision on E2 of the Overvi
   end, else the latest run, else the start, else the time it was queued".
 - **Release notes for `0.2.0a15`.** The new versions above, the `x-ian-outside-text` extension, the new glossary terms
   and the refused client names.
+
+### FZ12 (FRZ.2b, issue #445)
+
+The project owner approved E2 of the Overview list, so FZ12 is built in its own pull request on
+`feat/frz-2b-missed-schedule`, after FRZ.2 merged.
+
+- **Fields.** Each schedule stores the result of its latest due time. The schedule document (version 2) and the
+  schedule list (version 3) serve `last_due_at`, `last_due_result` (`started`, `skipped_late` or `not_started`) and
+  `last_refresh_id`. All three are null before the first due time and after the schedule is set again. The command
+  line's `schedule list` and `schedule show` print them. Each result has a help term.
+- **What counts.** A full queue records nothing, because the scheduler tries again at its next look. A refresh
+  that raises when it starts, for any reason other than a full queue, records `not_started`.
+- **Migration `0018_schedule_due_results`.** It adds three nullable columns to `schedules`. SQLite cannot add them
+  inside the stored table definition, so the revision rebuilds the table and keeps every row.
+- **The scheduler's start function returns the refresh ID**, so the scheduler can store it.
+- **Release notes for `0.2.0a15`:** the migration, the new fields and versions, and the three new glossary terms.
