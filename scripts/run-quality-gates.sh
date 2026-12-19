@@ -5,6 +5,12 @@ set -euo pipefail
 # (--slice) runs after each sub-slice: every step of the full gate, except that pytest runs with no
 # coverage and leaves out tests marked "slow". It cannot be combined with --extra-python.
 #
+# The fast check (--fast) is the tier a cloud thread runs after each change: every step of the slice
+# check except that pytest runs only the test files that scripts/select_tests.py chooses for the
+# files changed against origin/main (nothing, a list of files, or the whole slice when the change can
+# affect any test). Pull request CI runs the whole suite. It cannot be combined with --slice or
+# --extra-python.
+#
 # Optional second pass: --extra-python <major.minor> runs the test suite on that interpreter in
 # its own ignored environment under .tmp/envs/ after the default gate, leaving .venv alone.
 #
@@ -29,17 +35,22 @@ set -euo pipefail
 # live in scripts/prune_quality_runs.py, run with system Python. A deletion that fails is a warning and
 # never fails the gate. A run's gate-output.txt path stays valid only until its directory is pruned.
 usage() {
-    printf 'Usage: %s [--slice | --extra-python <major.minor>] [--workers <n>]; --slice cannot be combined with --extra-python\n' "$0" >&2
+    printf 'Usage: %s [--fast | --slice | --extra-python <major.minor>] [--workers <n>]; --fast, --slice and --extra-python cannot be combined\n' "$0" >&2
     exit 2
 }
 
 extra_python=""
 slice_mode=0
+fast_mode=0
 workers=4
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --slice)
             slice_mode=1
+            shift
+            ;;
+        --fast)
+            fast_mode=1
             shift
             ;;
         --workers)
@@ -59,7 +70,7 @@ while [ "$#" -gt 0 ]; do
             ;;
     esac
 done
-if [ "$slice_mode" -eq 1 ] && [ -n "$extra_python" ]; then
+if [ "$((slice_mode + fast_mode))" -gt 1 ] || { [ "$((slice_mode + fast_mode))" -eq 1 ] && [ -n "$extra_python" ]; }; then
     usage
 fi
 workers=$((10#$workers))
@@ -199,6 +210,8 @@ main() {
     local mode_name="full gate"
     if [ "$slice_mode" -eq 1 ]; then
         mode_name="slice check"
+    elif [ "$fast_mode" -eq 1 ]; then
+        mode_name="fast check"
     fi
     printf 'Quality gate (%s) on Python %s, pandas %s; pytest workers: up to %s (0 = serial)\n' "$mode_name" "$python_version" "$pandas_version" "$workers"
 
@@ -231,22 +244,39 @@ main() {
     local mode_args=("${coverage_args[@]}")
     local pytest_name="pytest (Python $python_version)"
     local passed_label="Quality gates passed"
+    local test_targets=(tests)
+    local run_pytest=1
     if [ "$slice_mode" -eq 1 ]; then
         mode_args=(-m "not slow")
         pytest_name="pytest slice (Python $python_version)"
         passed_label="Slice check passed"
+    elif [ "$fast_mode" -eq 1 ]; then
+        mode_args=(-m "not slow")
+        pytest_name="pytest fast (Python $python_version)"
+        passed_label="Fast check passed"
+        local selection
+        selection="$(uv run --no-sync python -m scripts.select_tests | tr -d '\r')"
+        if [ -z "$selection" ]; then
+            printf '\nNo test file covers the changed files; pytest is skipped (CI runs the whole suite).\n'
+            run_pytest=0
+        elif [ "$selection" != "ALL" ]; then
+            read -r -d '' -a test_targets <<<"$selection" || true
+            printf '\nFast check selected %s test files.\n' "${#test_targets[@]}"
+        fi
     elif [ -n "$extra_python" ]; then
         mode_args=()
     fi
-    run_step "$pytest_name" uv run --no-sync pytest \
-        -o addopts= \
-        -p no:cacheprovider \
-        -rfEs \
-        --durations=20 \
-        "${worker_args[@]}" \
-        ${mode_args[@]+"${mode_args[@]}"} \
-        --basetemp="$windows_pytest_root" \
-        tests
+    if [ "$run_pytest" -eq 1 ]; then
+        run_step "$pytest_name" uv run --no-sync pytest \
+            -o addopts= \
+            -p no:cacheprovider \
+            -rfEs \
+            --durations=20 \
+            "${worker_args[@]}" \
+            ${mode_args[@]+"${mode_args[@]}"} \
+            --basetemp="$windows_pytest_root" \
+            "${test_targets[@]}"
+    fi
 
     printf '%s on Python %s, pandas %s. Isolated artifacts: %s\n' "$passed_label" "$python_version" "$pandas_version" "$run_root"
 

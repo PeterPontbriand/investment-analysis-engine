@@ -120,6 +120,7 @@ def _without_run_time(document: str) -> str:
     return re.sub(r'("effective_as_of": )"[^"]*"', r'"<time>"', document)
 
 
+@pytest.mark.slow
 def test_json_stdout_is_byte_identical_with_and_without_logging(tmp_path: Path) -> None:
     logged = _run(tmp_path, "json-logged", "fail", "--json")
     unlogged = _run(tmp_path, "json-unlogged", "fail", "--json", "--no-logging")

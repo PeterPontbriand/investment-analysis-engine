@@ -46,12 +46,12 @@ def test_docs_only_paths_choose_the_documentation_checks() -> None:
     assert wrapper_command("win32") not in commands
 
 
-def test_code_paths_choose_the_slice_check() -> None:
+def test_code_paths_choose_the_fast_check() -> None:
     assert plan_checks(["scripts/x.py"], is_docs_only, "win32", "python") == [wrapper_command("win32")]
     assert plan_checks(["scripts/x.py"], is_docs_only, "linux", "python") == [
-        ["bash", "scripts/run-quality-gates.sh", "--slice"]
+        ["bash", "scripts/run-quality-gates.sh", "--fast"]
     ]
-    assert wrapper_command("win32")[-1] == "-Slice"
+    assert wrapper_command("win32")[-1] == "-Fast"
 
 
 def test_failure_summary_names_failing_steps_and_the_output_file() -> None:

@@ -112,6 +112,7 @@ def _answer(action: Literal["accept", "decline"]) -> Any:  # noqa: ANN401 - an e
     return answer
 
 
+@pytest.mark.slow
 async def test_a_change_runs_only_after_the_investor_confirms_it(engine_environ: dict[str, str]) -> None:
     report = set_up(engine_environ)
     assert report.client_id is not None
