@@ -122,11 +122,14 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
     computer with no screen; the release files (adapter wheel and `requirements-mcp.txt` included); pytest checks of the
     script on Windows, macOS and Linux; the installation guide. MCP.2 already releases the adapter wheel; INS.2
     adapts the release files to EI9.
+  - **INS.3:** `ian-mcp setup`, `status` and `data-use` accept `--json`, and the host entry names the stable command
+    shim in the runtime folder (AS7, AS8), so the suite installer can connect an AI app without a terminal.
 - **Scope:** the engine's service commands, the install script, the release workflow and the user documents. The
   suite installer itself is the suite repository's SUI plan. Pre-release `0.2.0a14` is the first with this support.
-- **Branch:** `feat/ins-1-uninstall-idle-stop` (INS.1); `claude/project-thread-bz9n4o` (INS.2).
+- **Branch:** `feat/ins-1-uninstall-idle-stop` (INS.1); `claude/project-thread-bz9n4o` (INS.2);
+  `feat/ins-3-adapter-json` (INS.3).
 - **Detail:** [Appendix D](#appendix-d-suite-installer-decisions), for INS.1
-  [Appendix E](#appendix-e-ins1-decisions) and for INS.2 [Appendix F](#appendix-f-ins2-decisions). ⚠ no slice plan yet.
+  [Appendix E](#appendix-e-ins1-decisions) and for INS.2 [Appendix F](#appendix-f-ins2-decisions) and for INS.3 [Appendix J](#appendix-j-ins3-decisions). ⚠ no slice plan yet.
 
 ### 19. API review before the freeze
 
@@ -1291,3 +1294,34 @@ The project owner approved E2 of the Overview list, so FZ12 is built in its own 
   inside the stored table definition, so the revision rebuilds the table and keeps every row.
 - **The scheduler's start function returns the refresh ID**, so the scheduler can store it.
 - **Release notes for `0.2.0a15`:** the migration, the new fields and versions, and the three new glossary terms.
+
+## Appendix J. INS.3 decisions
+
+The approved decision list of the suite installer's adapter setup (AS1 to AS14) is Appendix C of the suite repository's
+SUI plan. This appendix records the two items that the engine builds, in one pull request (AS8, AS11).
+
+#### AS7. The command that AI apps start
+
+- Every entry names the stable shim in the runtime folder's `bin` folder, never a path inside `installs/<id>/`, so an
+  engine update does not break the AI app.
+- On Windows the entry starts the shim through `cmd.exe`: `"command": "<system folder>\\cmd.exe"`,
+  `"args": ["/d", "/c", "<runtime>\\bin\\ian-mcp.cmd", "serve"]`. On macOS and Linux the entry names
+  `<runtime>/bin/ian-mcp` directly.
+
+#### AS8. Machine-readable adapter commands
+
+- `ian-mcp setup --json` writes one JSON object with `outcome` (the `SetupOutcome` values), `detail` and `host_entry`
+  (present only on success). Exit codes stay as they are.
+- `ian-mcp status --json` writes `connected`, `problem` (the failure code or `null`), `scopes` and `data_use`.
+- `ian-mcp data-use --json` with no mode writes the current mode. With a mode it asks no question and reads the
+  confirmation word from standard input; it changes nothing in the confirmation rule of MA17.
+- The text form of `ian-mcp setup` also names the stable shim.
+- The adapter finds the runtime folder by the install script's rule: `IAN_RUNTIME_DIR` when it is set, else the
+  per-user default. A test checks that both rules agree.
+
+#### Build choices
+
+- **B1.** A computer whose runtime folder holds no shim, such as a Git copy, gets the full path of `ian-mcp` as before.
+- **B2.** `ian-mcp setup --json` answers a refused settings folder with `outcome` `refused`, so no new outcome value
+  exists.
+- **B3.** The adapter's version still equals the engine's version, so the release carries no new catalogue field.
