@@ -9,9 +9,11 @@ change skips is read with the offset in force before the change, so the refresh 
 clock; a local time that happens twice is read at its first occurrence.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from enum import StrEnum
+from types import MappingProxyType
 from typing import ClassVar, Final
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -23,6 +25,29 @@ SCHEDULE_SCHEMA_VERSION: Final = 1
 
 MAX_LATE: Final = timedelta(hours=24)
 """How late a missed run may still run, once, at the next start: a run later than this is skipped."""
+
+
+class DueResult(StrEnum):
+    """What the scheduler did with a due instant."""
+
+    STARTED = "started"
+    """The scheduler started a refresh for it."""
+
+    SKIPPED_LATE = "skipped_late"
+    """It was 24 hours or more late, as when the computer was off or asleep, so the scheduler skipped it."""
+
+    NOT_STARTED = "not_started"
+    """The refresh could not start: the watchlist was empty or gone, or an unexpected error stopped it."""
+
+
+DUE_RESULT_TERMS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        DueResult.STARTED.value: "schedule-due-started",
+        DueResult.SKIPPED_LATE.value: "schedule-due-skipped-late",
+        DueResult.NOT_STARTED.value: "schedule-due-not-started",
+    }
+)
+"""The glossary term that explains each due result."""
 
 
 class ScheduleNotFoundError(ValueError):
@@ -78,12 +103,19 @@ class Schedule:
         spec: The days, the local time and the time zone.
         last_handled_at: The latest due instant the scheduler has dealt with (run or skipped), or the instant the
             schedule was set; only a due instant after it can start a run.
+        last_due_at: The latest due instant the scheduler dealt with, or ``None`` before the first one. Setting the
+            schedule again clears it.
+        last_due_result: What the scheduler did with ``last_due_at``; ``None`` exactly when ``last_due_at`` is.
+        last_refresh_id: The refresh that ``last_due_at`` started; ``None`` unless the result is ``started``.
     """
 
     watchlist_id: UUID
     watchlist_name: str
     spec: ScheduleSpec
     last_handled_at: datetime
+    last_due_at: datetime | None = None
+    last_due_result: DueResult | None = None
+    last_refresh_id: UUID | None = None
 
 
 def _due_on(spec: ScheduleSpec, day_offset: int, anchor: datetime) -> datetime:
@@ -121,8 +153,10 @@ def next_due(spec: ScheduleSpec, after: datetime) -> datetime:
 
 
 __all__ = [
+    "DUE_RESULT_TERMS",
     "MAX_LATE",
     "SCHEDULE_SCHEMA_VERSION",
+    "DueResult",
     "Schedule",
     "ScheduleNotFoundError",
     "ScheduleSpec",

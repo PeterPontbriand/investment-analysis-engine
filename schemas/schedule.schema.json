@@ -1,6 +1,16 @@
 {
+  "$defs": {
+    "DueResultName": {
+      "enum": [
+        "started",
+        "skipped_late",
+        "not_started"
+      ],
+      "type": "string"
+    }
+  },
   "additionalProperties": false,
-  "description": "The schedule of one watchlist.",
+  "description": "The schedule of one watchlist.\n\nVersion 2 adds ``last_due_at``, ``last_due_result`` and ``last_refresh_id``.",
   "properties": {
     "days": {
       "description": "The days of the week on which the engine refreshes the watchlist, in week order, Monday first: each one of mon, tue, wed, thu, fri, sat and sun.",
@@ -9,6 +19,44 @@
       },
       "title": "Days",
       "type": "array"
+    },
+    "last_due_at": {
+      "anyOf": [
+        {
+          "description": "An ISO 8601 instant with its UTC offset, e.g. +00:00.",
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The latest due instant that the scheduler dealt with, in UTC; null before the first one, and after the schedule is set again.",
+      "title": "Last Due At"
+    },
+    "last_due_result": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DueResultName"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the scheduler did with last_due_at: started (it started a refresh), skipped_late (the run was 24 hours or more late, as when the computer was off or asleep) or not_started (the refresh could not start: the watchlist was empty or gone, or an unexpected error stopped it). Null when last_due_at is. A client treats a value it does not know as not_started."
+    },
+    "last_refresh_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The refresh that last_due_at started; null unless last_due_result is started.",
+      "title": "Last Refresh Id"
     },
     "local_time": {
       "description": "The time of day of the refresh in the time zone, written HH:MM on a 24-hour clock.",
@@ -22,8 +70,8 @@
       "type": "string"
     },
     "schema_version": {
-      "const": 1,
-      "default": 1,
+      "const": 2,
+      "default": 2,
       "title": "Schema Version",
       "type": "integer"
     },
@@ -51,7 +99,10 @@
     "days",
     "local_time",
     "time_zone",
-    "next_run_at"
+    "next_run_at",
+    "last_due_at",
+    "last_due_result",
+    "last_refresh_id"
   ],
   "title": "ScheduleDocument",
   "type": "object"

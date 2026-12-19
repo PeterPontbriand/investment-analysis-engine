@@ -606,10 +606,10 @@ the schedule; refreshes already started are not affected. `GET /v1/watchlists/{w
 `GET /v1/schedules` (scope `read`) read them, the list ordered by watchlist name and served one page at a time. A watchlist with no schedule is 404
 `schedule_not_found`.
 
-The [schedule document](../../schemas/schedule.schema.json) (`schema_version` 1) holds `watchlist_id`,
-`watchlist_name`, `days` (in week order, Monday first), `local_time`, `time_zone` and `next_run_at`, the next instant
-in UTC at which the service starts the refresh. The [list document](../../schemas/schedule-list.schema.json)
-(`schema_version` 2) holds `items` and `has_more`.
+The [schedule document](../../schemas/schedule.schema.json) (`schema_version` 2) holds `watchlist_id`,
+`watchlist_name`, `days` (in week order, Monday first), `local_time`, `time_zone`, `next_run_at`, the next instant
+in UTC at which the service starts the refresh, and the three facts about the latest due time that follow. The
+[list document](../../schemas/schedule-list.schema.json) (`schema_version` 3) holds `items` and `has_more`.
 
 Only the engine service runs schedules, and only while it runs; `ian serve` runs none. It looks at the schedules every
 30 seconds, so a refresh starts at most about that long after its time. A scheduled refresh goes into the same queue as
@@ -618,10 +618,17 @@ workers, saves its runs and uses the `IAN_PROVIDER_CHECK` choice the service was
 the workspace `default`: a schedule set in a sample workspace is stored with it and never runs.
 
 A refresh that the service missed because it was off, or the computer slept, runs once when the service next starts if
-it is less than 24 hours late. A later one is skipped and logged. Several missed days run once, for the latest one. A
+it is less than 24 hours late. A later one is skipped, logged and recorded as `skipped_late`. Several missed days run once, for the latest one. A
 schedule that is set or replaced never runs a time that has already passed. If the refresh queue is full, the service
 tries again at its next look, until the refresh is 24 hours late. If a scheduled refresh cannot start (the watchlist
-has no entries, say), the service logs it and waits for the next scheduled time.
+has no entries, say), the service logs it, records it as `not_started` and waits for the next scheduled time.
+
+The schedule documents state what happened at the latest due time that the service dealt with: `last_due_at` (the due
+time, in UTC), `last_due_result` (`started`, `skipped_late` or `not_started`, each with a help term) and
+`last_refresh_id` (the refresh that a `started` due time began). All three are null before the first due time, and
+after the schedule is set again. A client that sees `skipped_late` or `not_started` can tell the person that a
+scheduled refresh did not run. A full queue is not such a case, because the service tries again. A client treats a
+`last_due_result` that it does not know as `not_started`. `ian schedule list` and `show` print the same facts.
 
 `ian schedule list`, `show WATCHLIST`, `set WATCHLIST --days mon,wed --local-time 09:30 --time-zone America/Toronto`
 and `remove WATCHLIST` do the same on the command line, with `--json` for the documents. They work on the database

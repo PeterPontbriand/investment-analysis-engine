@@ -1166,6 +1166,9 @@
         "unavailable-by-design",
         "outcome-failed",
         "refresh-queued",
+        "schedule-due-started",
+        "schedule-due-skipped-late",
+        "schedule-due-not-started",
         "refresh-origin-schedule",
         "refresh-origin-client",
         "refresh-origin-api",
@@ -2768,6 +2771,24 @@
       "definition": "A separate workspace of example watchlists and saved runs for well-known companies, to explore. Anything you add there is discarded when you delete the workspace.",
       "group": "local-research-workspace",
       "name": "Sample Workspace"
+    },
+    "schedule-due-not-started": {
+      "body": "Nothing ran for that due time. The next due time is the next chance.",
+      "definition": "The result of a due time on which the scheduled refresh could not start, because the watchlist was empty or gone, or because of a problem this application did not expect.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Scheduled Refresh Not Started"
+    },
+    "schedule-due-skipped-late": {
+      "body": "A due time that is less than 24 hours late still runs, once, when the application starts.",
+      "definition": "The result of a due time that this application reached 24 hours or more late, for example because the computer was off or asleep. The refresh was skipped, and the next due time is the next chance.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Scheduled Refresh Skipped"
+    },
+    "schedule-due-started": {
+      "body": "The refresh then runs like any other refresh. See [refresh queued](help:terms/refresh-queued).",
+      "definition": "The result of a due time on which this application started the scheduled refresh.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Scheduled Refresh Started"
     },
     "scope": {
       "body": "Each connected application has only the permissions it was given. A request for anything else is refused, and nothing changes. Only the user can give a permission, and only one the user holds. See [connected application](help:terms/client).\n\nRelated terms: [read permission](help:terms/scope-read), [analyze permission](help:terms/scope-analyze), [edit permission](help:terms/scope-edit), [data care permission](help:terms/scope-admin), [application care permission](help:terms/scope-engine-admin).",

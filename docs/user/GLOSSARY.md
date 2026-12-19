@@ -1469,6 +1469,24 @@ A refresh that is waiting because another refresh is running. It has not started
 
 Refreshes run one at a time, in the order they were started, because data sources limit how many requests they accept. A queued refresh starts by itself when the one before it ends. Stopping a queued refresh removes it from the line; see [refresh stopped](#refresh-stopped).
 
+<a id="schedule-due-started"></a>
+### Scheduled Refresh Started
+The result of a due time on which this application started the scheduled refresh.
+
+The refresh then runs like any other refresh. See [refresh queued](#refresh-queued).
+
+<a id="schedule-due-skipped-late"></a>
+### Scheduled Refresh Skipped
+The result of a due time that this application reached 24 hours or more late, for example because the computer was off or asleep. The refresh was skipped, and the next due time is the next chance.
+
+A due time that is less than 24 hours late still runs, once, when the application starts.
+
+<a id="schedule-due-not-started"></a>
+### Scheduled Refresh Not Started
+The result of a due time on which the scheduled refresh could not start, because the watchlist was empty or gone, or because of a problem this application did not expect.
+
+Nothing ran for that due time. The next due time is the next chance.
+
 <a id="refresh-origin-schedule"></a>
 ### Refresh Started by a Schedule
 A refresh that this application started by itself, because a watchlist's schedule was due.

@@ -15,13 +15,20 @@ from investment_analysis_engine.reporting.documents.outside_text import outside_
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 from investment_analysis_engine.workspace.schedules import Schedule, next_due
 
+type DueResultName = Literal["started", "skipped_late", "not_started"]
+"""What the scheduler did with a due instant: it started a refresh, skipped a run 24 hours or more late, or could not
+start the refresh."""
+
 
 class ScheduleDocument(BaseModel):
-    """The schedule of one watchlist."""
+    """The schedule of one watchlist.
+
+    Version 2 adds ``last_due_at``, ``last_due_result`` and ``last_refresh_id``.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
     watchlist_id: UUID = Field(description="The watchlist the schedule refreshes.")
     watchlist_name: str = outside_text("The watchlist's display name now.")
     days: tuple[str, ...] = Field(
@@ -41,17 +48,35 @@ class ScheduleDocument(BaseModel):
             "24 hours late."
         )
     )
+    last_due_at: DocumentTimestamp | None = Field(
+        description=(
+            "The latest due instant that the scheduler dealt with, in UTC; null before the first one, and after the "
+            "schedule is set again."
+        )
+    )
+    last_due_result: DueResultName | None = Field(
+        description=(
+            "What the scheduler did with last_due_at: started (it started a refresh), skipped_late (the run was 24 "
+            "hours or more late, as when the computer was off or asleep) or not_started (the refresh could not "
+            "start: the watchlist was empty or gone, or an unexpected error stopped it). Null when last_due_at is. "
+            "A client treats a value it does not know as not_started."
+        )
+    )
+    last_refresh_id: UUID | None = Field(
+        description="The refresh that last_due_at started; null unless last_due_result is started."
+    )
 
 
 class ScheduleListDocument(BaseModel):
     """One page of a workspace's schedules, ordered by watchlist name.
 
-    Version 2 makes it a page: ``schedules`` becomes ``items``, and ``has_more`` is added.
+    Version 2 makes it a page: ``schedules`` becomes ``items``, and ``has_more`` is added. Version 3 carries version 2
+    schedule documents.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = 2
+    schema_version: Literal[3] = 3
     items: tuple[ScheduleDocument, ...] = Field(description="The page's schedules, ordered by watchlist name.")
     has_more: bool = Field(description="True when at least one more schedule follows this page.")
 
@@ -65,6 +90,9 @@ def build_schedule_document(schedule: Schedule, now: datetime) -> ScheduleDocume
         local_time=schedule.spec.local_time_text,
         time_zone=schedule.spec.time_zone,
         next_run_at=next_due(schedule.spec, now),
+        last_due_at=schedule.last_due_at,
+        last_due_result=None if schedule.last_due_result is None else schedule.last_due_result.value,
+        last_refresh_id=schedule.last_refresh_id,
     )
 
 
@@ -78,6 +106,7 @@ def build_schedule_list_document(
 
 
 __all__ = [
+    "DueResultName",
     "ScheduleDocument",
     "ScheduleListDocument",
     "build_schedule_document",

@@ -99,7 +99,7 @@ def _origin_source(
 def _scheduled_start(jobs: RefreshJobsOfServer, gate: threading.Lock) -> StartScheduledRefresh:
     """Return the function that starts a scheduled refresh: it takes the gate, as a refresh a client starts does."""
 
-    def start(context: ApplicationContext, watchlist_id: UUID) -> None:
+    def start(context: ApplicationContext, watchlist_id: UUID) -> UUID:
         with gate:
             prepared = prepare_refresh(
                 context,
@@ -109,7 +109,7 @@ def _scheduled_start(jobs: RefreshJobsOfServer, gate: threading.Lock) -> StartSc
                 provider_check=context.settings.provider_check,
                 origin=ORIGIN_SCHEDULE,
             )
-            jobs.start(context, prepared)
+            return jobs.start(context, prepared).refresh_id
 
     return start
 
