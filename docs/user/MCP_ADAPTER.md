@@ -42,8 +42,10 @@ mark the [license classes](GLOSSARY.md#license-class) of its data.
    The adapter registers as a client named `MCP adapter` with the scope `read`. It keeps its token in `token.json` in
    its own settings folder, readable only by you. Running `ian-mcp setup` again keeps a token that still works.
 
-3. Add the lines that `ian-mcp setup` shows to your MCP host's configuration, then restart the host. The lines name the
-   full path of `ian-mcp` and the argument `serve`.
+3. Add the lines that `ian-mcp setup` shows to your MCP host's configuration, then restart the host. The lines name
+   the command `ian-mcp` in the `bin` folder of the engine's runtime folder, and the argument `serve`. An engine
+   update keeps that command in place, so the lines stay valid. On Windows the lines start the command through
+   `cmd.exe`. A Git copy has no runtime folder, so its lines name the full path of `ian-mcp`.
 
 4. Check the connection at any time:
 
@@ -53,6 +55,21 @@ mark the [license classes](GLOSSARY.md#license-class) of its data.
 
    It shows whether the adapter reaches the engine service, the adapter's scopes and the data-use mode. It exits 1 when
    the adapter cannot connect.
+
+### Commands for another program
+
+`ian-mcp setup`, `ian-mcp status` and `ian-mcp data-use` accept `--json`. The command then writes one JSON object on
+standard output and nothing else. The exit codes stay the same as in the text form.
+
+| Command | Fields |
+| :--- | :--- |
+| `ian-mcp setup --json` | `outcome` (`registered`, `already_set_up`, `service_not_running`, `no_credential`, `engine_not_supported` or `refused`), `detail` (a message), and `host_entry` (the `command` and `args` of the MCP host's entry; only after `registered` or `already_set_up`) |
+| `ian-mcp status --json` | `connected`, `problem` (a failure code, or `null`), `scopes` and `data_use` |
+| `ian-mcp data-use --json` | `data_use` (the mode now kept) and `changed` |
+
+With a mode, `ian-mcp data-use <mode> --json` asks no question. It reads the confirmation word from the first line of
+standard input, and it changes the mode only when that line is `yes`. The program that runs it must show the person the
+explanation of the mode first, and run the command only after the person confirms.
 
 The adapter's settings folder is `%APPDATA%\investment-analysis-mcp` on Windows,
 `~/Library/Application Support/investment-analysis-mcp` on macOS and `~/.config/investment-analysis-mcp` on Linux. The
