@@ -186,7 +186,7 @@ def test_a_uv_older_than_the_minimum_is_refused_and_nothing_is_built(tmp_path: P
     fake = Fake()
     fake.uv_version = "0.11.32"
     ctx = make_context(tmp_path, fake)
-    with pytest.raises(ie.InstallError, match="too old"):
+    with pytest.raises(ie.InstallError, match="update the installer first"):
         run_install(ctx, make_release(tmp_path / "rel"))
     assert not any(call[1] == "venv" for call in fake.calls if call[0].endswith("uv"))
     assert not (ctx.installs_dir / f"{VERSION}-1").exists()
