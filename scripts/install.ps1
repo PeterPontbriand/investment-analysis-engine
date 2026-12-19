@@ -5,14 +5,16 @@ Installs the Investment Analysis Engine on Windows, with no screen.
 .DESCRIPTION
 Usage: powershell -ExecutionPolicy Bypass -File install.ps1 [install_engine.py arguments]
 
-With no arguments it runs "install". It uses the uv that is on the PATH, or installs a pinned uv into the runtime
+With no arguments it runs "install". It uses the uv that is on the PATH when it is version 0.12.4 or newer (older
+versions make a service that opens a console window at each login), or installs a pinned uv into the runtime
 folder, then runs install_engine.py with a uv-managed Python 3.12. install_engine.py is taken from the folder of this
 file, or downloaded from the newest release (the release named by --version when that is given).
 #>
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$UvVersion = '0.11.32'
+$UvVersion = '0.12.9'
+$MinimumUv = [version]'0.12.4'
 $Repository = 'PeterPontbriand/investment-analysis-engine'
 
 if ($env:IAN_RUNTIME_DIR) {
@@ -29,10 +31,13 @@ for ($i = 0; $i -lt $arguments.Count - 1; $i++) {
     if ($arguments[$i] -eq '--version') { $version = $arguments[$i + 1] }
 }
 
+$uv = $null
 $uvCommand = Get-Command uv -ErrorAction SilentlyContinue
 if ($uvCommand) {
-    $uv = $uvCommand.Source
-} else {
+    $reported = (& $uvCommand.Source --version 2>$null) -join ' '
+    if ($reported -match '(\d+\.\d+\.\d+)' -and [version]$Matches[1] -ge $MinimumUv) { $uv = $uvCommand.Source }
+}
+if (-not $uv) {
     $uvFolder = Join-Path $runtime 'tools\uv-bin'
     $uv = Join-Path $uvFolder 'uv.exe'
     if (-not (Test-Path $uv)) {

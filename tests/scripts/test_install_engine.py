@@ -49,6 +49,8 @@ class Fake:
         self.busy = 0
         self.fail_pip_on: str | None = None
         self.uninstalled = False
+        self.uv_version = "0.12.9"
+        self.pythonw_subsystem = ie.WINDOWS_GUI_SUBSYSTEM
 
     def __call__(self, command: Sequence[str | Path], _env: object) -> ie.Outcome:
         parts = [str(part) for part in command]
@@ -58,12 +60,16 @@ class Fake:
         return self._ian(parts)
 
     def _uv(self, parts: list[str]) -> ie.Outcome:
+        if parts[1] == "--version":
+            return ie.Outcome(0, f"uv {self.uv_version} (stub 2026-01-01)\n", "")
         if parts[1] == "venv":
             folder = Path(parts[-1])
             scripts = folder / ("Scripts" if self.windows else "bin")
             scripts.mkdir(parents=True)
             suffix = ".exe" if self.windows else ""
             (scripts / f"python{suffix}").write_text("", encoding="utf-8")
+            if self.windows and folder.name == "venv":
+                (scripts / "pythonw.exe").write_bytes(windows_program(self.pythonw_subsystem))
             name = "ian-mcp" if folder.name == "mcp" else "ian"
             (scripts / f"{name}{suffix}").write_text("", encoding="utf-8")
             return ie.Outcome(0, "", "")
@@ -96,6 +102,15 @@ class Fake:
             self.uninstalled = True
             return ie.Outcome(0, json.dumps({"runtime_folder_removed": True}, ensure_ascii=False), "")
         raise AssertionError(parts)
+
+
+def windows_program(subsystem: int) -> bytes:
+    """Return the smallest header that :func:`ie.pe_subsystem` reads, with ``subsystem`` set."""
+    header = bytearray(0x40 + 4 + 20 + 70)
+    header[0x3C:0x40] = (0x40).to_bytes(4, "little")
+    header[0x40:0x44] = b"PE\0\0"
+    header[0x40 + 4 + 20 + 68 : 0x40 + 4 + 20 + 70] = subsystem.to_bytes(2, "little")
+    return bytes(header)
 
 
 def make_context(tmp_path: Path, fake: Fake, *, windows: bool = False) -> ie.Context:
@@ -161,10 +176,49 @@ def test_fresh_install_writes_everything_and_starts_the_service(tmp_path: Path) 
     assert fake.running_version == VERSION
     assert fake.login is True
     steps = [call[1] for call in fake.calls if call[0] == "uv"]
-    assert steps == ["venv", "pip", "pip"]
+    assert steps == ["--version", "venv", "pip", "pip"]
     pip = [call for call in fake.calls if call[0] == "uv" and call[1] == "pip"]
     assert "--require-hashes" in pip[0]
     assert "--no-deps" in pip[1]
+
+
+def test_a_uv_older_than_the_minimum_is_refused_and_nothing_is_built(tmp_path: Path) -> None:
+    fake = Fake()
+    fake.uv_version = "0.11.32"
+    ctx = make_context(tmp_path, fake)
+    with pytest.raises(ie.InstallError, match="too old"):
+        run_install(ctx, make_release(tmp_path / "rel"))
+    assert not any(call[1] == "venv" for call in fake.calls if call[0].endswith("uv"))
+    assert not (ctx.installs_dir / f"{VERSION}-1").exists()
+
+
+def test_the_minimum_uv_itself_is_accepted(tmp_path: Path) -> None:
+    fake = Fake()
+    fake.uv_version = ".".join(str(part) for part in ie.MINIMUM_UV)
+    run_install(make_context(tmp_path, fake), make_release(tmp_path / "rel"))
+
+
+def test_a_console_pythonw_on_windows_is_refused_and_the_new_folder_is_deleted(tmp_path: Path) -> None:
+    fake = Fake(windows=True)
+    fake.pythonw_subsystem = 3
+    ctx = make_context(tmp_path, fake, windows=True)
+    with pytest.raises(ie.InstallError, match="console window"):
+        run_install(ctx, make_release(tmp_path / "rel"))
+    assert not (ctx.installs_dir / f"{VERSION}-1").exists()
+
+
+def test_a_windowless_pythonw_on_windows_is_accepted(tmp_path: Path) -> None:
+    fake = Fake(windows=True)
+    run_install(make_context(tmp_path, fake, windows=True), make_release(tmp_path / "rel"))
+
+
+def test_pe_subsystem_reads_the_header_and_refuses_other_files(tmp_path: Path) -> None:
+    program = tmp_path / "program.exe"
+    program.write_bytes(windows_program(3))
+    assert ie.pe_subsystem(program) == 3
+    program.write_bytes(b"\0" * 200)
+    with pytest.raises(ie.InstallError, match="not a Windows program"):
+        ie.pe_subsystem(program)
 
 
 def test_no_login_start_on_a_fresh_install(tmp_path: Path) -> None:
