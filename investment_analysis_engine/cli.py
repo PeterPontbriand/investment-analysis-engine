@@ -18,6 +18,7 @@ from investment_analysis_engine.cli_client import register as register_client_co
 from investment_analysis_engine.cli_database import app as database_app
 from investment_analysis_engine.cli_health import register as register_health_command
 from investment_analysis_engine.cli_instrument import register as register_instrument_commands
+from investment_analysis_engine.cli_prices import register as register_prices_command
 from investment_analysis_engine.cli_sample_workspace import print_sample_notice
 from investment_analysis_engine.cli_sample_workspace import register as register_sample_workspace_commands
 from investment_analysis_engine.cli_schedule import register as register_schedule_commands
@@ -50,6 +51,7 @@ register_sample_workspace_commands(app)
 register_user_commands(app)
 register_schedule_commands(app)
 register_instrument_commands(app)
+register_prices_command(app)
 register_about_command(app)
 register_health_command(app)
 register_serve_command(app)

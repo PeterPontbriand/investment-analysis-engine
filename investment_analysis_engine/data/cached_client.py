@@ -165,7 +165,7 @@ class CachedHistoricalDataClient(BaseDataClient):
             ),
         )
 
-    def fetch_split_adjusted_history(
+    def fetch_split_adjusted_history(  # noqa: PLR0913
         self,
         ticker: str,
         start_date: str,
@@ -173,6 +173,7 @@ class CachedHistoricalDataClient(BaseDataClient):
         use_cache: bool,
         adjusted_on: date | None = None,
         as_of: date | None = None,
+        reuse_finished_days: bool = False,
     ) -> SplitAdjustedHistory:
         """Return the split-adjusted close and split history from ``start_date``, reusing an eligible stored response.
 
@@ -189,6 +190,10 @@ class CachedHistoricalDataClient(BaseDataClient):
                 events.
             as_of: For a run at a requested day, that day. A stored response is reused only when it was adjusted on or
                 after it: one that ended earlier has no session on the day, and the close it would give is an older one.
+            reuse_finished_days: With ``as_of``, reuse a stored response adjusted after that day however old it is.
+                The day had ended when the response was read, so its closes do not change; only a split after the
+                response's adjustment date would scale them, and the response keeps that date. The cache TTL still
+                applies to a response adjusted on the day itself. The price lookup sets it; an analysis does not.
         """
         provider = self._provider
         if not isinstance(provider, SplitAdjustedHistoryProvider):
@@ -208,7 +213,10 @@ class CachedHistoricalDataClient(BaseDataClient):
             and entry.data.context.price_adjustment == SPLIT_ADJUSTED_PRICE
             and (adjusted_on is None or entry.split_history.adjustment_date == adjusted_on)
             and (as_of is None or entry.split_history.adjustment_date >= as_of)
-            and not self._expired(entry.cached_at, f"{ticker}:{provider_id}:{start_date}:{variant}")
+            and (
+                (reuse_finished_days and as_of is not None and entry.split_history.adjustment_date > as_of)
+                or not self._expired(entry.cached_at, f"{ticker}:{provider_id}:{start_date}:{variant}")
+            )
         ):
             return SplitAdjustedHistory(
                 close=entry.data.frame,

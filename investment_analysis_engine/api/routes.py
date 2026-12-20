@@ -43,9 +43,11 @@ from investment_analysis_engine.api.request_bodies import (
 )
 from investment_analysis_engine.api.selection_forms import SelectionFormDocument
 from investment_analysis_engine.core.scopes import Scope
+from investment_analysis_engine.data.price_lookup import MAX_PRICE_TICKERS
 from investment_analysis_engine.reporting.documents.company_about import CompanyAboutDocument
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.instrument_profile import InstrumentProfileDocument
+from investment_analysis_engine.reporting.documents.prices import PricesDocument
 from investment_analysis_engine.strategy_wiring import STRATEGIES
 from investment_analysis_engine.workspace.runs import RUN_QUERY_MAX_LIMIT
 from investment_analysis_engine.workspace.watchlists import WATCHLIST_PAGE_DEFAULT_LIMIT, WATCHLIST_PAGE_MAX_LIMIT
@@ -401,6 +403,40 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "Show the stored company details of a ticker, however old, without contacting a data source.",
         (_ticker_path(),),
         _responses((CompanyAboutDocument,), database=True),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/prices",
+        "get_prices",
+        "Show the current price of each ticker, or with as_of its price as of that date, without running an analysis. "
+        "A price is reused from the engine's cache while the freshness rules allow and is otherwise asked of the data "
+        "source; a fetched price is kept in that cache. A ticker whose price cannot be found gets an item with a "
+        "reason code and never fails the request. Saves no run and changes no record.",
+        (
+            _query(
+                "tickers",
+                f"The tickers, separated by commas, at most {MAX_PRICE_TICKERS}; each is trimmed and upper-cased and "
+                "may be given only once. The items keep this order.",
+                required=True,
+            ),
+            _query(
+                "as_of",
+                "A date, as YYYY-MM-DD, no later than today in UTC: the price is the close of the last session on or "
+                "before it. Leave it out for current prices.",
+                ("format", "date"),
+            ),
+            ParameterSpec(
+                "max_age_seconds",
+                "query",
+                False,
+                "For current prices, the oldest a price reused from the cache may be, in seconds; a shorter age than "
+                "the freshness limit makes the engine ask the data source again. Leave it out to use the freshness "
+                "limit. Not allowed with as_of.",
+                (("type", "integer"), ("minimum", 0)),
+            ),
+        ),
+        _responses((PricesDocument,), database=True),
         scope=Scope.READ,
     ),
     RouteSpec(

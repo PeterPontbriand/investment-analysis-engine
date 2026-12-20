@@ -45,6 +45,22 @@ class LatestErrorDocument(BaseModel):
     )
 
 
+class PriceLookupCountsDocument(BaseModel):
+    """How the price lookups this engine process answered were served, since it started."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    provider_calls: int = Field(
+        description="The prices this process asked a data source for, including the requests that failed."
+    )
+    cache_hits: int = Field(description="The prices this process reused from the engine's cache.")
+    shared_requests: int = Field(
+        description=(
+            "The price requests that arrived while the same price was already being looked up and shared its answer."
+        )
+    )
+
+
 class EngineStatusDocument(BaseModel):
     """What a running engine reports about itself: ``GET /v1/service``.
 
@@ -53,7 +69,7 @@ class EngineStatusDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
+    schema_version: Literal[2] = Field(default=2, description=SCHEMA_VERSION_TEXT)
     engine_version: str = Field(description="The version of the engine package that answers.")
     started_at: DocumentTimestamp = Field(description="When this engine process started to serve, in UTC.")
     running_refresh_id: UUID | None = Field(
@@ -67,6 +83,9 @@ class EngineStatusDocument(BaseModel):
     )
     latest_error: LatestErrorDocument | None = Field(
         description="The latest request that failed because of a problem on the engine's side; null when none has."
+    )
+    price_lookups: PriceLookupCountsDocument = Field(
+        description="How the price lookups of this engine process were served: from a data source or from the cache."
     )
 
 
@@ -88,7 +107,7 @@ class DiagnosticReportDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
+    schema_version: Literal[2] = Field(default=2, description=SCHEMA_VERSION_TEXT)
     generated_at: DocumentTimestamp = Field(description="When the report was made, in UTC.")
     engine_version: str = Field(description="The version of the engine package that made the report.")
     python_version: str = Field(description="The version of the Python interpreter that runs the engine.")
@@ -118,7 +137,7 @@ class ServiceStatusDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[2] = Field(default=2, description=SCHEMA_VERSION_TEXT)
+    schema_version: Literal[3] = Field(default=3, description=SCHEMA_VERSION_TEXT)
     running: bool = Field(description="Whether a service answers for this user's settings folder.")
     service: ServiceFileDocument | None = Field(
         description="The running service's service file; null when no service runs."

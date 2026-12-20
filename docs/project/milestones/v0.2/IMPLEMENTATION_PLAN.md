@@ -57,6 +57,7 @@ Appendix B explains the codes of the completed rows.
 | 18 | [MCP adapter (MCP)](mcp/MCP_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-13 |
 | 18A | [Engine install support (INS)](#18a-engine-install-support) | Complete | 2026-12-14 |
 | 19 | [API review before the freeze (FRZ)](#19-api-review-before-the-freeze) | Complete | 2026-12-19 |
+| 19A | [Price lookup for tickers (WP)](#19a-price-lookup-for-tickers) | Complete | 2026-12-20 |
 | 15D | [Simulated strategy contributor run](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Planned | |
 | 20 | [Release 1.0.0 (REL)](#20-release-100) | Planned | |
 | Deferred | [Remote access (SVC.9)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc9--remote-access) | Deferred | |
@@ -152,6 +153,20 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
 - **Detail:** [Appendix G](#appendix-g-api-review-decisions); FRZ.1's build choices are in
   [Appendix H](#appendix-h-frz1-build-choices) and FRZ.2's in [Appendix I](#appendix-i-frz2-build-choices), which also covers FZ12.
   FRZ.3's are in [Appendix K](#appendix-k-frz3-build-choices) and FRZ.4's in [Appendix L](#appendix-l-frz4-build-choices). ⚠ no slice plan yet.
+
+### 19A. Price lookup for tickers
+
+- **Problem:** a client can see a price only through a saved run, so showing or comparing prices needs an analysis.
+- **Decision:** one read route over tickers, `GET /v1/prices?tickers=...&as_of=...&max_age_seconds=...`, the command
+  `ian prices` and the MCP tool `get_prices`, as an additive change before the first release candidate (WP1 to WP14,
+  #458). One request holds one kind of price. The route reuses the quote cache and the historical cache that analyses
+  use and stores no shape of its own.
+- **Scope:** the shared price lookup in `data/`, the operation in `application/`, the price document and its schema,
+  the route, the command, the MCP tool rule, the price counts in the engine status, the glossary terms and the user
+  guides.
+- **Branch:** `feat/wp-ticker-prices`.
+- **Detail:** [Appendix M](#appendix-m-price-lookup-decisions); the build choices are in
+  [Appendix N](#appendix-n-price-lookup-build-choices). ⚠ no slice plan yet.
 
 ### 20. Release 1.0.0
 
@@ -1364,3 +1379,70 @@ These choices settle details that the approved decisions (Appendix G) leave open
 - **A refresh of the baseline.** After a major release the baseline is replaced by hand in the change that makes the
   non-additive change. Its pull request text says so.
 
+## Appendix M. Price lookup decisions
+
+The project owner approved WP1 to WP14, with the revised WP2, WP8 and WP9, on 2026-12-20. This is a summary of the
+approved list; issue #458 holds its rulings.
+
+- **WP1.** The price lookup is a shared capability beside the quote and exchange-rate code. It is not a strategy, and
+  no analyzer calls it.
+- **WP2.** One read route over tickers, `GET /v1/prices`, at most 50 tickers a request, scope `read`, storing nothing.
+  No watchlist route: a client reads a watchlist's entries and passes the tickers.
+- **WP3.** Without `as_of` the document holds current prices, with `as_of` prices as of that date. `price_kind` says
+  which.
+- **WP4.** The current price comes from the provider's current-quote call, never from a one-day history download.
+- **WP5.** The as-of price is the last close on or before the end of the `as_of` day. The item gives `price_date`
+  and a reason code when it differs from `as_of`. A date in the future is `invalid_parameter`. The price is not
+  promised to be what the provider showed on that day.
+- **WP6.** Each item holds `ticker`, `outcome`, `price`, `quote_currency`, `price_date`, `observed_at`, `provider_id`,
+  `license_classes` and `reason_code`. A missing price is `unavailable` with a reason code, never zero, and one failed
+  item never fails the request.
+- **WP7.** The current price follows the existing quote freshness policy and reports its status in the same words.
+- **WP8.** The route reuses the existing provider-response cache before it calls a provider, reuses a current price
+  while the policy allows and an as-of price for a finished day much longer, shares one provider call between requests
+  that arrive together, accepts `max_age_seconds` that can only narrow reuse, and counts provider calls and cache hits
+  in the service diagnostics. A durable cache or a new stored shape would need the project owner's decision.
+- **WP9.** The price is in the listing's own quote currency and is not converted in the first release. The item carries
+  the stored listing venue. A `convert_to` parameter can be added later without a break.
+- **WP10.** A ticker the provider does not know is `unavailable` with `provider_no_data`. A malformed or repeated ticker
+  is `invalid_parameter`. The items keep the request's order.
+- **WP11.** Each item carries `license_classes`. No price is written to a log. No real provider price enters a committed
+  fixture.
+- **WP12.** `ian prices TICKER... [--as-of DATE] [--json]` and one read-only MCP tool that calls the route.
+- **WP13.** One JSON schema for the price document (`schema_version` 1), every property described, the route in the
+  OpenAPI description and the `features` list, and the glossary terms the investor sees.
+- **WP14.** One unit in this repository before the 1.0.0 release candidate; a desktop issue for adoption after the
+  route merges.
+
+## Appendix N. Price lookup build choices
+
+These choices settle details that the approved decisions (Appendix M) leave open. They were made while the unit was
+built.
+
+- **The cache today (WP8 check).** A current quote is stored in the resolved-input cache of the workspace database and
+  reused for `quote_cache_ttl_seconds`. The split-adjusted history is stored in the market-data cache of the same
+  database and reused for `historical_cache_ttl_seconds`. Both last across a restart, and the command line and the
+  service share them because they open the same database file. No new stored shape is needed.
+- **Finished days.** A stored split-adjusted history that was adjusted after the requested date is reused however old
+  it is, only for the price lookup (`reuse_finished_days`). The closes of a finished session do not change; a later
+  split would scale them, and the response keeps its adjustment date. An analysis keeps the cache TTL.
+- **The as-of price.** It is the split-adjusted close of market capitalization's rule, read from a history that starts
+  14 days before the date (`AS_OF_LOOKBACK_DAYS`). A ticker with no session in those days is `not_available_as_of`.
+- **Reason codes.** The item's code set, `PriceReasonCode`, reuses the words and glossary terms of the provider failure
+  codes, `quote_timing_unusable` and `not_available_as_of`, and adds `earlier_session` for an as-of price from an
+  earlier session. The outcome (`ok`, `unavailable`) and the price kind have their own terms.
+- **`max_age_seconds`.** An integer, for current prices only; with `as_of` it is `invalid_parameter`. It only narrows
+  the freshness limit. A shorter age asks the provider again through the resolver's suspended cache reads.
+- **Cache writes from a `GET`.** The route keeps a fetched price in the cache. The local HTTP API rules now say that a
+  provider-response cache is not stored data. The MCP tool is offered with `read` scope, marked as one that may fetch
+  into the cache.
+- **License marks.** Each item marks the fields that hold a value from a provider. In the MCP adapter's default
+  data-use mode a Yahoo price is withheld, because Yahoo's terms allow personal use only
+  ([`PROVIDER_TERMS.md`](../../PROVIDER_TERMS.md)).
+- **Counts.** The engine status (`GET /v1/service`, `schema_version` 2) gives `price_lookups`: provider calls, cache
+  hits and shared requests since the process started. The service status (3) and the diagnostic report (2) hold the
+  engine status, so their versions rise too.
+- **Logs.** The Yahoo client's log line for a current quote no longer holds the price.
+- **Release notes for the next pre-release:** the route `GET /v1/prices`, the command `ian prices`, the MCP tool
+  `get_prices`, the feature name `prices`, the new schema `schemas/prices.schema.json`, and the new versions of the
+  engine status, service status and diagnostic report documents.

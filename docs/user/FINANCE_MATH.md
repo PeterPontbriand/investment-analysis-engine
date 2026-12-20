@@ -22,6 +22,10 @@ A historical price series is an ordered set of observations used for time-series
 
 A data source that supplies a current quote does not automatically provide a historically valid quote for an earlier `as_of` date.
 
+### Prices without an analysis
+
+A price lookup gives the price of one or more tickers without running an analysis. Its current price is the current quote above. Its price as of a date is the split-adjusted close of the last session on or before that date, the same price that market capitalization uses for an `as_of` date. A session is read by its exchange-local date and compared with the requested date. The history it is read from starts 14 days before the date, so a ticker with no session in those days has no price as of the date, and a close from long before is never shown as the price on it. The price is in the listing's own quote currency and is not converted. When the market had no session on the date, the price's date is the earlier session and the item says so.
+
 ### Resolution and provenance
 
 Where a strategy resolves financial facts, each required value follows the documented precedence:

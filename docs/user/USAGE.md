@@ -420,6 +420,24 @@ younger than the freshness window (`instrument_profile_ttl_seconds`) and otherwi
 the data source gives none of the details fails with `provider_no_data` and stores nothing. `--json` prints the document
 published as `schemas/company-about.schema.json`.
 
+## Showing prices
+
+```bash
+ian prices KO MSFT
+ian prices KO MSFT --as-of 2026-06-30
+ian prices KO --max-age-seconds 60
+ian prices KO MSFT --json
+```
+
+`ian prices` prints one line for each ticker, without running an analysis and without saving a run. Without `--as-of`
+the line holds the current price: the data source's current quote, reused from the cache while the quote freshness
+limit (`quote_cache_ttl_seconds`) allows and otherwise asked of the data source. `--max-age-seconds` can only shorten
+that limit. With `--as-of` the line holds the close of the last session on or before that date, adjusted for later
+splits; a line says so when the close is from an earlier session, such as on a weekend. A price is in the listing's own
+currency and is never converted. A ticker whose price cannot be found gets a line with the reason, and the command still
+prints the others. The command takes at most 50 tickers, each given once. `--json` prints the document published as
+`schemas/prices.schema.json`, which the [API guide](API.md#prices) describes.
+
 ## Showing what an instrument is
 
 ```bash

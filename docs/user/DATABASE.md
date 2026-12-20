@@ -152,6 +152,9 @@ URI query parameters are not.
 - The company details of a ticker (`ian instrument about`, `/v1/company-about/{ticker}`) are one row in their own table, under
   a payload version, apart from the instrument profile. A row under another version counts as absent and the next lookup
   replaces it. No analysis, run or refresh reads or writes it.
+- A price lookup (`ian prices`, `/v1/prices`) stores no table of its own. It reads and writes the quote cache and the
+  historical cache that analyses use. A split-adjusted history read after the requested date had ended is reused for a
+  price lookup however old it is; an analysis keeps the cache's own reuse age.
 
 `IAN_DATABASE_BUSY_TIMEOUT_MS` defaults to 5000. Connections enable foreign keys and
 WAL journaling. Transactions keep related rows atomic; caches do not import

@@ -199,6 +199,9 @@ that data. A client that passes a document on, for example to a model, reads the
   and remove a margin computed from a price. A key that holds no provider data is not listed.
 - **A cell** of the run overview and of the runs comparison has its own `license_classes`: the classes of the data its
   value is computed from.
+- **A price item** of the price document has its own `license_classes`: `document` lists every class in the item, and
+  `parts` lists the classes of each field that holds a value from a data source (`price`, `quote_currency`,
+  `price_date`, `observed_at` and `listing_venue`).
 - **A text, an instrument profile and the company details** are marked as a whole: `parts` is empty and `document`
   covers all of the text or the document. The text of an analysis has the classes of its strategy document.
 
@@ -303,6 +306,7 @@ The endpoints that read use `GET`; the actions are below.
 | `/v1/strategies/{method_id}/selection` | none | `schema_version`, `schema` and `defaults` (see [Selection forms](#selection-forms)) |
 | `/v1/instrument-profiles/{ticker}` | none | the ticker's stored instrument profile document (see [Instrument profiles](#instrument-profiles)) |
 | `/v1/company-about/{ticker}` | none | the ticker's stored company details document (see [Company details](#company-details)) |
+| `/v1/prices` | `tickers` (required), `as_of`, `max_age_seconds` | the price document: the current prices, or the prices as of a date, of up to 50 tickers (see [Prices](#prices)) |
 | `/v1/help` | none | the help index document (see [Help](#help)) |
 | `/v1/help/terms/{term_id}` | none | one glossary term |
 | `/v1/help/documents/{document_id}` | none | one help document with its sections |
@@ -452,6 +456,83 @@ Each of the six details is null when Yahoo gave none. `description` keeps its li
 word "CEO" and not the word "vice president", "VP", "deputy" or "assistant". `industry` is Yahoo's own wording; no
 classification scheme is applied. `provider_id` names the data source; `/v1/info` lists each provider's name. The command
 line writes the same document with `ian instrument about TICKER --json`, and with `--lookup` for the lookup.
+
+### Prices
+
+`GET /v1/prices` (scope `read`) gives the price of each ticker in `tickers` without running an analysis. It saves no
+run and changes no record. One request holds one kind of price:
+
+- Without `as_of`, each item holds the **current price**: the data source's current quote, never a one-day history
+  download. It is reused from the engine's quote cache while the quote freshness limit allows
+  (`quote_cache_ttl_seconds`, five minutes by default), the same cache and limit the analyses use. `max_age_seconds`
+  can only shorten that limit: a cached price older than it is asked of the data source again. `price_date` is the UTC
+  date the data source gave the price.
+- With `as_of` (a date, `YYYY-MM-DD`, no later than today in UTC), each item holds the **price as of that date**: the
+  split-adjusted close of the last session on or before it, the price that market capitalization uses. When the
+  market had no session on the date, `price_date` is the earlier session and `reason_code` is `earlier_session`. A
+  ticker with no session in the 14 days up to the date is `unavailable` with `not_available_as_of`. The data source
+  serves its history as it is now, so the price is not promised to be what it showed on that date. A history read
+  after the date had ended is reused from the cache for as long as it is stored; `max_age_seconds` is not allowed with
+  `as_of`.
+
+`tickers` is a comma-separated list of at most 50 tickers, each trimmed and upper-cased and given once; the items keep
+its order. An empty, repeated or extra ticker, a malformed date, a date in the future and `max_age_seconds` with
+`as_of` are `invalid_parameter`.
+
+A price is in the listing's own `quote_currency` and is never converted. A price that cannot be found is an item with
+`outcome` `unavailable`, a `reason_code` and a `reason`; it is never zero, and it never fails the request or the other
+items. The reason codes are `provider_no_data` (the data source has no price for the ticker, such as an unknown
+ticker), the provider failure codes (`provider_unreachable`, `provider_rate_limited`, `provider_unexpected_response`,
+`provider_error`), `quote_timing_unusable` and `not_available_as_of`.
+
+Each item says where its price came from: `provider_id`, `retrieved_at` (when the data source gave the response, however
+long ago), `retrieval_age_seconds`, `source` (`cache` or `provider`), `quote_freshness` (the words the analyses use,
+`historical` for an as-of price) and its own `license_classes`. `listing_venue` comes from the ticker's stored
+instrument profile, when one is stored; the lookup asks no data source for it.
+
+Requests for the same price that arrive together share one call to the data source. A price the engine fetches is kept
+in its cache, so a later request, an analysis or a refresh can reuse it. `GET /v1/service` counts the provider calls
+and cache hits under `price_lookups`.
+
+The document is published as `schemas/prices.schema.json`. In this example the price is made up:
+
+```json
+{
+  "schema_version": 1,
+  "price_kind": "current",
+  "as_of": null,
+  "evaluated_at": "2026-12-20T15:00:03.120000+00:00",
+  "max_retrieval_age_seconds": 300.0,
+  "items": [
+    {
+      "ticker": "EXMPL",
+      "outcome": "ok",
+      "price": 123.45,
+      "quote_currency": "USD",
+      "price_date": "2026-12-20",
+      "observed_at": null,
+      "retrieved_at": "2026-12-20T14:58:41.000000+00:00",
+      "retrieval_age_seconds": 82.12,
+      "source": "cache",
+      "quote_freshness": "recent_retrieval",
+      "provider_id": "yfinance",
+      "listing_venue": null,
+      "reason_code": null,
+      "reason": null,
+      "license_classes": {
+        "document": ["personal_use_only"],
+        "parts": {
+          "price": ["personal_use_only"],
+          "price_date": ["personal_use_only"],
+          "quote_currency": ["personal_use_only"]
+        }
+      }
+    }
+  ]
+}
+```
+
+`ian prices TICKER... [--as-of DATE] [--max-age-seconds N] [--json]` gives the same document on the command line.
 
 ### Listing venues
 
@@ -850,12 +931,14 @@ milliseconds. The path is the template, so no value from the path, no query, no 
 email address reaches the log. The engine's own failures are logged in full, with their traceback, near the line.
 
 **The status.** `GET /v1/service` (scope `read`) answers the [engine status](../../schemas/engine-status.schema.json):
-`schema_version` (1), `engine_version`, `started_at` (UTC), `running_refresh_id` (the refresh that runs or is stopping,
+`schema_version` (2), `engine_version`, `started_at` (UTC), `running_refresh_id` (the refresh that runs or is stopping,
 else `null`), `queued_refresh_ids` (in running order), `next_scheduled_run` (the next instant at which the service
 starts a scheduled refresh, else `null`; `ian serve` runs no scheduler, so it always answers `null`) and `latest_error`. `latest_error` is `null` or holds the `reason_code`, `occurred_at` and `request_id` of the
 latest request that answered with a status of 500 or more: a fault of the engine, a database that is not ready, or a
-data provider that failed. A request that the caller got wrong (a status below 500) is never an error here. The status
-resets when the engine process restarts. `ian service status` shows it for a running service.
+data provider that failed. A request that the caller got wrong (a status below 500) is never an error here.
+`price_lookups` counts how the engine process served [prices](#prices): `provider_calls` (prices asked of a data source,
+failed requests included), `cache_hits` (prices reused from the cache) and `shared_requests` (requests that shared a
+lookup already running). The status resets when the engine process restarts. `ian service status` shows it for a running service.
 
 **The diagnostic report.** `GET /v1/service/diagnostics` (scope `engine_admin`) and `ian service diagnostics` make the
 [diagnostic report](../../schemas/diagnostic-report.schema.json), which a person attaches to a problem report by hand.

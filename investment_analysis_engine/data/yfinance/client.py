@@ -359,7 +359,7 @@ class YFinanceClient(BaseDataClient):
             normalized_currency = raw_currency.strip().upper()
             currency = normalized_currency or None
 
-        logger.info(f"Current quote for '{ticker}': ${quote:,.2f}")
+        logger.info(f"Resolved a current quote for '{ticker}'.")
         return YFinanceQuote(price=quote, currency=currency)
 
     def fetch_current_price(self, ticker: str) -> float:
