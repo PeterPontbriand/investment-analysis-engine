@@ -34,6 +34,8 @@ from investment_analysis_engine.data.financial.quote_freshness import QUOTE_FRES
 from investment_analysis_engine.data.instrument_profile import INSTRUMENT_KIND_TERMS
 from investment_analysis_engine.data.license_classes import LICENSE_CLASS_TERMS
 from investment_analysis_engine.data.listing_venue import LISTING_VENUE_TERMS
+from investment_analysis_engine.data.price_lookup import PRICE_REASON_CODE_TERMS
+from investment_analysis_engine.reporting.documents.prices import PRICE_KIND_TERMS, PRICE_OUTCOME_TERMS
 from investment_analysis_engine.reporting.headline import CELL_STATUS_TERMS
 from investment_analysis_engine.workspace.schedules import DUE_RESULT_TERMS
 from investment_analysis_engine.workspace_documents.database_care import (
@@ -64,6 +66,9 @@ SHARED_CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = {
     "MetricStatus": METRIC_STATUS_TERMS,
     "PeriodKind": PERIOD_KIND_TERMS,
     "PriceComparisonStatus": PRICE_COMPARISON_STATUS_TERMS,
+    "PriceKind": PRICE_KIND_TERMS,
+    "PriceOutcome": PRICE_OUTCOME_TERMS,
+    "PriceReasonCode": PRICE_REASON_CODE_TERMS,
     "ProviderCheckVerdict": PROVIDER_CHECK_VERDICT_TERMS,
     "ProviderFailureKind": PROVIDER_FAILURE_KIND_TERMS,
     "QuoteFreshnessStatus": QUOTE_FRESHNESS_STATUS_TERMS,

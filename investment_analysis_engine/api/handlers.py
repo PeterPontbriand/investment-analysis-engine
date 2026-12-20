@@ -10,7 +10,7 @@ import threading
 from collections.abc import Awaitable, Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel, JsonValue
@@ -119,6 +119,7 @@ from investment_analysis_engine.application.instrument_profiles import (
     lookup_instrument_profile,
 )
 from investment_analysis_engine.application.parameters import ActionParameterError
+from investment_analysis_engine.application.prices import look_up_prices
 from investment_analysis_engine.application.refresh import (
     RefreshEntries,
     RefreshEntry,
@@ -190,6 +191,7 @@ from investment_analysis_engine.help.locales import DEFAULT_LOCALE
 from investment_analysis_engine.reporting.documents.company_about import build_company_about_document
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.instrument_profile import build_instrument_profile_document
+from investment_analysis_engine.reporting.documents.prices import build_prices_document
 from investment_analysis_engine.reporting.failure_envelope import failure_envelope
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
@@ -585,6 +587,29 @@ def _run_text(context: ApplicationContext, parameters: RequestParameters) -> Bas
         raise InvalidParameterError(f"mode must be one of: {', '.join(TEXT_MODES)}.", parameters=("mode",))
     replayed = replay_run_marked_text(context, run_id, mode)
     return build_replay_text_document(mode, replayed.text, replayed.license_classes)
+
+
+def _prices(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    tickers_text = parameters.query.get("tickers")
+    if tickers_text is None:
+        raise InvalidParameterError("tickers is required.", parameters=("tickers",))
+    tickers = tickers_text.split(",")
+    as_of_text = parameters.query.get("as_of")
+    as_of: date | None = None
+    if as_of_text is not None:
+        try:
+            as_of = date.fromisoformat(as_of_text)
+        except ValueError:
+            raise InvalidParameterError("as_of must be a date written YYYY-MM-DD.", parameters=("as_of",)) from None
+    max_age = parameters.query.get("max_age_seconds")
+    return build_prices_document(
+        look_up_prices(
+            context,
+            tickers,
+            as_of=as_of,
+            max_age_seconds=None if max_age is None else _integer(parameters, "max_age_seconds", 0),
+        )
+    )
 
 
 def _instrument_profile(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
@@ -998,6 +1023,7 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
         "get_instrument_profile": _instrument_profile,
         "look_up_instrument_profile": _instrument_profile_lookup,
         "get_company_about": _company_about,
+        "get_prices": _prices,
         "look_up_company_about": _company_about_lookup,
         "get_help_index": _help_index,
         "get_help_term": _help_term,

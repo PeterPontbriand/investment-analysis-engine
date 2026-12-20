@@ -28,6 +28,7 @@ FEATURES: tuple[str, ...] = (
     "idle_stop",
     "license_classes",
     "openapi",
+    "prices",
     "refresh_queue",
     "refresh_records",
     "request_ids",

@@ -226,6 +226,12 @@
           "markdown": "A historical price series is an ordered set of observations used for time-series calculations. A current quote is a point-in-time market price used for comparison.\n\nA data source that supplies a current quote does not automatically provide a historically valid quote for an earlier `as_of` date."
         },
         {
+          "heading": "Prices without an analysis",
+          "id": "prices-without-an-analysis",
+          "level": 3,
+          "markdown": "A price lookup gives the price of one or more tickers without running an analysis. Its current price is the current quote above. Its price as of a date is the split-adjusted close of the last session on or before that date, the same price that market capitalization uses for an `as_of` date. A session is read by its exchange-local date and compared with the requested date. The history it is read from starts 14 days before the date, so a ticker with no session in those days has no price as of the date, and a close from long before is never shown as the price on it. The price is in the listing's own quote currency and is not converted. When the market had no session on the date, the price's date is the earlier session and the item says so."
+        },
+        {
           "heading": "Resolution and provenance",
           "id": "resolution-and-provenance",
           "level": 3,
@@ -971,6 +977,8 @@
         "listing-venue-cboe-canada",
         "listing-venue-cse",
         "quote-freshness",
+        "price-lookup",
+        "price-as-of",
         "reporting-currency",
         "quote-currency",
         "currency-conversion",
@@ -1245,6 +1253,9 @@
         "quote-historical",
         "price-comparison-available",
         "price-comparison-unavailable",
+        "price-available",
+        "price-unavailable",
+        "price-earlier-session",
         "license-open",
         "license-attribution-required",
         "license-personal-use-only",
@@ -2418,6 +2429,18 @@
       "group": "company-financial-measures",
       "name": "Preference Shares"
     },
+    "price-as-of": {
+      "body": "It is the [split-adjusted close](help:terms/split-adjusted-close), the same price a market capitalization uses for an [as-of date](help:terms/as-of-date). When the market had no session on the date, such as a weekend or a holiday, the price is from the [last session before it](help:terms/price-earlier-session). A ticker with no session in the 14 days up to the date has no price as of that date. The data source serves its history as it is now, so the price is not necessarily what it showed on that date.",
+      "definition": "The closing price of the last trading session on or before a chosen date, restated for later stock splits.",
+      "group": "market-data-and-timing",
+      "name": "Price as of a Date"
+    },
+    "price-available": {
+      "body": "See [price lookup](help:terms/price-lookup).",
+      "definition": "A price lookup found a price for the ticker.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Price Available"
+    },
     "price-basis": {
       "body": "The basis shows which price series the averages and the RSI were calculated from. Data sources revise adjusted prices after the fact, so an adjusted close can differ from the price quoted on that day.",
       "definition": "Which close the current price is: the latest adjusted historical close, or the latest historical close without the adjustment.",
@@ -2442,11 +2465,29 @@
       "group": "outcomes-statuses-and-reasons",
       "name": "Price Comparison Unavailable"
     },
+    "price-earlier-session": {
+      "body": "A weekend, a holiday or a date before the day's session give this. The price's date says which session it is from. See [price as of a date](help:terms/price-as-of).",
+      "definition": "The market had no session on the chosen date, so the price is the close of the last session before it.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Close from an Earlier Session"
+    },
+    "price-lookup": {
+      "body": "A current price is the [current quote](help:terms/current-quote). A price as of a date is the [price as of a date](help:terms/price-as-of). Each price keeps its data source, the time the data source gave it, whether it was reused from earlier, and its [license class](help:terms/license-class). A price is shown in the listing's own [quote currency](help:terms/quote-currency) and is not converted. A price that cannot be found is [unavailable](help:terms/price-unavailable) with its reason, never zero.",
+      "definition": "A request for the price of one or more tickers without running an analysis: either the current price, or the price as of a date.",
+      "group": "market-data-and-timing",
+      "name": "Price Lookup"
+    },
     "price-relationship": {
       "body": "It saves you from interpreting the sign of the margin of safety. Another example is “89.57% above the Graham growth value.”\n\nRelated terms: [discount and premium](help:terms/discount-and-premium), [percentage point](help:terms/percentage-point).",
       "definition": "A plain-language statement of how the market price compares with the reference value, such as 20.00% below the Graham Number.",
       "group": "valuation-and-price-comparison",
       "name": "Price Relationship"
+    },
+    "price-unavailable": {
+      "body": "The other tickers of the same lookup are not affected. See [price lookup](help:terms/price-lookup).",
+      "definition": "A price lookup found no usable price for the ticker. Its reason says why; no price is replaced by zero.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Price Unavailable"
     },
     "provenance": {
       "body": "This record can include these items: the kind of source, the data source itself, the name that the source gives the figure, the period that it covers, the time of retrieval, the calculation steps, and whether you overrode it.",

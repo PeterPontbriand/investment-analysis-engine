@@ -578,6 +578,42 @@
    "input_schema": {
     "additionalProperties": false,
     "properties": {
+     "as_of": {
+      "description": "A date, as YYYY-MM-DD, no later than today in UTC: the price is the close of the last session on or before it. Leave it out for current prices.",
+      "format": "date",
+      "type": "string"
+     },
+     "max_age_seconds": {
+      "description": "For current prices, the oldest a price reused from the cache may be, in seconds; a shorter age than the freshness limit makes the engine ask the data source again. Leave it out to use the freshness limit. Not allowed with as_of.",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "tickers": {
+      "description": "The tickers, separated by commas, at most 50; each is trimmed and upper-cased and may be given only once. The items keep this order.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "tickers"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_prices",
+   "path": "/v1/prices",
+   "path_parameters": [],
+   "query_parameters": [
+    "tickers",
+    "as_of",
+    "max_age_seconds"
+   ],
+   "summary": "Show the current price of each ticker, or with as_of its price as of that date, without running an analysis. A price is reused from the engine's cache while the freshness rules allow and is otherwise asked of the data source; a fetched price is kept in that cache. A ticker whose price cannot be found gets an item with a reason code and never fails the request. Saves no run and changes no record."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
      "refresh_id": {
       "description": "The refresh's ID.",
       "format": "uuid",

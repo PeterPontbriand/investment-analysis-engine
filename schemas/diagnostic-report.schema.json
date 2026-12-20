@@ -165,6 +165,10 @@
           "description": "When the next scheduled refresh is due, in UTC; null when none is scheduled.",
           "title": "Next Scheduled Run"
         },
+        "price_lookups": {
+          "$ref": "#/$defs/PriceLookupCountsDocument",
+          "description": "How the price lookups of this engine process were served: from a data source or from the cache."
+        },
         "queued_refresh_ids": {
           "description": "The refreshes that wait behind the running one, in the order they will run; empty when none waits.",
           "items": {
@@ -188,8 +192,8 @@
           "title": "Running Refresh Id"
         },
         "schema_version": {
-          "const": 1,
-          "default": 1,
+          "const": 2,
+          "default": 2,
           "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
           "title": "Schema Version",
           "type": "integer"
@@ -207,7 +211,8 @@
         "running_refresh_id",
         "queued_refresh_ids",
         "next_scheduled_run",
-        "latest_error"
+        "latest_error",
+        "price_lookups"
       ],
       "title": "EngineStatusDocument",
       "type": "object"
@@ -239,6 +244,34 @@
         "request_id"
       ],
       "title": "LatestErrorDocument",
+      "type": "object"
+    },
+    "PriceLookupCountsDocument": {
+      "additionalProperties": false,
+      "description": "How the price lookups this engine process answered were served, since it started.",
+      "properties": {
+        "cache_hits": {
+          "description": "The prices this process reused from the engine's cache.",
+          "title": "Cache Hits",
+          "type": "integer"
+        },
+        "provider_calls": {
+          "description": "The prices this process asked a data source for, including the requests that failed.",
+          "title": "Provider Calls",
+          "type": "integer"
+        },
+        "shared_requests": {
+          "description": "The price requests that arrived while the same price was already being looked up and shared its answer.",
+          "title": "Shared Requests",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "provider_calls",
+        "cache_hits",
+        "shared_requests"
+      ],
+      "title": "PriceLookupCountsDocument",
       "type": "object"
     },
     "WorkspaceKindName": {
@@ -315,8 +348,8 @@
       "type": "string"
     },
     "schema_version": {
-      "const": 1,
-      "default": 1,
+      "const": 2,
+      "default": 2,
       "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
       "title": "Schema Version",
       "type": "integer"

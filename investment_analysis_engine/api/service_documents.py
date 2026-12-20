@@ -6,7 +6,12 @@ from uuid import UUID
 
 from investment_analysis_engine.api.documents import installed_engine_version
 from investment_analysis_engine.api.request_log import ServiceActivity
-from investment_analysis_engine.workspace_documents.service import EngineStatusDocument, LatestErrorDocument
+from investment_analysis_engine.data.price_lookup import PRICE_LOOKUP_COUNTS
+from investment_analysis_engine.workspace_documents.service import (
+    EngineStatusDocument,
+    LatestErrorDocument,
+    PriceLookupCountsDocument,
+)
 
 
 def build_engine_status(
@@ -17,6 +22,7 @@ def build_engine_status(
     ``next_scheduled_run`` is ``None`` when the engine runs no scheduler (``ian serve``) or no schedule is set.
     """
     error = activity.latest_error
+    provider_calls, cache_hits, shared_requests = PRICE_LOOKUP_COUNTS.snapshot()
     return EngineStatusDocument(
         engine_version=installed_engine_version(),
         started_at=activity.started_at,
@@ -29,6 +35,9 @@ def build_engine_status(
             else LatestErrorDocument(
                 reason_code=error.reason_code.value, occurred_at=error.occurred_at, request_id=error.request_id
             )
+        ),
+        price_lookups=PriceLookupCountsDocument(
+            provider_calls=provider_calls, cache_hits=cache_hits, shared_requests=shared_requests
         ),
     )
 

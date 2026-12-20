@@ -540,6 +540,18 @@ A recently retrieved quote is younger than the freshness limit and an expired qu
 
 The values are explained in [Recently Retrieved Quote](#quote-recent), [Expired Quote](#quote-expired), [Quote With Unknown Retrieval Time](#quote-retrieval-unknown), [Future-Dated Quote](#quote-future-timestamp), [User-Supplied Quote](#quote-user-supplied), [Historical Quote](#quote-historical).
 
+<a id="price-lookup"></a>
+### Price Lookup
+A request for the price of one or more tickers without running an analysis: either the current price, or the price as of a date.
+
+A current price is the [current quote](#current-quote). A price as of a date is the [price as of a date](#price-as-of). Each price keeps its data source, the time the data source gave it, whether it was reused from earlier, and its [license class](#license-class). A price is shown in the listing's own [quote currency](#quote-currency) and is not converted. A price that cannot be found is [unavailable](#price-unavailable) with its reason, never zero.
+
+<a id="price-as-of"></a>
+### Price as of a Date
+The closing price of the last trading session on or before a chosen date, restated for later stock splits.
+
+It is the [split-adjusted close](#split-adjusted-close), the same price a market capitalization uses for an [as-of date](#as-of-date). When the market had no session on the date, such as a weekend or a holiday, the price is from the [last session before it](#price-earlier-session). A ticker with no session in the 14 days up to the date has no price as of that date. The data source serves its history as it is now, so the price is not necessarily what it showed on that date.
+
 <a id="reporting-currency"></a>
 ### Reporting Currency
 The currency a company states its financial figures in, written as a three-letter ISO 4217 code such as USD.
@@ -1946,6 +1958,24 @@ See [Price Comparison Status](#price-comparison-status) for the whole set of val
 The method's value could not be compared with the price, so no margin of safety is shown.
 
 See [Price Comparison Status](#price-comparison-status) for the whole set of values.
+
+<a id="price-available"></a>
+### Price Available
+A price lookup found a price for the ticker.
+
+See [price lookup](#price-lookup).
+
+<a id="price-unavailable"></a>
+### Price Unavailable
+A price lookup found no usable price for the ticker. Its reason says why; no price is replaced by zero.
+
+The other tickers of the same lookup are not affected. See [price lookup](#price-lookup).
+
+<a id="price-earlier-session"></a>
+### Close from an Earlier Session
+The market had no session on the chosen date, so the price is the close of the last session before it.
+
+A weekend, a holiday or a date before the day's session give this. The price's date says which session it is from. See [price as of a date](#price-as-of).
 
 <a id="license-open"></a>
 ### Open Data
