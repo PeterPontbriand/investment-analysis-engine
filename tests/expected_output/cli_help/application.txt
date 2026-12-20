@@ -9,6 +9,8 @@ shows them.
 Commands
 refresh Execute every entry in a watchlist and, by default, persist
 each result.
+prices Show the current price of each ticker, or with --as-of its
+price as of that date, without running an analysis.
 about Show the engine's version, installation folder and commit.
 health Check that Yahoo and SEC EDGAR still answer in the shape the
 adapters read.

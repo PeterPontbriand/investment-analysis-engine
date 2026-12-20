@@ -40,6 +40,7 @@ def test_the_features_are_pinned_so_that_a_change_to_them_is_deliberate() -> Non
         "idle_stop",
         "license_classes",
         "openapi",
+        "prices",
         "refresh_queue",
         "refresh_records",
         "request_ids",
