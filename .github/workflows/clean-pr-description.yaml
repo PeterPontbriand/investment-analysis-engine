@@ -5,7 +5,7 @@ name: Clean pull request description
 # "Requested by" line. It checks out no code and does nothing when the text is already clean,
 # so its own edit does not start another change.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened]
 
 permissions:
@@ -14,6 +14,8 @@ permissions:
 jobs:
   clean:
     name: Clean description
+    # A pull request from a fork gets a read-only token, so only a branch in this repository is cleaned.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
