@@ -22,6 +22,7 @@ MARKED: Final = frozenset(
         ("DiagnosticPart", "message"),
         ("DiagnosticWorkspaceDocument", "name"),
         ("InstrumentProfileDocument", "instrument_name"),
+        ("PriceItemDocument", "reason"),
         ("ProviderDiagnosticPart", "message"),
         ("RefreshJobDocument", "origin"),
         ("RefreshSummaryDocument", "watchlist_name"),

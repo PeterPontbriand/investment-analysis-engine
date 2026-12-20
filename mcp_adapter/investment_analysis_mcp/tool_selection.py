@@ -47,7 +47,7 @@ class ToolRule:
 
 TOOL_RULES: Final[Mapping[str, ToolRule]] = MappingProxyType(
     {
-        # Scope read: no tool changes anything.
+        # Scope read: no tool changes a record.
         "get_info": ToolRule(Scope.READ, Change.NOTHING),
         "get_service_status": ToolRule(Scope.READ, Change.NOTHING),
         "list_strategies": ToolRule(Scope.READ, Change.NOTHING),

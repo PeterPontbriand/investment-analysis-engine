@@ -27,10 +27,12 @@ def test_every_tool_names_an_operation() -> None:
     assert set(TOOL_RULES) <= set(operations())
 
 
-def test_read_scope_offers_only_tools_that_change_nothing() -> None:
+def test_read_scope_offers_only_tools_that_change_no_records() -> None:
     names = offered_tool_names(frozenset({Scope.READ}), can_confirm=False)
     assert names
-    assert all(TOOL_RULES[name].change is Change.NOTHING for name in names)
+    assert all(TOOL_RULES[name].change in {Change.NOTHING, Change.CACHE} for name in names)
+    # The price lookup is the one read tool that may keep a fetched price in the engine's cache.
+    assert [name for name in names if TOOL_RULES[name].change is Change.CACHE] == ["get_prices"]
 
 
 def test_without_confirmation_no_tool_that_always_changes_records_is_offered() -> None:
