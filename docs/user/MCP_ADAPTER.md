@@ -8,6 +8,21 @@ The adapter reaches the engine only through the [engine service](API.md#the-engi
 engine's files except the service file and, once at setup, the administrator credential. Each tool is one operation of
 the API, and it answers the engine's JSON document. The engine gives evidence, not advice.
 
+## Connect an AI app with the suite installer
+
+The [suite installer](https://github.com/PeterPontbriand/investment-analysis-suite) is the way to connect an AI app
+without a terminal. Its **MCP Adapter** part installs the adapter and sets it up. It runs `ian-mcp setup --json` itself,
+and shows "Ready for AI apps" when the adapter reaches the engine service. Then it offers:
+
+- **Add to Claude Desktop**, which adds the adapter to Claude Desktop's settings file. Quit Claude Desktop fully and
+  open it again to use the engine.
+- **Add to LM Studio**, which opens the link that makes LM Studio add the adapter.
+- **Other AI apps**, which shows the lines to copy into the MCP settings of any other AI app.
+- **Change**, under "What AI apps can read", which sets the [data-use mode](#the-data-use-mode) with a click and a confirmation.
+
+The suite installer needs an engine from `0.2.0a15` on, because it reads the adapter's [`--json` output](#commands-for-another-program).
+The rest of this page describes the terminal commands. Use them on a computer with no screen, or when you prefer a terminal.
+
 ## Install the adapter
 
 Each engine release has the adapter's wheel, `investment_analysis_mcp-<version>-py3-none-any.whl`, beside the engine's.
