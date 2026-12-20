@@ -67,7 +67,13 @@ class FakeYahoo:
             raise DataFetchError("Unknown ticker.", kind=ProviderFailureKind.NO_DATA, provider_id="yfinance")
         return YFinanceQuote(price=SYNTHETIC_PRICE, currency="USD")
 
-    def fetch_split_adjusted_history(self, ticker: str, start_date: str, *, use_cache: bool) -> SplitAdjustedHistory:
+    def fetch_split_adjusted_history(
+        self,
+        ticker: str,
+        start_date: str,
+        *,
+        use_cache: bool,  # noqa: ARG002 - the fake has no cache of its own
+    ) -> SplitAdjustedHistory:
         self.history_calls.append((ticker, start_date))
         start = date.fromisoformat(start_date)
         today = self.clock().date()
@@ -189,9 +195,8 @@ def test_an_as_of_price_for_today_follows_the_cache_ttl(
     assert len(yahoo.history_calls) == 2  # noqa: PLR2004 - the first read and the read after the TTL
 
 
-def test_an_as_of_price_on_a_weekend_is_the_friday_close(
-    context: ApplicationContext, yahoo: FakeYahoo, clock: Clock
-) -> None:
+@pytest.mark.usefixtures("yahoo")
+def test_an_as_of_price_on_a_weekend_is_the_friday_close(context: ApplicationContext, clock: Clock) -> None:
     result = look_up_prices(context, ["KO"], as_of=date(2026, 12, 13), clock=clock)
     document = build_prices_document(result)
     item = document.items[0]
@@ -213,7 +218,7 @@ def test_an_as_of_price_on_a_weekend_is_the_friday_close(
         (["KO"], None, -1, "max_age_seconds"),
     ],
 )
-def test_a_request_that_breaks_a_rule_is_refused_before_any_provider_call(  # noqa: PLR0913
+def test_a_request_that_breaks_a_rule_is_refused_before_any_provider_call(  # noqa: PLR0913, PLR0917
     context: ApplicationContext,
     yahoo: FakeYahoo,
     clock: Clock,

@@ -12,7 +12,7 @@ import pytest
 
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
-from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
+from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind, ProviderFailureRecord
 from investment_analysis_engine.data.base_client import DataFetchError
 from investment_analysis_engine.data.financial.provenance import ResolvedInput, SourceKind
 from investment_analysis_engine.data.financial.quote_freshness import QuoteFreshnessPolicy, evaluate_quote_freshness
@@ -31,12 +31,12 @@ from investment_analysis_engine.data.price_lookup import (
     PriceReasonCode,
     SharedRequests,
 )
-from investment_analysis_engine.data.provider_failure import ProviderFailureRecord
 
 NOW = datetime(2026, 12, 18, 15, 0, tzinfo=UTC)
 POLICY = QuoteFreshnessPolicy(timedelta(minutes=5))
 SYNTHETIC_PRICE = 123.45
 """A made-up price."""
+TODAY = NOW.date()
 
 
 def _quote(source: SourceKind, retrieved_at: datetime) -> InputResolutionResult:
@@ -72,7 +72,7 @@ class FakeQuotes:
         return self.cached if cache_reads else self.fetched
 
 
-def _history(sessions: list[date], source: SourceKind = SourceKind.PROVIDER, adjusted: date = NOW.date()) -> object:
+def _history(sessions: list[date], source: SourceKind = SourceKind.PROVIDER, adjusted: date = TODAY) -> object:
     frame = pd.DataFrame(
         {"Close": [SYNTHETIC_PRICE + index for index in range(len(sessions))]},
         index=pd.DatetimeIndex([pd.Timestamp(day) for day in sessions]),
@@ -252,7 +252,11 @@ def test_an_unavailable_item_needs_a_reason() -> None:
 class AlreadyRunning(SharedRequests):
     """Answers every lookup as if the same price were already being looked up."""
 
-    def run(self, key: tuple[object, ...], lookup: Callable[[], PriceItem]) -> tuple[PriceItem, bool]:
+    def run(
+        self,
+        key: tuple[object, ...],  # noqa: ARG002 - every key is running
+        lookup: Callable[[], PriceItem],  # noqa: ARG002 - never runs
+    ) -> tuple[PriceItem, bool]:
         return PriceItem(ticker="KO", provider_id="yfinance", price=SYNTHETIC_PRICE), True
 
 

@@ -18,9 +18,8 @@ def yahoo(monkeypatch: pytest.MonkeyPatch) -> FakeYahoo:
     return fake
 
 
-def test_the_current_prices_of_tickers_answer_the_price_document(
-    isolated_cli_settings: ProjectSettings, yahoo: FakeYahoo
-) -> None:
+@pytest.mark.usefixtures("yahoo")
+def test_the_current_prices_of_tickers_answer_the_price_document(isolated_cli_settings: ProjectSettings) -> None:
     with client_for(isolated_cli_settings) as client:
         response = client.get("/v1/prices", params={"tickers": "ko,MSFT"}, headers=AUTH)
         status = client.get("/v1/service", headers=AUTH)
@@ -34,9 +33,8 @@ def test_the_current_prices_of_tickers_answer_the_price_document(
     assert status.json()["price_lookups"]["provider_calls"] >= 2  # noqa: PLR2004 - the two tickers
 
 
-def test_an_as_of_request_answers_closes_in_the_listing_currency(
-    isolated_cli_settings: ProjectSettings, yahoo: FakeYahoo
-) -> None:
+@pytest.mark.usefixtures("yahoo")
+def test_an_as_of_request_answers_closes_in_the_listing_currency(isolated_cli_settings: ProjectSettings) -> None:
     with client_for(isolated_cli_settings) as client:
         response = client.get("/v1/prices", params={"tickers": "NTR.TO", "as_of": "2026-12-11"}, headers=AUTH)
 
@@ -70,7 +68,8 @@ def test_a_parameter_that_breaks_a_rule_is_invalid_parameter(
     assert parameter in str(body)
 
 
-def test_tickers_are_required(isolated_cli_settings: ProjectSettings, yahoo: FakeYahoo) -> None:
+@pytest.mark.usefixtures("yahoo")
+def test_tickers_are_required(isolated_cli_settings: ProjectSettings) -> None:
     with client_for(isolated_cli_settings) as client:
         response = client.get("/v1/prices", headers=AUTH)
 
