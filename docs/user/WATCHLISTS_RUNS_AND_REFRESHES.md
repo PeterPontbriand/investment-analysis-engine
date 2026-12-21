@@ -1,12 +1,12 @@
 # Watchlists, Runs and Refreshes
 
-This guide explains how the application keeps your analyses: how you group them, how it saves a result and how it brings them up to date. It describes ideas, not screens. Each section answers one question.
+This guide explains how the application keeps your analyses: how you group them, how it saves a result and how it brings them up to date. It describes ideas, not screens. Each section addresses one topic.
 
 ## Watchlists and entries
 
-A [watchlist](GLOSSARY.md#watchlist) is a named, ordered list that you want to run and revisit as a group. Each item in it is an [entry](GLOSSARY.md#entry). An entry pairs one ticker with one [selection](GLOSSARY.md#selection), which is one analysis method together with its own configuration.
+A [watchlist](GLOSSARY.md#watchlist) is a named, ordered list of ticker operations that you want to keep for later use. Each item in it is an [entry](GLOSSARY.md#entry). An entry pairs one ticker with one [selection](GLOSSARY.md#selection), which is one analysis method together with its own configuration.
 
-The same method can appear in several entries, for different tickers or for one ticker with different configuration. A watchlist is one list of entries. It is not a list of tickers beside a separate list of methods.
+The same method can appear in several entries, for different tickers or for one ticker with different configurations. A watchlist is one list of entries. It is not a ticker lists paired with a method list.
 
 You can add entries to a watchlist and remove them. You can rename a watchlist or delete it. A watchlist keeps a position number for each entry, counted from 1.
 
@@ -32,7 +32,7 @@ One entry's failure never stops the other entries. An entry that ends unavailabl
 
 A refresh limits how many tickers run at once, so it does not flood a data source with requests. A refresh can be stopped. An entry that is already running finishes and keeps its result. An entry that has not begun has no result. See [refresh stopped](GLOSSARY.md#refresh-stopped).
 
-Refreshes run one at a time, in the order they were started, because data sources limit how many requests they accept. A refresh that starts while another one runs is [queued](GLOSSARY.md#refresh-queued). It starts by itself when the one before it ends. If the application stops while a refresh is running or queued, that refresh is [interrupted](GLOSSARY.md#refresh-interrupted).
+Refreshes run one at a time, in the order they were started, because data sources limit how many requests they accept. A refresh that starts while another one runs is [queued](GLOSSARY.md#refresh-queued) until the one before it ends. If the application stops while a refresh is running or queued, that refresh is [interrupted](GLOSSARY.md#refresh-interrupted).
 
 A [connected application](GLOSSARY.md#client), such as an assistant, can also start a refresh for you. The refresh records which application started it.
 
@@ -64,9 +64,9 @@ Some data is kept longer than other data. A quote or a price history is refreshe
 
 Your [own workspace](GLOSSARY.md#own-workspace) holds your watchlists, your saved runs and your settings. The application works there unless you choose a sample workspace.
 
-A [sample workspace](GLOSSARY.md#sample-workspace) is a separate workspace of example watchlists and saved runs for well-known US companies. It opens at once, with no network connection. Its figures are those of the day the project prepared it, not today's. You can create several sample workspaces, each with its own name. Each one starts from a fresh copy of the sample.
+A [sample workspace](GLOSSARY.md#sample-workspace) is a separate workspace of example watchlists and saved runs for well-known US companies. Its figures are those of the day it was prepared, not today's. It opens at once, with no network connection needed. You can create several sample workspaces, each with its own name. Each one starts from a fresh copy of the prepared sample figures.
 
-You can change anything in a sample workspace. When you delete it, everything you added is discarded. Your own workspace is never touched. A refresh in a sample workspace asks the data sources for real data, so it needs a network connection and your [SEC identity](GLOSSARY.md#sec-identity). A sample workspace is not part of a backup, as [Your data and backups](YOUR_DATA_AND_BACKUPS.md#what-a-backup-holds) explains.
+You can change anything in a sample workspace. When you delete it, everything you have added is discarded. Your own workspace is never touched. A refresh in a sample workspace asks the data sources for real data, so it needs a network connection and your [SEC identity](GLOSSARY.md#sec-identity). A sample workspace is not part of a backup, as [Your data and backups](YOUR_DATA_AND_BACKUPS.md#what-a-backup-holds) explains.
 
 ## Comparing saved runs
 
@@ -75,4 +75,3 @@ You can open the saved runs that one refresh produced, or compare several runs s
 ## Where to go next
 
 - [Your data and backups](YOUR_DATA_AND_BACKUPS.md) explains how your saved data stays safe.
-- The documentation folder of the application holds the Local Research Workspace page, with the command-line steps for readers who work in a terminal.
