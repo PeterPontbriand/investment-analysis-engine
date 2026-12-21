@@ -1524,7 +1524,7 @@ The project owner approved DG1 to DG16 as recommended on 2026-12-21. This is the
 
 ### DOC.1c build decisions
 
-The decisions DW1 to DW12 settle what DA8 to DA11 left open. This is the list in short form. The project owner's approval of the list is recorded here when it arrives.
+The decisions DW1 to DW12 settle what DA8 to DA11 left open. This is the list in short form. The project owner approved DW1 to DW12 as recommended on 2026-12-21.
 
 - **DW1.** The Markdown library is `markdown-it-py` (MIT license, no plugins). It was already in `uv.lock` through `rich`. It is now also in a new `docs` dependency group in `pyproject.toml`, which the `dev` group includes. It is not a new runtime dependency.
 - **DW2 and DW3.** Every file in `docs/user/` becomes a page, with `README.md` as the home page. A page is one HTML file named in lower case with hyphens: `usage.html`, `strategies/momentum.html`. The Desktop's guide stays in the Desktop repository.
