@@ -1,6 +1,6 @@
 # Your Data and Backups
 
-This guide explains what the application keeps on your computer, how a backup protects it, and what to do when something goes wrong. It describes ideas, not screens. Each section answers one question.
+This guide explains what the application keeps on your computer, how a backup protects it, and what to do when something goes wrong. It describes ideas, not screens. Each section addresses one topic.
 
 ## What the application keeps
 
@@ -14,7 +14,7 @@ The application also keeps its settings in a settings folder. Settings are not p
 
 A [backup](GLOSSARY.md#backup) is a complete, checked copy of your saved data. It holds your watchlists, your saved runs, the figures collected for them and your SEC identity. The application checks each backup when it makes it. Each backup is named by the time it was made.
 
-A backup does not hold a sample workspace. A sample workspace holds nothing of yours. The application makes a sample workspace from a fresh copy of the sample it ships with, when you create it.
+A backup does not hold a sample workspace. A sample workspace holds nothing of yours. When the application creates a sample workspace for you, it uses a fresh copy of its built-in sample figures.
 
 Because a backup holds your SEC identity, treat it as private. Do not share a backup with anyone.
 
@@ -68,4 +68,3 @@ To keep a copy somewhere else, close the application and copy your data folder, 
 ## Where to go next
 
 - [Watchlists, runs and refreshes](WATCHLISTS_RUNS_AND_REFRESHES.md) explains what your saved data holds and how it grows.
-- The documentation folder of the application holds the command-line pages for readers who work in a terminal: the Local Database Operations page and the Local Research Workspace page.

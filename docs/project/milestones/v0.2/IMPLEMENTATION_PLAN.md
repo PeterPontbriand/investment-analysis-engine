@@ -1503,9 +1503,10 @@ approved list in short form.
 The project owner approved DG1 to DG16 as recommended on 2026-12-21. This is the approved list in short form.
 
 - **DG1 to DG4.** Two guides, for application users and with no commands: `docs/user/YOUR_DATA_AND_BACKUPS.md` (id
-  `your-data-and-backups`) and `docs/user/WATCHLISTS_RUNS_AND_REFRESHES.md` (id `watchlists-runs-and-refreshes`). Until
-  DOC.1c publishes the command-line pages, a guide names them in a plain sentence, because the served-content check
-  refuses a link to a file that is not served. The guides name no screen or button, because DOC.1b fixes that wording.
+  `your-data-and-backups`) and `docs/user/WATCHLISTS_RUNS_AND_REFRESHES.md` (id `watchlists-runs-and-refreshes`). The
+  guides do not point to the command-line pages, because the help bundle does not serve them and the served-content
+  check refuses a link to a file that is not served. Command-line readers find those pages in the repository and, after
+  DOC.1c, on the website. The guides name no screen or button, because DOC.1b fixes that wording.
 - **DG5 and DG6.** The outlines are the level-2 headings that `tests/help/test_concept_guides.py` pins.
 - **DG7.** Database periods are not in the guides. Neither the user guides nor the glossary describes them for
   application users today. The guide that covers them is written when they reach the application.
