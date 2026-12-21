@@ -1500,7 +1500,7 @@
       "name": "As-Filed SIC Code"
     },
     "as-of-date": {
-      "body": "Setting an as-of date for an analysis means no observation or information that became available after that date is used.\n\nRelated terms: [UTC](help:terms/utc), [data vintage](help:terms/data-vintage).",
+      "body": "Setting an as-of date for an analysis means no observation or information that became available after that date is used.\n\nAn empty as-of date means the latest data at the time of each analysis. A refresh keeps a stored as-of date and uses it again.\n\nRelated terms: [UTC](help:terms/utc), [data vintage](help:terms/data-vintage).",
       "definition": "The time boundary for an analysis or an input: information that became available after that date is not used.",
       "group": "market-data-and-timing",
       "name": "As-of Date"

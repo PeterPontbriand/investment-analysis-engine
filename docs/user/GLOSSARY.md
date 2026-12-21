@@ -346,6 +346,8 @@ The time boundary for an analysis or an input: information that became available
 
 Setting an as-of date for an analysis means no observation or information that became available after that date is used.
 
+An empty as-of date means the latest data at the time of each analysis. A refresh keeps a stored as-of date and uses it again.
+
 Related terms: [UTC](#utc), [data vintage](#data-vintage).
 
 <a id="availability-date"></a>
