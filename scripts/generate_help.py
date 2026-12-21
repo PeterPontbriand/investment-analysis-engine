@@ -59,6 +59,8 @@ HELP_BUNDLE_FILE = REPOSITORY_ROOT / "investment_analysis_engine" / "help" / hel
 REGENERATE_COMMAND = "uv run python -m scripts.generate_help"
 FIXED_DOCUMENT_IDS = {
     "docs/user/BEGINNER_GUIDE.md": "beginner-guide",
+    "docs/user/YOUR_DATA_AND_BACKUPS.md": "your-data-and-backups",
+    "docs/user/WATCHLISTS_RUNS_AND_REFRESHES.md": "watchlists-runs-and-refreshes",
     "docs/user/FINANCE_MATH.md": "finance-math",
 }
 

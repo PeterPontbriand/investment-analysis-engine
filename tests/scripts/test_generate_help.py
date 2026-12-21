@@ -106,6 +106,8 @@ def write_repository(root: Path, *, beginner: str = BEGINNER, finance: str = FIN
     folder = root / "docs" / "user"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "BEGINNER_GUIDE.md").write_text(beginner, encoding="utf-8")
+    (folder / "YOUR_DATA_AND_BACKUPS.md").write_text("# Data\n\nText.\n", encoding="utf-8")
+    (folder / "WATCHLISTS_RUNS_AND_REFRESHES.md").write_text("# Watchlists\n\nText.\n", encoding="utf-8")
     (folder / "FINANCE_MATH.md").write_text(finance, encoding="utf-8")
     (folder / "GLOSSARY.md").write_text(glossary, encoding="utf-8")
     contributors = root / "docs" / "project"

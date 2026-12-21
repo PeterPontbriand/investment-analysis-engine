@@ -875,6 +875,120 @@
         }
       ],
       "title": "Piotroski F-Score Strategy"
+    },
+    "watchlists-runs-and-refreshes": {
+      "introduction": "This guide explains how the application keeps your analyses: how you group them, how it saves a result and how it brings them up to date. It describes ideas, not screens. Each section answers one question.",
+      "sections": [
+        {
+          "heading": "Watchlists and entries",
+          "id": "watchlists-and-entries",
+          "level": 2,
+          "markdown": "A [watchlist](help:terms/watchlist) is a named, ordered list that you want to run and revisit as a group. Each item in it is an [entry](help:terms/entry). An entry pairs one ticker with one [selection](help:terms/selection), which is one analysis method together with its own configuration.\n\nThe same method can appear in several entries, for different tickers or for one ticker with different configuration. A watchlist is one list of entries. It is not a list of tickers beside a separate list of methods.\n\nYou can add entries to a watchlist and remove them. You can rename a watchlist or delete it. A watchlist keeps a position number for each entry, counted from 1."
+        },
+        {
+          "heading": "Saved runs",
+          "id": "saved-runs",
+          "level": 2,
+          "markdown": "An [analysis run](help:terms/analysis-run) is one saved record of a single analysis attempt. It holds the method, the ticker, the exact configuration used and the result. When no result could be produced, the run records that fact and the reason.\n\nShowing a saved run replays what it captured. It never fetches data again and never calculates again. A saved run therefore keeps showing the same result, even when a data source or your configuration has changed since.\n\nA saved run ends with an [outcome](help:terms/outcome-completed). These are the three you meet most:\n\n- [Completed](help:terms/outcome-completed): the method calculated a result. It does not say the result is favorable.\n- [Unavailable](help:terms/outcome-unavailable): an input the method needs was not available. The application never replaces a missing value with zero or an estimate.\n- [Failed](help:terms/outcome-failed): an input was not valid or a data source failed, so there is no result.\n\nAn unavailable run is not a fault. It tells you something about the company's data. See [why a result can be unavailable](help:terms/unavailable-by-design)."
+        },
+        {
+          "heading": "Refreshing a watchlist",
+          "id": "refreshing-a-watchlist",
+          "level": 2,
+          "markdown": "A [refresh](help:terms/refresh) runs every entry of one watchlist and saves each result as its own saved run. You use a refresh to bring a whole watchlist up to date in one action.\n\nOne entry's failure never stops the other entries. An entry that ends unavailable or failed is still saved as a run, so you can open it and read the reason. A refresh that ends normally is [completed](help:terms/refresh-completed), whatever the outcomes of its entries are.\n\nA refresh limits how many tickers run at once, so it does not flood a data source with requests. A refresh can be stopped. An entry that is already running finishes and keeps its result. An entry that has not begun has no result. See [refresh stopped](help:terms/refresh-stopped).\n\nRefreshes run one at a time, in the order they were started, because data sources limit how many requests they accept. A refresh that starts while another one runs is [queued](help:terms/refresh-queued). It starts by itself when the one before it ends. If the application stops while a refresh is running or queued, that refresh is [interrupted](help:terms/refresh-interrupted).\n\nA [connected application](help:terms/client), such as an assistant, can also start a refresh for you. The refresh records which application started it."
+        },
+        {
+          "heading": "Scheduled refreshes",
+          "id": "scheduled-refreshes",
+          "level": 2,
+          "markdown": "A watchlist can have a schedule. The application then refreshes the watchlist by itself, on days you choose, at a local time you choose. A watchlist has at most one schedule, and it is refreshed at most once a day.\n\nA scheduled refresh runs only while the application runs. If the computer was off or asleep at the due time, the result depends on how late the application is:\n\n- Less than 24 hours late: the refresh runs once, when the application starts.\n- 24 hours late or more: the refresh is [skipped](help:terms/schedule-due-skipped-late), and the next due time is the next chance.\n\nWhen a due time cannot start a refresh, for example because the watchlist is empty or gone, nothing runs for that time. See [scheduled refresh not started](help:terms/schedule-due-not-started). A scheduled refresh joins the same line as any other refresh.\n\nSchedules run only in your own workspace. A schedule that you set in a sample workspace never runs."
+        },
+        {
+          "heading": "Saving and caching are different things",
+          "id": "saving-and-caching-are-different-things",
+          "level": 2,
+          "markdown": "Two things happen when you run an analysis, and they are easy to mix up.\n\n- **Caching** is automatic. The application keeps a [cache](help:terms/cache) of the raw data a calculation needs, such as earnings or prices. When you ask for the same data again, it reuses the copy that is still fresh instead of fetching it again. You do nothing, and there is no separate cached result to find later.\n- **Saving** keeps the finished result of one analysis attempt as a saved run. A refresh always saves. A single analysis saves only when you ask for it.\n\nYou do not need to save a result to avoid fetching the same data twice. Caching already does that. Save a result when you want a permanent copy to come back to.\n\nSome data is kept longer than other data. A quote or a price history is refreshed sooner on purpose, because you want current numbers there."
+        },
+        {
+          "heading": "Your own workspace and the sample workspace",
+          "id": "your-own-workspace-and-the-sample-workspace",
+          "level": 2,
+          "markdown": "Your [own workspace](help:terms/own-workspace) holds your watchlists, your saved runs and your settings. The application works there unless you choose a sample workspace.\n\nA [sample workspace](help:terms/sample-workspace) is a separate workspace of example watchlists and saved runs for well-known US companies. It opens at once, with no network connection. Its figures are those of the day the project prepared it, not today's. You can create several sample workspaces, each with its own name. Each one starts from a fresh copy of the sample.\n\nYou can change anything in a sample workspace. When you delete it, everything you added is discarded. Your own workspace is never touched. A refresh in a sample workspace asks the data sources for real data, so it needs a network connection and your [SEC identity](help:terms/sec-identity). A sample workspace is not part of a backup, as [Your data and backups](help:documents/your-data-and-backups#what-a-backup-holds) explains."
+        },
+        {
+          "heading": "Comparing saved runs",
+          "id": "comparing-saved-runs",
+          "level": 2,
+          "markdown": "You can open the saved runs that one refresh produced, or compare several runs side by side. A comparison shows each run's [headline](help:terms/headline), the few values that the method picks to stand for the run. A run that has no headline shows a dash. See [headline unavailable](help:terms/headline-unavailable) for the reasons."
+        },
+        {
+          "heading": "Where to go next",
+          "id": "where-to-go-next",
+          "level": 2,
+          "markdown": "- [Your data and backups](help:documents/your-data-and-backups) explains how your saved data stays safe.\n- The documentation folder of the application holds the Local Research Workspace page, with the command-line steps for readers who work in a terminal."
+        }
+      ],
+      "title": "Watchlists, Runs and Refreshes"
+    },
+    "your-data-and-backups": {
+      "introduction": "This guide explains what the application keeps on your computer, how a backup protects it, and what to do when something goes wrong. It describes ideas, not screens. Each section answers one question.",
+      "sections": [
+        {
+          "heading": "What the application keeps",
+          "id": "what-the-application-keeps",
+          "level": 2,
+          "markdown": "The application keeps your saved data on your own computer. It does not send your data to a server. Your saved data holds your watchlists, your saved runs and the figures the application collected for them. It also holds your [SEC identity](help:terms/sec-identity), the name and email address you give so the SEC knows who is asking for its filings.\n\nYour saved data lives in one place, in your [own workspace](help:terms/own-workspace). A [sample workspace](help:terms/sample-workspace) is separate. Nothing you do in a sample workspace changes your own workspace.\n\nThe application also keeps its settings in a settings folder. Settings are not part of your saved data, and a backup does not hold them."
+        },
+        {
+          "heading": "What a backup holds",
+          "id": "what-a-backup-holds",
+          "level": 2,
+          "markdown": "A [backup](help:terms/backup) is a complete, checked copy of your saved data. It holds your watchlists, your saved runs, the figures collected for them and your SEC identity. The application checks each backup when it makes it. Each backup is named by the time it was made.\n\nA backup does not hold a sample workspace. A sample workspace holds nothing of yours, and the application makes it again whenever you create one.\n\nBecause a backup holds your SEC identity, treat it as private. Do not share a backup with anyone."
+        },
+        {
+          "heading": "When backups are made",
+          "id": "when-backups-are-made",
+          "level": 2,
+          "markdown": "You can ask for a backup at any time. A backup that you ask for stays until you delete it.\n\nThe application also makes a backup by itself before two risky actions: an [upgrade](help:terms/database-upgrade) of your saved data, and a restore. The application keeps only the newest five of these automatic backups and deletes older ones. A backup that you asked for is never deleted this way.\n\nIf the application cannot make the backup before an upgrade, it does not start the upgrade, and your saved data stays as it was."
+        },
+        {
+          "heading": "Restoring a backup",
+          "id": "restoring-a-backup",
+          "level": 2,
+          "markdown": "Restoring a backup replaces your saved data with the data in that backup. Everything you saved after the backup was made is replaced too.\n\nThe application asks you to confirm first. Before it replaces your data, it makes a backup of the data it is about to replace. A mistaken restore can then be undone by restoring that backup.\n\nThe application refuses a backup that a newer version made, because this version cannot read it. Install the newer version first."
+        },
+        {
+          "heading": "Upgrades after an update",
+          "id": "upgrades-after-an-update",
+          "level": 2,
+          "markdown": "A newer version of the application can store data in a different form. When that happens, your saved data needs a one-time [upgrade](help:terms/database-upgrade). The upgrade keeps everything you saved. The application makes a backup first, so a problem can be undone.\n\nRestoring a backup that was made before an upgrade brings back the older form. Your saved data then needs the upgrade again, and the application does it again."
+        },
+        {
+          "heading": "When your saved data cannot be used",
+          "id": "when-your-saved-data-cannot-be-used",
+          "level": 2,
+          "markdown": "The [state of your saved data](help:terms/database-state) tells you whether it is ready to use. It is one of these:\n\n- **Ready.** Nothing needs doing.\n- **Missing or new.** There is no saved data yet, or the data is empty. The application creates it the first time it needs to save something.\n- **Needs an upgrade.** You installed a newer version. Start the upgrade, which makes a backup first.\n- **Incompatible.** A newer version made the data. Use that version again, or restore a backup that this version can read.\n\nIf the application cannot read your saved data for another reason, it reports a [database failure](help:terms/failure-database) and says what it found. It never repairs, deletes or replaces your data by itself. Keep the file as it is, and restore a backup when you cannot find the cause."
+        },
+        {
+          "heading": "Erasing your data",
+          "id": "erasing-your-data",
+          "level": 2,
+          "markdown": "Erasing deletes all your saved data and every sample workspace. It cannot be undone, so the application asks you to confirm.\n\nErasing keeps your backups by default. You can restore one afterwards. A backup holds everything your saved data held, including your SEC identity. When you want nothing kept, delete the backups too. The application asks a second time and tells you how many backups you will lose.\n\nYour settings folder is not touched by erasing."
+        },
+        {
+          "heading": "Guarding against a lost disk",
+          "id": "guarding-against-a-lost-disk",
+          "level": 2,
+          "markdown": "Backups are on the same disk as your saved data. They protect you from a bad upgrade or a mistake. They do not protect you from losing the disk.\n\nTo keep a copy somewhere else, close the application and copy your data folder, with its backups folder, to another disk or location. Keep that copy private, for the reason given above."
+        },
+        {
+          "heading": "Where to go next",
+          "id": "where-to-go-next",
+          "level": 2,
+          "markdown": "- [Watchlists, runs and refreshes](help:documents/watchlists-runs-and-refreshes) explains what your saved data holds and how it grows.\n- The documentation folder of the application holds the command-line pages for readers who work in a terminal: the Local Database Operations page and the Local Research Workspace page."
+        }
+      ],
+      "title": "Your Data and Backups"
     }
   },
   "groups": [
