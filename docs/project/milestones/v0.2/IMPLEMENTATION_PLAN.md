@@ -58,6 +58,7 @@ Appendix B explains the codes of the completed rows.
 | 18A | [Engine install support (INS)](#18a-engine-install-support) | Complete | 2026-12-14 |
 | 19 | [API review before the freeze (FRZ)](#19-api-review-before-the-freeze) | Complete | 2026-12-19 |
 | 19A | [Price lookup for tickers (WP)](#19a-price-lookup-for-tickers) | Complete | 2026-12-20 |
+| 19B | [User documentation access (DOC.1)](#19b-user-documentation-access) | Next | |
 | 15D | [Simulated strategy contributor run](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Planned | |
 | 20 | [Release 1.0.0 (REL)](#20-release-100) | Planned | |
 | Deferred | [Remote access (SVC.9)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc9--remote-access) | Deferred | |
@@ -168,6 +169,20 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
 - **Detail:** [Appendix M](#appendix-m-price-lookup-decisions); the build choices are in
   [Appendix N](#appendix-n-price-lookup-build-choices). ⚠ no slice plan yet.
 
+### 19B. User documentation access
+
+- **Problem:** about 67,000 words of user documentation are written, but a desktop user can read only the guides in the
+  Help screen (about 19,000 words) unless they browse the repositories. No guide explains the desktop application.
+- **Decision:** three readers, each with one place to look: help inside the desktop application for application users,
+  a documentation website for command-line and developer users, and the repositories for contributors. The Markdown
+  files stay the only source, and the help bundle and the website are generated from them (DA1 to DA14).
+- **Scope:** in this repository, the concept guides "Your data and backups" and "Watchlists, runs and refreshes" for
+  the help bundle (DOC.1a), and the script that builds the website pages, with the project owner's permission to add one
+  Markdown library (DOC.1c). The desktop guide, Help search and the Learn more links are in the Desktop repository's
+  plan, and the published website and the installer links are in the Suite installer plan.
+- **Branch:** to be set for each unit: DOC.1a, DOC.1b (Desktop) and DOC.1c.
+- **Detail:** [Appendix O](#appendix-o-user-documentation-access-decisions). ⚠ no slice plan yet.
+
 ### 20. Release 1.0.0
 
 - **Problem:** the desktop application, the MCP adapter and the assistant need an engine with a stable promise.
@@ -204,6 +219,8 @@ The milestone is complete when release 1.0.0 is tagged. These must be true on th
 - The desktop application's release candidate passes its clean-machine acceptance against the engine's release
   candidate, and the MCP adapter's tests pass against it.
 - `install_engine.py` installs, updates and uninstalls the engine on clean Windows, macOS and Linux runners.
+- The user documentation is reachable without the repositories (row 19B), and the website names the release it
+  describes.
 - Rows 17 to 20 are complete, and every other row is complete or deferred with a "Reconsider at" point.
 - The Master Plan and the Discovery Workbook stay consistent with this plan.
 
@@ -1446,3 +1463,36 @@ built.
 - **Release notes for the next pre-release:** the route `GET /v1/prices`, the command `ian prices`, the MCP tool
   `get_prices`, the feature name `prices`, the new schema `schemas/prices.schema.json`, and the new versions of the
   engine status, service status and diagnostic report documents.
+
+## Appendix O. User documentation access decisions
+
+The project owner approved DA1 to DA14, as recommended, on 2026-12-21, with the permission in DA9. This is the
+approved list in short form.
+
+- **DA1.** Three readers: application users get help inside the application, command-line and developer users get a
+  documentation website, and contributors stay in the repositories.
+- **DA2.** The Markdown files in each repository stay the only source. The help bundle and the website are generated
+  from them, and nobody edits a generated copy.
+- **DA3.** The Desktop repository owns a short guide, "Using the Desktop app". The application bundles it and shows it
+  first on the Help screen. The Desktop README text moves into it.
+- **DA4.** Two new concept guides join the help bundle: "Your data and backups" and "Watchlists, runs and
+  refreshes". They hold no commands. The Database and Workspace pages keep the commands and link to the guides.
+- **DA5.** Installation, Quickstart, Usage, the API reference, the MCP adapter, Smoke testing and Hardware stay out of
+  the bundle and go on the website only.
+- **DA6.** Help gets a search box before 1.0.0. It searches the cached bundle on the user's computer.
+- **DA7.** Each main screen gets one "Learn more" link to a section of one guide. A test fails when a linked section
+  no longer exists.
+- **DA8.** The website is on the GitHub Pages site of the Suite repository, under `/docs/`.
+- **DA9.** A small script in this repository renders `docs/user/` to plain HTML pages with a page list, a table of
+  contents and search over the page titles. It needs one Markdown library. The project owner granted permission to add
+  it. The unit that adds it names the library and its license in its decisions, and the license must be permissive.
+- **DA10.** The website describes the latest stable release, or the latest pre-release before 1.0.0, and prints the
+  version on every page. The application's own Help always matches the installed engine.
+- **DA11.** The engine release workflow builds the pages and the Suite repository publishes them. The Suite's link
+  check covers the pages.
+- **DA12.** All before 1.0.0, in this order: the content (DA3, DA4), the application (DA6, DA7), the website (DA8 to
+  DA11). The website may follow `1.0.0rc1` if it does not change the engine API.
+- **DA13.** Three units: DOC.1a Engine concept guides, DOC.1b Desktop guide, search and links, DOC.1c website.
+  DOC.1a and DOC.1b can run in parallel.
+- **DA14.** After DOC.1c, the suite installer links to the website from its finish screen and from each program's
+  entry.
