@@ -169,7 +169,7 @@ def lift_anchor_lines(text: str) -> tuple[str, dict[int, str]]:
 
 
 def attach_anchors(tokens: list[Token], anchors: dict[int, str]) -> list[str]:
-    """Insert an anchor before the first top-level block that starts after its line; return the anchors with no block."""
+    """Insert each anchor before the first top-level block after its line; return the anchors that have no block."""
     pending = sorted(anchors.items())
     unplaced: list[str] = []
     output: list[Token] = []
@@ -231,13 +231,22 @@ def check_raw_html(content: str, source: str, anchors: set[str], problems: list[
             problems.append(f"{SOURCE_FOLDER}/{source}: raw HTML other than an anchor or a comment: {stripped[:60]}")
 
 
+@dataclass(frozen=True)
+class LinkContext:
+    """What a link needs to be resolved: the repository, every page, and the release tag's GitHub addresses."""
+
+    root: Path
+    pages: dict[str, Page]
+    tag_url: str
+    tree_url: str
+
+
 def rewrite_links(root: Path, pages: dict[str, Page], version: str, problems: list[str]) -> None:
     """Point each link at its page in the site, or at its file on GitHub, and report every link that fails."""
-    tag_url = f"{REPOSITORY_URL}/blob/v{version}"
-    tree_url = f"{REPOSITORY_URL}/tree/v{version}"
-    repository = root.resolve()
+    context = LinkContext(
+        root.resolve(), pages, f"{REPOSITORY_URL}/blob/v{version}", f"{REPOSITORY_URL}/tree/v{version}"
+    )
     for page in pages.values():
-        origin = posixpath.dirname(page.source)
         for token in page.tokens:
             for child in token.children or []:
                 if child.type != "link_open":
@@ -246,52 +255,50 @@ def rewrite_links(root: Path, pages: dict[str, Page], version: str, problems: li
                 if not isinstance(href, str):
                     problems.append(f"{SOURCE_FOLDER}/{page.source}: a link has no address")
                     continue
-                new = resolve_link(root, repository, pages, page, origin, href, tag_url, tree_url, problems)
-                child.attrSet("href", new)
+                child.attrSet("href", resolve_link(context, page, href, problems))
 
 
-def resolve_link(
-    root: Path,
-    repository: Path,
-    pages: dict[str, Page],
-    page: Page,
-    origin: str,
-    href: str,
-    tag_url: str,
-    tree_url: str,
-    problems: list[str],
-) -> str:
+def resolve_link(context: LinkContext, page: Page, href: str, problems: list[str]) -> str:
     """Return the new address of one link, or add a problem and return it unchanged."""
     parts = urlsplit(href)
     where = f"{SOURCE_FOLDER}/{page.source}: {href}"
+    fragment = unquote(parts.fragment)
     if parts.scheme in EXTERNAL_SCHEMES:
         return href
     if parts.scheme or parts.netloc:
         problems.append(f"{where}: unsupported link scheme")
-        return href
-    fragment = unquote(parts.fragment)
-    if not parts.path:
+    elif not parts.path:
         if fragment and fragment not in page.anchors:
             problems.append(f"{where}: no heading or anchor named {fragment}")
-        return href
-    target = posixpath.normpath(posixpath.join(origin, unquote(parts.path)))
-    if target in pages:
-        destination = pages[target]
-        if fragment and fragment not in destination.anchors:
-            problems.append(f"{where}: no heading or anchor named {fragment} in {destination.source}")
-        relative = posixpath.relpath(destination.address, posixpath.dirname(page.address) or ".")
-        return relative + (f"#{parts.fragment}" if parts.fragment else "")
-    outside = (root / SOURCE_FOLDER / target).resolve()
+    else:
+        target = posixpath.normpath(posixpath.join(posixpath.dirname(page.source), unquote(parts.path)))
+        if target in context.pages:
+            return resolve_page_link(context.pages[target], page, parts.fragment, where, problems)
+        return resolve_repository_link(context, target, parts.fragment, where, problems) or href
+    return href
+
+
+def resolve_page_link(destination: Page, page: Page, fragment: str, where: str, problems: list[str]) -> str:
+    """Return the relative address of a link to another page, and add a problem for a heading that is missing."""
+    if fragment and unquote(fragment) not in destination.anchors:
+        problems.append(f"{where}: no heading or anchor named {unquote(fragment)} in {destination.source}")
+    relative = posixpath.relpath(destination.address, posixpath.dirname(page.address) or ".")
+    return relative + (f"#{fragment}" if fragment else "")
+
+
+def resolve_repository_link(context: LinkContext, target: str, fragment: str, where: str, problems: list[str]) -> str:
+    """Return the GitHub address of a repository file outside ``docs/user``; add a problem and return "" if it fails."""
+    outside = (context.root / SOURCE_FOLDER / target).resolve()
     try:
-        repository_path = outside.relative_to(repository).as_posix()
+        repository_path = outside.relative_to(context.root).as_posix()
     except ValueError:
         problems.append(f"{where}: the link leaves the repository")
-        return href
+        return ""
     if not outside.exists():
         problems.append(f"{where}: no such file")
-        return href
-    base = tree_url if outside.is_dir() else tag_url
-    return f"{base}/{repository_path}" + (f"#{parts.fragment}" if parts.fragment else "")
+        return ""
+    base = context.tree_url if outside.is_dir() else context.tag_url
+    return f"{base}/{repository_path}" + (f"#{fragment}" if fragment else "")
 
 
 def render_nav(pages: dict[str, Page], current: Page, prefix: str) -> str:
@@ -327,7 +334,8 @@ def render_contents(page: Page) -> str:
     lines = ['<nav class="contents" aria-label="On this page">', "<h2>On this page</h2>", "<ul>"]
     for heading in items:
         lines.append(
-            f'<li class="level-{heading.level}"><a href="#{html.escape(heading.slug)}">{html.escape(heading.text)}</a></li>'
+            f'<li class="level-{heading.level}">'
+            f'<a href="#{html.escape(heading.slug)}">{html.escape(heading.text)}</a></li>'
         )
     lines += ["</ul>", "</nav>"]
     return "\n".join(lines)
@@ -355,7 +363,10 @@ def render_page(parser: MarkdownIt, pages: dict[str, Page], page: Page, version:
 </div>
 <div class="layout">
 <div>
-<form class="search" role="search"><input id="search-input" type="search" placeholder="Search pages and headings" aria-label="Search pages and headings"><ul id="search-results"></ul></form>
+<form class="search" role="search">
+<input id="search-input" type="search" placeholder="Search pages and headings" aria-label="Search pages and headings">
+<ul id="search-results"></ul>
+</form>
 {render_nav(pages, page, prefix)}
 </div>
 <main>
@@ -427,7 +438,9 @@ def write_zip(site: Path, archive: Path) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     """Return the command-line parser."""
-    parser = argparse.ArgumentParser(prog="python -m scripts.build_docs_site", description="Build the documentation site.")
+    parser = argparse.ArgumentParser(
+        prog="python -m scripts.build_docs_site", description="Build the documentation site."
+    )
     parser.add_argument("--out", required=True, type=Path, help="an empty or missing folder for the pages")
     parser.add_argument("--zip", type=Path, dest="archive", help="also pack the pages into this zip file")
     parser.add_argument("--version-file", type=Path, default=Path("pyproject.toml"))

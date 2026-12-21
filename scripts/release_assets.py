@@ -9,8 +9,8 @@ The release workflow runs these commands with the standard library only, as ``py
 * ``is-prerelease --version <version>``: prints ``true`` when the version has an ``a``, ``b`` or ``rc`` part, else
   ``false``.
 * ``checksums --dir <dir> --out <file>``: writes the SHA-256 of the release files in ``<dir>`` (the two wheels, the two
-  requirement lists, ``install_engine.py``, ``install.sh``, ``install.ps1`` and the documentation zip when there is one) in the ``sha256sum`` text format, with
-  LF line endings.
+  requirement lists, ``install_engine.py``, ``install.sh``, ``install.ps1`` and the documentation zip when there is
+  one) in the ``sha256sum`` text format, with LF line endings.
 * ``check-notes --version <version>``: ``docs/releases/<version>.md`` exists and holds the four required headings.
 * ``install-check --dir <dir>``: runs the install script on the release files in a new runtime folder, starts the
   installed engine, connects the installed adapter to the engine's service once, and exercises the script's check,
@@ -43,7 +43,7 @@ ADAPTER_REQUIREMENTS_NAME = "requirements-mcp.txt"
 INSTALL_SCRIPT_NAMES = ("install_engine.py", "install.sh", "install.ps1")
 """The install script and its two launchers, which each release holds unchanged from the ``scripts`` folder."""
 DOCS_SITE_PATTERN = "docs-site-*.zip"
-"""The documentation website's pages in one zip, ``docs-site-<version>.zip``, which a release carries when it has been built."""
+"""The documentation website's pages in one zip, ``docs-site-<version>.zip``, which a release carries once built."""
 REQUIRED_HEADINGS = (
     "## API versions",
     "## Stored document versions changed",

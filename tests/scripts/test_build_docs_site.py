@@ -113,7 +113,7 @@ def test_site_holds_its_assets_and_no_external_address(real_site: Path) -> None:
     assert (real_site / "search.js").is_file()
     for name in ("style.css", "search.js"):
         assert "http://" not in (real_site / name).read_text(encoding="utf-8")
-    assert "src=\"http" not in (real_site / "index.html").read_text(encoding="utf-8")
+    assert 'src="http' not in (real_site / "index.html").read_text(encoding="utf-8")
 
 
 def test_zip_is_the_same_for_the_same_site(tmp_path: Path, real_site: Path) -> None:
