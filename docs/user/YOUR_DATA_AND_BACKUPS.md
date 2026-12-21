@@ -14,7 +14,7 @@ The application also keeps its settings in a settings folder. Settings are not p
 
 A [backup](GLOSSARY.md#backup) is a complete, checked copy of your saved data. It holds your watchlists, your saved runs, the figures collected for them and your SEC identity. The application checks each backup when it makes it. Each backup is named by the time it was made.
 
-A backup does not hold a sample workspace. A sample workspace holds nothing of yours, and the application makes it again whenever you create one.
+A backup does not hold a sample workspace. A sample workspace holds nothing of yours. Sample workspaces are created from scratch by the application whenever you open one.
 
 Because a backup holds your SEC identity, treat it as private. Do not share a backup with anyone.
 
@@ -28,7 +28,7 @@ If the application cannot make the backup before an upgrade, it does not start t
 
 ## Restoring a backup
 
-Restoring a backup replaces your saved data with the data in that backup. Everything you saved after the backup was made is replaced too.
+Restoring a backup replaces your saved data with the data in that backup. Everything you saved after that backup was made is removed.
 
 The application asks you to confirm first. Before it replaces your data, it makes a backup of the data it is about to replace. A mistaken restore can then be undone by restoring that backup.
 
@@ -46,7 +46,7 @@ The [state of your saved data](GLOSSARY.md#database-state) tells you whether it 
 
 - **Ready.** Nothing needs doing.
 - **Missing or new.** There is no saved data yet, or the data is empty. The application creates it the first time it needs to save something.
-- **Needs an upgrade.** You installed a newer version. Start the upgrade, which makes a backup first.
+- **Needs an upgrade.** You installed a newer version of the application. Start the upgrade, which makes a backup first.
 - **Incompatible.** A newer version made the data. Use that version again, or restore a backup that this version can read.
 
 If the application cannot read your saved data for another reason, it reports a [database failure](GLOSSARY.md#failure-database) and says what it found. It never repairs, deletes or replaces your data by itself. Keep the file as it is, and restore a backup when you cannot find the cause.
@@ -61,7 +61,7 @@ Your settings folder is not touched by erasing.
 
 ## Guarding against a lost disk
 
-Backups are on the same disk as your saved data. They protect you from a bad upgrade or a mistake. They do not protect you from losing the disk.
+Backups are on the same drive as your saved data. They protect you from a bad upgrade or a mistake. They do not protect you from losing the drive or from drive hardware failures.
 
 To keep a copy somewhere else, close the application and copy your data folder, with its backups folder, to another disk or location. Keep that copy private, for the reason given above.
 
