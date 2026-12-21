@@ -943,7 +943,7 @@
           "heading": "What a backup holds",
           "id": "what-a-backup-holds",
           "level": 2,
-          "markdown": "A [backup](help:terms/backup) is a complete, checked copy of your saved data. It holds your watchlists, your saved runs, the figures collected for them and your SEC identity. The application checks each backup when it makes it. Each backup is named by the time it was made.\n\nA backup does not hold a sample workspace. A sample workspace holds nothing of yours. Sample workspaces are created from scratch by the application whenever you open one.\n\nBecause a backup holds your SEC identity, treat it as private. Do not share a backup with anyone."
+          "markdown": "A [backup](help:terms/backup) is a complete, checked copy of your saved data. It holds your watchlists, your saved runs, the figures collected for them and your SEC identity. The application checks each backup when it makes it. Each backup is named by the time it was made.\n\nA backup does not hold a sample workspace. A sample workspace holds nothing of yours. The application makes a sample workspace from a fresh copy of the sample it ships with, when you create it.\n\nBecause a backup holds your SEC identity, treat it as private. Do not share a backup with anyone."
         },
         {
           "heading": "When backups are made",

@@ -14,7 +14,7 @@ The application also keeps its settings in a settings folder. Settings are not p
 
 A [backup](GLOSSARY.md#backup) is a complete, checked copy of your saved data. It holds your watchlists, your saved runs, the figures collected for them and your SEC identity. The application checks each backup when it makes it. Each backup is named by the time it was made.
 
-A backup does not hold a sample workspace. A sample workspace holds nothing of yours. Sample workspaces are created from scratch by the application whenever you open one.
+A backup does not hold a sample workspace. A sample workspace holds nothing of yours. The application makes a sample workspace from a fresh copy of the sample it ships with, when you create it.
 
 Because a backup holds your SEC identity, treat it as private. Do not share a backup with anyone.
 
