@@ -241,6 +241,8 @@ GLOSSARY_TEXT = (
 )
 SERVED_FILES = {
     "docs/user/BEGINNER_GUIDE.md": "# Beginner\n\nText.\n",
+    "docs/user/YOUR_DATA_AND_BACKUPS.md": "# Data\n\nText.\n",
+    "docs/user/WATCHLISTS_RUNS_AND_REFRESHES.md": "# Watchlists\n\nText.\n",
     "docs/user/FINANCE_MATH.md": "# Math\n\nText.\n\n## Excluded\n" + EXCLUDE_MARKER + "\n\nText.\n",
     USER_GLOSSARY: GLOSSARY_TEXT,
     "docs/user/strategies/README.md": "# Index\n\nNot served: `ian x`.\n",
@@ -520,6 +522,8 @@ class TestServedSet:
         served_problems("# G\n\nText.\n", tmp_path)
         assert served_paths(tmp_path) == (
             "docs/user/BEGINNER_GUIDE.md",
+            "docs/user/YOUR_DATA_AND_BACKUPS.md",
+            "docs/user/WATCHLISTS_RUNS_AND_REFRESHES.md",
             "docs/user/FINANCE_MATH.md",
             USER_GLOSSARY,
             GUIDE,

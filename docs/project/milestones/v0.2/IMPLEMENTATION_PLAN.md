@@ -58,7 +58,7 @@ Appendix B explains the codes of the completed rows.
 | 18A | [Engine install support (INS)](#18a-engine-install-support) | Complete | 2026-12-14 |
 | 19 | [API review before the freeze (FRZ)](#19-api-review-before-the-freeze) | Complete | 2026-12-19 |
 | 19A | [Price lookup for tickers (WP)](#19a-price-lookup-for-tickers) | Complete | 2026-12-20 |
-| 19B | [User documentation access (DOC.1)](#19b-user-documentation-access) | Next | |
+| 19B | [User documentation access (DOC.1)](#19b-user-documentation-access) | In progress | |
 | 15D | [Simulated strategy contributor run](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Planned | |
 | 20 | [Release 1.0.0 (REL)](#20-release-100) | Planned | |
 | Deferred | [Remote access (SVC.9)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc9--remote-access) | Deferred | |
@@ -180,7 +180,8 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
   the help bundle (DOC.1a), and the script that builds the website pages, with the project owner's permission to add one
   Markdown library (DOC.1c). The desktop guide, Help search and the Learn more links are in the Desktop repository's
   plan, and the published website and the installer links are in the Suite installer plan.
-- **Branch:** to be set for each unit: DOC.1a, DOC.1b (Desktop) and DOC.1c.
+- **Branch:** DOC.1a `docs/engine-concept-guides` (built; the row stays open until DOC.1b and DOC.1c are complete);
+  DOC.1b (Desktop) and DOC.1c to be set.
 - **Detail:** [Appendix O](#appendix-o-user-documentation-access-decisions). ⚠ no slice plan yet.
 
 ### 20. Release 1.0.0
@@ -1496,3 +1497,27 @@ approved list in short form.
   DOC.1a and DOC.1b can run in parallel.
 - **DA14.** After DOC.1c, the suite installer links to the website from its finish screen and from each program's
   entry.
+
+### DOC.1a build decisions
+
+The project owner approved DG1 to DG16 as recommended on 2026-12-21. This is the approved list in short form.
+
+- **DG1 to DG4.** Two guides, for application users and with no commands: `docs/user/YOUR_DATA_AND_BACKUPS.md` (id
+  `your-data-and-backups`) and `docs/user/WATCHLISTS_RUNS_AND_REFRESHES.md` (id `watchlists-runs-and-refreshes`). The
+  guides do not point to the command-line pages, because the help bundle does not serve them and the served-content
+  check refuses a link to a file that is not served. Command-line readers find those pages in the repository and, after
+  DOC.1c, on the website. The guides name no screen or button, because DOC.1b fixes that wording.
+- **DG5 and DG6.** The outlines are the level-2 headings that `tests/help/test_concept_guides.py` pins.
+- **DG7.** Database periods are not in the guides. Neither the user guides nor the glossary describes them for
+  application users today. The guide that covers them is written when they reach the application.
+- **DG8 and DG9.** Each guide is about 800 to 1,100 words (shorter than the 1,500 to 2,200 that the decision list expected, because the existing pages gave no more concept text), and no section is longer than 300 words. The headings are
+  stable noun phrases that the Desktop's Learn more links point to.
+- **DG10 to DG12.** The guides link to existing glossary terms and add none. They are listed after the Beginner Guide
+  and before Finance Math, and the bundle is regenerated. They follow the STE-style rule and pass the served-content
+  checks.
+- **DG13.** The facts in the guides come from the user guides and the glossary: the newest five automatic backups,
+  erase keeps backups, restore makes a backup first, one refresh at a time, and the 24-hour rule for scheduled
+  refreshes.
+- **DG14.** `DATABASE.md` and `WORKSPACE.md` each gain one sentence that links to the matching guide.
+- **DG15 and DG16.** One pull request. Release notes for the next pre-release name the two new guides. The project
+  owner reads both guides in the pull request.

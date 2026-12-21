@@ -1,5 +1,7 @@
 # Local Database Operations
 
+This page holds the commands. [Your data and backups](YOUR_DATA_AND_BACKUPS.md) explains the ideas without commands.
+
 The CLI stores historical market-data snapshots and resolved financial inputs
 in SQLite through shared persistence interfaces. When required persistence is first used, the application initializes
 a missing or verified empty database through the Alembic migrations that ship inside the package. Ready

@@ -1,5 +1,7 @@
 # Local Research Workspace
 
+This page holds the commands. [Watchlists, runs and refreshes](WATCHLISTS_RUNS_AND_REFRESHES.md) explains the ideas without commands.
+
 The commands on this page let you save an analysis result durably, group tickers into a named [watchlist](GLOSSARY.md#watchlist) with their own analysis choices, and [refresh](GLOSSARY.md#refresh) a whole watchlist in one command. Everything here builds on the [ordinary analysis commands](USAGE.md); nothing here changes how those commands calculate a result.
 
 All workspace commands read and write your local database (see [Local Database Operations](DATABASE.md)). No workspace command makes a network call on its own beyond what the underlying analysis method already needs.
