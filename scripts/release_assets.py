@@ -9,7 +9,7 @@ The release workflow runs these commands with the standard library only, as ``py
 * ``is-prerelease --version <version>``: prints ``true`` when the version has an ``a``, ``b`` or ``rc`` part, else
   ``false``.
 * ``checksums --dir <dir> --out <file>``: writes the SHA-256 of the release files in ``<dir>`` (the two wheels, the two
-  requirement lists, ``install_engine.py``, ``install.sh`` and ``install.ps1``) in the ``sha256sum`` text format, with
+  requirement lists, ``install_engine.py``, ``install.sh``, ``install.ps1`` and the documentation zip when there is one) in the ``sha256sum`` text format, with
   LF line endings.
 * ``check-notes --version <version>``: ``docs/releases/<version>.md`` exists and holds the four required headings.
 * ``install-check --dir <dir>``: runs the install script on the release files in a new runtime folder, starts the
@@ -42,6 +42,8 @@ REQUIREMENTS_NAME = "requirements.txt"
 ADAPTER_REQUIREMENTS_NAME = "requirements-mcp.txt"
 INSTALL_SCRIPT_NAMES = ("install_engine.py", "install.sh", "install.ps1")
 """The install script and its two launchers, which each release holds unchanged from the ``scripts`` folder."""
+DOCS_SITE_PATTERN = "docs-site-*.zip"
+"""The documentation website's pages in one zip, ``docs-site-<version>.zip``, which a release carries when it has been built."""
 REQUIRED_HEADINGS = (
     "## API versions",
     "## Stored document versions changed",
@@ -147,14 +149,18 @@ def release_wheels(directory: Path) -> dict[str, Path]:
 def release_files(directory: Path) -> list[Path]:
     """Return the release files in ``directory``, ordered by file name.
 
-    They are the two wheels, the two hashed requirement lists and the install script with its two launchers.
+    They are the two wheels, the two hashed requirement lists, the install script with its two launchers and, when the
+    folder holds one, the documentation website's zip. A folder with more than one such zip is an error.
     """
     wheels = release_wheels(directory)
     others = [directory / name for name in (REQUIREMENTS_NAME, ADAPTER_REQUIREMENTS_NAME, *INSTALL_SCRIPT_NAMES)]
     for path in others:
         if not path.is_file():
             raise ReleaseError(f"{path} does not exist")
-    return sorted([*wheels.values(), *others], key=lambda path: path.name)
+    sites = sorted(directory.glob(DOCS_SITE_PATTERN))
+    if len(sites) > 1:
+        raise ReleaseError(f"expected at most one documentation zip in {directory}, found {len(sites)}")
+    return sorted([*wheels.values(), *others, *sites], key=lambda path: path.name)
 
 
 def checksum_text(directory: Path) -> str:

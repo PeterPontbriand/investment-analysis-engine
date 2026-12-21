@@ -56,6 +56,10 @@ dev = [
     "httpx2>=2.16.0",
     "pytest-xdist>=3.8.0",
     "investment-analysis-mcp",
+    {include-group = "docs"},
+]
+docs = [
+    "markdown-it-py>=4.2.0",     # Builds the documentation website from docs/user (scripts/build_docs_site.py)
 ]
 
 [tool.uv]

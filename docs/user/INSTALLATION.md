@@ -141,7 +141,8 @@ Each release has these files:
 - `investment_analysis_mcp-<version>-py3-none-any.whl`, the adapter;
 - `requirements.txt` and `requirements-mcp.txt`, the exact supporting software of the application and of the adapter. Each piece has a
   *checksum* (a fingerprint of the file);
-- `install_engine.py`, `install.sh` and `install.ps1`, the install script and its two launchers; and
+- `install_engine.py`, `install.sh` and `install.ps1`, the install script and its two launchers;
+- `docs-site-<version>.zip`, the pages of the documentation website for this release (the install script does not use it); and
 - `SHA256SUMS`, the checksum of each file above.
 
 ### Updating an existing installation
