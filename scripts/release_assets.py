@@ -12,6 +12,9 @@ The release workflow runs these commands with the standard library only, as ``py
   requirement lists, ``install_engine.py``, ``install.sh``, ``install.ps1`` and the documentation zip when there is
   one) in the ``sha256sum`` text format, with LF line endings.
 * ``check-notes --version <version>``: ``docs/releases/<version>.md`` exists and holds the four required headings.
+* ``provider-health-gate --version <version> --conclusion <conclusion>``: the conclusion of the latest completed
+  Provider Health run on ``main`` must be ``success`` for a release that is not a pre-release; for a pre-release a
+  conclusion other than ``success`` is printed as a warning and does not stop the release.
 * ``install-check --dir <dir>``: runs the install script on the release files in a new runtime folder, starts the
   installed engine, connects the installed adapter to the engine's service once, and exercises the script's check,
   adapter, update and remove commands.
@@ -119,6 +122,31 @@ def verify_tag(tag: str, version_file: Path) -> str:
             f"tag {tag!r} does not match the project version {project_version}: expected v{project_version}"
         )
     return project_version
+
+
+PROVIDER_HEALTH_SUCCESS = "success"
+"""The conclusion GitHub gives a workflow run whose jobs all passed."""
+
+
+def provider_health_gate(version: str, conclusion: str) -> str:
+    """Return the line to print about the latest Provider Health run; raise when it stops a release.
+
+    Args:
+        version: The version being released.
+        conclusion: The conclusion of the latest completed Provider Health run on ``main``, such as ``success`` or
+            ``failure``, or ``none`` when there is no completed run.
+
+    Raises:
+        ReleaseError: If the version is not a pre-release and the conclusion is not ``success``.
+    """
+    if conclusion == PROVIDER_HEALTH_SUCCESS:
+        return "the latest Provider Health run passed"
+    problem = (
+        f"the latest Provider Health run on main has the conclusion {conclusion!r}, not {PROVIDER_HEALTH_SUCCESS!r}"
+    )
+    if is_prerelease(version):
+        return f"::warning::{problem}; a pre-release goes on, but {normalize_version(version)} could not be a release"
+    raise ReleaseError(f"{problem}; a release that is not a pre-release needs a passing run")
 
 
 def sha256_of(path: Path) -> str:
@@ -449,6 +477,11 @@ def build_parser() -> argparse.ArgumentParser:
     sums.add_argument("--out", required=True, type=Path)
     notes = commands.add_parser("check-notes", help="check the release notes file")
     notes.add_argument("--version", required=True)
+    health = commands.add_parser(
+        "provider-health-gate", help="check the latest Provider Health run before a release that is not a pre-release"
+    )
+    health.add_argument("--version", required=True)
+    health.add_argument("--conclusion", required=True)
     install = commands.add_parser(
         "install-check", help="install the release files, start the engine, connect the adapter"
     )
@@ -470,6 +503,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             write_checksums(args.directory, args.out)
         elif args.command == "check-notes":
             check_notes(args.version)
+        elif args.command == "provider-health-gate":
+            print(provider_health_gate(args.version, args.conclusion))
         else:
             install_check(args.directory)
             print("install check passed")

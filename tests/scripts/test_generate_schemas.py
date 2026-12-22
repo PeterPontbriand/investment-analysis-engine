@@ -28,8 +28,10 @@ def test_published_schemas_are_current() -> None:
 
 def test_every_document_has_a_schema_file_and_no_other_file_is_published() -> None:
     names = {name for name, _model in DOCUMENTS}
-    # ``openapi.json`` is the API description, generated and checked by scripts/generate_openapi.py.
-    assert {path.name for path in SCHEMA_DIRECTORY.glob("*.json")} - {"openapi.json"} == names
+    # ``openapi.json`` is the API description, generated and checked by scripts/generate_openapi.py, and
+    # ``openapi.baseline.json`` is its committed baseline, which scripts/check_api_additive.py compares it with.
+    published = {path.name for path in SCHEMA_DIRECTORY.glob("*.json")}
+    assert published - {"openapi.json", "openapi.baseline.json"} == names
     selections = {selection_schema_file(item).split("/")[-1] for item in STRATEGIES}
     assert {path.name for path in (SCHEMA_DIRECTORY / "selections").glob("*.json")} == selections
 

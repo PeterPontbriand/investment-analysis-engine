@@ -20,8 +20,8 @@ What counts as a change that is not additive:
 What does not count: a new path, operation, optional parameter, optional property, enum value or response status;
 text such as ``description``, ``title``, ``summary`` and ``example``; and the ``x-`` extensions.
 
-The baseline does not exist before the first release candidate. Until then the check reports that it has nothing to
-compare with and passes. The change that commits the baseline is the release candidate's own change.
+The baseline is committed before the first release candidate, ``1.0.0rc1``, and from then on the check can fail.
+Without a baseline file the check reports that it has nothing to compare with and passes.
 
 Usage: ``python scripts/check_api_additive.py [--baseline PATH] [--current PATH]``. Exit status 0 when every change is
 additive (or no baseline exists), 1 when a change is not, and 2 when a file cannot be read.
