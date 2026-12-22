@@ -6,8 +6,8 @@ service, up to engine release 1.0.0.
 ## At a glance
 
 - **What this milestone is:** the work that ends with engine release 1.0.0, the first release that is not a
-  pre-release. The remaining work is the MCP adapter, the engine's install support for the suite installer, an API
-  review and the release itself.
+  pre-release. The remaining work is the release itself, through release candidates
+  ([row 20](release/REL_CONTRACT_AND_SLICE_PLAN.md)).
 - **What it is not:** more strategies (they come after 1.0.0, in the Master Plan's
   [Strategy growth](../../MASTER_PLAN.md#strategy-growth)), remote access, several users, Parquet/Arrow export, a
   graphical interface in this repository, or anything that involves a language model.
@@ -58,9 +58,9 @@ Appendix B explains the codes of the completed rows.
 | 18A | [Engine install support (INS)](#18a-engine-install-support) | Complete | 2026-12-14 |
 | 19 | [API review before the freeze (FRZ)](#19-api-review-before-the-freeze) | Complete | 2026-12-19 |
 | 19A | [Price lookup for tickers (WP)](#19a-price-lookup-for-tickers) | Complete | 2026-12-20 |
-| 19B | [User documentation access (DOC.1)](#19b-user-documentation-access) | In progress | |
+| 19B | [User documentation access (DOC.1)](#19b-user-documentation-access) | Complete | 2026-12-22 |
+| 20 | [Release 1.0.0 (REL)](release/REL_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
 | 15D | [Simulated strategy contributor run](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Planned | |
-| 20 | [Release 1.0.0 (REL)](#20-release-100) | Planned | |
 | Deferred | [Remote access (SVC.9)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc9--remote-access) | Deferred | |
 | Deferred | [Several workspaces and new periods (SVC.10, SVC.10a)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc10--several-workspaces-for-one-user) | Deferred | |
 | Deferred | [Several users (SVC.11)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc11--several-users) | Deferred | |
@@ -180,8 +180,10 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
   the help bundle (DOC.1a), and the script that builds the website pages, with the project owner's permission to add one
   Markdown library (DOC.1c). The desktop guide, Help search and the Learn more links are in the Desktop repository's
   plan, and the published website and the installer links are in the Suite installer plan.
-- **Branch:** DOC.1a `docs/engine-concept-guides` (built; the row stays open until DOC.1b and DOC.1c are complete);
-  DOC.1b (Desktop) merged; DOC.1c `feat/doc-1c-website` (built; the row stays open until the Suite publishes the pages, SUI.6).
+- **Branch:** DOC.1a `docs/engine-concept-guides`; DOC.1b in the Desktop repository; DOC.1c `feat/doc-1c-website`.
+  All three are merged, and the Suite publishes the website at
+  [peterpontbriand.github.io/investment-analysis-suite/docs/](https://peterpontbriand.github.io/investment-analysis-suite/docs/)
+  (SUI.6).
 - **Detail:** [Appendix O](#appendix-o-user-documentation-access-decisions). ⚠ no slice plan yet.
 
 ### 20. Release 1.0.0
@@ -194,8 +196,8 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
   include that `install_engine.py` installs, updates and uninstalls on clean Windows, macOS and Linux runners (EI15);
   release notes for every release candidate. The engine's freeze does not wait for the suite installer. The desktop's
   `1.0.0` reaches people through the suite installer's `1.0.0` (EI17).
-- **Branch:** to be set.
-- **Detail:** ⚠ no slice plan yet.
+- **Branch:** REL.1 `feat/rel-1-rc-readiness`; the later slices are set in the slice plan.
+- **Detail:** [REL contract and slice plan](release/REL_CONTRACT_AND_SLICE_PLAN.md).
 
 ## Scope limits
 
