@@ -40,14 +40,16 @@ class FakeIan:
         if head == "--help":
             return "help"
         if head == "about":
-            return json.dumps({"engine_version": "1.0.0rc1", "commit": None})
+            return json.dumps({"engine_version": "1.0.0rc1", "commit": None}, ensure_ascii=False)
         if head == "refresh":
-            return json.dumps({"results": self.results})
+            return json.dumps({"results": self.results}, ensure_ascii=False)
         if arguments[:2] == ("runs", "list"):
-            return json.dumps({"has_more": False, "items": [{"analysis_run_id": run} for run in self.runs]})
+            return json.dumps(
+                {"has_more": False, "items": [{"analysis_run_id": run} for run in self.runs]}, ensure_ascii=False
+            )
         if arguments[:2] == ("runs", "show"):
             return "run"
-        return json.dumps({"status": "ok"})
+        return json.dumps({"status": "ok"}, ensure_ascii=False)
 
 
 def test_the_workflow_runs_every_step_and_opens_every_run_in_both_views() -> None:
