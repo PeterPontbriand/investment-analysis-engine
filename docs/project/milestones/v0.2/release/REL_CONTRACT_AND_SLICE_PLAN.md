@@ -24,8 +24,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | :--- | :--- | :--- | :--- |
 | REL.1 | [Release-candidate readiness](#rel1--release-candidate-readiness) | Complete | 2026-12-22 |
 | REL.2 | [Sample workspaces after an engine update](#rel2--sample-workspaces-after-an-engine-update) | Complete | 2026-12-22 |
-| REL.3 | [The stability promise in the user documents](#rel3--the-stability-promise-in-the-user-documents) | Planned | |
 | REL.7 | [The clean clone check](#rel7--the-clean-clone-check) | In progress | |
+| REL.3 | [The stability promise in the user documents](#rel3--the-stability-promise-in-the-user-documents) | Planned | |
 | REL.4 | [Release candidate 1](#rel4--release-candidate-1) | Planned | |
 | REL.5 | [Fix rounds and later release candidates](#rel5--fix-rounds-and-later-release-candidates) | Planned | |
 | REL.6 | [Release 1.0.0](#rel6--release-100) | Planned | |

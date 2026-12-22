@@ -5,8 +5,6 @@ name: Clean clone check
 # once for the release. It never runs on a pull request or on a schedule. The release pull request links the run.
 
 on:
-  push:
-    branches: [feat/rel-7-clean-clone-check]
   workflow_dispatch:
     inputs:
       ref:
@@ -34,7 +32,7 @@ jobs:
 
       - name: Clone the repository as the installation guide says
         env:
-          REF: ${{ inputs.ref || github.sha }}
+          REF: ${{ inputs.ref }}
         run: |
           git clone "https://github.com/$GITHUB_REPOSITORY.git" "$RUNNER_TEMP/investment-analysis-engine"
           git -C "$RUNNER_TEMP/investment-analysis-engine" checkout --quiet "$REF"
