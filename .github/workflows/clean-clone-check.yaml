@@ -1,0 +1,53 @@
+name: Clean clone check
+
+# Release check 4: a clean clone that follows the installation guide completes the command-line workflow. It makes real
+# requests to Yahoo and SEC EDGAR (about 30), so it runs only when started by hand, once for each release candidate and
+# once for the release. It never runs on a pull request or on a schedule. The release pull request links the run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "The tag or branch to clone, for example v1.0.0rc1"
+        required: true
+        default: "main"
+
+permissions:
+  contents: read
+
+jobs:
+  clean-clone:
+    name: Follow the installation guide and run the command-line workflow
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Clone the repository as the installation guide says
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          git clone "https://github.com/$GITHUB_REPOSITORY.git" "$RUNNER_TEMP/investment-analysis-engine"
+          git -C "$RUNNER_TEMP/investment-analysis-engine" checkout --quiet "$REF"
+          git -C "$RUNNER_TEMP/investment-analysis-engine" log -1 --format='Cloned %H (%s)'
+
+      - name: Set up the application and make the ian command available
+        working-directory: ${{ runner.temp }}/investment-analysis-engine
+        run: |
+          uv sync
+          uv run python -m scripts.install_command
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Run the command-line workflow
+        working-directory: ${{ runner.temp }}/investment-analysis-engine
+        env:
+          # The declared SEC identity is the repository secret that Provider Health uses. It is never printed.
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: python -m scripts.clean_clone_check --work-dir "$RUNNER_TEMP/clean-clone-work"
