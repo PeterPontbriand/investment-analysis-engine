@@ -30,6 +30,7 @@ from investment_analysis_engine.data.repositories.database_errors import Databas
 from investment_analysis_engine.data.repositories.workspaces import (
     SampleUnavailableError,
     WorkspaceKind,
+    bring_working_copy_current,
     bundled_sample,
     discard_all_working_copies,
     discard_working_copy,
@@ -104,16 +105,20 @@ def resolve_workspace(
     """Return the context that works in the workspace ``name`` of ``user_id``, and that workspace.
 
     ``None`` names ``default``. The context's database is the sample's working copy for a sample workspace, and the
-    user's own database otherwise.
+    user's own database otherwise. A sample workspace's copy that an older engine made is brought to the current
+    revision first.
 
     Raises:
         WorkspaceNotFoundError: If the user has no workspace of that name.
+        SampleUnavailableError: If a sample workspace's copy from an older engine cannot be brought up to date.
     """
     wanted = DEFAULT_WORKSPACE_NAME if name is None else name
     entry = load_store(context.settings.config_dir).workspace(user_id, wanted)
     if entry is None:
         raise WorkspaceNotFoundError(f"You have no workspace named {wanted}.")
     sample = entry.workspace_id if entry.kind is WorkspaceKind.SAMPLE else None
+    if sample is not None:
+        bring_working_copy_current(context.settings, sample)
     return replace(context, sample_workspace=sample), entry
 
 

@@ -28,7 +28,8 @@ from sqlalchemy.engine import URL, make_url
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.package_root import PACKAGE_ROOT
-from investment_analysis_engine.data.repositories.readiness import upgrade_database
+from investment_analysis_engine.data.repositories.database_errors import DatabaseError, DatabaseReason
+from investment_analysis_engine.data.repositories.readiness import ensure_database_ready, upgrade_database
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
 
 BUNDLE_DIRECTORY: Final = PACKAGE_ROOT / "sample_data"
@@ -137,6 +138,39 @@ def workspace_settings(settings: ProjectSettings, sample_workspace: UUID | None)
 def workspace_database(settings: ProjectSettings, sample_workspace: UUID | None) -> SQLiteDatabase:
     """Return a lazy database over a workspace; the caller checks its readiness and closes it."""
     return SQLiteDatabase(workspace_settings(settings, sample_workspace))
+
+
+OLDER_COPY_MESSAGE: Final = (
+    "This sample workspace's copy cannot be opened or brought up to date. Delete the workspace and create it again."
+)
+"""The message when a sample workspace's working copy cannot be checked or upgraded."""
+
+
+def bring_working_copy_current(settings: ProjectSettings, workspace_id: UUID) -> None:
+    """Bring a sample workspace's working copy to the current revision when an older engine made it.
+
+    The copy is disposable: deleting the workspace discards it, and a fresh one is one command away. So the upgrade
+    makes no backup first. A copy that is already current costs one readiness check, which each process remembers.
+    A missing copy is left for :func:`workspace_settings` to report.
+
+    Raises:
+        SampleUnavailableError: If the copy cannot be read, does not match the engine's schema, or its upgrade fails.
+    """
+    copy = working_copy_path(settings, workspace_id)
+    if copy is None or not copy.is_file():
+        return
+    database = SQLiteDatabase(settings.model_copy(update={"database_url": _url_of(copy)}))
+    try:
+        try:
+            ensure_database_ready(database)
+        except DatabaseError as exc:
+            if exc.reason is not DatabaseReason.UPGRADE_REQUIRED:
+                raise
+            upgrade_database(database)
+    except DatabaseError as exc:
+        raise SampleUnavailableError(OLDER_COPY_MESSAGE) from exc
+    finally:
+        database.close()
 
 
 def bundled_sample_path(directory: Path | None = None) -> Path:
@@ -266,9 +300,11 @@ __all__ = [
     "COPY_MARKER",
     "MAX_BUNDLE_BYTES",
     "WORKING_INFIX",
+    "OLDER_COPY_MESSAGE",
     "BundledSample",
     "SampleUnavailableError",
     "WorkspaceKind",
+    "bring_working_copy_current",
     "bundled_sample",
     "bundled_sample_path",
     "discard_all_working_copies",

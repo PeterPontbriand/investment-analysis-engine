@@ -22,8 +22,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 
 | Slice | Scope | Status | Completed |
 | :--- | :--- | :--- | :--- |
-| REL.1 | [Release-candidate readiness](#rel1--release-candidate-readiness) | In progress | |
-| REL.2 | [Sample workspaces after an engine update](#rel2--sample-workspaces-after-an-engine-update) | Planned | |
+| REL.1 | [Release-candidate readiness](#rel1--release-candidate-readiness) | Complete | 2026-12-22 |
+| REL.2 | [Sample workspaces after an engine update](#rel2--sample-workspaces-after-an-engine-update) | In progress | |
 | REL.3 | [The stability promise in the user documents](#rel3--the-stability-promise-in-the-user-documents) | Planned | |
 | REL.7 | [The clean clone check](#rel7--the-clean-clone-check) | Planned | |
 | REL.4 | [Release candidate 1](#rel4--release-candidate-1) | Planned | |
@@ -43,7 +43,7 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 - **Scope:** `schemas/openapi.baseline.json`, `scripts/release_upgrade_check.py`, the `provider-health-gate` command
   of `scripts/release_assets.py`, `.github/workflows/release.yaml`, their tests, `docs/releases/1.0.0rc1.md`, this
   plan and the milestone plan.
-- **Branch:** `feat/rel-1-rc-readiness`.
+- **Branch:** `feat/rel-1-rc-readiness`, merged as pull request #469.
 - **Detail:** [Section 4](#4-the-release-checks) and [Appendix A](#appendix-a-rel1-build-choices).
 
 ### REL.2 — Sample workspaces after an engine update
@@ -57,8 +57,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   2026-12-22).
 - **Scope:** opening a sample workspace's copy, the failure message, the upgrade check, their tests and the user
   documents. It is a fix with no change to `/v1`.
-- **Branch:** to be set.
-- **Detail:** ⚠ no slice plan yet.
+- **Branch:** `feat/rel-2-sample-upgrade`.
+- **Detail:** [Appendix B](#appendix-b-rel2-build-choices).
 
 ### REL.3 — The stability promise in the user documents
 
@@ -174,3 +174,17 @@ These choices settle details that N1 to N24 leave open. They were made while REL
   release candidate.
 - **The release notes of `1.0.0rc1`.** They are drafted in REL.1, so that REL.4 changes only the version and the last
   sections.
+
+## Appendix B. REL.2 build choices
+
+These choices settle details that RL1 leaves open. They were made while REL.2 was built.
+
+- **Where the copy is brought up to date.** When a command or a request chooses a sample workspace
+  (`resolve_workspace`), the engine checks the copy's readiness and upgrades it when it is older. A copy that is
+  current costs one readiness check, which each process remembers. The upgrade takes the same lock as `ian db
+  upgrade`, so two processes do not upgrade one copy at once.
+- **What a failure says.** A copy that cannot be read, does not match the engine's schema, or fails its upgrade stops
+  with `sample_unavailable` and the message "This sample workspace's copy cannot be opened or brought up to date.
+  Delete the workspace and create it again."
+- **The upgrade check.** The previous release also creates the sample workspace `upgrade-check`. After the update the
+  check compares its runs, watchlists and the runs that open, as for the user's database.
