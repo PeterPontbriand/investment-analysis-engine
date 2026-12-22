@@ -1,6 +1,6 @@
 # Investor & User Documentation
 
-This section is for people **using Investment Analysis Engine**. It deliberately avoids project milestone, step, and slice bookkeeping.
+This section is for people **using Investment Analysis Engine**.
 
 ## Get the application running
 
@@ -24,6 +24,6 @@ This section is for people **using Investment Analysis Engine**. It deliberately
 - [Glossary](GLOSSARY.md) — plain-language definitions of the finance and analysis terms used by the application, with a short section of command-line terms. Terms for people who work on the code are in the [Contributor Glossary](../project/CONTRIBUTOR_GLOSSARY.md).
 - [Financial Math & Data Conventions](FINANCE_MATH.md) — authoritative formulas and financial conventions used by implemented analysis strategies.
 
-## Looking for project plans or architecture?
+## For people who work on the code
 
-Those are intentionally kept out of the user documentation tree. See [Project & Technical Documentation](../project/README.md).
+The design and the contributor rules are in [Project & Technical Documentation](../project/README.md).

@@ -169,6 +169,12 @@ uv run pytest
 
 The first two repair commands intentionally mutate files. Review their diff before rerunning the non-mutating gate. Do not install or update dependencies, edit `pyproject.toml` or `uv.lock`, or weaken a gate merely to obtain a passing result without explicit authorization.
 
+### Offline persistence verification
+
+The integrated persistence test creates and migrates a temporary database, writes a resolved financial input and historical observations, closes and reopens storage, checks exact readback and database integrity, and verifies downgrade and re-upgrade. It blocks socket connections and uses synthetic data. It never targets the configured operational database or contacts a data source.
+
+The complete managed gate above includes this test and the migration lifecycle, rollback, cache and CLI composition suites. The live-provider checks in [Smoke Testing Commands](../user/SMOKE_TESTING.md) are separate user-run checks and are not part of this offline verification.
+
 ## Documentation conventions
 
 - Planning document structure: follow the [planning document structure rules](../../AGENTS.md#planning-document-structure), using the [IR contract and slice plan](milestones/v0.2/integration-readiness/IR_CONTRACT_AND_SLICE_PLAN.md) as the reference example.
