@@ -15,6 +15,7 @@ from scripts.release_assets import (
     is_prerelease,
     main,
     normalize_version,
+    provider_health_gate,
     read_project_version,
     verify_tag,
     write_checksums,
@@ -186,3 +187,19 @@ def test_main_prints_one_line_and_exits_one_on_failure(tmp_path: Path, capsys: p
 def test_project_version_prints_the_normalised_version(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["project-version", "--version-file", str(project_file(tmp_path, "0.2.0.a1"))]) == 0
     assert capsys.readouterr().out == "0.2.0a1\n"
+
+
+def test_provider_health_gate_passes_a_successful_run() -> None:
+    assert provider_health_gate("1.0.0", "success") == "the latest Provider Health run passed"
+
+
+def test_provider_health_gate_warns_for_a_pre_release() -> None:
+    line = provider_health_gate("1.0.0rc1", "failure")
+    assert line.startswith("::warning::")
+    assert "'failure'" in line
+
+
+@pytest.mark.parametrize("conclusion", ["failure", "cancelled", "none"])
+def test_provider_health_gate_stops_a_release(conclusion: str) -> None:
+    with pytest.raises(ReleaseError, match="needs a passing run"):
+        provider_health_gate("1.0.0", conclusion)
