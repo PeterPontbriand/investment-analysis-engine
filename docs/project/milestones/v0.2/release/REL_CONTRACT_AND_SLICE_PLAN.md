@@ -91,7 +91,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 - **Decision:** the release change sets the version to `1.0.0rc1` and completes its notes. After the project owner
   pushes the tag `v1.0.0rc1`, only fixes go in (N20).
 - **Scope:** `pyproject.toml`, `mcp_adapter/pyproject.toml`, the two version lines in `uv.lock`, the version in
-  `schemas/openapi.json` and `mcp_adapter/investment_analysis_mcp/operations.json`, `docs/releases/1.0.0rc1.md`.
+  `schemas/openapi.json` and `mcp_adapter/investment_analysis_mcp/operations.json`, `docs/releases/1.0.0rc1.md`, and
+  `tests/scripts/test_build_sample.py`, whose check of the sample's engine version expected a `0.2.0a` version.
 - **Branch:** `feat/rel-4-rc1-version`.
 - **Detail:** [Section 4](#4-the-release-checks).
 
