@@ -193,8 +193,9 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
   wrong value (the date of a current price, a "close" that is a live price, a price in pence labelled as pounds) and
   gaps for a client: a slow large request, no protection of Yahoo Finance and missing facts in the client text.
 - **Decision:** WP15 to WP24, approved by the project owner on 2026-12-22, as one unit before the first release
-  candidate. The price document goes to `schema_version` 2. The follow-up that WP16 asks for, the same defect in
-  analyses with an as-of date of today, is its own issue.
+  candidate ([#472](https://github.com/PeterPontbriand/investment-analysis-engine/issues/472)). The price document
+  goes to `schema_version` 2. The follow-up that WP16 asks for, the same defect in analyses with an as-of date of
+  today, is [#473](https://github.com/PeterPontbriand/investment-analysis-engine/issues/473).
 - **Scope:** the price lookup and its operation, the Yahoo Finance client, the currency comparisons of market
   capitalization, the share-unit check and the quote conversion, the shared Yahoo Finance request limiter and its
   setting, the price document, the route text, the engine status counts, the MCP adapter test, the glossary, the user
@@ -1556,7 +1557,7 @@ The decisions DW1 to DW12 settle what DA8 to DA11 left open. This is the list in
 
 ## Appendix P. Price lookup fixes
 
-The project owner approved WP15 to WP24, with the revised WP21, on 2026-12-22. This is a summary of the approved list
+The project owner approved WP15 to WP24, with the revised WP21, on 2026-12-22 (issue #472; follow-up #473). This is a summary of the approved list
 and of the choices made while the unit was built.
 
 - **WP15.** A current price has no `price_date`, because Yahoo Finance gives no market time for it and the day of
