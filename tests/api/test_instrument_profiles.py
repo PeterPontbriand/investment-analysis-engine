@@ -58,7 +58,7 @@ def _no_provider(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "investment_analysis_engine.application.instrument_profiles.build_sec_production_provider", refuse
     )
-    monkeypatch.setattr("investment_analysis_engine.application.instrument_profiles.YFinanceClient", refuse)
+    monkeypatch.setattr("investment_analysis_engine.application.instrument_profiles.build_yfinance_client", refuse)
 
 
 def test_the_read_serves_an_expired_stored_profile_and_contacts_no_provider(

@@ -66,7 +66,7 @@ def test_explicit_sessions_and_metadata_pass_without_mutation() -> None:
     data = history()
     original = data.frame.copy(deep=True)
     policy = HistoricalQualityPolicy(
-        expected_currency=" cad ",
+        expected_currency=" CAD ",
         expected_adjustment=" ADJUSTED ",
         expected_sessions=(date(2026, 9, 3), date(2026, 9, 4)),
     )

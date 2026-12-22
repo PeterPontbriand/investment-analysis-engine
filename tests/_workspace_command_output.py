@@ -244,7 +244,10 @@ def run_scenario() -> list[Step]:
         ):
             stack.enter_context(patch(f"{module}.settings", settings))
         stack.enter_context(
-            patch("investment_analysis_engine.strategies.momentum.application.YFinanceClient", _FixtureYahooFailingFor)
+            patch(
+                "investment_analysis_engine.strategies.momentum.application.build_yfinance_client",
+                lambda *_a, **_k: _FixtureYahooFailingFor(),
+            )
         )
         stack.enter_context(
             patch(

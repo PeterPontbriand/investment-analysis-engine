@@ -7,8 +7,14 @@ date is the split-adjusted close of the last session on or before that date, rea
 market capitalization uses and stored in the same historical cache. A price that cannot be found is an item with a
 reason code, never zero, and one ticker's failure never stops the others.
 
+A current price has no date: the provider gives no market time for it, and the day it was retrieved is not the day it
+belongs to. A price as of a date is read only from sessions dated before the UTC day on which the provider gave the
+history, because the row of that day can hold the latest trade of a session that has not ended. The currency is the
+code the provider writes, in its own case, such as ``GBp`` for pence; no price is converted.
+
 Requests for the same price that arrive together in one process share one provider call, and the process counts its
-provider calls and cache hits so that the service status can show them. No price is written to a log.
+provider calls, its requests to the provider and its cache hits so that the service status can show them. No price is
+written to a log.
 """
 
 from __future__ import annotations
@@ -49,6 +55,13 @@ shown as the price on it. Fourteen days cover every weekend and exchange holiday
 
 MAX_PRICE_TICKERS: Final = 50
 """The most tickers one price request may name."""
+
+PRICE_LOOKUP_WORKERS: Final = 4
+"""The most lookups of one price request that run at once.
+
+The shared Yahoo Finance request limiter still spaces their requests to the provider, so more lookups at once never
+means more requests per second; the pool lets the wait for one answer overlap the wait for another.
+"""
 
 
 class PriceKind(StrEnum):
@@ -94,9 +107,10 @@ class PriceItem:
         ticker: The ticker, trimmed and upper-cased.
         provider_id: The provider asked for the price.
         price: The price in ``quote_currency``; ``None`` when unavailable.
-        quote_currency: The currency of the price, as the provider gives it; ``None`` when unknown.
-        price_date: For a current price, the UTC date it was retrieved; for an as-of price, the session the close
-            belongs to. ``None`` when unavailable.
+        quote_currency: The currency of the price, exactly as the provider writes it (``GBp`` is pence, not pounds);
+            ``None`` when unknown.
+        price_date: For an as-of price, the session the close belongs to. ``None`` for a current price, whose market
+            time the provider does not give, and when unavailable.
         observed_at: When the market observed the price, if the provider says; ``None`` otherwise.
         retrieved_at: When the provider gave the response the price comes from, however long ago.
         source: Whether the price came from the cache or from a provider call; ``None`` when no response was used.
@@ -171,13 +185,48 @@ class CurrentQuoteResolver(Protocol):
 class SplitHistorySource(Protocol):
     """Gives the split-adjusted history an as-of price is read from."""
 
-    def __call__(self, ticker: str, start: date, as_of: date) -> SplitAdjustedHistory:
-        """Return the history from ``start``, reused from the cache when it still holds every session to ``as_of``."""
+    def __call__(self, ticker: str, start: date, as_of: date, quote_currency: str | None) -> SplitAdjustedHistory:
+        """Return the history from ``start``, reused from the cache when it still holds every session to ``as_of``.
+
+        ``quote_currency``, when the caller already knows the listing's currency, is the currency of a history that is
+        fetched, and spares the provider a request for it.
+        """
         ...
 
 
+class KnownCurrency(Protocol):
+    """Gives the currency of a ticker that the engine already holds, without a request to the provider."""
+
+    def __call__(self, ticker: str) -> str | None:
+        """Return the currency from the stored instrument profile or a cached quote; ``None`` when neither holds it."""
+        ...
+
+
+def _no_known_currency(ticker: str) -> str | None:  # noqa: ARG001 - the default knows no currency
+    """Know no currency, so that every as-of lookup takes the currency of the history."""
+    return None
+
+
+@dataclass(frozen=True)
+class PriceLookupCountsSnapshot:
+    """The counts of the price lookups of this process at one moment.
+
+    Attributes:
+        provider_calls: The prices that were asked of a provider, including the lookups that failed.
+        cache_hits: The prices that were reused from the cache.
+        shared_requests: The requests that shared a lookup that was already running.
+        provider_requests: The requests that were sent to a provider. An as-of price can need two: the history and
+            the currency.
+    """
+
+    provider_calls: int
+    cache_hits: int
+    shared_requests: int
+    provider_requests: int
+
+
 class PriceLookupCounts:
-    """The provider calls, cache hits and shared requests of the price lookups in this process, since it started."""
+    """The provider calls, requests, cache hits and shared requests of the price lookups in this process."""
 
     def __init__(self) -> None:
         """Start every count at zero."""
@@ -185,18 +234,28 @@ class PriceLookupCounts:
         self._provider_calls = 0
         self._cache_hits = 0
         self._shared_requests = 0
+        self._provider_requests = 0
 
-    def count(self, *, provider_calls: int = 0, cache_hits: int = 0, shared_requests: int = 0) -> None:
+    def count(
+        self, *, provider_calls: int = 0, cache_hits: int = 0, shared_requests: int = 0, provider_requests: int = 0
+    ) -> None:
         """Add to the counts."""
         with self._lock:
             self._provider_calls += provider_calls
             self._cache_hits += cache_hits
             self._shared_requests += shared_requests
+            self._provider_requests += provider_requests
 
-    def snapshot(self) -> tuple[int, int, int]:
-        """Return the provider calls, the cache hits and the shared requests."""
+    def count_provider_request(self) -> None:
+        """Add one request sent to a provider; the price lookup's provider client calls it before each request."""
+        self.count(provider_requests=1)
+
+    def snapshot(self) -> PriceLookupCountsSnapshot:
+        """Return the counts."""
         with self._lock:
-            return self._provider_calls, self._cache_hits, self._shared_requests
+            return PriceLookupCountsSnapshot(
+                self._provider_calls, self._cache_hits, self._shared_requests, self._provider_requests
+            )
 
 
 class SharedRequests:
@@ -254,6 +313,8 @@ class PriceLookup:
         split_history: Gives the split-adjusted history of an as-of price.
         freshness_policy: The quote freshness policy that decides how long a current price is reused.
         clock: The aware clock of the lookup.
+        known_currency: Gives the currency the engine already holds for a ticker, so that an as-of lookup does not
+            ask the provider for it.
         counts: Where the provider calls and cache hits are counted.
         shared: Where requests for the same price share one lookup.
     """
@@ -266,6 +327,7 @@ class PriceLookup:
         split_history: SplitHistorySource,
         freshness_policy: QuoteFreshnessPolicy,
         clock: Callable[[], datetime],
+        known_currency: KnownCurrency = _no_known_currency,
         counts: PriceLookupCounts = PRICE_LOOKUP_COUNTS,
         shared: SharedRequests = SHARED_PRICE_REQUESTS,
     ) -> None:
@@ -275,6 +337,7 @@ class PriceLookup:
         self._split_history = split_history
         self._policy = freshness_policy
         self._clock = clock
+        self._known_currency = known_currency
         self._counts = counts
         self._shared = shared
 
@@ -288,7 +351,10 @@ class PriceLookup:
         return self._shared_lookup(key, lambda: self._current(ticker, max_age_seconds))
 
     def as_of(self, ticker: str, day: date) -> PriceItem:
-        """Return the split-adjusted close of ``ticker`` on the last session on or before ``day``."""
+        """Return the split-adjusted close of ``ticker`` on the last finished session on or before ``day``.
+
+        A session dated on or after the UTC day on which the provider gave the history is not finished for this rule.
+        """
         key = (PriceKind.AS_OF, self._provider_id, ticker, day)
         return self._shared_lookup(key, lambda: self._as_of(ticker, day))
 
@@ -325,7 +391,7 @@ class PriceLookup:
             provider_id=held.provider_id or self._provider_id,
             price=held.value,
             quote_currency=held.currency,
-            price_date=None if held.retrieved_at is None else held.retrieved_at.astimezone(UTC).date(),
+            price_date=None,
             observed_at=freshness.market_observed_at,
             retrieved_at=held.retrieved_at,
             source=held.source_kind,
@@ -355,8 +421,9 @@ class PriceLookup:
 
     def _as_of(self, ticker: str, day: date) -> PriceItem:
         start = day - timedelta(days=AS_OF_LOOKBACK_DAYS)
+        known = self._known_currency(ticker)
         try:
-            history = self._split_history(ticker, start, day)
+            history = self._split_history(ticker, start, day, known)
         except DataFetchError as error:
             self._counts.count(provider_calls=1)
             return PriceItem(
@@ -365,10 +432,12 @@ class PriceLookup:
         resolution = history.resolution
         source = None if resolution is None else resolution.source_kind
         self._count(source)
-        currency = history.context.currency
+        currency = known if known is not None else history.context.currency
         retrieved_at = None if resolution is None else resolution.retrieved_at
+        retrieval_day = history.adjustment_date if retrieved_at is None else retrieved_at.astimezone(UTC).date()
+        last_finished = retrieval_day - timedelta(days=1)
         try:
-            session, close = split_adjusted_close_on_or_before(history, day)
+            session, close = split_adjusted_close_on_or_before(history, min(day, last_finished))
         except (SplitHistoryEndsBeforeRequestError, NoEligibleObservationsError):
             return PriceItem(
                 ticker=ticker,
@@ -380,6 +449,15 @@ class PriceLookup:
                 reason=f"The provider has no close in the {AS_OF_LOOKBACK_DAYS} days up to {day.isoformat()}.",
             )
         earlier = session < day
+        if day <= last_finished:
+            reason = (
+                f"The provider has no close on {day.isoformat()}, so the price is the close of {session.isoformat()}."
+            )
+        else:
+            reason = (
+                f"The session of {day.isoformat()} may not have ended when the provider gave its history, so the price "
+                f"is the close of {session.isoformat()}, the last finished session."
+            )
         return PriceItem(
             ticker=ticker,
             provider_id=self._provider_id,
@@ -389,11 +467,7 @@ class PriceLookup:
             retrieved_at=retrieved_at,
             source=source,
             reason_code=PriceReasonCode.EARLIER_SESSION if earlier else None,
-            reason=(
-                f"The provider has no close on {day.isoformat()}, so the price is the close of {session.isoformat()}."
-                if earlier
-                else None
-            ),
+            reason=reason if earlier else None,
         )
 
 
@@ -401,14 +475,17 @@ __all__ = [
     "AS_OF_LOOKBACK_DAYS",
     "MAX_PRICE_TICKERS",
     "PRICE_LOOKUP_COUNTS",
+    "PRICE_LOOKUP_WORKERS",
     "PRICE_REASON_CODE_TERMS",
     "SHARED_PRICE_REQUESTS",
     "CurrentQuoteResolver",
+    "KnownCurrency",
     "ListingVenueEvidence",
     "PriceItem",
     "PriceKind",
     "PriceLookup",
     "PriceLookupCounts",
+    "PriceLookupCountsSnapshot",
     "PriceLookupResult",
     "PriceReasonCode",
     "PricedTicker",

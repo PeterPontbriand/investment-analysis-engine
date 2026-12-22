@@ -28,6 +28,11 @@ os.environ["FORCE_COLOR"] = "1"
 # fake probe instead; a test of the setting's default removes this variable first.
 os.environ["IAN_PROVIDER_CHECK"] = "false"
 
+# Every request to Yahoo Finance waits for a slot of the shared request limiter. The tests fake the data source, so the
+# suite raises the rate to the highest the setting allows, and a test that fakes several requests does not wait between
+# them. A test of the limiter builds its own with a fake clock.
+os.environ["IAN_YAHOO_FINANCE_REQUESTS_PER_SECOND"] = "100"
+
 import logging  # noqa: E402
 from collections.abc import Generator  # noqa: E402
 

@@ -15,6 +15,8 @@ from datetime import datetime, timedelta
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.providers import (
     build_sec_edgar_adapter,
+    build_yfinance_client,
+    build_yfinance_quotes,
     production_financial_cache,
     production_historical_client,
 )
@@ -27,7 +29,6 @@ from investment_analysis_engine.data.financial.quote_freshness import QuoteFresh
 from investment_analysis_engine.data.financial.resolver import InputResolver
 from investment_analysis_engine.data.instrument_profile import profile_identity_resolution
 from investment_analysis_engine.data.instrument_profile_cache import InstrumentProfileResolver
-from investment_analysis_engine.data.yfinance.client import YFinanceClient
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
 from investment_analysis_engine.strategies.altman.analyzer import AltmanAnalyzer, MarketCapDependencies
 from investment_analysis_engine.strategies.altman.envelope import AltmanDocument
@@ -60,11 +61,11 @@ def run(
     with (
         production_financial_cache(context, use_cache=selection.use_cache, clock=lambda: executed_at) as cache,
         production_historical_client(
-            context, YFinanceClient(), use_cache=selection.use_cache, clock=lambda: executed_at
+            context, build_yfinance_client(context), use_cache=selection.use_cache, clock=lambda: executed_at
         ) as historical_client,
     ):
         adapter = build_sec_edgar_adapter(context)
-        provider = ProductionFinancialFactsProvider(sec_edgar=adapter)
+        provider = ProductionFinancialFactsProvider(sec_edgar=adapter, yfinance=build_yfinance_quotes(context))
         analyzer = AltmanAnalyzer(
             InputResolver(provider, clock=lambda: executed_at),
             adapter,

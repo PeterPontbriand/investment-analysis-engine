@@ -215,6 +215,18 @@ class ProjectSettings(BaseSettings):
     # External data-provider settings
     sec_user_agent: str | None = Field(default=None, validation_alias="SEC_USER_AGENT")
 
+    yahoo_finance_requests_per_second: float = Field(
+        default=4.0,
+        gt=0,
+        le=100,
+        allow_inf_nan=False,
+        description=(
+            "The most requests per second that every engine process of this computer sends to Yahoo Finance together; "
+            "four by default. A request waits for its turn and never fails because of this limit. Read as "
+            "IAN_YAHOO_FINANCE_REQUESTS_PER_SECOND."
+        ),
+    )
+
     # Automatic provider check: after a provider failure, one bounded test request to the implicated provider
     provider_check: bool = Field(
         default=True,

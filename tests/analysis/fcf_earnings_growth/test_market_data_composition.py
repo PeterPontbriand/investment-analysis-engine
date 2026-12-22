@@ -72,7 +72,7 @@ class Composition:
         monkeypatch.setattr(fcf_application, "production_financial_cache", financial_cache)
         monkeypatch.setattr(fcf_application, "production_historical_client", historical_client)
         monkeypatch.setattr(fcf_application, "build_sec_production_provider", lambda _context: composition.provider)
-        monkeypatch.setattr(fcf_application, "YFinanceClient", object)
+        monkeypatch.setattr(fcf_application, "build_yfinance_client", lambda *_a, **_k: object())
         monkeypatch.setattr(fcf_application, "execute_fcf_growth", execute)
 
     def market_data(self) -> MarketCapDependencies:

@@ -14,7 +14,9 @@ from tests.application.test_prices import SYNTHETIC_PRICE, Clock, FakeYahoo
 @pytest.fixture
 def yahoo(monkeypatch: pytest.MonkeyPatch) -> FakeYahoo:
     fake = FakeYahoo(Clock())
-    monkeypatch.setattr("investment_analysis_engine.application.prices.YFinanceClient", lambda **_kwargs: fake)
+    monkeypatch.setattr(
+        "investment_analysis_engine.application.prices.build_yfinance_client", lambda *_args, **_kwargs: fake
+    )
     return fake
 
 

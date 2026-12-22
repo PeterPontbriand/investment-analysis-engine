@@ -200,10 +200,10 @@ def evaluate_security_unit_compatibility(  # noqa: PLR0911
 
 
 def _normalize_currency(currency: str | None) -> str | None:
-    """Normalize a supplied currency without inferring a missing value."""
+    """Normalize a supplied currency without inferring a missing value; the case is kept (``GBp`` is not ``GBP``)."""
     if currency is None:
         return None
-    normalized = currency.strip().upper()
+    normalized = currency.strip()
     return normalized or None
 
 

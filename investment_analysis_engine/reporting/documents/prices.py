@@ -3,6 +3,9 @@
 ``GET /v1/prices`` answers it and the command line writes it with ``ian prices --json``. One document holds one kind of
 price. Each item keeps the provenance of its price: the provider, when the provider gave it, whether it came from the
 cache, and its license classes. A price that cannot be found is an item with a reason code, never zero.
+
+Version 2 changed the meaning of ``price_date``: a current price has none, because the data source does not say when
+the market observed it, and the day of retrieval is not the day the price belongs to.
 """
 
 from collections.abc import Mapping
@@ -68,17 +71,22 @@ class PriceItemDocument(BaseModel):
         description=(
             "The price, in `quote_currency` per share or unit, as the data source gives it and never converted. For an "
             "as-of price it is the close adjusted for the splits the data source knew when it was read, not for "
-            "dividends. Null when unavailable; never zero."
+            "dividends. A current price can be the last close when the market is shut. Null when unavailable; never "
+            "zero."
         )
     )
     quote_currency: str | None = Field(
-        description="The currency of the price as the data source writes it, such as `USD` or `CAD`; null when unknown."
+        description=(
+            "The currency of the price exactly as the data source writes it, such as `USD` or `CAD`. The case of the "
+            "code matters: a code can name a smaller unit, such as `GBp` for pence, which is a hundredth of `GBP`. "
+            "Null when unknown."
+        )
     )
     price_date: date | None = Field(
         description=(
-            "The date the price belongs to, as YYYY-MM-DD. For a current price, the UTC date the data source gave it. "
-            "For an as-of price, the session the close is from, which is the requested date or the last session "
-            "before it. Null when unavailable."
+            "For an as-of price, the session the close is from, as YYYY-MM-DD: the requested date or the last "
+            "finished session before it. Null for a current price, because the data source does not say when the "
+            "market observed it; `retrieved_at` says when the data source gave it. Null when unavailable."
         )
     )
     observed_at: DocumentTimestamp | None = Field(
@@ -135,7 +143,7 @@ class PricesDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
+    schema_version: Literal[2] = Field(default=2, description=SCHEMA_VERSION_TEXT)
     price_kind: PriceKind = Field(
         description="`current` when the items hold current prices, `as_of` when they hold prices as of `as_of`."
     )
@@ -231,7 +239,12 @@ def _item_line(item: PriceItemDocument) -> str:
     currency = item.quote_currency or "currency unknown"
     origin = "from the cache" if item.source is SourceKind.CACHE else "from the data source"
     venue = "" if item.listing_venue is None else f", {part_venue_text(item.listing_venue)}"
-    line = f"{item.ticker}: {item.price:,.4f} {currency} on {item.price_date}{venue}, {origin}"
+    when = (
+        f" on {item.price_date}"
+        if item.price_date is not None
+        else ("" if item.retrieved_at is None else f", retrieved {item.retrieved_at.isoformat()}")
+    )
+    line = f"{item.ticker}: {item.price:,.4f} {currency}{when}{venue}, {origin}"
     if item.reason_code is PriceReasonCode.EARLIER_SESSION:
         line += f". {item.reason}"
     return line
@@ -241,9 +254,9 @@ def render_prices_text(document: PricesDocument) -> str:
     """Return the price document as text, one line for each ticker."""
     sources = sorted({provider_display_name(item.provider_id) for item in document.items})
     heading = (
-        "Current prices"
+        "Current prices (the market time of each is not known)"
         if document.price_kind is PriceKind.CURRENT
-        else f"Prices as of {document.as_of}, the close of the last session on or before that date"
+        else f"Prices as of {document.as_of}, the close of the last finished session on or before that date"
     )
     lines = [
         f"{heading} (data source: {', '.join(sources)}; prices are not converted):",

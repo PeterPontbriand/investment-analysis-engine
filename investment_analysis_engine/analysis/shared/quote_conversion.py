@@ -78,11 +78,12 @@ def _notes(price: ResolvedInput, rate: ExchangeRate) -> tuple[str, ...]:
 def is_convertible(source_currency: str | None, target_currency: str | None) -> bool:
     """Return whether an amount in ``source_currency`` is converted into ``target_currency``.
 
-    Only Canadian and US dollars are converted: both currencies must be known, differ and be that pair.
+    Only Canadian and US dollars are converted: both currencies must be known, differ and be that pair. A code keeps
+    its case, so a currency quoted in a smaller unit, such as ``GBp``, is never taken for another.
     """
     if not source_currency or not target_currency:
         return False
-    source, target = source_currency.strip().upper(), target_currency.strip().upper()
+    source, target = source_currency.strip(), target_currency.strip()
     return source != target and {source, target} == _PAIR
 
 
@@ -99,7 +100,7 @@ def rate_for_day(day: date, rates: ExchangeRates) -> ExchangeRate | RateFailure:
 
 def converted_amount(value: float, source_currency: str, rate: ExchangeRate) -> float:
     """Return ``value`` in the other currency of the pair, at ``rate`` Canadian dollars per US dollar."""
-    return value / rate.value if source_currency.strip().upper() == "CAD" else value * rate.value
+    return value / rate.value if source_currency.strip() == "CAD" else value * rate.value
 
 
 def convert_quote(
@@ -118,7 +119,7 @@ def convert_quote(
     if isinstance(rate, RateFailure):
         return QuoteConversion(price, rate.value)
     value = converted_amount(price.value, price.currency, rate)
-    target = valuation_currency.strip().upper()
+    target = valuation_currency.strip()
     return QuoteConversion(replace(price, value=value, currency=target, notes=_notes(price, rate)))
 
 

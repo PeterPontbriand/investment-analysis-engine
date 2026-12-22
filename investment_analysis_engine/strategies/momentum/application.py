@@ -10,7 +10,7 @@ from contextlib import AbstractContextManager
 from datetime import datetime
 
 from investment_analysis_engine.application.context import ApplicationContext
-from investment_analysis_engine.application.providers import production_historical_client
+from investment_analysis_engine.application.providers import build_yfinance_client, production_historical_client
 from investment_analysis_engine.application.strategy_run import StrategyRun
 from investment_analysis_engine.config.component_settings import load_component_settings
 from investment_analysis_engine.core.provider_check_element import ProviderCheckItem
@@ -66,7 +66,7 @@ def run(
     Returns:
         The normalized capture with the document and the text of the run.
     """
-    data_client = YFinanceClient()
+    data_client = build_yfinance_client(context)
     capture = execute_momentum(
         selection,
         ticker,

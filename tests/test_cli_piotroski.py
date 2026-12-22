@@ -20,7 +20,6 @@ from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.financial.facts import FinancialProviderError
-from investment_analysis_engine.data.financial.production import ProductionFinancialFactsProvider
 from investment_analysis_engine.data.sec_edgar.financial_facts import SecEdgarFinancialFactsAdapter
 from investment_analysis_engine.data.yfinance.client import YFinanceClient
 from investment_analysis_engine.data.yfinance.financial_facts import YFinanceFinancialFactsAdapter
@@ -35,10 +34,9 @@ from tests._direct_command_output import _FixtureYahoo
 from tests.analysis.piotroski._statements_rig import adapter_of
 
 
-def _provider_without_live_yahoo(*, sec_edgar: SecEdgarFinancialFactsAdapter) -> ProductionFinancialFactsProvider:
-    """Compose the production provider as the command does, with a fixture in place of the live Yahoo client."""
-    yahoo = YFinanceFinancialFactsAdapter(client=cast(YFinanceClient, _FixtureYahoo()))
-    return ProductionFinancialFactsProvider(sec_edgar=sec_edgar, yfinance=yahoo)
+def _quotes_without_live_yahoo(_context: object) -> YFinanceFinancialFactsAdapter:
+    """Give the quotes the command composes from a fixture in place of the live Yahoo client."""
+    return YFinanceFinancialFactsAdapter(client=cast(YFinanceClient, _FixtureYahoo()))
 
 
 @contextmanager
@@ -48,7 +46,7 @@ def apple_adapter(adapter: SecEdgarFinancialFactsAdapter | None = None) -> Itera
         patch.object(
             piotroski_application, "build_sec_edgar_adapter", side_effect=lambda _context: adapter or adapter_of("aapl")
         ),
-        patch.object(piotroski_application, "ProductionFinancialFactsProvider", _provider_without_live_yahoo),
+        patch.object(piotroski_application, "build_yfinance_quotes", _quotes_without_live_yahoo),
     ):
         yield
 

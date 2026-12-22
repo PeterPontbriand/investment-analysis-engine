@@ -417,11 +417,12 @@ def _currency_check(
     A price that is unavailable needs no rate: its own refusal follows. A price whose currencies are convertible but for
     which no rate was looked up is refused as before conversion existed.
     """
-    if filing_currency and quote_currency and filing_currency.strip().upper() == quote_currency.strip().upper():
+    # The case of a code is kept: a price in ``GBp`` (pence) is not in the filing currency ``GBP`` (pounds).
+    if filing_currency and quote_currency and filing_currency.strip() == quote_currency.strip():
         return base
     if is_convertible(quote_currency, filing_currency):
         assert filing_currency is not None  # a convertible pair has known currencies
-        target = filing_currency.strip().upper()
+        target = filing_currency.strip()
         if isinstance(exchange_rate, ExchangeRate):
             return replace(base, conversion=PriceConversion.made(target, exchange_rate))
         if isinstance(exchange_rate, RateFailure):

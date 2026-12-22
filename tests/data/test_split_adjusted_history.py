@@ -143,7 +143,7 @@ def _fetch(frame: object, *, ticker: str = "TEST") -> SplitAdjustedHistory:
         patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame) as download,
         patch("investment_analysis_engine.data.yfinance.client.yf.Ticker") as mock_ticker,
     ):
-        mock_ticker.return_value.fast_info = {"currency": "usd"}
+        mock_ticker.return_value.fast_info = {"currency": " USD "}
         result = client.fetch_split_adjusted_history(ticker, "2026-01-01")
     arguments = download.call_args.kwargs
     assert arguments["auto_adjust"] is False

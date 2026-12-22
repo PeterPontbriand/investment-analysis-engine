@@ -465,11 +465,16 @@ run and changes no record. One request holds one kind of price:
 - Without `as_of`, each item holds the **current price**: the data source's current quote, never a one-day history
   download. It is reused from the engine's quote cache while the quote freshness limit allows
   (`quote_cache_ttl_seconds`, five minutes by default), the same cache and limit the analyses use. `max_age_seconds`
-  can only shorten that limit: a cached price older than it is asked of the data source again. `price_date` is the UTC
-  date the data source gave the price.
+  can only shorten that limit: a cached price older than it is asked of the data source again. When the market is
+  shut, the current price is the last close. The data source does not say when the market observed the price, so
+  `price_date` and `observed_at` are `null`; `retrieved_at` says when the data source gave it. The day of retrieval is
+  not the day the price belongs to: a price retrieved on a Saturday is Friday's close.
 - With `as_of` (a date, `YYYY-MM-DD`, no later than today in UTC), each item holds the **price as of that date**: the
-  split-adjusted close of the last session on or before it, the price that market capitalization uses. When the
-  market had no session on the date, `price_date` is the earlier session and `reason_code` is `earlier_session`. A
+  split-adjusted close of the last finished session on or before it: adjusted for later splits, not for dividends.
+  Only sessions dated before the UTC day on which the data source gave its history count as finished, because the
+  row of that day can hold the latest trade of a session that has not ended. So a request for today gives the close of
+  the last earlier session. When the market had no finished session on the date, `price_date` is the earlier session
+  and `reason_code` is `earlier_session`. A
   ticker with no session in the 14 days up to the date is `unavailable` with `not_available_as_of`. The data source
   serves its history as it is now, so the price is not promised to be what it showed on that date. A history read
   after the date had ended is reused from the cache for as long as it is stored; `max_age_seconds` is not allowed with
@@ -479,7 +484,9 @@ run and changes no record. One request holds one kind of price:
 its order. An empty, repeated or extra ticker, a malformed date, a date in the future and `max_age_seconds` with
 `as_of` are `invalid_parameter`.
 
-A price is in the listing's own `quote_currency` and is never converted. A price that cannot be found is an item with
+A price is in the listing's own `quote_currency`, written exactly as the data source writes it, and is never
+converted. The case of the code matters: a code can name a smaller unit, such as `GBp` for pence (a hundredth of
+`GBP`, the pound). A client that wants both kinds of price sends two requests. A price that cannot be found is an item with
 `outcome` `unavailable`, a `reason_code` and a `reason`; it is never zero, and it never fails the request or the other
 items. The reason codes are `provider_no_data` (the data source has no price for the ticker, such as an unknown
 ticker), the provider failure codes (`provider_unreachable`, `provider_rate_limited`, `provider_unexpected_response`,
@@ -490,15 +497,23 @@ long ago), `retrieval_age_seconds`, `source` (`cache` or `provider`), `quote_fre
 `historical` for an as-of price) and its own `license_classes`. `listing_venue` comes from the ticker's stored
 instrument profile, when one is stored; the lookup asks no data source for it.
 
-Requests for the same price that arrive together share one call to the data source. A price the engine fetches is kept
-in its cache, so a later request, an analysis or a refresh can reuse it. `GET /v1/service` counts the provider calls
-and cache hits under `price_lookups`.
+Requests for the same price that arrive together share one call to the data source. The tickers of one request are
+looked up at most four at once, and every request to Yahoo Finance waits for the engine's shared request limiter
+(`yahoo_finance_requests_per_second`, see the [installation guide](INSTALLATION.md)), so a large request is slower but
+never fails because of the limit. A price as of a date takes the currency from the ticker's stored instrument profile
+or a cached current price when the engine holds one, and otherwise asks the data source for it. A price the engine
+fetches is kept in its cache, so a later request, an analysis or a refresh can reuse it. `GET /v1/service` counts the
+provider calls, the requests sent to the data source and the cache hits under `price_lookups`.
+
+Through the [MCP adapter](MCP_ADAPTER.md) in the data-use mode `withhold`, the default, each price from a data source
+whose terms allow personal use only is withheld: the item keeps its ticker, outcome, reason and data source, and its
+price is null. The engine's own API never withholds a price.
 
 The document is published as `schemas/prices.schema.json`. In this example the price is made up:
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "price_kind": "current",
   "as_of": null,
   "evaluated_at": "2026-12-20T15:00:03.120000+00:00",
@@ -509,7 +524,7 @@ The document is published as `schemas/prices.schema.json`. In this example the p
       "outcome": "ok",
       "price": 123.45,
       "quote_currency": "USD",
-      "price_date": "2026-12-20",
+      "price_date": null,
       "observed_at": null,
       "retrieved_at": "2026-12-20T14:58:41.000000+00:00",
       "retrieval_age_seconds": 82.12,
@@ -523,7 +538,6 @@ The document is published as `schemas/prices.schema.json`. In this example the p
         "document": ["personal_use_only"],
         "parts": {
           "price": ["personal_use_only"],
-          "price_date": ["personal_use_only"],
           "quote_currency": ["personal_use_only"]
         }
       }
@@ -930,14 +944,15 @@ milliseconds. The path is the template, so no value from the path, no query, no 
 email address reaches the log. The engine's own failures are logged in full, with their traceback, near the line.
 
 **The status.** `GET /v1/service` (scope `read`) answers the [engine status](../../schemas/engine-status.schema.json):
-`schema_version` (2), `engine_version`, `started_at` (UTC), `running_refresh_id` (the refresh that runs or is stopping,
+`schema_version` (3), `engine_version`, `started_at` (UTC), `running_refresh_id` (the refresh that runs or is stopping,
 else `null`), `queued_refresh_ids` (in running order), `next_scheduled_run` (the next instant at which the service
 starts a scheduled refresh, else `null`; `ian serve` runs no scheduler, so it always answers `null`) and `latest_error`. `latest_error` is `null` or holds the `reason_code`, `occurred_at` and `request_id` of the
 latest request that answered with a status of 500 or more: a fault of the engine, a database that is not ready, or a
 data provider that failed. A request that the caller got wrong (a status below 500) is never an error here.
 `price_lookups` counts how the engine process served [prices](#prices): `provider_calls` (prices asked of a data source,
-failed requests included), `cache_hits` (prices reused from the cache) and `shared_requests` (requests that shared a
-lookup already running). The status resets when the engine process restarts. `ian service status` shows it for a running service.
+failed requests included), `provider_requests` (requests sent to a data source for prices; a price as of a date can
+need two), `cache_hits` (prices reused from the cache) and `shared_requests` (requests that shared a lookup already
+running). The status resets when the engine process restarts. `ian service status` shows it for a running service.
 
 **The diagnostic report.** `GET /v1/service/diagnostics` (scope `engine_admin`) and `ian service diagnostics` make the
 [diagnostic report](../../schemas/diagnostic-report.schema.json), which a person attaches to a problem report by hand.

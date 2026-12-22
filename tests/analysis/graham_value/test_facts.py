@@ -653,9 +653,10 @@ def test_per_share_requires_currency() -> None:
         )
 
 
-def test_currency_normalized_to_uppercase() -> None:
-    fact = ProviderFact(**_base_fact_kwargs(currency=" usd "))
-    assert fact.currency == "USD"
+def test_currency_is_trimmed_and_keeps_its_case() -> None:
+    """``GBp`` is pence and ``GBP`` is pounds, so the case of a code is never changed."""
+    assert ProviderFact(**_base_fact_kwargs(currency=" USD ")).currency == "USD"
+    assert ProviderFact(**_base_fact_kwargs(currency=" GBp ")).currency == "GBp"
 
 
 def test_blank_currency_rejected() -> None:
@@ -745,7 +746,7 @@ def test_valid_completed_annual_capex_metadata() -> None:
             field_name=FinancialField.CAPITAL_EXPENDITURES,
             value=-25.0,
             units=FinancialUnit.CURRENCY,
-            currency="usd",
+            currency="USD",
             basis="fiscal_year",
             observation_period_start=PERIOD_START,
             observation_period_end=PERIOD_END,

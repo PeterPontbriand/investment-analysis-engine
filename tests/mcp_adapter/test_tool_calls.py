@@ -247,3 +247,63 @@ async def test_a_document_that_is_personal_use_data_as_a_whole_is_withheld(
     document = json.loads(_texts(result)[0])
     assert document["reason_code"] == AdapterFailureCode.PERSONAL_USE_DATA_WITHHELD
     assert "ian-mcp data-use share" in document["reason"]
+
+
+def _price_item(ticker: str, price: float | None, reason_code: str | None) -> dict[str, Any]:
+    """Return one item of a price document as the engine marks it; ``price`` is a made-up number."""
+    marked = {"price": ["personal_use_only"], "quote_currency": ["personal_use_only"]} if price is not None else {}
+    return {
+        "ticker": ticker,
+        "outcome": "ok" if price is not None else "unavailable",
+        "price": price,
+        "quote_currency": "GBp" if price is not None else None,
+        "price_date": None,
+        "observed_at": None,
+        "retrieved_at": "2026-12-22T15:00:00+00:00" if price is not None else None,
+        "retrieval_age_seconds": 3.0 if price is not None else None,
+        "source": "provider" if price is not None else None,
+        "quote_freshness": "recent_retrieval" if price is not None else None,
+        "provider_id": "yfinance",
+        "listing_venue": None,
+        "reason_code": reason_code,
+        "reason": None if reason_code is None else "The data source has no price for this ticker.",
+        "license_classes": {"document": ["personal_use_only"] if price is not None else [], "parts": marked},
+    }
+
+
+SYNTHETIC_PRICES: dict[str, Any] = {
+    "schema_version": 2,
+    "price_kind": "current",
+    "as_of": None,
+    "evaluated_at": "2026-12-22T15:00:03+00:00",
+    "max_retrieval_age_seconds": 300.0,
+    "items": [_price_item("EXMPL.L", 123.45, None), _price_item("NOPE", None, "provider_no_data")],
+}
+"""A price document with one synthetic price and one unavailable item."""
+
+
+async def test_withhold_removes_each_price_and_keeps_what_says_what_the_item_is(
+    make_connection: Callable[..., Connection],
+) -> None:
+    connection = make_connection(FakeEngine(200, SYNTHETIC_PRICES), frozenset({Scope.READ}))
+    result = await _call(connection, "get_prices", {"tickers": "EXMPL.L,NOPE"})
+    document_text, note = _texts(result)
+    first, second = json.loads(document_text)["items"]
+    assert (first["price"], first["quote_currency"]) == (None, None)
+    assert (first["ticker"], first["outcome"], first["reason_code"], first["provider_id"]) == (
+        "EXMPL.L",
+        "ok",
+        None,
+        "yfinance",
+    )
+    assert second == SYNTHETIC_PRICES["items"][1]
+    assert "$.items[0].price" in note
+    assert "personal use only" in note
+    assert "ian-mcp data-use share" in note
+
+
+async def test_share_passes_the_prices_unchanged(make_connection: Callable[..., Connection]) -> None:
+    connection = make_connection(FakeEngine(200, SYNTHETIC_PRICES), frozenset({Scope.READ}), DataUse.SHARE)
+    result = await _call(connection, "get_prices", {"tickers": "EXMPL.L,NOPE"})
+    (document_text,) = _texts(result)
+    assert json.loads(document_text) == SYNTHETIC_PRICES

@@ -12,6 +12,7 @@ from typing import ClassVar
 
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.database import open_database
+from investment_analysis_engine.application.providers import build_yfinance_client
 from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
@@ -20,7 +21,7 @@ from investment_analysis_engine.data.repositories.company_about import (
     CompanyAboutRecord,
     SQLiteCompanyAboutRepository,
 )
-from investment_analysis_engine.data.yfinance.client import YFINANCE_PROVIDER_ID, YFinanceClient
+from investment_analysis_engine.data.yfinance.client import YFINANCE_PROVIDER_ID
 
 StoredCompanyAbout = CompanyAboutRecord
 """The stored company details of a ticker, with when they were checked and which provider gave them."""
@@ -93,7 +94,7 @@ def lookup_company_about(
         stored = repository.get(normalized)
         if stored is not None and (seconds is None or clock() - stored.refreshed_at < timedelta(seconds=seconds)):
             return stored
-        reading = YFinanceClient(clock=clock).read_company_about(normalized)
+        reading = build_yfinance_client(context, clock=clock).read_company_about(normalized)
         return repository.put(
             normalized, provider_id=YFINANCE_PROVIDER_ID, about=reading.about, refreshed_at=reading.resolved_at
         )

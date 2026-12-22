@@ -410,9 +410,16 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "/v1/prices",
         "get_prices",
         "Show the current price of each ticker, or with as_of its price as of that date, without running an analysis. "
-        "A price is reused from the engine's cache while the freshness rules allow and is otherwise asked of the data "
-        "source; a fetched price is kept in that cache. A ticker whose price cannot be found gets an item with a "
-        "reason code and never fails the request. Saves no run and changes no record.",
+        "One request holds one kind of price; to get both, send two requests. A current price is the data source's "
+        "latest price, which is the last close when the market is shut; the data source does not say when the market "
+        "observed it, so its price_date is null and retrieved_at says when the data source gave it. A price as of a "
+        "date is the close of the last finished session on or before that date, adjusted for later splits but not "
+        "for dividends, from the history as the data source serves it now. Each price is in its quote_currency, "
+        "exactly as the data source writes it and never converted: a code can name a smaller unit, such as GBp for "
+        "pence. A price is reused from the engine's cache while the freshness rules allow and is otherwise asked of "
+        "the data source; a fetched price is kept in that cache. A ticker whose price cannot be found gets an item "
+        "with a reason code and never fails the request. Saves no run and changes no record. Through the MCP adapter "
+        "in the data-use mode withhold, each price from a source whose terms allow personal use only is withheld.",
         (
             _query(
                 "tickers",
@@ -422,8 +429,10 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
             ),
             _query(
                 "as_of",
-                "A date, as YYYY-MM-DD, no later than today in UTC: the price is the close of the last session on or "
-                "before it. Leave it out for current prices.",
+                "A date, as YYYY-MM-DD, no later than today in UTC: the price is the close of the last finished "
+                "session on or before it. A session dated on the day the data source gave its history may not have "
+                "ended, so a request for today gives the close of the last earlier session, with the reason "
+                "earlier_session. Leave it out for current prices.",
                 ("format", "date"),
             ),
             ParameterSpec(

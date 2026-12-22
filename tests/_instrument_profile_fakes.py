@@ -101,12 +101,16 @@ def use_providers(monkeypatch: pytest.MonkeyPatch, sec: FakeSec, yahoo: FakeYaho
     monkeypatch.setattr(
         "investment_analysis_engine.application.instrument_profiles.build_sec_production_provider", lambda _context: sec
     )
-    monkeypatch.setattr("investment_analysis_engine.application.instrument_profiles.YFinanceClient", lambda: yahoo)
+    monkeypatch.setattr(
+        "investment_analysis_engine.application.instrument_profiles.build_yfinance_client", lambda *_a, **_k: yahoo
+    )
 
 
 def use_yahoo_only(monkeypatch: pytest.MonkeyPatch, yahoo: FakeYahoo) -> None:
     """Make the lookup use ``yahoo`` as its provider and leave the SEC adapter to its real settings check."""
-    monkeypatch.setattr("investment_analysis_engine.application.instrument_profiles.YFinanceClient", lambda: yahoo)
+    monkeypatch.setattr(
+        "investment_analysis_engine.application.instrument_profiles.build_yfinance_client", lambda *_a, **_k: yahoo
+    )
 
 
 def store_profile(

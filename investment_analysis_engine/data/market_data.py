@@ -107,7 +107,8 @@ class MarketDataContext:
             object.__setattr__(self, "observation_interval", interval)
 
         if self.currency is not None:
-            currency = self.currency.strip().upper()
+            # The case is kept: a code such as ``GBp`` (pence) names a smaller unit than ``GBP`` (pounds).
+            currency = self.currency.strip()
             if not currency:
                 raise ValueError("currency must be non-empty when supplied.")
             object.__setattr__(self, "currency", currency)
@@ -214,8 +215,14 @@ class SplitAdjustedHistory:
 class SplitAdjustedHistoryProvider(Protocol):
     """Provider-neutral boundary for the split-adjusted close and the split history."""
 
-    def fetch_split_adjusted_history(self, ticker: str, start_date: str, *, use_cache: bool) -> SplitAdjustedHistory:
-        """Return the closes from ``start_date`` through the latest session and every split in that range."""
+    def fetch_split_adjusted_history(
+        self, ticker: str, start_date: str, *, use_cache: bool, quote_currency: str | None = None
+    ) -> SplitAdjustedHistory:
+        """Return the closes from ``start_date`` through the latest session and every split in that range.
+
+        ``quote_currency``, when the caller already holds the listing's currency from the same provider, is the
+        currency of the history, and the provider is not asked for it.
+        """
         ...
 
 

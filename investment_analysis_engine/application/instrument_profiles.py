@@ -10,6 +10,7 @@ from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.database import open_database
 from investment_analysis_engine.application.providers import (
     build_sec_production_provider,
+    build_yfinance_client,
     production_instrument_profile_cache,
 )
 from investment_analysis_engine.core.clock import utc_now
@@ -27,7 +28,7 @@ from investment_analysis_engine.data.instrument_profile import (
 from investment_analysis_engine.data.instrument_profile_cache import StoredInstrumentProfile, read_stored_profile
 from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.repositories.instrument_profiles import SQLiteInstrumentProfileRepository
-from investment_analysis_engine.data.yfinance.client import YFINANCE_PROVIDER_ID, YFinanceClient
+from investment_analysis_engine.data.yfinance.client import YFINANCE_PROVIDER_ID
 from investment_analysis_engine.strategies._shared.profile import compose_production_profile
 
 _LOOKUP_MESSAGES = {
@@ -128,10 +129,10 @@ def lookup_instrument_profile(context: ApplicationContext, ticker: str) -> Store
         cache = production_instrument_profile_cache(context, database, clock=utc_now)
         if primary is not None:
             profile = compose_production_profile(
-                normalized, primary_provider=primary, yahoo_provider=YFinanceClient(), profile_cache=cache
+                normalized, primary_provider=primary, yahoo_provider=build_yfinance_client(context), profile_cache=cache
             )
         else:
-            yahoo = InstrumentProfileCandidate(YFINANCE_PROVIDER_ID, YFinanceClient())
+            yahoo = InstrumentProfileCandidate(YFINANCE_PROVIDER_ID, build_yfinance_client(context))
             profile = cache.resolve(normalized, identity_candidates=(yahoo,), kind_candidate=yahoo)
         stored = read_stored_profile(SQLiteInstrumentProfileRepository(database), normalized)
     identity = profile.identity
