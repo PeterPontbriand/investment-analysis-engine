@@ -1959,7 +1959,7 @@ See [Value Source](#source-kind) for the whole set of values.
 
 <a id="source-cache"></a>
 ### From Cache
-The figure was reused from a stored copy that is still valid for the analysis, so no new request was needed.
+The figure was reused from a stored copy that is still valid for the analysis, so no new data source request was needed.
 
 See [Value Source](#source-kind) and [cache](#cache).
 

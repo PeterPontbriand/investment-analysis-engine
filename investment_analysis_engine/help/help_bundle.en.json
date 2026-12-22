@@ -3059,7 +3059,7 @@
     },
     "source-cache": {
       "body": "See [Value Source](help:terms/source-kind) and [cache](help:terms/cache).",
-      "definition": "The figure was reused from a stored copy that is still valid for the analysis, so no new request was needed.",
+      "definition": "The figure was reused from a stored copy that is still valid for the analysis, so no new data source request was needed.",
       "group": "outcomes-statuses-and-reasons",
       "name": "From Cache"
     },
