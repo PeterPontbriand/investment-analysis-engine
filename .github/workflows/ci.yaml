@@ -6,6 +6,16 @@ on:
   pull_request:
     branches: [main, master, develop]
   workflow_dispatch:
+    inputs:
+      full:
+        description: Run every operating system and Python version, as a push to main does
+        type: boolean
+        default: false
+
+# A newer run for the same branch replaces an older one that has not finished. A push to main is never replaced.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   changes:
@@ -116,11 +126,12 @@ jobs:
       - name: Execute Fast Test Suite
         run: uv run pytest -rs -n auto -m "not slow"
 
-  # Pull requests run Ubuntu with the oldest and newest supported Python; the full matrix runs on main.
+  # Pull requests, and a manual run without "full", run Ubuntu with the oldest and newest supported Python. The full matrix
+  # (Ubuntu, Windows and macOS, three Python versions) runs on a push to main and on a manual run with "full".
   pr-test:
     name: Validate on ubuntu-latest (Python ${{ matrix.python-version }})
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.docs_only == 'false'
+    if: (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.full)) && needs.changes.outputs.docs_only == 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -177,7 +188,7 @@ jobs:
   quality-and-test:
     name: Validate on ${{ matrix.os }} (Python ${{ matrix.python-version }})
     needs: changes
-    if: github.event_name != 'pull_request' && needs.changes.outputs.docs_only == 'false'
+    if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.full)) && needs.changes.outputs.docs_only == 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -242,6 +253,7 @@ jobs:
       - name: Check the jobs this change and event call for
         env:
           EVENT_NAME: ${{ github.event_name }}
+          FULL_INPUT: ${{ inputs.full }}
           CHANGES: ${{ needs.changes.result }}
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
           MARKDOWN: ${{ needs.markdown-checks.result }}
@@ -256,7 +268,7 @@ jobs:
           fi
           if [ "$DOCS_ONLY" = "true" ]; then
             want_docs=success; want_pr=skipped; want_full=skipped
-          elif [ "$EVENT_NAME" = "pull_request" ]; then
+          elif [ "$EVENT_NAME" = "pull_request" ] || { [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$FULL_INPUT" != "true" ]; }; then
             want_docs=skipped; want_pr=success; want_full=skipped
           else
             want_docs=skipped; want_pr=skipped; want_full=success
