@@ -24,8 +24,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | :--- | :--- | :--- | :--- |
 | REL.1 | [Release-candidate readiness](#rel1--release-candidate-readiness) | Complete | 2026-12-22 |
 | REL.2 | [Sample workspaces after an engine update](#rel2--sample-workspaces-after-an-engine-update) | Complete | 2026-12-22 |
-| REL.7 | [The clean clone check](#rel7--the-clean-clone-check) | In progress | |
-| REL.3 | [The stability promise in the user documents](#rel3--the-stability-promise-in-the-user-documents) | Planned | |
+| REL.7 | [The clean clone check](#rel7--the-clean-clone-check) | Complete | 2026-12-22 |
+| REL.3 | [The stability promise in the user documents](#rel3--the-stability-promise-in-the-user-documents) | In progress | |
 | REL.4 | [Release candidate 1](#rel4--release-candidate-1) | Planned | |
 | REL.5 | [Fix rounds and later release candidates](#rel5--fix-rounds-and-later-release-candidates) | Planned | |
 | REL.6 | [Release 1.0.0](#rel6--release-100) | Planned | |
@@ -66,9 +66,10 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   out.
 - **Decision:** the API guide and the command-line guide state, from `v1.0.0`, what stays stable (N2), what may change
   in any release (N3, with `ian evaluate`, FZ6), and the change rules (N4).
-- **Scope:** `docs/user/API.md`, `docs/user/USAGE.md` and the glossary entries they need.
-- **Branch:** to be set.
-- **Detail:** ⚠ no slice plan yet.
+- **Scope:** the section "What stays stable from `v1.0.0`" in `docs/user/API.md`, and a paragraph in the section "What
+  may change between versions" of `docs/user/USAGE.md` that links to it. No glossary entry is needed.
+- **Branch:** `docs/rel-3-stability-promise`.
+- **Detail:** [Appendix A of the milestone plan](../IMPLEMENTATION_PLAN.md#appendix-a-path-to-release-100-decisions), N2 to N4.
 
 ### REL.7 — The clean clone check
 
@@ -81,7 +82,7 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   candidate and once for `1.0.0`, and links the run in the release pull request (RL2, approved by the project owner on
   2026-12-22).
 - **Scope:** the workflow, the script it runs and the script's offline tests.
-- **Branch:** `feat/rel-7-clean-clone-check`.
+- **Branch:** `feat/rel-7-clean-clone-check`, merged as pull request #471.
 - **Detail:** [Appendix C](#appendix-c-rel7-build-choices).
 
 ### REL.4 — Release candidate 1
