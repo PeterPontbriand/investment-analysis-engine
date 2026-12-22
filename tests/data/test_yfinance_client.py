@@ -5,6 +5,7 @@ All yfinance access is mocked so no network calls are ever made.
 
 import logging
 from datetime import date
+from typing import cast
 from unittest.mock import PropertyMock, patch
 
 import curl_cffi.requests.exceptions as curl_exceptions
@@ -24,6 +25,7 @@ from yfinance.exceptions import (
 
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.base_client import DataFetchError
+from investment_analysis_engine.data.request_limiter import RequestLimiter
 from investment_analysis_engine.data.yfinance.client import YFINANCE_HISTORY_COLUMNS, YFinanceClient
 
 _COLUMNS = list(YFINANCE_HISTORY_COLUMNS)
@@ -67,14 +69,14 @@ class TestFetchData:
             patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame) as mock_download,
             patch("investment_analysis_engine.data.yfinance.client.yf.Ticker") as mock_ticker,
         ):
-            mock_ticker.return_value.fast_info = {"currency": "usd"}
+            mock_ticker.return_value.fast_info = {"currency": " GBp "}
             result = YFinanceClient().fetch_data_with_context("TEST", "2026-01-01")
 
         assert result.frame is frame
         assert result.context.provider_id == "yfinance"
         assert result.context.observation_interval == "1d"
         assert result.context.data_as_of == date(2026, 8, 21)
-        assert result.context.currency == "USD"
+        assert result.context.currency == "GBp"
         assert result.context.observation_count == 3
         assert result.context.price_adjustment == "adjusted"
         assert mock_download.call_args.kwargs["interval"] == "1d"
@@ -138,12 +140,74 @@ class TestFetchCurrentPrice:
         assert not any(record.levelno >= logging.ERROR for record in caplog.records)
 
 
-def test_current_quote_retains_normalized_currency() -> None:
+def test_current_quote_keeps_the_currency_as_yahoo_writes_it() -> None:
+    """``GBp`` is pence: upper-casing it to ``GBP`` would make the price read 100 times too high."""
     with patch("investment_analysis_engine.data.yfinance.client.yf.Ticker") as mock_ticker:
-        mock_ticker.return_value.fast_info = {"last_price": 151.25, "currency": "usd"}
+        mock_ticker.return_value.fast_info = {"last_price": 151.25, "currency": " GBp "}
         quote = YFinanceClient().fetch_current_quote("TEST")
     assert quote.price == pytest.approx(151.25)
-    assert quote.currency == "USD"
+    assert quote.currency == "GBp"
+
+
+class _Slots:
+    """A stand-in for the shared request limiter that records each wait."""
+
+    def __init__(self, events: list[str]) -> None:
+        self.events = events
+
+    def wait_for_slot(self) -> None:
+        self.events.append("slot")
+
+
+def _counted_client(events: list[str]) -> YFinanceClient:
+    return YFinanceClient(
+        request_limiter=cast("RequestLimiter", _Slots(events)), on_request=lambda: events.append("request")
+    )
+
+
+def test_every_yahoo_request_is_counted_and_waits_for_the_limiter() -> None:
+    events: list[str] = []
+    client = _counted_client(events)
+    frame = _history(["2026-08-21"], [100.0])
+    with (
+        patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame),
+        patch("investment_analysis_engine.data.yfinance.client.yf.Ticker") as mock_ticker,
+    ):
+        mock_ticker.return_value.fast_info = {"last_price": 151.25, "currency": "USD"}
+        mock_ticker.return_value.info = {"country": "Testland"}
+        client.fetch_current_quote("TEST")
+        client.fetch_data_with_context("TEST", "2026-01-01")
+        client.read_company_about("TEST")
+    # One quote, one history download with its currency request, and one metadata request.
+    assert events == ["request", "slot"] * 4
+
+
+def test_a_split_history_with_a_known_currency_sends_no_currency_request() -> None:
+    events: list[str] = []
+    client = _counted_client(events)
+    frame = pd.DataFrame({"Close": [100.0], "Stock Splits": [0.0]}, index=pd.to_datetime(["2026-08-21"]))
+    with (
+        patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame),
+        patch("investment_analysis_engine.data.yfinance.client.yf.Ticker") as mock_ticker,
+    ):
+        history = client.fetch_split_adjusted_history("VOD.L", "2026-08-01", quote_currency="GBp")
+    assert history.context.currency == "GBp"
+    assert events == ["request", "slot"]
+    mock_ticker.assert_not_called()
+
+
+def test_a_split_history_without_a_known_currency_asks_for_it_and_keeps_its_case() -> None:
+    events: list[str] = []
+    client = _counted_client(events)
+    frame = pd.DataFrame({"Close": [100.0], "Stock Splits": [0.0]}, index=pd.to_datetime(["2026-08-21"]))
+    with (
+        patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame),
+        patch("investment_analysis_engine.data.yfinance.client.yf.Ticker") as mock_ticker,
+    ):
+        mock_ticker.return_value.fast_info = {"currency": "GBp"}
+        history = client.fetch_split_adjusted_history("VOD.L", "2026-08-01")
+    assert history.context.currency == "GBp"
+    assert events == ["request", "slot"] * 2
 
 
 _UNREACHABLE_FAULTS = [

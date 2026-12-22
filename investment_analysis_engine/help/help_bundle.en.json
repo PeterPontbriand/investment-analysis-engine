@@ -2544,8 +2544,8 @@
       "name": "Preference Shares"
     },
     "price-as-of": {
-      "body": "It is the [split-adjusted close](help:terms/split-adjusted-close), the same price a market capitalization uses for an [as-of date](help:terms/as-of-date). When the market had no session on the date, such as a weekend or a holiday, the price is from the [last session before it](help:terms/price-earlier-session). A ticker with no session in the 14 days up to the date has no price as of that date. The data source serves its history as it is now, so the price is not necessarily what it showed on that date.",
-      "definition": "The closing price of the last trading session on or before a chosen date, restated for later stock splits.",
+      "body": "It is the [split-adjusted close](help:terms/split-adjusted-close), the same price a market capitalization uses for an [as-of date](help:terms/as-of-date). When the market had no session on the date, such as a weekend or a holiday, the price is from the [last session before it](help:terms/price-earlier-session). A session on the day the data source gave its history may not have ended, and its price may be the latest trade, not a close. So a price as of today is the close of the last earlier session. For today's price, ask for the current price. A ticker with no session in the 14 days up to the date has no price as of that date. The data source serves its history as it is now, so the price is not necessarily what it showed on that date.",
+      "definition": "The closing price of the last finished trading session on or before a chosen date, restated for later stock splits.",
       "group": "market-data-and-timing",
       "name": "Price as of a Date"
     },
@@ -2580,13 +2580,13 @@
       "name": "Price Comparison Unavailable"
     },
     "price-earlier-session": {
-      "body": "A weekend, a holiday or a date before the day's session give this. The price's date says which session it is from. See [price as of a date](help:terms/price-as-of).",
-      "definition": "The market had no session on the chosen date, so the price is the close of the last session before it.",
+      "body": "A weekend, a holiday, a date before the day's session, or a session that may not have ended when the data source gave its history give this. The price's date says which session it is from. See [price as of a date](help:terms/price-as-of).",
+      "definition": "The market had no finished session on the chosen date, so the price is the close of the last session before it.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Close from an Earlier Session"
     },
     "price-lookup": {
-      "body": "A current price is the [current quote](help:terms/current-quote). A price as of a date is the [price as of a date](help:terms/price-as-of). Each price keeps its data source, the time the data source gave it, whether it was reused from earlier, and its [license class](help:terms/license-class). A price is shown in the listing's own [quote currency](help:terms/quote-currency) and is not converted. A price that cannot be found is [unavailable](help:terms/price-unavailable) with its reason, never zero.",
+      "body": "A current price is the [current quote](help:terms/current-quote). A price as of a date is the [price as of a date](help:terms/price-as-of). Each price keeps its data source, the time the data source gave it, whether it was reused from earlier, and its [license class](help:terms/license-class). A price is shown in the listing's own [quote currency](help:terms/quote-currency), written as the data source writes it, and is not converted. A price that cannot be found is [unavailable](help:terms/price-unavailable) with its reason, never zero.\n\nA current price has no date. The data source does not say when the market observed it, and the day it was retrieved is not always the day the price belongs to: a price retrieved on a Saturday is Friday's close. When the market is shut, a current price is the last close.",
       "definition": "A request for the price of one or more tickers without running an analysis: either the current price, or the price as of a date.",
       "group": "market-data-and-timing",
       "name": "Price Lookup"
@@ -2646,7 +2646,7 @@
       "name": "Data Source Unreachable"
     },
     "quote-currency": {
-      "body": "It can differ from the reporting currency of the company's statements. A data source may report a smaller unit of a currency, such as pence. A quote in Canadian or US dollars is converted when it differs from the statements' currency. See [reporting currency](help:terms/reporting-currency), [currency conversion](help:terms/currency-conversion) and [instrument profile](help:terms/instrument-profile).",
+      "body": "It can differ from the reporting currency of the company's statements. A data source may report a smaller unit of a currency, such as pence. The case of the code shows it: GBp is pence, and GBP is pounds; one pound is 100 pence. The application keeps the code as the data source writes it and does not convert pence to pounds, so a price in GBp is not compared with statements in GBP. A quote in Canadian or US dollars is converted when it differs from the statements' currency. See [reporting currency](help:terms/reporting-currency), [currency conversion](help:terms/currency-conversion) and [instrument profile](help:terms/instrument-profile).",
       "definition": "The currency a listing's price is quoted in, as the data source reports it, such as USD.",
       "group": "market-data-and-timing",
       "name": "Quote Currency"

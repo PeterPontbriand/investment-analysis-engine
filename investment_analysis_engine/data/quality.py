@@ -130,7 +130,8 @@ class HistoricalQualityPolicy:
             if value is not None:
                 if not value.strip():
                     raise ValueError(f"{name} must be non-empty.")
-                normalized = value.strip().upper() if name == "expected_currency" else value.strip().lower()
+                # A currency code keeps its case: ``GBp`` (pence) is not ``GBP`` (pounds).
+                normalized = value.strip() if name == "expected_currency" else value.strip().lower()
                 object.__setattr__(self, name, normalized)
         sessions = self.expected_sessions
         if sessions is not None and (

@@ -309,6 +309,7 @@ table can change in any release.
 | `IAN_FINANCIAL_CACHE_TTL_SECONDS` | How long stored financial statements are used again, in seconds. | no limit |
 | `IAN_QUOTE_CACHE_TTL_SECONDS` | How long a stored quote is used again, in seconds; 0 turns the reuse off. | 300 |
 | `IAN_INSTRUMENT_PROFILE_TTL_SECONDS` | How long a stored instrument profile is used again before a lookup asks Yahoo Finance anew, in seconds. | 2592000 (30 days) |
+| `IAN_YAHOO_FINANCE_REQUESTS_PER_SECOND` | The most requests per second that the engine sends to Yahoo Finance, for every program of the engine on the computer together; from more than 0 to 100. A request waits for its turn and never fails because of this limit. | 4 |
 | `IAN_PROVIDER_CHECK` | Whether a failure from a data provider is followed by one test request to that provider (see [An error starts with a line about Yahoo Finance or SEC EDGAR](#an-error-starts-with-a-line-about-yahoo-finance-or-sec-edgar)). | `true` |
 | `IAN_PROVIDER_CHECK_TIMEOUT_SECONDS` | The time limit of that test request, in seconds, from more than 0 to 60. | 10 |
 | `IAN_LOG_LEVEL` | The lowest level of the records the log keeps: `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. | `INFO` |

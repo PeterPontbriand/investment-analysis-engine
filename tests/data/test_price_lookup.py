@@ -72,7 +72,12 @@ class FakeQuotes:
         return self.cached if cache_reads else self.fetched
 
 
-def _history(sessions: list[date], source: SourceKind = SourceKind.PROVIDER, adjusted: date = TODAY) -> object:
+def _history(
+    sessions: list[date],
+    source: SourceKind = SourceKind.PROVIDER,
+    retrieved_at: datetime = NOW,
+    currency: str = "CAD",
+) -> object:
     frame = pd.DataFrame(
         {"Close": [SYNTHETIC_PRICE + index for index in range(len(sessions))]},
         index=pd.DatetimeIndex([pd.Timestamp(day) for day in sessions]),
@@ -80,12 +85,12 @@ def _history(sessions: list[date], source: SourceKind = SourceKind.PROVIDER, adj
     return SplitAdjustedHistory(
         close=frame,
         events=(),
-        context=MarketDataContext(provider_id="yfinance", currency="CAD", price_adjustment=SPLIT_ADJUSTED_PRICE),
-        adjustment_date=adjusted,
+        context=MarketDataContext(provider_id="yfinance", currency=currency, price_adjustment=SPLIT_ADJUSTED_PRICE),
+        adjustment_date=retrieved_at.date(),
         resolution=HistoricalDataResolution(
             source,
-            NOW - timedelta(days=2),
-            NOW - timedelta(days=2) if source is SourceKind.CACHE else None,
+            retrieved_at,
+            retrieved_at if source is SourceKind.CACHE else None,
             NOW,
             1 if source is SourceKind.CACHE else None,
         ),
@@ -98,31 +103,44 @@ class FakeHistory:
     def __init__(self, answer: object) -> None:
         """Keep the answer: a history or an exception."""
         self.answer = answer
-        self.calls: list[tuple[str, date, date]] = []
+        self.calls: list[tuple[str, date, date, str | None]] = []
 
-    def __call__(self, ticker: str, start: date, as_of: date) -> SplitAdjustedHistory:
-        self.calls.append((ticker, start, as_of))
+    def __call__(self, ticker: str, start: date, as_of: date, quote_currency: str | None) -> SplitAdjustedHistory:
+        self.calls.append((ticker, start, as_of, quote_currency))
         if isinstance(self.answer, Exception):
             raise self.answer
         assert isinstance(self.answer, SplitAdjustedHistory)
         return self.answer
 
 
-def _lookup(
+def _lookup(  # noqa: PLR0913
     quotes: Callable[..., InputResolutionResult] | None = None,
     history: FakeHistory | None = None,
     counts: PriceLookupCounts | None = None,
     shared: SharedRequests | None = None,
+    known: dict[str, str] | None = None,
 ) -> PriceLookup:
+    held = known or {}
+
+    def known_currency(ticker: str) -> str | None:
+        return held.get(ticker)
+
     return PriceLookup(
         provider_id="yfinance",
         current_quote=quotes or FakeQuotes(_quote(SourceKind.PROVIDER, NOW)),
         split_history=history or FakeHistory(_history([NOW.date()])),
         freshness_policy=POLICY,
         clock=lambda: NOW,
+        known_currency=known_currency,
         counts=counts or PriceLookupCounts(),
         shared=shared or SharedRequests(),
     )
+
+
+def _counts(counts: PriceLookupCounts) -> tuple[int, int, int]:
+    """Return the provider calls, the cache hits and the shared requests."""
+    snapshot = counts.snapshot()
+    return snapshot.provider_calls, snapshot.cache_hits, snapshot.shared_requests
 
 
 def test_a_cached_current_price_keeps_its_retrieval_time_and_is_counted_as_a_cache_hit() -> None:
@@ -132,12 +150,12 @@ def test_a_cached_current_price_keeps_its_retrieval_time_and_is_counted_as_a_cac
     assert item.price == SYNTHETIC_PRICE
     assert item.source is SourceKind.CACHE
     assert item.retrieved_at == NOW - timedelta(seconds=90)
-    assert item.price_date == NOW.date()
+    assert item.price_date is None
     assert item.quote_currency == "USD"
     assert item.freshness is not None
     assert item.freshness.status == "recent_retrieval"
     assert quotes.calls == [("KO", True)]
-    assert counts.snapshot() == (0, 1, 0)
+    assert _counts(counts) == (0, 1, 0)
 
 
 def test_a_cached_price_older_than_max_age_is_asked_of_the_provider_again() -> None:
@@ -146,7 +164,7 @@ def test_a_cached_price_older_than_max_age_is_asked_of_the_provider_again() -> N
     item = _lookup(quotes, counts=counts).current("KO", max_age_seconds=60)
     assert item.source is SourceKind.PROVIDER
     assert quotes.calls == [("KO", True), ("KO", False)]
-    assert counts.snapshot() == (1, 0, 0)
+    assert _counts(counts) == (1, 0, 0)
 
 
 def test_a_cached_price_within_max_age_is_reused() -> None:
@@ -197,7 +215,7 @@ def test_a_current_price_that_cannot_be_found_is_unavailable_with_its_code(
     assert item.price is None
     assert item.reason_code is code
     assert item.reason
-    assert counts.snapshot() == (1, 0, 0)
+    assert _counts(counts) == (1, 0, 0)
 
 
 def test_an_as_of_price_is_the_close_on_the_requested_session() -> None:
@@ -209,7 +227,7 @@ def test_an_as_of_price_is_the_close_on_the_requested_session() -> None:
     assert item.quote_currency == "CAD"
     assert item.reason_code is None
     assert item.source is SourceKind.PROVIDER
-    assert history.calls == [("NTR.TO", day - timedelta(days=AS_OF_LOOKBACK_DAYS), day)]
+    assert history.calls == [("NTR.TO", day - timedelta(days=AS_OF_LOOKBACK_DAYS), day, None)]
 
 
 def test_an_as_of_price_on_a_day_without_a_session_is_the_earlier_close_and_says_so() -> None:
@@ -233,8 +251,9 @@ def test_an_as_of_price_from_the_cache_is_counted_as_a_cache_hit() -> None:
     counts = PriceLookupCounts()
     history = FakeHistory(_history([date(2026, 12, 16)], source=SourceKind.CACHE))
     item = _lookup(history=history, counts=counts).as_of("KO", date(2026, 12, 16))
+    assert item.price_date == date(2026, 12, 16)
     assert item.source is SourceKind.CACHE
-    assert counts.snapshot() == (0, 1, 0)
+    assert _counts(counts) == (0, 1, 0)
 
 
 def test_a_failed_history_is_unavailable_with_the_provider_code() -> None:
@@ -266,7 +285,7 @@ def test_a_request_that_shares_a_running_lookup_is_counted_as_shared_and_calls_n
     item = _lookup(quotes, counts=counts, shared=AlreadyRunning()).current("KO", max_age_seconds=None)
     assert item.price == SYNTHETIC_PRICE
     assert quotes.calls == []
-    assert counts.snapshot() == (0, 0, 1)
+    assert _counts(counts) == (0, 0, 1)
 
 
 def test_a_shared_lookup_hands_its_answer_to_a_request_that_waits_for_it() -> None:
@@ -303,3 +322,63 @@ def test_a_shared_lookup_that_fails_passes_its_failure_on_and_forgets_the_key() 
         shared.run(("KO",), broken)
     item = PriceItem(ticker="KO", provider_id="yfinance", price=SYNTHETIC_PRICE)
     assert shared.run(("KO",), lambda: item) == (item, False)
+
+
+def test_a_current_price_has_no_date_even_when_retrieved_on_a_weekend() -> None:
+    saturday_evening = datetime(2026, 12, 19, 23, 30, tzinfo=UTC)
+    quotes = FakeQuotes(_quote(SourceKind.PROVIDER, saturday_evening))
+    item = _lookup(quotes).current("KO", max_age_seconds=None)
+    assert item.price == SYNTHETIC_PRICE
+    assert item.price_date is None
+    assert item.observed_at is None
+    assert item.retrieved_at == saturday_evening
+
+
+def test_an_as_of_price_for_the_day_of_retrieval_is_the_last_finished_session() -> None:
+    history = FakeHistory(_history([date(2026, 12, 16), date(2026, 12, 17), TODAY]))
+    item = _lookup(history=history).as_of("KO", TODAY)
+    assert item.price == SYNTHETIC_PRICE + 1
+    assert item.price_date == date(2026, 12, 17)
+    assert item.reason_code is PriceReasonCode.EARLIER_SESSION
+    assert "may not have ended" in (item.reason or "")
+    assert "2026-12-17" in (item.reason or "")
+
+
+def test_a_row_dated_on_the_day_of_retrieval_is_never_used_as_a_close() -> None:
+    retrieved = datetime(2026, 12, 16, 18, 0, tzinfo=UTC)
+    sessions = [date(2026, 12, 15), date(2026, 12, 16)]
+    history = FakeHistory(_history(sessions, source=SourceKind.CACHE, retrieved_at=retrieved))
+    item = _lookup(history=history).as_of("KO", date(2026, 12, 16))
+    assert item.price_date == date(2026, 12, 15)
+    assert item.price == SYNTHETIC_PRICE
+    assert item.reason_code is PriceReasonCode.EARLIER_SESSION
+
+
+def test_a_history_retrieved_after_the_day_uses_that_day_s_close() -> None:
+    history = FakeHistory(_history([date(2026, 12, 16), date(2026, 12, 17)]))
+    item = _lookup(history=history).as_of("KO", date(2026, 12, 17))
+    assert item.price_date == date(2026, 12, 17)
+    assert item.reason_code is None
+
+
+def test_an_as_of_price_takes_a_currency_the_engine_holds_and_passes_it_on() -> None:
+    history = FakeHistory(_history([date(2026, 12, 16)], currency="GBp"))
+    item = _lookup(history=history, known={"VOD.L": "GBp"}).as_of("VOD.L", date(2026, 12, 16))
+    assert item.quote_currency == "GBp"
+    assert history.calls[0][3] == "GBp"
+
+
+def test_an_as_of_price_with_no_held_currency_takes_the_history_s_currency_as_written() -> None:
+    history = FakeHistory(_history([date(2026, 12, 16)], currency="GBp"))
+    item = _lookup(history=history).as_of("VOD.L", date(2026, 12, 16))
+    assert item.quote_currency == "GBp"
+    assert history.calls[0][3] is None
+
+
+def test_the_counts_add_each_request_sent_to_the_provider() -> None:
+    counts = PriceLookupCounts()
+    counts.count_provider_request()
+    counts.count_provider_request()
+    counts.count(provider_calls=1)
+    snapshot = counts.snapshot()
+    assert (snapshot.provider_requests, snapshot.provider_calls) == (2, 1)

@@ -44,10 +44,13 @@ from investment_analysis_engine.data.sec_edgar.settings import (
     SecEdgarSettings,
 )
 from investment_analysis_engine.data.yfinance.client import (
+    YFINANCE_CURRENCY_CASE,
     YFINANCE_HISTORICAL_INTERVAL,
     YFINANCE_PRICE_ADJUSTMENT,
+    YFINANCE_PROVIDER_ID,
     YFinanceClient,
 )
+from investment_analysis_engine.data.yfinance.financial_facts import YFinanceFinancialFactsAdapter
 from investment_analysis_engine.strategy_wiring import STRATEGIES
 
 
@@ -57,6 +60,39 @@ def sec_request_limiter(context: ApplicationContext) -> RequestLimiter:
         limiter_state_path(context.settings.data_dir, SEC_EDGAR_ALIAS),
         requests_per_second=SEC_EDGAR_REQUESTS_PER_SECOND,
     )
+
+
+def yahoo_request_limiter(context: ApplicationContext) -> RequestLimiter:
+    """Return the Yahoo Finance request limiter that every engine process of this computer shares.
+
+    Its rate is ``yahoo_finance_requests_per_second``. Price lookups, analyses, refreshes and the provider check all
+    send their Yahoo Finance requests through it.
+    """
+    return RequestLimiter(
+        limiter_state_path(context.settings.data_dir, YFINANCE_PROVIDER_ID),
+        requests_per_second=context.settings.yahoo_finance_requests_per_second,
+    )
+
+
+def build_yfinance_client(
+    context: ApplicationContext,
+    *,
+    clock: Callable[[], datetime] | None = None,
+    on_request: Callable[[], None] | None = None,
+) -> YFinanceClient:
+    """Build a Yahoo Finance client whose every request waits for the shared Yahoo Finance request limiter.
+
+    Args:
+        context: What the client needs from its caller: the data folder and the request rate.
+        clock: The client's aware clock; the current time when not given.
+        on_request: Called once for each request the client sends, for a count of requests.
+    """
+    return YFinanceClient(clock=clock, request_limiter=yahoo_request_limiter(context), on_request=on_request)
+
+
+def build_yfinance_quotes(context: ApplicationContext) -> YFinanceFinancialFactsAdapter:
+    """Build the adapter that gives current quotes as financial facts, over a client that the shared limiter paces."""
+    return YFinanceFinancialFactsAdapter(client=build_yfinance_client(context))
 
 
 def build_sec_edgar_adapter(context: ApplicationContext) -> SecEdgarFinancialFactsAdapter:
@@ -85,7 +121,9 @@ def build_sec_edgar_adapter(context: ApplicationContext) -> SecEdgarFinancialFac
 
 def build_sec_production_provider(context: ApplicationContext) -> ProductionFinancialFactsProvider:
     """Build the SEC-backed production provider from the declared application identity."""
-    return ProductionFinancialFactsProvider(sec_edgar=build_sec_edgar_adapter(context))
+    return ProductionFinancialFactsProvider(
+        sec_edgar=build_sec_edgar_adapter(context), yfinance=build_yfinance_quotes(context)
+    )
 
 
 def sec_edgar_settings(context: ApplicationContext) -> SecEdgarSettings:
@@ -104,7 +142,7 @@ def build_provider_clients(context: ApplicationContext) -> ProviderClients:
         sec = SecUnavailable(str(exc))
     else:
         sec = SecTransport(limited(fetch_json, sec_request_limiter(context)), effective_sec_identity(context) or "")
-    return ProviderClients(yahoo=YFinanceClient(), sec=sec, connection=ConnectionStep())
+    return ProviderClients(yahoo=build_yfinance_client(context), sec=sec, connection=ConnectionStep())
 
 
 def build_provider_probe(context: ApplicationContext) -> ProviderProbe:
@@ -154,8 +192,8 @@ def production_historical_client(
         yield CachedHistoricalDataClient(
             provider,
             SQLiteMarketDataRepository(database),
-            request_variant=f"{YFINANCE_HISTORICAL_INTERVAL}:{YFINANCE_PRICE_ADJUSTMENT}",
-            split_request_variant=f"{YFINANCE_HISTORICAL_INTERVAL}:{SPLIT_ADJUSTED_PRICE}",
+            request_variant=f"{YFINANCE_HISTORICAL_INTERVAL}:{YFINANCE_PRICE_ADJUSTMENT}:{YFINANCE_CURRENCY_CASE}",
+            split_request_variant=f"{YFINANCE_HISTORICAL_INTERVAL}:{SPLIT_ADJUSTED_PRICE}:{YFINANCE_CURRENCY_CASE}",
             ttl=None if seconds is None else timedelta(seconds=seconds),
             clock=clock,
             quality_policy=HistoricalQualityPolicy(expected_adjustment=YFINANCE_PRICE_ADJUSTMENT),

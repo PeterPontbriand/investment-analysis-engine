@@ -140,7 +140,7 @@ def test_a_provider_fact_of_a_new_field_requires_a_currency_amount() -> None:
         "observation_period_end": stamp,
         "period_kind": PeriodKind.INSTANT,
     }
-    assert ProviderFact(units=FinancialUnit.CURRENCY, currency="usd", **common).currency == "USD"
+    assert ProviderFact(units=FinancialUnit.CURRENCY, currency=" USD ", **common).currency == "USD"
     with pytest.raises(ValueError, match="requires units CURRENCY"):
         ProviderFact(units=FinancialUnit.CURRENCY_PER_SHARE, currency="USD", **common)
     with pytest.raises(ValueError, match="requires a currency"):

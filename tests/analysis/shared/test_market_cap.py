@@ -131,8 +131,13 @@ def test_a_currency_mismatch_or_an_unknown_currency_is_incompatible_currency(
     _refused(_cap(filing_currency=filing, quote_currency=quote), ReasonCode.INCOMPATIBLE_CURRENCY)
 
 
-def test_currencies_are_compared_without_regard_to_case() -> None:
-    assert _ok(_cap(filing_currency="usd", quote_currency=" USD ")) == 20_000.0
+def test_currencies_are_compared_trimmed_and_with_their_case() -> None:
+    assert _ok(_cap(filing_currency="USD", quote_currency=" USD ")) == 20_000.0
+
+
+def test_a_price_in_pence_is_not_taken_for_a_price_in_pounds() -> None:
+    """``GBp`` is a hundredth of ``GBP``: the market cap refuses instead of giving a value 100 times too high."""
+    _refused(_cap(filing_currency="GBP", quote_currency="GBp"), ReasonCode.INCOMPATIBLE_CURRENCY)
 
 
 @pytest.mark.parametrize(

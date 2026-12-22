@@ -20,7 +20,9 @@ def yahoo(isolated_cli_settings: ProjectSettings, monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr("investment_analysis_engine.cli_support.settings", isolated_cli_settings)
     fake = FakeYahoo(Clock())
     fake.unknown.add("NOPE")
-    monkeypatch.setattr("investment_analysis_engine.application.prices.YFinanceClient", lambda **_kwargs: fake)
+    monkeypatch.setattr(
+        "investment_analysis_engine.application.prices.build_yfinance_client", lambda *_args, **_kwargs: fake
+    )
     return fake
 
 
@@ -29,8 +31,9 @@ def test_prices_prints_one_line_for_each_ticker_with_the_reason_of_a_missing_one
 
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
-    assert lines[0].startswith("Current prices (data source: Yahoo Finance")
-    assert lines[1].startswith("KO: 123.4500 USD on ")
+    assert lines[0].startswith("Current prices (the market time of each is not known) (data source: Yahoo Finance")
+    assert lines[1].startswith("KO: 123.4500 USD, retrieved ")
+    assert " on " not in lines[1]
     assert lines[2].startswith("NOPE: unavailable (provider_no_data).")
 
 
@@ -39,8 +42,9 @@ def test_prices_json_writes_the_price_document() -> None:
 
     assert result.exit_code == 0, result.output
     document = json.loads(result.stdout)
-    assert document["schema_version"] == 1
+    assert document["schema_version"] == 2  # noqa: PLR2004 - the price document's version
     assert document["items"][0]["ticker"] == "KO"
+    assert document["items"][0]["price_date"] is None
 
 
 def test_prices_as_of_prints_the_close_of_that_session() -> None:

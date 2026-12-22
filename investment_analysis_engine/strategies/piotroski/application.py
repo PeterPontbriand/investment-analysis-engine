@@ -10,7 +10,7 @@ source of the industry class, so it is built here and the production provider is
 from datetime import datetime
 
 from investment_analysis_engine.application.context import ApplicationContext
-from investment_analysis_engine.application.providers import build_sec_edgar_adapter
+from investment_analysis_engine.application.providers import build_sec_edgar_adapter, build_yfinance_quotes
 from investment_analysis_engine.application.strategy_run import StrategyRun
 from investment_analysis_engine.core.provider_check_element import ProviderCheckItem
 from investment_analysis_engine.data.financial.production import ProductionFinancialFactsProvider
@@ -40,7 +40,7 @@ def compose_piotroski(
         The analyzer and the production provider.
     """
     adapter = build_sec_edgar_adapter(context)
-    provider = ProductionFinancialFactsProvider(sec_edgar=adapter)
+    provider = ProductionFinancialFactsProvider(sec_edgar=adapter, yfinance=build_yfinance_quotes(context))
     return PiotroskiAnalyzer(InputResolver(provider, clock=lambda: executed_at), adapter), provider
 
 

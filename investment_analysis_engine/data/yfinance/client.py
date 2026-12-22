@@ -44,6 +44,7 @@ from investment_analysis_engine.data.market_data import (
 )
 from investment_analysis_engine.data.provider_failure import DEFECT, FailureRule, call_library
 from investment_analysis_engine.data.provider_names import provider_display_name
+from investment_analysis_engine.data.request_limiter import RequestLimiter
 from investment_analysis_engine.data.security_identity import SecurityIdentity, SecurityIdentityRequest
 
 logger = logging.getLogger(__name__)
@@ -57,6 +58,13 @@ YFINANCE_HISTORY_COLUMNS = ("Open", "High", "Low", "Close", "Volume")
 """The columns of a daily history frame that the adapter requires from ``yf.download``."""
 YFINANCE_SPLIT_HISTORY_COLUMNS = ("Close", "Stock Splits")
 """The columns the split-adjusted history reads from an unadjusted ``yf.download``; ``Adj Close`` is never read."""
+YFINANCE_CURRENCY_CASE = "currency-as-written"
+"""The part of a historical cache request variant that says the currency code was kept as Yahoo Finance writes it.
+
+Yahoo Finance writes a currency quoted in a smaller unit with a lower-case last letter, such as ``GBp`` for pence. The
+engine once upper-cased it, so a stored response from that time names the wrong unit; a request variant without this
+part never matches such an entry, and the response is asked for again.
+"""
 
 # How an exception raised inside a yfinance call is classified, checked in this order. The more specific types
 # come first because both HTTP backends derive their request errors from ``OSError`` (including the JSON-decoding,
@@ -85,7 +93,7 @@ _YFINANCE_FAILURE_RULES = (
 
 @dataclass(frozen=True)
 class YFinanceQuote:
-    """Current Yahoo quote value plus the currency exposed by ``fast_info``."""
+    """Current Yahoo quote value plus the currency exposed by ``fast_info``, exactly as written, such as ``GBp``."""
 
     price: float
     currency: str | None
@@ -102,10 +110,32 @@ class _YFinanceMetadataSnapshot:
 class YFinanceClient(BaseDataClient):
     """Concrete data client for acquiring market vectors from yfinance."""
 
-    def __init__(self, *, clock: Callable[[], datetime] | None = None) -> None:
-        """Initialize with an injectable metadata-resolution clock."""
+    def __init__(
+        self,
+        *,
+        clock: Callable[[], datetime] | None = None,
+        request_limiter: RequestLimiter | None = None,
+        on_request: Callable[[], None] | None = None,
+    ) -> None:
+        """Initialize with an injectable clock, the shared request limiter and a counter of requests.
+
+        Args:
+            clock: The aware clock of metadata resolution and of the adjustment date of a split history.
+            request_limiter: When given, each request to Yahoo Finance first waits for a slot of it. The composition
+                root gives the limiter that every engine process of the computer shares.
+            on_request: When given, it is called once for each request to Yahoo Finance, before the request is sent.
+        """
         self._clock = clock or utc_now
+        self._limiter = request_limiter
+        self._on_request = on_request
         self._metadata_by_ticker: dict[str, _YFinanceMetadataSnapshot | DataFetchError] = {}
+
+    def _before_request(self) -> None:
+        """Count one request to Yahoo Finance and wait for the limiter's slot, when they are set."""
+        if self._on_request is not None:
+            self._on_request()
+        if self._limiter is not None:
+            self._limiter.wait_for_slot()
 
     @property
     def provider_id(self) -> str:
@@ -136,6 +166,7 @@ class YFinanceClient(BaseDataClient):
                 )
 
         try:
+            self._before_request()
             result = call_library(
                 download,
                 rules=_YFINANCE_FAILURE_RULES,
@@ -211,6 +242,7 @@ class YFinanceClient(BaseDataClient):
         start_date: str,
         *,
         use_cache: bool = True,  # noqa: ARG002
+        quote_currency: str | None = None,
     ) -> SplitAdjustedHistory:
         """Return the split-adjusted close without dividend adjustment and the split history of one download.
 
@@ -218,7 +250,8 @@ class YFinanceClient(BaseDataClient):
         is adjusted for splits only and ``Stock Splits`` lists the events. ``Adj Close``, which is adjusted for
         dividends as well, is never read. A frame without ``Close`` or ``Stock Splits`` is an unexpected response,
         and a frame without a split has an empty list of events. ``use_cache`` is accepted for interface uniformity
-        and ignored: this raw provider has no cache of its own.
+        and ignored: this raw provider has no cache of its own. ``quote_currency``, when the caller already holds the
+        listing's currency from Yahoo Finance, is used as the currency of the history, and no request is sent for it.
         """
         frame = self._download_unadjusted(ticker, start_date)
         missing = [column for column in YFINANCE_SPLIT_HISTORY_COLUMNS if column not in frame.columns]
@@ -250,7 +283,7 @@ class YFinanceClient(BaseDataClient):
                     provider_id=self.provider_id,
                     observation_interval=YFINANCE_HISTORICAL_INTERVAL,
                     data_as_of=latest_observation_date(close),
-                    currency=self._fetch_currency(ticker),
+                    currency=quote_currency if quote_currency is not None else self._fetch_currency(ticker),
                     observation_count=len(close),
                     price_adjustment=SPLIT_ADJUSTED_PRICE,
                 ),
@@ -282,6 +315,7 @@ class YFinanceClient(BaseDataClient):
                 )
 
         try:
+            self._before_request()
             result = call_library(
                 download,
                 rules=_YFINANCE_FAILURE_RULES,
@@ -325,6 +359,7 @@ class YFinanceClient(BaseDataClient):
                     return raw_price, None
 
         try:
+            self._before_request()
             raw_price, raw_currency = call_library(
                 read_quote,
                 rules=_YFINANCE_FAILURE_RULES,
@@ -356,8 +391,7 @@ class YFinanceClient(BaseDataClient):
 
         currency: str | None = None
         if isinstance(raw_currency, str):
-            normalized_currency = raw_currency.strip().upper()
-            currency = normalized_currency or None
+            currency = raw_currency.strip() or None
 
         logger.info(f"Resolved a current quote for '{ticker}'.")
         return YFinanceQuote(price=quote, currency=currency)
@@ -466,6 +500,7 @@ class YFinanceClient(BaseDataClient):
                 return yf.Ticker(ticker).info
 
         try:
+            self._before_request()
             raw_metadata = call_library(
                 read_info,
                 rules=_YFINANCE_FAILURE_RULES,
@@ -487,6 +522,8 @@ class YFinanceClient(BaseDataClient):
     def _fetch_currency(self, ticker: str) -> str | None:
         """Best-effort currency enrichment that never invalidates usable price history.
 
+        The code is kept as Yahoo Finance writes it: ``GBp`` (pence) is not ``GBP`` (pounds).
+
         A typed provider failure, or the ``KeyError`` that a connection fault surfaces as here, returns no currency;
         any other exception is a defect and propagates.
         """
@@ -500,6 +537,7 @@ class YFinanceClient(BaseDataClient):
                     return None
 
         try:
+            self._before_request()
             raw_currency = call_library(
                 read_currency,
                 rules=_YFINANCE_FAILURE_RULES,
@@ -514,8 +552,7 @@ class YFinanceClient(BaseDataClient):
 
         if not isinstance(raw_currency, str):
             return None
-        currency = raw_currency.strip().upper()
-        return currency or None
+        return raw_currency.strip() or None
 
 
 def _first_metadata_text(metadata: Mapping[object, object], *keys: str) -> str | None:

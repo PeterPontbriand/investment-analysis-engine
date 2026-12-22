@@ -432,9 +432,11 @@ ian prices KO MSFT --json
 `ian prices` prints one line for each ticker, without running an analysis and without saving a run. Without `--as-of`
 the line holds the current price: the data source's current quote, reused from the cache while the quote freshness
 limit (`quote_cache_ttl_seconds`) allows and otherwise asked of the data source. `--max-age-seconds` can only shorten
-that limit. With `--as-of` the line holds the close of the last session on or before that date, adjusted for later
-splits; a line says so when the close is from an earlier session, such as on a weekend. A price is in the listing's own
-currency and is never converted. A ticker whose price cannot be found gets a line with the reason, and the command still
+that limit. A current price has no date, because the data source does not say when the market observed it; the line
+says when the data source gave it. With `--as-of` the line holds the close of the last finished session on or before
+that date, adjusted for later splits; a line says so when the close is from an earlier session, such as on a weekend or
+for today, whose session may not have ended. A price is in the listing's own currency, written as the data source
+writes it (`GBp` is pence, a hundredth of `GBP`), and is never converted. A ticker whose price cannot be found gets a line with the reason, and the command still
 prints the others. The command takes at most 50 tickers, each given once. `--json` prints the document published as
 `schemas/prices.schema.json`, which the [API guide](API.md#prices) describes.
 

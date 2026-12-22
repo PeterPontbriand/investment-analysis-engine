@@ -22,7 +22,7 @@ def build_engine_status(
     ``next_scheduled_run`` is ``None`` when the engine runs no scheduler (``ian serve``) or no schedule is set.
     """
     error = activity.latest_error
-    provider_calls, cache_hits, shared_requests = PRICE_LOOKUP_COUNTS.snapshot()
+    counts = PRICE_LOOKUP_COUNTS.snapshot()
     return EngineStatusDocument(
         engine_version=installed_engine_version(),
         started_at=activity.started_at,
@@ -37,7 +37,10 @@ def build_engine_status(
             )
         ),
         price_lookups=PriceLookupCountsDocument(
-            provider_calls=provider_calls, cache_hits=cache_hits, shared_requests=shared_requests
+            provider_calls=counts.provider_calls,
+            provider_requests=counts.provider_requests,
+            cache_hits=counts.cache_hits,
+            shared_requests=counts.shared_requests,
         ),
     )
 

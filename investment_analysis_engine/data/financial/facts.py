@@ -649,7 +649,7 @@ class ProviderFact:
         - SECURITY ``subject_id``: ``normalize_ticker``
         - MACRO ``subject_id``: ``strip()`` (case preserved)
         - ``provider_id``: ``strip().lower()``
-        - ``currency``: ``strip().upper()`` for per-share facts
+        - ``currency``: ``strip()`` for per-share facts; the case is kept, because ``GBp`` (pence) is not ``GBP``
 
     Attributes:
         subject_kind: SECURITY or MACRO.
@@ -661,7 +661,8 @@ class ProviderFact:
         provider_field: Non-empty exact upstream field/series identifier.
         retrieved_at: Timezone-aware time this fact was fetched.
         basis: Basis/variant label, or None.
-        currency: ISO 4217 code (uppercase) for per-share facts; must be absent
+        currency: Currency code as the provider writes it (ISO 4217, or a smaller unit such as ``GBp``) for
+            per-share facts; must be absent
             for percentage-point facts.
         observation_period_start: Timezone-aware start of a reporting period.
         observation_period_end: Timezone-aware end of a reporting period.
@@ -739,7 +740,7 @@ class ProviderFact:
             if self.currency is None:
                 msg = f"{self.field_name.name} ({self.units.value}) requires a currency."
                 raise ValueError(msg)
-            normalized_currency = self.currency.strip().upper()
+            normalized_currency = self.currency.strip()
             if not normalized_currency:
                 msg = f"currency must be non-empty for {self.units.value} facts."
                 raise ValueError(msg)

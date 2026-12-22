@@ -12,6 +12,7 @@ from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.failures import stored_configuration
 from investment_analysis_engine.application.providers import (
     build_sec_production_provider,
+    build_yfinance_client,
     production_financial_cache,
     production_historical_client,
 )
@@ -26,7 +27,6 @@ from investment_analysis_engine.data.financial.resolver import InputResolver
 from investment_analysis_engine.data.instrument_profile import profile_identity_resolution
 from investment_analysis_engine.data.instrument_profile_cache import InstrumentProfileResolver
 from investment_analysis_engine.data.market_data import DatedSplitAdjustedHistoryProvider
-from investment_analysis_engine.data.yfinance.client import YFinanceClient
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
 from investment_analysis_engine.strategies.fcf_growth.analyzer import MarketCapDependencies
 from investment_analysis_engine.strategies.fcf_growth.input_resolver import ProductionAnnualGrowthSeriesResolver
@@ -91,7 +91,7 @@ def run(
     with (
         production_financial_cache(context, use_cache=selection.use_cache, clock=lambda: executed_at) as cache,
         production_historical_client(
-            context, YFinanceClient(), use_cache=selection.use_cache, clock=lambda: executed_at
+            context, build_yfinance_client(context), use_cache=selection.use_cache, clock=lambda: executed_at
         ) as historical_client,
     ):
         provider = build_sec_production_provider(context)

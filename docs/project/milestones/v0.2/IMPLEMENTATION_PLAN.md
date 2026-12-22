@@ -59,6 +59,7 @@ Appendix B explains the codes of the completed rows.
 | 19 | [API review before the freeze (FRZ)](#19-api-review-before-the-freeze) | Complete | 2026-12-19 |
 | 19A | [Price lookup for tickers (WP)](#19a-price-lookup-for-tickers) | Complete | 2026-12-20 |
 | 19B | [User documentation access (DOC.1)](#19b-user-documentation-access) | Complete | 2026-12-22 |
+| 19C | [Price lookup fixes (WP15 to WP24)](#19c-price-lookup-fixes) | Complete | 2026-12-22 |
 | 20 | [Release 1.0.0 (REL)](release/REL_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
 | 15D | [Simulated strategy contributor run](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Planned | |
 | Deferred | [Remote access (SVC.9)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc9--remote-access) | Deferred | |
@@ -185,6 +186,22 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
   [peterpontbriand.github.io/investment-analysis-suite/docs/](https://peterpontbriand.github.io/investment-analysis-suite/docs/)
   (SUI.6).
 - **Detail:** [Appendix O](#appendix-o-user-documentation-access-decisions). ⚠ no slice plan yet.
+
+### 19C. Price lookup fixes
+
+- **Problem:** a review of the price lookup from the view of an API or MCP client found three defects that give a
+  wrong value (the date of a current price, a "close" that is a live price, a price in pence labelled as pounds) and
+  gaps for a client: a slow large request, no protection of Yahoo Finance and missing facts in the client text.
+- **Decision:** WP15 to WP24, approved by the project owner on 2026-12-22, as one unit before the first release
+  candidate ([#472](https://github.com/PeterPontbriand/investment-analysis-engine/issues/472)). The price document
+  goes to `schema_version` 2. The follow-up that WP16 asks for, the same defect in analyses with an as-of date of
+  today, is [#473](https://github.com/PeterPontbriand/investment-analysis-engine/issues/473).
+- **Scope:** the price lookup and its operation, the Yahoo Finance client, the currency comparisons of market
+  capitalization, the share-unit check and the quote conversion, the shared Yahoo Finance request limiter and its
+  setting, the price document, the route text, the engine status counts, the MCP adapter test, the glossary, the user
+  guides and the notes of `1.0.0rc1`.
+- **Branch:** `feat/price-fixes-wp15`.
+- **Detail:** [Appendix P](#appendix-p-price-lookup-fixes). ⚠ no slice plan yet.
 
 ### 20. Release 1.0.0
 
@@ -1538,3 +1555,37 @@ The decisions DW1 to DW12 settle what DA8 to DA11 left open. This is the list in
 - **DW9 and DW10.** The code is `scripts/build_docs_site.py`, with `style.css` and `search.js` in `scripts/docs_site/`. The wheel does not ship it. The pages use no external font, script or address and follow the browser's light or dark setting.
 - **DW11 and DW12.** Two pull requests: this one (the builder, tests, release step and records) and the Suite's SUI.6 (the deploy, the link check over the built pages and the installer links). The Suite's pull request waits for a pre-release that carries the zip. The next pre-release after this merge is the first.
 
+## Appendix P. Price lookup fixes
+
+The project owner approved WP15 to WP24, with the revised WP21, on 2026-12-22 (issue #472; follow-up #473). This is a summary of the approved list
+and of the choices made while the unit was built.
+
+- **WP15.** A current price has no `price_date`, because Yahoo Finance gives no market time for it and the day of
+  retrieval is not the day the price belongs to. `retrieved_at` keeps the retrieval time. The price document goes to
+  `schema_version` 2.
+- **WP16.** An as-of price uses only sessions dated before the UTC day on which the provider gave the history. A
+  request for today gives the close of the last finished session, with `earlier_session`. The retrieval day is the UTC
+  date of the history's `retrieved_at`, or its adjustment date when no retrieval time is known.
+- **WP17.** Every currency code keeps the case the provider writes: the Yahoo Finance client, `ProviderFact`,
+  `MarketDataContext`, the quality policy, market capitalization's currency check, the share-unit check and the quote
+  conversion compare trimmed codes only. The historical cache's request variants gain `currency-as-written`
+  (`YFINANCE_CURRENCY_CASE`), so a history stored with an upper-cased code is asked for again once. The quote cache
+  needs no change, because a quote is reused for five minutes only.
+- **WP18.** An as-of lookup takes the currency from the stored instrument profile when the profile's currency came from
+  Yahoo Finance, else from a cached current quote that the quote freshness policy still allows, and passes it to the
+  history request, which then sends no currency request. The lookups of one request run in a pool of
+  `PRICE_LOOKUP_WORKERS` (4). The client counts each request it sends; the engine status gives the count as
+  `price_lookups.provider_requests` (engine status 3, service status 4, diagnostic report 3).
+- **WP19.** Every Yahoo Finance request waits for a slot of one request limiter in the data folder, shared by every
+  engine process: price lookups, analyses, refreshes, instrument profiles, company details and the provider check. The
+  composition root builds every Yahoo Finance client through `build_yfinance_client`. The rate is
+  `yahoo_finance_requests_per_second`, four by default.
+- **WP20.** The route summary, which is also the MCP tool's description, and the parameter and field descriptions say
+  what a client needs to report a price correctly.
+- **WP21.** The adapter keeps `withhold` as its default. An adapter test checks that a price document keeps each item's
+  ticker, outcome, reason and data source, withholds its price and currency, and that the tool result names how to
+  change the mode. Suite apps call the HTTP API directly, so the mode never applies to them.
+- **WP22.** No market state in 1.0.
+- **WP23.** Unit tests for WP15 to WP19, two adapter tests, and one `live_network` check that sends two requests and
+  asserts the shape only.
+- **WP24.** One unit before the first release candidate. The notes of `1.0.0rc1` list the changes.

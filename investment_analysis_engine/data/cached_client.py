@@ -174,6 +174,7 @@ class CachedHistoricalDataClient(BaseDataClient):
         adjusted_on: date | None = None,
         as_of: date | None = None,
         reuse_finished_days: bool = False,
+        quote_currency: str | None = None,
     ) -> SplitAdjustedHistory:
         """Return the split-adjusted close and split history from ``start_date``, reusing an eligible stored response.
 
@@ -194,6 +195,9 @@ class CachedHistoricalDataClient(BaseDataClient):
                 The day had ended when the response was read, so its closes do not change; only a split after the
                 response's adjustment date would scale them, and the response keeps that date. The cache TTL still
                 applies to a response adjusted on the day itself. The price lookup sets it; an analysis does not.
+            quote_currency: The listing's currency when the caller already holds it from the same provider. A history
+                that is fetched takes it as its currency, and the provider is not asked for it. A stored response keeps
+                the currency it was stored with.
         """
         provider = self._provider
         if not isinstance(provider, SplitAdjustedHistoryProvider):
@@ -203,7 +207,7 @@ class CachedHistoricalDataClient(BaseDataClient):
         if not use_cache or not provider_id or not provider_id.strip() or not variant or not variant.strip():
             logger.debug("Split-history cache bypassed: caching is off or the provider or variant is unavailable.")
             return self._split_provider_resolution(
-                provider.fetch_split_adjusted_history(ticker, start_date, use_cache=use_cache)
+                self._fetch_split(provider, ticker, start_date, use_cache=use_cache, quote_currency=quote_currency)
             )
         key = MarketDataCacheKey(ticker, provider_id, date.fromisoformat(start_date), None, variant)
         entry = self._repository.get(key)
@@ -227,7 +231,7 @@ class CachedHistoricalDataClient(BaseDataClient):
                     SourceKind.CACHE, entry.fetch_completed_at, entry.cached_at, self._now(), key.schema_version
                 ),
             )
-        history = provider.fetch_split_adjusted_history(ticker, start_date, use_cache=use_cache)
+        history = self._fetch_split(provider, ticker, start_date, use_cache=use_cache, quote_currency=quote_currency)
         completed = self._now()
         try:
             retrieved = history.resolution.retrieved_at if history.resolution is not None else completed
@@ -235,6 +239,22 @@ class CachedHistoricalDataClient(BaseDataClient):
         except UnsupportedHistoricalDataError:
             logger.debug("Split-history cache bypassed: frame representation is unsupported.")
         return self._split_provider_resolution(history, completed)
+
+    @staticmethod
+    def _fetch_split(
+        provider: SplitAdjustedHistoryProvider,
+        ticker: str,
+        start_date: str,
+        *,
+        use_cache: bool,
+        quote_currency: str | None,
+    ) -> SplitAdjustedHistory:
+        """Ask the provider for the split history; a known currency is passed only when there is one."""
+        if quote_currency is None:
+            return provider.fetch_split_adjusted_history(ticker, start_date, use_cache=use_cache)
+        return provider.fetch_split_adjusted_history(
+            ticker, start_date, use_cache=use_cache, quote_currency=quote_currency
+        )
 
     def _expired(self, cached_at: datetime, input_id: str) -> bool:
         """Return whether a stored response has outlived the cache TTL."""

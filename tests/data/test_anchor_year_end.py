@@ -219,9 +219,12 @@ def test_the_cached_client_satisfies_the_dated_protocol_and_the_yahoo_client_sta
     raw = inspect.signature(YFinanceClient.fetch_split_adjusted_history).parameters
     assert {"adjusted_on", "as_of"} <= set(dated)
     assert {name: parameter.kind for name, parameter in dated.items()} == {
-        name: parameter.kind for name, parameter in cached.items() if name != "reuse_finished_days"
+        name: parameter.kind
+        for name, parameter in cached.items()
+        if name not in {"reuse_finished_days", "quote_currency"}
     }
     assert cached["reuse_finished_days"].default is False
+    assert cached["quote_currency"].default is None
     assert not {"adjusted_on", "as_of"} & set(raw)
     assert issubclass(CachedHistoricalDataClient, DatedSplitAdjustedHistoryProvider)
     # The existing runtime check of the cached client is on the wrapped provider, which stays the Yahoo client.

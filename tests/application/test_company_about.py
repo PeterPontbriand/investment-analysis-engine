@@ -61,7 +61,9 @@ def clock() -> Clock:
 @pytest.fixture
 def yahoo(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> FakeYahoo:
     fake = FakeYahoo(clock)
-    monkeypatch.setattr("investment_analysis_engine.application.company_about.YFinanceClient", lambda **_kwargs: fake)
+    monkeypatch.setattr(
+        "investment_analysis_engine.application.company_about.build_yfinance_client", lambda *_args, **_kwargs: fake
+    )
     return fake
 
 

@@ -546,13 +546,15 @@ The values are explained in [Recently Retrieved Quote](#quote-recent), [Expired 
 ### Price Lookup
 A request for the price of one or more tickers without running an analysis: either the current price, or the price as of a date.
 
-A current price is the [current quote](#current-quote). A price as of a date is the [price as of a date](#price-as-of). Each price keeps its data source, the time the data source gave it, whether it was reused from earlier, and its [license class](#license-class). A price is shown in the listing's own [quote currency](#quote-currency) and is not converted. A price that cannot be found is [unavailable](#price-unavailable) with its reason, never zero.
+A current price is the [current quote](#current-quote). A price as of a date is the [price as of a date](#price-as-of). Each price keeps its data source, the time the data source gave it, whether it was reused from earlier, and its [license class](#license-class). A price is shown in the listing's own [quote currency](#quote-currency), written as the data source writes it, and is not converted. A price that cannot be found is [unavailable](#price-unavailable) with its reason, never zero.
+
+A current price has no date. The data source does not say when the market observed it, and the day it was retrieved is not always the day the price belongs to: a price retrieved on a Saturday is Friday's close. When the market is shut, a current price is the last close.
 
 <a id="price-as-of"></a>
 ### Price as of a Date
-The closing price of the last trading session on or before a chosen date, restated for later stock splits.
+The closing price of the last finished trading session on or before a chosen date, restated for later stock splits.
 
-It is the [split-adjusted close](#split-adjusted-close), the same price a market capitalization uses for an [as-of date](#as-of-date). When the market had no session on the date, such as a weekend or a holiday, the price is from the [last session before it](#price-earlier-session). A ticker with no session in the 14 days up to the date has no price as of that date. The data source serves its history as it is now, so the price is not necessarily what it showed on that date.
+It is the [split-adjusted close](#split-adjusted-close), the same price a market capitalization uses for an [as-of date](#as-of-date). When the market had no session on the date, such as a weekend or a holiday, the price is from the [last session before it](#price-earlier-session). A session on the day the data source gave its history may not have ended, and its price may be the latest trade, not a close. So a price as of today is the close of the last earlier session. For today's price, ask for the current price. A ticker with no session in the 14 days up to the date has no price as of that date. The data source serves its history as it is now, so the price is not necessarily what it showed on that date.
 
 <a id="reporting-currency"></a>
 ### Reporting Currency
@@ -564,7 +566,7 @@ A method that combines figures with a price needs the filing currency and the [q
 ### Quote Currency
 The currency a listing's price is quoted in, as the data source reports it, such as USD.
 
-It can differ from the reporting currency of the company's statements. A data source may report a smaller unit of a currency, such as pence. A quote in Canadian or US dollars is converted when it differs from the statements' currency. See [reporting currency](#reporting-currency), [currency conversion](#currency-conversion) and [instrument profile](#instrument-profile).
+It can differ from the reporting currency of the company's statements. A data source may report a smaller unit of a currency, such as pence. The case of the code shows it: GBp is pence, and GBP is pounds; one pound is 100 pence. The application keeps the code as the data source writes it and does not convert pence to pounds, so a price in GBp is not compared with statements in GBP. A quote in Canadian or US dollars is converted when it differs from the statements' currency. See [reporting currency](#reporting-currency), [currency conversion](#currency-conversion) and [instrument profile](#instrument-profile).
 
 <a id="currency-conversion"></a>
 ### Currency Conversion
@@ -1975,9 +1977,9 @@ The other tickers of the same lookup are not affected. See [price lookup](#price
 
 <a id="price-earlier-session"></a>
 ### Close from an Earlier Session
-The market had no session on the chosen date, so the price is the close of the last session before it.
+The market had no finished session on the chosen date, so the price is the close of the last session before it.
 
-A weekend, a holiday or a date before the day's session give this. The price's date says which session it is from. See [price as of a date](#price-as-of).
+A weekend, a holiday, a date before the day's session, or a session that may not have ended when the data source gave its history give this. The price's date says which session it is from. See [price as of a date](#price-as-of).
 
 <a id="license-open"></a>
 ### Open Data

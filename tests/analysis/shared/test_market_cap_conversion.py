@@ -93,7 +93,7 @@ def test_a_canadian_price_with_a_us_dollar_filing_is_divided_by_the_rate() -> No
 
 
 def test_a_us_dollar_price_with_a_canadian_filing_is_multiplied_by_the_rate() -> None:
-    evidence = _cap(filing_currency="cad", quote_currency="USD", price=20.0)
+    evidence = _cap(filing_currency="CAD", quote_currency="USD", price=20.0)
     assert _ok(evidence) == pytest.approx(1_000.0 * 20.0 * 1.25)
     assert evidence.conversion is not None
     assert evidence.conversion.target_currency == "CAD"

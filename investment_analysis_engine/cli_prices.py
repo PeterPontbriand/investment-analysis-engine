@@ -36,7 +36,10 @@ def prices(
         str | None,
         typer.Option(
             "--as-of",
-            help="Show the close of the last session on or before this date (YYYY-MM-DD) instead of the current price.",
+            help=(
+                "Show the close of the last finished session on or before this date (YYYY-MM-DD) instead of the "
+                "current price."
+            ),
         ),
     ] = None,
     max_age_seconds: Annotated[
@@ -52,8 +55,9 @@ def prices(
     """Show the current price of each ticker, or with --as-of its price as of that date, without running an analysis.
 
     A price is reused from the engine's cache while the freshness rules allow and is otherwise asked of the data
-    source. Prices are in the listing's own currency and are not converted. A ticker whose price cannot be found is
-    shown with the reason. No run is saved.
+    source. Prices are in the listing's own currency, written as the data source writes it (GBp is pence), and are
+    not converted. A current price has no date, because the data source does not say when the market observed it. A
+    ticker whose price cannot be found is shown with the reason. No run is saved.
     """
     with workspace_failures("prices", json_output=json_output):
         context = application_context()

@@ -144,11 +144,8 @@ def enter_fixture_providers(stack: ExitStack, command: str) -> None:
     )
     stack.enter_context(
         patch(
-            "investment_analysis_engine.strategies.piotroski.application.ProductionFinancialFactsProvider",
-            side_effect=lambda *, sec_edgar: ProductionFinancialFactsProvider(
-                sec_edgar=sec_edgar,
-                yfinance=YFinanceFinancialFactsAdapter(client=cast(YFinanceClient, _FixtureYahoo())),
-            ),
+            "investment_analysis_engine.strategies.piotroski.application.build_yfinance_quotes",
+            side_effect=lambda *_a, **_k: YFinanceFinancialFactsAdapter(client=cast(YFinanceClient, _FixtureYahoo())),
         )
     )
     stack.enter_context(
@@ -159,11 +156,8 @@ def enter_fixture_providers(stack: ExitStack, command: str) -> None:
     )
     stack.enter_context(
         patch(
-            "investment_analysis_engine.strategies.altman.application.ProductionFinancialFactsProvider",
-            side_effect=lambda *, sec_edgar: ProductionFinancialFactsProvider(
-                sec_edgar=sec_edgar,
-                yfinance=YFinanceFinancialFactsAdapter(client=cast(YFinanceClient, _FixtureYahoo())),
-            ),
+            "investment_analysis_engine.strategies.altman.application.build_yfinance_quotes",
+            side_effect=lambda *_a, **_k: YFinanceFinancialFactsAdapter(client=cast(YFinanceClient, _FixtureYahoo())),
         )
     )
     for cached in ("graham_number", "graham_growth", "fcf_growth", "altman"):
@@ -175,7 +169,10 @@ def enter_fixture_providers(stack: ExitStack, command: str) -> None:
         )
     for yahoo in ("momentum", "graham_number", "graham_growth", "fcf_growth", "altman"):
         stack.enter_context(
-            patch(f"investment_analysis_engine.strategies.{yahoo}.application.YFinanceClient", _FixtureYahoo)
+            patch(
+                f"investment_analysis_engine.strategies.{yahoo}.application.build_yfinance_client",
+                lambda *_a, **_k: _FixtureYahoo(),
+            )
         )
     for historical in ("fcf_growth", "altman"):
         stack.enter_context(

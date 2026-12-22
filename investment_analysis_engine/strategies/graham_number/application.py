@@ -9,13 +9,12 @@ from datetime import datetime
 
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.failures import stored_configuration
-from investment_analysis_engine.application.providers import production_financial_cache
+from investment_analysis_engine.application.providers import build_yfinance_client, production_financial_cache
 from investment_analysis_engine.application.strategy_run import StrategyRun
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.provider_check_element import ProviderCheckItem
 from investment_analysis_engine.data.instrument_profile import profile_identity_resolution
 from investment_analysis_engine.data.instrument_profile_cache import InstrumentProfileResolver
-from investment_analysis_engine.data.yfinance.client import YFinanceClient
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
 from investment_analysis_engine.strategies._graham.application import build_graham_resolver
 from investment_analysis_engine.strategies.graham_number.calculation import GrahamNumberInputResolver
@@ -65,7 +64,7 @@ def run(
             resolver,
             ticker,
             config,
-            YFinanceClient(),
+            build_yfinance_client(context),
             as_of=selection.as_of,
             executed_at=executed_at,
             use_cache=selection.use_cache,

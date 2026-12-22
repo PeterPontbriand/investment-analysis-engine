@@ -111,7 +111,9 @@ def clock() -> Clock:
 @pytest.fixture
 def yahoo(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> FakeYahoo:
     fake = FakeYahoo(clock)
-    monkeypatch.setattr("investment_analysis_engine.application.prices.YFinanceClient", lambda **_kwargs: fake)
+    monkeypatch.setattr(
+        "investment_analysis_engine.application.prices.build_yfinance_client", lambda *_args, **_kwargs: fake
+    )
     return fake
 
 
@@ -131,7 +133,7 @@ def test_a_current_price_is_fetched_once_and_then_reused_from_the_cache(
     second = look_up_prices(context, ["KO"], clock=clock)
     assert second.items[0].item.source is SourceKind.CACHE
     assert second.items[0].item.retrieved_at == START
-    assert yahoo.quote_calls == ["KO", "MSFT"]
+    assert sorted(yahoo.quote_calls) == ["KO", "MSFT"]
 
 
 def test_a_current_price_older_than_the_freshness_limit_is_fetched_again(

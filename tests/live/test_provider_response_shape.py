@@ -9,7 +9,7 @@ the check's own detail as the assertion message.
 import math
 import os
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -19,9 +19,11 @@ from investment_analysis_engine.config import settings
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.base_client import DataFetchError
 from investment_analysis_engine.data.listing_venue import unmapped_ticker_file_message
+from investment_analysis_engine.data.market_data import split_adjusted_close_on_or_before
 from investment_analysis_engine.data.provider_checks import (
     PROVIDER_CHECKS,
     SEC_EDGAR_SPEC,
+    YAHOO_SPEC,
     ProviderCheckEntry,
     SecTransport,
 )
@@ -55,6 +57,30 @@ def _assert_passes(provider_id: str) -> None:
 
 def test_yahoo_response_shape() -> None:
     _assert_passes(YFINANCE_PROVIDER_ID)
+
+
+def test_yahoo_price_lookup_shapes() -> None:
+    """Make two requests, one current quote and one split history, and check the shape a price lookup reads.
+
+    The history takes the quote's currency, so it sends no currency request of its own. Nothing asserts a value.
+    """
+    requests: list[str] = []
+    client = YFinanceClient(on_request=lambda: requests.append("request"))
+    ticker = YAHOO_SPEC.probe_ticker
+    quote = client.fetch_current_quote(ticker)
+    assert math.isfinite(quote.price)
+    assert quote.price > 0
+    assert isinstance(quote.currency, str)
+    assert quote.currency == quote.currency.strip()
+    assert quote.currency
+    start = datetime.now(UTC).date() - timedelta(days=14)
+    history = client.fetch_split_adjusted_history(ticker, start.isoformat(), quote_currency=quote.currency)
+    assert history.context.currency == quote.currency
+    session, close = split_adjusted_close_on_or_before(history, history.adjustment_date - timedelta(days=1))
+    assert session < history.adjustment_date
+    assert math.isfinite(close)
+    assert close > 0
+    assert len(requests) == 2  # noqa: PLR2004 - the request budget of this check
 
 
 def test_sec_edgar_response_shape() -> None:

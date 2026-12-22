@@ -135,7 +135,7 @@
               "type": "null"
             }
           ],
-          "description": "The price, in `quote_currency` per share or unit, as the data source gives it and never converted. For an as-of price it is the close adjusted for the splits the data source knew when it was read, not for dividends. Null when unavailable; never zero.",
+          "description": "The price, in `quote_currency` per share or unit, as the data source gives it and never converted. For an as-of price it is the close adjusted for the splits the data source knew when it was read, not for dividends. A current price can be the last close when the market is shut. Null when unavailable; never zero.",
           "title": "Price"
         },
         "price_date": {
@@ -148,7 +148,7 @@
               "type": "null"
             }
           ],
-          "description": "The date the price belongs to, as YYYY-MM-DD. For a current price, the UTC date the data source gave it. For an as-of price, the session the close is from, which is the requested date or the last session before it. Null when unavailable.",
+          "description": "For an as-of price, the session the close is from, as YYYY-MM-DD: the requested date or the last finished session before it. Null for a current price, because the data source does not say when the market observed it; `retrieved_at` says when the data source gave it. Null when unavailable.",
           "title": "Price Date"
         },
         "provider_id": {
@@ -165,7 +165,7 @@
               "type": "null"
             }
           ],
-          "description": "The currency of the price as the data source writes it, such as `USD` or `CAD`; null when unknown.",
+          "description": "The currency of the price exactly as the data source writes it, such as `USD` or `CAD`. The case of the code matters: a code can name a smaller unit, such as `GBp` for pence, which is a hundredth of `GBP`. Null when unknown.",
           "title": "Quote Currency"
         },
         "quote_freshness": {
@@ -362,8 +362,8 @@
       "description": "`current` when the items hold current prices, `as_of` when they hold prices as of `as_of`."
     },
     "schema_version": {
-      "const": 1,
-      "default": 1,
+      "const": 2,
+      "default": 2,
       "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
       "title": "Schema Version",
       "type": "integer"

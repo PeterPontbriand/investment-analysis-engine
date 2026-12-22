@@ -397,7 +397,10 @@ def _enter_providers(stack: ExitStack, case: Case) -> None:
             )
     for strategy in ("momentum", "graham_number", "graham_growth"):
         stack.enter_context(
-            patch(f"investment_analysis_engine.strategies.{strategy}.application.YFinanceClient", case.yahoo)
+            patch(
+                f"investment_analysis_engine.strategies.{strategy}.application.build_yfinance_client",
+                lambda *_a, **_k: case.yahoo(),
+            )
         )
     stack.enter_context(
         patch(

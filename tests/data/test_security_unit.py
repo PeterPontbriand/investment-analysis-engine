@@ -33,7 +33,7 @@ def _ordinary_evidence(**changes: object) -> SecurityUnitEvidence:
 def test_matching_currency_ordinary_share_one_to_one_is_compatible() -> None:
     result = evaluate_security_unit_compatibility(
         _ordinary_evidence(),
-        filing_currency="usd",
+        filing_currency="USD",
         quote_currency=" USD ",
     )
 

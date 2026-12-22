@@ -223,7 +223,7 @@ def test_status_and_stop_with_no_service_running_are_not_failures() -> None:
     stopped = runner.invoke(app, ["service", "stop", "--json"])
     assert stopped.exit_code == 0, stopped.output
     assert json.loads(stopped.stdout) == {
-        "schema_version": 3,
+        "schema_version": 4,
         "running": False,
         "service": None,
         "login_start": False,
@@ -257,12 +257,12 @@ def test_diagnostics_json_writes_the_report_to_standard_output_and_no_file(
 ) -> None:
     result = runner.invoke(app, ["service", "diagnostics", "--json"])
     assert result.exit_code == 0, result.output
-    assert json.loads(result.stdout)["schema_version"] == 2  # noqa: PLR2004 - the diagnostic report's version
+    assert json.loads(result.stdout)["schema_version"] == 3  # noqa: PLR2004 - the diagnostic report's version
     assert not list((tmp_path / "logs").glob("diagnostics-*.json"))
     target = tmp_path / "somewhere" / "report.json"
     explicit = runner.invoke(app, ["service", "diagnostics", "--output", str(target)])
     assert explicit.exit_code == 0, explicit.output
-    assert json.loads(target.read_text(encoding="utf-8"))["schema_version"] == 2  # noqa: PLR2004 - as above
+    assert json.loads(target.read_text(encoding="utf-8"))["schema_version"] == 3  # noqa: PLR2004 - as above
     assert service_settings.is_dir()
 
 
