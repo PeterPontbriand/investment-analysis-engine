@@ -110,6 +110,21 @@ def test_checksums_known_bytes_order_and_line_endings(tmp_path: Path) -> None:
     assert checksum_text(tmp_path) == expected
 
 
+def test_checksums_include_the_documentation_zip_when_there_is_one(tmp_path: Path) -> None:
+    contents = make_release_folder(tmp_path)
+    (tmp_path / "docs-site-0.2.0a1.zip").write_bytes(b"zip")
+    names = [line.split("  ")[1] for line in checksum_text(tmp_path).splitlines()]
+    assert names == sorted([*contents, "docs-site-0.2.0a1.zip"])
+
+
+def test_checksums_refuse_two_documentation_zips(tmp_path: Path) -> None:
+    make_release_folder(tmp_path)
+    (tmp_path / "docs-site-0.2.0a1.zip").write_bytes(b"zip")
+    (tmp_path / "docs-site-0.2.0a2.zip").write_bytes(b"zip")
+    with pytest.raises(ReleaseError, match="at most one documentation zip"):
+        checksum_text(tmp_path)
+
+
 def test_checksums_need_both_wheels_the_requirements_and_the_install_files(tmp_path: Path) -> None:
     with pytest.raises(ReleaseError, match="exactly two wheels"):
         checksum_text(tmp_path)

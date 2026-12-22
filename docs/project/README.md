@@ -94,6 +94,15 @@ The help bundle serves some user documents. Their rules are decided in [H24](mil
 - **Command names:** `tests/scripts/test_served_content.py` fails on a served code span that starts with the name of an `ian` command or command group, read from the Typer application.
 - **The help bundle:** after editing a served document, regenerate the bundle with `uv run python -m scripts.generate_help`; the gate fails on drift. The generator refuses to write while scripts/check_help_content.py reports any problem, glossary entry rules included.
 
+## The documentation website
+
+The website describes the engine for command-line and developer readers. Its pages are generated from every Markdown file in `docs/user/`; nobody edits a generated page.
+
+- **Build:** `uv run python -m scripts.build_docs_site --out <empty folder> [--zip <file>]`. It needs the `docs` dependency group, which `dev` includes. The release workflow builds the pages into `docs-site-<version>.zip` and attaches it to the release. The Suite repository publishes the zip under `/docs/` on its GitHub Pages site.
+- **Page list:** each file in `docs/user/` must be in a page group in `scripts/build_docs_site.py` (`EXPLICIT_GROUPS`). Every file in `docs/user/strategies/` joins the strategy group by itself. The build fails for an unlisted file.
+- **Links:** a link to another user document becomes a link to its page. A link to a file outside `docs/user/` becomes a link to that file at the release tag on GitHub. The build fails on a link whose file or heading does not exist, on two files with the same page address, and on raw HTML other than an `<a id="..."></a>` anchor or a comment.
+- **Tests:** `tests/scripts/test_build_docs_site.py` builds the whole site, so a pull request that breaks a link in `docs/user/` fails.
+
 ## Quality gates
 
 There are three local tiers, all for a change that touches Python source, tests, or any file the gate's own tooling actually parses or executes (this includes `pyproject.toml` fields that affect dependency resolution, build, or tool configuration). The **slice check** runs after each sub-slice: every step below, except that pytest runs with no coverage and leaves out tests marked `slow`. The **fast check** is the same, except that pytest runs only the test files that `scripts/select_tests.py` picks for the changed files; a cloud session runs it after each sub-slice, and the Stop hook (`scripts/agent_stop_hook.py`) runs it whenever a turn ends with files changed since its last passing run. The pull request's CI is the full check (Ubuntu, Python 3.12 and 3.14, with coverage and the `slow` tests), and every Python version and operating system runs after merge. The **full gate** (the wrapper with no mode option) is for reproducing a CI failure, or when the project owner or a spec asks for it. Green CI and the slice check are what a pull request is reviewed against. The complete non-mutating repository gate:

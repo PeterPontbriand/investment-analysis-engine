@@ -1,7 +1,7 @@
 name: Release
 
 # A pushed tag v<version> builds the engine's wheel, the MCP adapter's wheel and two hashed dependency lists, copies the
-# install script and its two launchers, runs the script on clean Windows, macOS and Linux runners and then publishes a
+# install script and its two launchers, builds the documentation website's pages into one zip, runs the script on clean Windows, macOS and Linux runners and then publishes a
 # GitHub release. A manual run builds and checks but never publishes.
 
 on:
@@ -79,6 +79,12 @@ jobs:
             fi
           done
           cp scripts/install_engine.py scripts/install.sh scripts/install.ps1 release-assets/
+
+      - name: Build the documentation website
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          uv run --frozen --only-group docs python -m scripts.build_docs_site --out .tmp/docs-site --zip "release-assets/docs-site-$VERSION.zip"
 
       - name: Write the checksums
         run: python -m scripts.release_assets checksums --dir release-assets --out release-assets/SHA256SUMS
@@ -162,4 +168,5 @@ jobs:
             --title "$TAG" \
             --notes-file "docs/releases/$VERSION.md" \
             release-assets/*.whl release-assets/requirements.txt release-assets/requirements-mcp.txt \
-            release-assets/install_engine.py release-assets/install.sh release-assets/install.ps1 release-assets/SHA256SUMS
+            release-assets/install_engine.py release-assets/install.sh release-assets/install.ps1 \
+            release-assets/docs-site-*.zip release-assets/SHA256SUMS

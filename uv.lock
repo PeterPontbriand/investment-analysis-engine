@@ -902,6 +902,7 @@ dependencies = [
 dev = [
     { name = "httpx2" },
     { name = "investment-analysis-mcp" },
+    { name = "markdown-it-py" },
     { name = "mypy" },
     { name = "pandas-stubs" },
     { name = "pytest" },
@@ -910,6 +911,9 @@ dev = [
     { name = "pytest-xdist" },
     { name = "responses" },
     { name = "ruff" },
+]
+docs = [
+    { name = "markdown-it-py" },
 ]
 
 [package.metadata]
@@ -938,6 +942,7 @@ requires-dist = [
 dev = [
     { name = "httpx2", specifier = ">=2.16.0" },
     { name = "investment-analysis-mcp", editable = "mcp_adapter" },
+    { name = "markdown-it-py", specifier = ">=4.2.0" },
     { name = "mypy", specifier = ">=1.10.0" },
     { name = "pandas-stubs", specifier = ">=3.0.3.260530" },
     { name = "pytest", specifier = ">=8.0.0" },
@@ -947,10 +952,11 @@ dev = [
     { name = "responses", specifier = ">=0.25.0" },
     { name = "ruff", specifier = ">=0.4.0" },
 ]
+docs = [{ name = "markdown-it-py", specifier = ">=4.2.0" }]
 
 [[package]]
 name = "investment-analysis-mcp"
-version = "0.2.0a14"
+version = "0.2.0a16"
 source = { editable = "mcp_adapter" }
 dependencies = [
     { name = "httpx2" },

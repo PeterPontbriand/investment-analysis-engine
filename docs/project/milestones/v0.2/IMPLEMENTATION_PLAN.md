@@ -181,7 +181,7 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
   Markdown library (DOC.1c). The desktop guide, Help search and the Learn more links are in the Desktop repository's
   plan, and the published website and the installer links are in the Suite installer plan.
 - **Branch:** DOC.1a `docs/engine-concept-guides` (built; the row stays open until DOC.1b and DOC.1c are complete);
-  DOC.1b (Desktop) and DOC.1c to be set.
+  DOC.1b (Desktop) merged; DOC.1c `feat/doc-1c-website` (built; the row stays open until the Suite publishes the pages, SUI.6).
 - **Detail:** [Appendix O](#appendix-o-user-documentation-access-decisions). ⚠ no slice plan yet.
 
 ### 20. Release 1.0.0
@@ -1521,3 +1521,18 @@ The project owner approved DG1 to DG16 as recommended on 2026-12-21. This is the
 - **DG14.** `DATABASE.md` and `WORKSPACE.md` each gain one sentence that links to the matching guide.
 - **DG15 and DG16.** One pull request. Release notes for the next pre-release name the two new guides. The project
   owner reads both guides in the pull request.
+
+### DOC.1c build decisions
+
+The decisions DW1 to DW12 settle what DA8 to DA11 left open. This is the list in short form. The project owner approved DW1 to DW12 as recommended on 2026-12-21.
+
+- **DW1.** The Markdown library is `markdown-it-py` (MIT license, no plugins). It was already in `uv.lock` through `rich`. It is now also in a new `docs` dependency group in `pyproject.toml`, which the `dev` group includes. It is not a new runtime dependency.
+- **DW2 and DW3.** Every file in `docs/user/` becomes a page, with `README.md` as the home page. A page is one HTML file named in lower case with hyphens: `usage.html`, `strategies/momentum.html`. The Desktop's guide stays in the Desktop repository.
+- **DW4.** A link to a repository file outside `docs/user/` becomes a link to that file at the release tag on GitHub. A link to nothing fails the build.
+- **DW5.** Search covers the page titles and the level 2 and 3 headings, from `search-index.json`, in a small browser script with no network service.
+- **DW6.** Every page prints "Describes Investment Analysis Engine <version>" and links to the download page. The version comes from `pyproject.toml`.
+- **DW7.** The release workflow builds `docs-site-<version>.zip` with the same bytes for the same input, lists it in `SHA256SUMS`, and publishes it with the release. The Suite deploy reads the Engine version in the Suite catalogue, downloads that release's zip, checks it against `SHA256SUMS`, and adds the pages under `/docs/`. The catalogue format does not change.
+- **DW8.** The build fails on a missing link target or anchor, two files with one page address, a page with no level 1 heading, a file in no page group, and raw HTML other than an anchor or a comment. `tests/scripts/test_build_docs_site.py` builds the whole site on every pull request.
+- **DW9 and DW10.** The code is `scripts/build_docs_site.py`, with `style.css` and `search.js` in `scripts/docs_site/`. The wheel does not ship it. The pages use no external font, script or address and follow the browser's light or dark setting.
+- **DW11 and DW12.** Two pull requests: this one (the builder, tests, release step and records) and the Suite's SUI.6 (the deploy, the link check over the built pages and the installer links). The Suite's pull request waits for a pre-release that carries the zip. The next pre-release after this merge is the first.
+
