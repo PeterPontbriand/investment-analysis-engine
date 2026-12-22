@@ -23,10 +23,12 @@ from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.data.repositories.workspaces import (
     BUNDLE_DATABASE_NAME,
+    OLDER_COPY_MESSAGE,
     SampleUnavailableError,
     WorkspaceKind,
     database_file,
     working_copies,
+    working_copy_path,
 )
 from scripts.build_sample import write_bundle
 from tests._migrated_database import alembic_config
@@ -206,3 +208,53 @@ def test_an_older_schema_in_the_bundled_sample_is_upgraded_in_the_working_copy(
     assert [item.display_name for item in list_watchlists(_in(context, "try"), limit=100, offset=0).summaries] == [
         SAMPLE_WATCHLIST
     ]
+
+
+def _copy_of(context: ApplicationContext, name: str) -> Path:
+    entry = resolve_workspace(context, command_line_user_id(context), name)[1]
+    path = working_copy_path(context.settings, entry.workspace_id)
+    assert path is not None
+    return path
+
+
+def _revision(path: Path) -> str:
+    connection = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+    try:
+        return str(connection.execute("SELECT version_num FROM alembic_version").fetchone()[0])
+    finally:
+        connection.close()
+
+
+@pytest.mark.usefixtures("shipped")
+def test_a_working_copy_that_an_older_engine_made_is_upgraded_when_the_workspace_is_opened(
+    context: ApplicationContext,
+) -> None:
+    create_workspace(context, command_line_user_id(context), "try", WorkspaceKind.SAMPLE)
+    copy = _copy_of(context, "try")
+    current = _revision(copy)
+    # An older engine made this copy: its schema stops at an earlier revision.
+    command.downgrade(alembic_config(f"sqlite:///{copy.as_posix()}"), "0016_schedules")
+    assert _revision(copy) == "0016_schedules"
+
+    opened = _in(context, "try")
+
+    assert _revision(copy) == current
+    assert [item.display_name for item in list_watchlists(opened, limit=100, offset=0).summaries] == [SAMPLE_WATCHLIST]
+
+
+@pytest.mark.usefixtures("shipped")
+def test_a_working_copy_that_cannot_be_brought_up_to_date_says_to_create_the_workspace_again(
+    context: ApplicationContext,
+) -> None:
+    create_workspace(context, command_line_user_id(context), "try", WorkspaceKind.SAMPLE)
+    copy = _copy_of(context, "try")
+    connection = sqlite3.connect(copy)
+    try:
+        connection.execute("UPDATE alembic_version SET version_num = 'not_a_revision'")
+        connection.commit()
+    finally:
+        connection.close()
+
+    with pytest.raises(SampleUnavailableError, match="Delete the workspace and create it again"):
+        _in(context, "try")
+    assert OLDER_COPY_MESSAGE.endswith("Delete the workspace and create it again.")

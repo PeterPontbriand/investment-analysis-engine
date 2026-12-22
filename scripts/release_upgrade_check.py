@@ -16,7 +16,9 @@ The check works offline in a new runtime folder, with new settings, data, log an
 5. It updates to the new release with the new release's install script, and upgrades the database with
    ``ian db upgrade``, which makes a backup first.
 6. It checks that every saved run and every watchlist is still there with the same ID, that the upgrade made a backup
-   when the revision changed, and that every run the previous engine opened still opens. A run that the previous
+   when the revision changed, and that every run the previous engine opened still opens.
+7. It checks the same in a sample workspace that the previous release created, whose copy the new engine brings up to
+   date when it opens the workspace. A run that the previous
    engine already refused may stay refused: before ``1.0.0`` an older run shape is refused by version.
 
 It prints one summary line and exits 0, or prints one plain line to standard error and exits 1.
@@ -53,6 +55,8 @@ SAMPLE_FILE_NAME = "sample.sqlite3"
 """The file name of the sample each engine wheel ships in ``investment_analysis_engine/sample_data``."""
 DATABASE_SIDECARS = ("-wal", "-shm", "-journal")
 """The journal files SQLite may keep beside a database."""
+SAMPLE_WORKSPACE_NAME = "upgrade-check"
+"""The sample workspace the previous release creates, whose copy the new release must bring up to date."""
 UPGRADED_STATES = ("upgraded", "ready")
 """The states ``ian db upgrade --json`` reports after a successful upgrade, or when no upgrade was needed."""
 
@@ -110,11 +114,14 @@ def new_install_folder(before: set[str], after: set[str]) -> str:
     return added[0]
 
 
-def opens(ian: Path, run_id: str, *, cwd: Path, env: Mapping[str, str]) -> bool:
-    """Return whether ``ian runs show <run_id> --json`` exits 0, which it does only for a run it can open."""
+def opens(ian: Path, run_id: str, *, cwd: Path, env: Mapping[str, str], workspace: Sequence[str] = ()) -> bool:
+    """Return whether ``ian runs show <run_id> --json`` exits 0, which it does only for a run it can open.
+
+    ``workspace`` is empty for the user's own workspace, or ``("--workspace", <name>)``.
+    """
     try:
         completed = subprocess.run(  # noqa: S603
-            [str(ian), "runs", "show", run_id, "--json"],
+            [str(ian), *workspace, "runs", "show", run_id, "--json"],
             cwd=cwd,
             env=dict(env),
             capture_output=True,
@@ -152,13 +159,19 @@ def item_ids(document: Mapping[str, object], key: str, what: str) -> frozenset[s
     return frozenset(str(item[key]) for item in items if isinstance(item, dict) and key in item)
 
 
-def snapshot(ian: Path, *, cwd: Path, env: Mapping[str, str]) -> DatabaseSnapshot:
-    """Record the saved runs and the watchlists of the user's database, and which runs ``ian`` opens."""
-    runs = item_ids(json_of(ian, "runs", "list", "--json", cwd=cwd, env=env), "analysis_run_id", "ian runs list")
-    watchlists = item_ids(
-        json_of(ian, "watchlist", "list", "--json", cwd=cwd, env=env), "watchlist_id", "ian watchlist list"
+def snapshot(ian: Path, *, cwd: Path, env: Mapping[str, str], workspace: str | None = None) -> DatabaseSnapshot:
+    """Record the saved runs and the watchlists of a workspace, and which runs ``ian`` opens.
+
+    ``workspace`` names a sample workspace, or is ``None`` for the user's own database.
+    """
+    chosen = () if workspace is None else ("--workspace", workspace)
+    runs = item_ids(
+        json_of(ian, *chosen, "runs", "list", "--json", cwd=cwd, env=env), "analysis_run_id", "ian runs list"
     )
-    opened = frozenset(run_id for run_id in runs if opens(ian, run_id, cwd=cwd, env=env))
+    watchlists = item_ids(
+        json_of(ian, *chosen, "watchlist", "list", "--json", cwd=cwd, env=env), "watchlist_id", "ian watchlist list"
+    )
+    opened = frozenset(run_id for run_id in runs if opens(ian, run_id, cwd=cwd, env=env, workspace=chosen))
     return DatabaseSnapshot(run_ids=runs, watchlist_ids=watchlists, opened_run_ids=opened)
 
 
@@ -246,6 +259,8 @@ def upgrade_check(directory: Path, previous: Path) -> str:
         before = snapshot(old_ian, cwd=folder, env=env)
         if not before.opened_run_ids:
             raise ReleaseError(f"{old_version} opens none of the saved runs in its own sample, so nothing is checked")
+        json_of(old_ian, "workspace", "create", SAMPLE_WORKSPACE_NAME, "--json", cwd=folder, env=env)
+        sample_before = snapshot(old_ian, cwd=folder, env=env, workspace=SAMPLE_WORKSPACE_NAME)
 
         script(directory, "update", "--release-dir", directory)
         new_ian = installed_ian(runtime, new_install_folder(old_folders, install_folders(runtime)))
@@ -259,13 +274,18 @@ def upgrade_check(directory: Path, previous: Path) -> str:
                 raise ReleaseError(f"the upgrade from {old_revision} to {new_revision} made no backup first")
         after = snapshot(new_ian, cwd=folder, env=env)
         problems = compare_snapshots(before, after)
+        sample_after = snapshot(new_ian, cwd=folder, env=env, workspace=SAMPLE_WORKSPACE_NAME)
+        problems += [
+            f"in the sample workspace, {problem}" for problem in compare_snapshots(sample_before, sample_after)
+        ]
         if problems:
             raise ReleaseError("; ".join(problems))
         script(directory, "remove")
     return (
         f"upgrade check passed: {old_version} ({old_revision}) to {new_version} ({new_revision}), "
         f"{len(before.run_ids)} saved runs, {len(before.opened_run_ids)} open in both, "
-        f"{len(before.watchlist_ids)} watchlists"
+        f"{len(before.watchlist_ids)} watchlists; sample workspace: {len(sample_before.run_ids)} saved runs, "
+        f"{len(sample_before.opened_run_ids)} open in both"
     )
 
 
