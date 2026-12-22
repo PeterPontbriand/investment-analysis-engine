@@ -298,29 +298,3 @@ uv run --no-sync alembic -x "database_url=sqlite:///E:/FinancialData/disposable.
 ```
 
 Do not use `alembic stamp head` to conceal a failure.
-
-## Offline persistence verification
-
-The integrated test creates and migrates a temporary database, writes
-a resolved financial input and historical observations, closes/reopens storage,
-checks exact readback and database integrity, and verifies downgrade/re-upgrade.
-It blocks socket connections and uses synthetic data. It never targets the
-configured operational database or contacts a data source.
-
-The complete managed gate includes this test and the migration lifecycle,
-rollback, cache, and CLI composition suites:
-
-```powershell
-& (Join-Path (git rev-parse --show-toplevel) 'scripts/run-quality-gates.ps1')
-```
-
-Git Bash:
-
-```bash
-bash "$(git rev-parse --show-toplevel)/scripts/run-quality-gates.sh"
-```
-
-Each invocation writes isolated ignored artifacts below `.tmp/quality-runs/`.
-The suite reports its test count, coverage, and artifact path. Live-provider
-checks in [Smoke Testing Commands](SMOKE_TESTING.md) are separate user-run
-checks and are not part of this offline verification.
