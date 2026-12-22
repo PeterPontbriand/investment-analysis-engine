@@ -23,9 +23,9 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | Slice | Scope | Status | Completed |
 | :--- | :--- | :--- | :--- |
 | REL.1 | [Release-candidate readiness](#rel1--release-candidate-readiness) | Complete | 2026-12-22 |
-| REL.2 | [Sample workspaces after an engine update](#rel2--sample-workspaces-after-an-engine-update) | In progress | |
+| REL.2 | [Sample workspaces after an engine update](#rel2--sample-workspaces-after-an-engine-update) | Complete | 2026-12-22 |
 | REL.3 | [The stability promise in the user documents](#rel3--the-stability-promise-in-the-user-documents) | Planned | |
-| REL.7 | [The clean clone check](#rel7--the-clean-clone-check) | Planned | |
+| REL.7 | [The clean clone check](#rel7--the-clean-clone-check) | In progress | |
 | REL.4 | [Release candidate 1](#rel4--release-candidate-1) | Planned | |
 | REL.5 | [Fix rounds and later release candidates](#rel5--fix-rounds-and-later-release-candidates) | Planned | |
 | REL.6 | [Release 1.0.0](#rel6--release-100) | Planned | |
@@ -57,7 +57,7 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   2026-12-22).
 - **Scope:** opening a sample workspace's copy, the failure message, the upgrade check, their tests and the user
   documents. It is a fix with no change to `/v1`.
-- **Branch:** `feat/rel-2-sample-upgrade`.
+- **Branch:** `feat/rel-2-sample-upgrade`, merged as pull request #470.
 - **Detail:** [Appendix B](#appendix-b-rel2-build-choices).
 
 ### REL.3 — The stability promise in the user documents
@@ -81,8 +81,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   candidate and once for `1.0.0`, and links the run in the release pull request (RL2, approved by the project owner on
   2026-12-22).
 - **Scope:** the workflow, the script it runs and the script's offline tests.
-- **Branch:** to be set.
-- **Detail:** ⚠ no slice plan yet.
+- **Branch:** `feat/rel-7-clean-clone-check`.
+- **Detail:** [Appendix C](#appendix-c-rel7-build-choices).
 
 ### REL.4 — Release candidate 1
 
@@ -188,3 +188,19 @@ These choices settle details that RL1 leaves open. They were made while REL.2 wa
   Delete the workspace and create it again."
 - **The upgrade check.** The previous release also creates the sample workspace `upgrade-check`. After the update the
   check compares its runs, watchlists and the runs that open, as for the user's database.
+
+## Appendix C. REL.7 build choices
+
+These choices settle details that RL2 leaves open. They were made while REL.7 was built.
+
+- **What the workflow follows.** It clones the repository with `git clone` and checks out the given tag or branch,
+  then runs the installation guide's `uv sync` and `uv run python -m scripts.install_command`, and uses the `ian`
+  command that the second one installs. It does not use `actions/checkout`, so the clone is the one the guide makes.
+- **What the script runs.** `scripts/clean_clone_check.py` runs `ian --help`, `ian about --json`, one direct analysis
+  with `--save-run` (Graham Number for KO), a watchlist with KO and MSFT for Graham Number and Piotroski, `ian refresh`,
+  `ian runs list`, and `ian runs show` in the concise view and with `--details` for every saved run.
+- **What counts as a failure.** A command that exits with a code other than 0, a refresh result with the outcome
+  `failed` or an error, no completed refresh result, or fewer saved runs than the steps save. An `unavailable` or
+  `not_applicable` result is an analysis outcome and passes.
+- **Where it runs.** On GitHub's Ubuntu runner, with the SEC identity secret that Provider Health uses, and with new
+  settings, data and log folders. It runs only when started by hand.
