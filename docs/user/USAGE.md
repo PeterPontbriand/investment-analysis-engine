@@ -39,6 +39,8 @@ Commands work in your own [workspace](GLOSSARY.md#own-workspace) unless you name
 
 The documents and endpoints that other applications read follow the [version rules](API.md#version-rules) of the local API. Until `v1.0.0`, an incompatible change is allowed when it is recorded and the `schema_version` of each document it changes is raised. From `v1.0.0`, a document or endpoint of `v1` takes only additive changes: a new field, a new optional parameter, a new value. A change that is not additive goes into a new endpoint or a new version, and the old one stays for at least two feature releases and six months. A document that is to go away is marked deprecated for that period. An application reads `features` in `GET /v1/info` to find out what an engine can do, and does not compare version numbers. A key you do not know, or a higher `schema_version`, is not an error: ignore what you do not know.
 
+From `v1.0.0`, the names of commands and options and the documents that `--json` prints stay stable across every `1.x` release. The terminal text of a command may change in any release, so a script reads `--json`. `ian serve` and `ian evaluate` are not part of that promise. [What stays stable from `v1.0.0`](API.md#what-stays-stable-from-v100) lists the whole promise.
+
 ## Available analysis strategies
 
 Browse the [Analysis Strategy Guides](strategies/README.md) for available strategies, methods, data sources, and limitations. Use `ian --help` for the commands installed in your version. The examples below illustrate common invocation patterns; they are not an exhaustive strategy inventory.

@@ -232,6 +232,35 @@ what to rely on.
   file `schemas/openapi.json` of this version.
 - A client must tolerate unknown fields, unknown values of a code set and a higher `schema_version`.
 
+### What stays stable from `v1.0.0`
+
+From `v1.0.0`, the engine's numbers are `1.y.z`. A release that changes only `z` holds fixes only. A release that
+changes `y` adds something: an endpoint, an optional parameter, a field, a code value or a strategy. A change that is
+not additive needs `2.0.0`. These stay stable across every `1.x` release, by the rules above:
+
+1. Every `/v1` endpoint, its parameters, its documents and their `schema_version`, its failure codes, and the headers
+   `IAN-Workspace`, `IAN-Request-Id` and `IAN-Client`, as `GET /v1/openapi.json` of `1.0.0` describes them.
+2. The JSON Schemas in the `schemas` folder.
+3. The database. Every `1.x` engine upgrades a database of an earlier `1.x` release and of a `0.2.0` pre-release, and
+   makes a backup first. A sample workspace's copy is brought up to date when it is opened.
+4. Saved runs. A run of shape 4, shape 5 or a later shape stays readable, and a run keeps its ID (see
+   [Saved runs: what a client may rely on](#saved-runs-what-a-client-may-rely-on)).
+5. The command line: the names of commands and options, and the documents that `--json` prints.
+6. Settings: the keys of `settings.toml` and of `strategies/<alias>.toml`, and the `IAN_*` environment variables.
+7. The service: the `ian service` and `ian client` commands, the discovery file, and client tokens with their five
+   scopes.
+
+These may change in any release, and a program must not depend on them:
+
+- Python imports from `investment_analysis_engine`.
+- The terminal text of a command. Its `--json` document is stable.
+- `ian serve`, which is a tool for development and tests, and `ian evaluate`, which runs the Golden Suite.
+- The content of the diagnostic report and of the log lines.
+- The Golden Suite report.
+- The wording of the help bundle.
+
+`1.0.0` marks no endpoint as experimental. An endpoint that is not ready is left out.
+
 ## Errors
 
 Every response that is not 2xx has a [failure document](../../schemas/failure.schema.json) as its body. A client branches
