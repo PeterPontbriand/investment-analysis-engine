@@ -841,8 +841,7 @@ sample workspace and sends its name.
 
 The engine no longer builds the sample. `POST /v1/sample`, `GET /v1/sample`, `DELETE /v1/sample`, `ian sample build` and `ian sample remove`
 are removed, with the failure codes `sample_build_running`, `sample_active` and `sample_build_failed`, and
-`sample_not_built` is now `sample_unavailable`. See the [`0.2.0a4` release notes](../releases/0.2.0a4.md) and
-[A.32](../project/milestones/v0.2/api/API_CONTRACT_AND_SLICE_PLAN.md#a32-a-sample-prepared-once-and-shipped-in-the-engine-2026-12-03).
+`sample_not_built` is now `sample_unavailable`. See the [`0.2.0a4` release notes](../releases/0.2.0a4.md).
 
 A workspace's record is in the engine's service store, so a change made by the command line shows in the next request a
 running server answers, and the reverse. A client confirms a deletion before it sends it; the API asks for no
