@@ -875,7 +875,7 @@ wheels = [
 
 [[package]]
 name = "investment-analysis-engine"
-version = "0.2.0a16"
+version = "0.2.0a17"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
@@ -956,7 +956,7 @@ docs = [{ name = "markdown-it-py", specifier = ">=4.2.0" }]
 
 [[package]]
 name = "investment-analysis-mcp"
-version = "0.2.0a16"
+version = "0.2.0a17"
 source = { editable = "mcp_adapter" }
 dependencies = [
     { name = "httpx2" },
