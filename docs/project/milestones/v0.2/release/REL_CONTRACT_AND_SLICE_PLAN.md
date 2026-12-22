@@ -25,6 +25,7 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | REL.1 | [Release-candidate readiness](#rel1--release-candidate-readiness) | In progress | |
 | REL.2 | [Sample workspaces after an engine update](#rel2--sample-workspaces-after-an-engine-update) | Planned | |
 | REL.3 | [The stability promise in the user documents](#rel3--the-stability-promise-in-the-user-documents) | Planned | |
+| REL.7 | [The clean clone check](#rel7--the-clean-clone-check) | Planned | |
 | REL.4 | [Release candidate 1](#rel4--release-candidate-1) | Planned | |
 | REL.5 | [Fix rounds and later release candidates](#rel5--fix-rounds-and-later-release-candidates) | Planned | |
 | REL.6 | [Release 1.0.0](#rel6--release-100) | Planned | |
@@ -69,6 +70,20 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 - **Branch:** to be set.
 - **Detail:** ⚠ no slice plan yet.
 
+### REL.7 — The clean clone check
+
+- **Problem:** release check 4 needs a clean clone to complete the command-line workflow with real requests to Yahoo
+  and SEC EDGAR. A cloud session cannot reach them, and CI never makes live requests.
+- **Decision:** a workflow, "Clean clone check", that runs only when started by hand on GitHub's Ubuntu runner. It
+  clones the commit, follows the installation guide's commands, and runs one direct analysis, one watchlist with two
+  tickers, a refresh, `runs list`, and `runs show` in the concise and the detailed view. It uses the SEC identity secret
+  that Provider Health uses and makes about 30 provider requests. The release thread starts it once for each release
+  candidate and once for `1.0.0`, and links the run in the release pull request (RL2, approved by the project owner on
+  2026-12-22).
+- **Scope:** the workflow, the script it runs and the script's offline tests.
+- **Branch:** to be set.
+- **Detail:** ⚠ no slice plan yet.
+
 ### REL.4 — Release candidate 1
 
 - **Problem:** the desktop application, the MCP adapter and the suite installer need a frozen engine to test against.
@@ -108,7 +123,7 @@ which runs for every tag and can be started by hand without publishing.
 | 1 | CI green on `main` on Windows, macOS and Linux with Python 3.12, 3.13 and 3.14 | CI on every push to `main`; a failure opens the `main-red` issue. The release pull request links the green run of the tagged commit. |
 | 2 | The canonical Golden Suite passes | Inside pytest, in CI on every pull request. |
 | 3 | The clean install check passes, and `install_engine.py` installs, updates and uninstalls (EI15) | Release workflow, on Windows, macOS and Linux. |
-| 4 | A clean clone that follows the installation guide completes the command-line workflow | Not yet set: decision RL2, on how it runs, is with the project owner. |
+| 4 | A clean clone that follows the installation guide completes the command-line workflow | The hand-started workflow "Clean clone check" (REL.7), once for each release candidate and for `1.0.0`. |
 | 5 | A database written by the last pre-release upgrades, and its saved runs open in detail | Release workflow, on Windows, macOS and Linux (REL.1). |
 | 6 | The desktop's release candidate passes its clean-machine acceptance against the same engine | The Desktop repository's plan (GUI.5e). |
 | 7 | The MCP adapter's tests pass against the same release candidate | CI on every pull request; the release workflow's install check also connects the installed adapter to the engine. |
