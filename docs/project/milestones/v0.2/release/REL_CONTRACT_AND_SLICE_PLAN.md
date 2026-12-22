@@ -49,11 +49,15 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 
 - **Problem:** REL.1's upgrade check found that a sample workspace made by an older engine stops with
   `database_upgrade_required` after an update, and `ian db upgrade` upgrades only the user's database.
-- **Decision:** the project owner decides with decision RL1 whether the engine upgrades the copy when it opens it,
-  replaces it, or leaves it for the person to create again. The recommendation is to upgrade it.
-- **Scope:** depends on RL1. It is a fix with no change to `/v1`.
+- **Decision:** the engine brings a sample workspace's copy to the current revision when it opens the copy and finds
+  it older. It makes no backup first, because the copy is disposable. If the upgrade fails, the workspace reports a
+  failure that says to delete it and create it again. The upgrade check also creates a sample workspace with the
+  previous release, and checks that its saved runs open after the update (RL1, approved by the project owner on
+  2026-12-22).
+- **Scope:** opening a sample workspace's copy, the failure message, the upgrade check, their tests and the user
+  documents. It is a fix with no change to `/v1`.
 - **Branch:** to be set.
-- **Detail:** ⚠ no slice plan yet. Decision RL1 is with the project owner.
+- **Detail:** ⚠ no slice plan yet.
 
 ### REL.3 — The stability promise in the user documents
 
