@@ -1365,6 +1365,10 @@
         "quote-future-timestamp",
         "quote-user-supplied",
         "quote-historical",
+        "source-override",
+        "source-cache",
+        "source-provider",
+        "source-derived",
         "price-comparison-available",
         "price-comparison-unavailable",
         "price-available",
@@ -2658,8 +2662,8 @@
       "name": "Expired Quote"
     },
     "quote-freshness": {
-      "body": "A recently retrieved quote is younger than the freshness limit and an expired quote is older. A quote with no recorded retrieval time is unknown, and one dated after the time of the analysis is a future timestamp. A quote you supplied as an override is user supplied. A quote read for a past as-of date is historical. See [current quote](help:terms/current-quote) and [retrieved at](help:terms/retrieved-at).\n\nThe values are explained in [Recently Retrieved Quote](help:terms/quote-recent), [Expired Quote](help:terms/quote-expired), [Quote With Unknown Retrieval Time](help:terms/quote-retrieval-unknown), [Future-Dated Quote](help:terms/quote-future-timestamp), [User-Supplied Quote](help:terms/quote-user-supplied), [Historical Quote](help:terms/quote-historical).",
-      "definition": "How recent the price quote behind a comparison is: recently retrieved, expired, of unknown retrieval time, dated in the future, supplied by you, or historical.",
+      "body": "An up-to-date quote is younger than the freshness limit and an expired quote is older. A quote with no recorded retrieval time is unknown, and one dated after the time of the analysis is a future timestamp. A quote you supplied as an override is user supplied. A quote read for a past as-of date is historical. See [current quote](help:terms/current-quote) and [retrieved at](help:terms/retrieved-at).\n\nThe values are explained in [Up-to-Date Quote](help:terms/quote-recent), [Expired Quote](help:terms/quote-expired), [Undated Quote](help:terms/quote-retrieval-unknown), [Future-Dated Quote](help:terms/quote-future-timestamp), [Your Quote](help:terms/quote-user-supplied), [Historical Quote](help:terms/quote-historical).",
+      "definition": "How up to date the price quote behind a comparison is: up to date, expired, undated, dated in the future, entered by you, or historical.",
       "group": "market-data-and-timing",
       "name": "Quote Freshness"
     },
@@ -2679,19 +2683,19 @@
       "body": "See [Quote Freshness](help:terms/quote-freshness) for the whole set of values.",
       "definition": "A quote retrieved within the freshness limit, so it is treated as current.",
       "group": "outcomes-statuses-and-reasons",
-      "name": "Recently Retrieved Quote"
+      "name": "Up-to-Date Quote"
     },
     "quote-retrieval-unknown": {
       "body": "See [Quote Freshness](help:terms/quote-freshness) for the whole set of values.",
       "definition": "No retrieval time was recorded for the quote, so its age cannot be judged.",
       "group": "outcomes-statuses-and-reasons",
-      "name": "Quote With Unknown Retrieval Time"
+      "name": "Undated Quote"
     },
     "quote-user-supplied": {
       "body": "See [Quote Freshness](help:terms/quote-freshness) for the whole set of values.",
-      "definition": "The price was supplied as an override, so no retrieval age applies.",
+      "definition": "You entered the price yourself as an override, so no retrieval age applies.",
       "group": "outcomes-statuses-and-reasons",
-      "name": "User-Supplied Quote"
+      "name": "Your Quote"
     },
     "reason-ambiguous-fact": {
       "body": "Choosing one would be a guess. The value stays unavailable.",
@@ -3053,11 +3057,35 @@
       "group": "momentum-strategy-terms",
       "name": "Short Window / Long Window"
     },
+    "source-cache": {
+      "body": "See [Source of a Value](help:terms/source-kind) and [cache](help:terms/cache).",
+      "definition": "The figure was reused from a stored copy that is still valid for the analysis, so no new request was needed.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "From Cache"
+    },
+    "source-derived": {
+      "body": "See [Source of a Value](help:terms/source-kind) for the whole set of values.",
+      "definition": "The figure was calculated from other figures, each of which keeps its own source.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Calculated"
+    },
     "source-kind": {
-      "body": "The source is kept with every input so that a saved run can show where each figure came from. See [override](help:terms/override), [cache](help:terms/cache) and [provenance](help:terms/provenance).\n\nRelated terms: [source order](help:terms/resolution-precedence), [financial facts](help:terms/financial-facts), [macro series](help:terms/macro-series).",
-      "definition": "How a resolved input value was obtained: you supplied it as an override, it came from the cache, it was fetched from a data source, or it was derived from other inputs.",
+      "body": "The source is kept with every figure, so that a saved run can show where each figure came from. The values are explained in [Your Value](help:terms/source-override), [From Cache](help:terms/source-cache), [Fetched](help:terms/source-provider) and [Calculated](help:terms/source-derived). See [override](help:terms/override), [cache](help:terms/cache) and [provenance](help:terms/provenance).\n\nRelated terms: [source order](help:terms/resolution-precedence), [financial facts](help:terms/financial-facts), [macro series](help:terms/macro-series).",
+      "definition": "Where a figure used in an analysis came from: you entered it, it was reused from a stored copy, it was fetched from a data source, or it was calculated from other figures.",
       "group": "market-data-and-timing",
-      "name": "Input Source"
+      "name": "Source of a Value"
+    },
+    "source-override": {
+      "body": "See [Source of a Value](help:terms/source-kind) for the whole set of values.",
+      "definition": "You entered this figure yourself as an override, so it replaces the figure from any data source.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Your Value"
+    },
+    "source-provider": {
+      "body": "See [Source of a Value](help:terms/source-kind) for the whole set of values.",
+      "definition": "The figure was fetched from a data source for this analysis.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Fetched"
     },
     "split-adjusted-close": {
       "body": "It is the price on the same basis as a share count scaled by those splits, and the two together give the market capitalization the shares and the price had on the day. It is not the dividend-adjusted close that the [Momentum](help:terms/momentum-strategy) series uses. A stock dividend appears in the data source's split history as a fractional split (1.05) and is treated like a split; it is not counted as new shares issued.",

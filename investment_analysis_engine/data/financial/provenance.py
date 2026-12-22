@@ -335,10 +335,10 @@ def _validate_optional_datetime(dt: datetime | None, field_name: str) -> None:
 
 SOURCE_KIND_TERMS: Final[Mapping[str, str]] = MappingProxyType(
     {
-        SourceKind.OVERRIDE.value: "source-kind",
-        SourceKind.CACHE.value: "source-kind",
-        SourceKind.PROVIDER.value: "source-kind",
-        SourceKind.DERIVED.value: "source-kind",
+        SourceKind.OVERRIDE.value: "source-override",
+        SourceKind.CACHE.value: "source-cache",
+        SourceKind.PROVIDER.value: "source-provider",
+        SourceKind.DERIVED.value: "source-derived",
     }
 )
 """The glossary term that explains each way a resolved input value was obtained."""

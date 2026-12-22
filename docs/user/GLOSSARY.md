@@ -385,10 +385,10 @@ The order in which each financial value is looked for: your override, then a sti
 The common time standard used for unambiguous timestamps across systems and time zones.
 
 <a id="source-kind"></a>
-### Input Source
-How a resolved input value was obtained: you supplied it as an override, it came from the cache, it was fetched from a data source, or it was derived from other inputs.
+### Source of a Value
+Where a figure used in an analysis came from: you entered it, it was reused from a stored copy, it was fetched from a data source, or it was calculated from other figures.
 
-The source is kept with every input so that a saved run can show where each figure came from. See [override](#override), [cache](#cache) and [provenance](#provenance).
+The source is kept with every figure, so that a saved run can show where each figure came from. The values are explained in [Your Value](#source-override), [From Cache](#source-cache), [Fetched](#source-provider) and [Calculated](#source-derived). See [override](#override), [cache](#cache) and [provenance](#provenance).
 
 Related terms: [source order](#resolution-precedence), [financial facts](#financial-facts), [macro series](#macro-series).
 
@@ -536,11 +536,11 @@ Its companies are usually small, and few of them file with the SEC. See [listing
 
 <a id="quote-freshness"></a>
 ### Quote Freshness
-How recent the price quote behind a comparison is: recently retrieved, expired, of unknown retrieval time, dated in the future, supplied by you, or historical.
+How up to date the price quote behind a comparison is: up to date, expired, undated, dated in the future, entered by you, or historical.
 
-A recently retrieved quote is younger than the freshness limit and an expired quote is older. A quote with no recorded retrieval time is unknown, and one dated after the time of the analysis is a future timestamp. A quote you supplied as an override is user supplied. A quote read for a past as-of date is historical. See [current quote](#current-quote) and [retrieved at](#retrieved-at).
+An up-to-date quote is younger than the freshness limit and an expired quote is older. A quote with no recorded retrieval time is unknown, and one dated after the time of the analysis is a future timestamp. A quote you supplied as an override is user supplied. A quote read for a past as-of date is historical. See [current quote](#current-quote) and [retrieved at](#retrieved-at).
 
-The values are explained in [Recently Retrieved Quote](#quote-recent), [Expired Quote](#quote-expired), [Quote With Unknown Retrieval Time](#quote-retrieval-unknown), [Future-Dated Quote](#quote-future-timestamp), [User-Supplied Quote](#quote-user-supplied), [Historical Quote](#quote-historical).
+The values are explained in [Up-to-Date Quote](#quote-recent), [Expired Quote](#quote-expired), [Undated Quote](#quote-retrieval-unknown), [Future-Dated Quote](#quote-future-timestamp), [Your Quote](#quote-user-supplied), [Historical Quote](#quote-historical).
 
 <a id="price-lookup"></a>
 ### Price Lookup
@@ -1916,7 +1916,7 @@ This application cannot yet read the value from filings prepared under the compa
 Many companies outside the United States report under [IFRS](#ifrs), whose statements are labelled differently from US filings. A value is read only when the application has established which IFRS line corresponds to the figure it needs, so book value per share and long-term debt are not yet read from IFRS filings. Where the analysis accepts an override, you can enter the value yourself. See [why a result can be unavailable](#unavailable-by-design).
 
 <a id="quote-recent"></a>
-### Recently Retrieved Quote
+### Up-to-Date Quote
 A quote retrieved within the freshness limit, so it is treated as current.
 
 See [Quote Freshness](#quote-freshness) for the whole set of values.
@@ -1928,7 +1928,7 @@ A quote retrieved longer ago than the freshness limit, so it is no longer treate
 See [Quote Freshness](#quote-freshness) for the whole set of values.
 
 <a id="quote-retrieval-unknown"></a>
-### Quote With Unknown Retrieval Time
+### Undated Quote
 No retrieval time was recorded for the quote, so its age cannot be judged.
 
 See [Quote Freshness](#quote-freshness) for the whole set of values.
@@ -1940,8 +1940,8 @@ The quote's retrieval or market time is later than the time of the analysis, so 
 See [Quote Freshness](#quote-freshness) for the whole set of values.
 
 <a id="quote-user-supplied"></a>
-### User-Supplied Quote
-The price was supplied as an override, so no retrieval age applies.
+### Your Quote
+You entered the price yourself as an override, so no retrieval age applies.
 
 See [Quote Freshness](#quote-freshness) for the whole set of values.
 
@@ -1950,6 +1950,30 @@ See [Quote Freshness](#quote-freshness) for the whole set of values.
 The price was read for a past as-of date and not as a current quote, so no freshness limit applies.
 
 See [Quote Freshness](#quote-freshness) for the whole set of values.
+
+<a id="source-override"></a>
+### Your Value
+You entered this figure yourself as an override, so it replaces the figure from any data source.
+
+See [Source of a Value](#source-kind) for the whole set of values.
+
+<a id="source-cache"></a>
+### From Cache
+The figure was reused from a stored copy that is still valid for the analysis, so no new request was needed.
+
+See [Source of a Value](#source-kind) and [cache](#cache).
+
+<a id="source-provider"></a>
+### Fetched
+The figure was fetched from a data source for this analysis.
+
+See [Source of a Value](#source-kind) for the whole set of values.
+
+<a id="source-derived"></a>
+### Calculated
+The figure was calculated from other figures, each of which keeps its own source.
+
+See [Source of a Value](#source-kind) for the whole set of values.
 
 <a id="price-comparison-available"></a>
 ### Price Comparison Available
