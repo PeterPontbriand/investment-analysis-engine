@@ -4,7 +4,7 @@ Every market-data provider here is a fixture, so no test reaches a live service.
 """
 
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 from types import TracebackType
 from unittest.mock import patch
 
@@ -386,9 +386,10 @@ def test_the_cover_is_read_once_per_run() -> None:
 
 def test_a_boundary_is_passed_to_the_assembly_for_the_requested_day() -> None:
     split = FixtureSplitHistoryProvider(CLOCK, with_data=True)
-    result = _run(_dependencies(SpyProvider(), split), as_of=datetime(2026, 9, 1, tzinfo=UTC))
+    as_of = datetime.combine(date(2026, 9, 1), time.max, tzinfo=UTC)  # a date-only boundary
+    result = _run(_dependencies(SpyProvider(), split), as_of=as_of)
 
-    assert result.requested_as_of == datetime(2026, 9, 1, tzinfo=UTC)
+    assert result.requested_as_of == as_of
     assert result.market_capitalization is not None
     assert result.market_capitalization.price_date == date(2026, 9, 1)
 

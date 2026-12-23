@@ -33,6 +33,7 @@ from investment_analysis_engine.data.market_data import (
     HistoricalMarketData,
     MarketDataContext,
     MarketDataProvider,
+    last_closed_day_at_boundary,
     last_finished_session_day,
 )
 from investment_analysis_engine.data.provider_failure import failure_record
@@ -456,8 +457,10 @@ class MomentumInputResolver:
         """Check the fetched series once, then keep the observations at or before the boundary.
 
         With a boundary, a bar dated on or after the UTC day on which the data source gave the series is also dropped:
-        its close can be the latest trade of a session that has not ended (``last_finished_session_day``). Without a
-        boundary the series is kept whole, so a current run's last bar can be such a session.
+        its close can be the latest trade of a session that has not ended (``last_finished_session_day``). A bar dated
+        on the boundary's UTC day is kept only when the boundary is the end of that day, because a boundary inside the
+        day can come before the session's close (``last_closed_day_at_boundary``). Without a boundary the series is
+        kept whole, so a current run's last bar can be such a session.
         """
         decisions = evaluate_historical_quality(
             data, context=QualityContext(f"{ticker}:historical_close", self._clock(), analysis_as_of=effective_as_of)
@@ -471,7 +474,8 @@ class MomentumInputResolver:
             timestamps = _observation_instants(frame.index)
             retrieved_at = None if data.resolution is None else data.resolution.retrieved_at
             last_finished = last_finished_session_day(retrieved_at, self._clock().astimezone(UTC).date())
-            finished_before = pd.Timestamp(last_finished + timedelta(days=1), tz=UTC)
+            last_day = min(last_finished, last_closed_day_at_boundary(as_of))
+            finished_before = pd.Timestamp(last_day + timedelta(days=1), tz=UTC)
             frame = frame.loc[(timestamps <= pd.Timestamp(as_of)) & (timestamps < finished_before)]
         else:
             future = evaluate_future_observation(
