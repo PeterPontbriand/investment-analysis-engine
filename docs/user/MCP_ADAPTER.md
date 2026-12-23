@@ -99,7 +99,9 @@ The adapter offers only the tools that its client's scopes allow (see
 - `read`: tools that read the engine's data and change none of your records. One of them, `get_prices`, gives the
   current prices or the prices as of a date of up to 50 tickers; a price it has to fetch is kept in the engine's cache,
   so it carries the MCP hint `openWorldHint` and not `readOnlyHint`. In the default data-use mode the adapter withholds
-  Yahoo prices, because their terms allow personal use only.
+  Yahoo prices, because their terms allow personal use only. Another, `get_exchange_rates`, gives the newest Bank of
+  Canada exchange rate or the rates of a range of days; a rate it has to read is kept in the engine's database, so it
+  also carries `openWorldHint`. The adapter passes the rates through in every data-use mode.
 - `analyze`: `analyze`, the two live look-ups, and starting and stopping a refresh.
 - `edit`: tools that change watchlists, schedules and sample workspaces.
 
