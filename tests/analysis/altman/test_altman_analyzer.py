@@ -6,7 +6,7 @@ calculation and the analyzer never produce them. Market data is synthetic.
 
 import json
 from collections.abc import Mapping
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 from fractions import Fraction
 
 import pytest
@@ -42,7 +42,7 @@ from tests.analysis.altman._rig import (
 from tests.data.test_exchange_rate import Source
 
 AS_OF = datetime(2026, 4, 1, tzinfo=UTC)
-MANUFACTURER_AS_OF = datetime(2026, 3, 31, tzinfo=UTC)
+MANUFACTURER_AS_OF = datetime.combine(date(2026, 3, 31), time.max, tzinfo=UTC)  # a date-only boundary
 
 # The raw integers of Duke's captured Company Facts at 2025-12-31. Total liabilities are not tagged: they are total
 # assets less total equity including the noncontrolling interest.

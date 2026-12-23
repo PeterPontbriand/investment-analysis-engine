@@ -3,7 +3,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta, timezone
 from typing import Any
 
 import pytest
@@ -395,6 +395,11 @@ def test_a_count_whose_source_filing_is_not_dated_is_unavailable() -> None:
 # --- the price (K15), the quote and the split history (S2, N7) ---------------------------------------------------
 
 
+def _end_of(day: date) -> datetime:
+    """Return the boundary that a date-only ``as_of`` stands for: the last instant of that UTC day."""
+    return datetime.combine(day, time.max, tzinfo=UTC)
+
+
 def _nvidia(as_of: datetime, history: SplitStub | None = None) -> tuple[MarketCapInputs, SplitStub]:
     """Return NVIDIA's inputs through the assembly: no SEC fixture exists, so the facts are the table of a stub."""
     stub = FactsStub(counts={_YEAR_END_BASIS: (2_464_000_000.0, date(2024, 1, 28), "0001045810-24-000029")})
@@ -443,7 +448,7 @@ class _Affirming:
 
 
 def test_with_as_of_the_price_is_the_split_adjusted_close_of_the_last_session_on_or_before_it() -> None:
-    inputs, splits = _nvidia(datetime(2024, 4, 30, 15, 0, tzinfo=UTC))
+    inputs, splits = _nvidia(_end_of(date(2024, 4, 30)))
     assert inputs.price == pytest.approx(102.0)
     assert inputs.price_date == date(2024, 4, 30)
     assert inputs.quote_currency == "USD"
@@ -461,10 +466,9 @@ def test_with_as_of_the_price_is_the_split_adjusted_close_of_the_last_session_on
 @pytest.mark.parametrize(
     ("as_of", "session", "close"),
     [
-        (datetime(2024, 5, 2, tzinfo=UTC), date(2024, 5, 2), 104.0),  # a date-only boundary includes that day's close
-        (datetime(2024, 5, 2, 23, 59, 59, tzinfo=UTC), date(2024, 5, 2), 104.0),
+        (_end_of(date(2024, 5, 2)), date(2024, 5, 2), 104.0),  # a date-only boundary includes that day's close
         (datetime(2024, 5, 4, 12, tzinfo=UTC), date(2024, 5, 2), 104.0),  # a Saturday: the last session before it
-        (datetime(2024, 6, 7, tzinfo=UTC), date(2024, 6, 7), 106.0),
+        (_end_of(date(2024, 6, 7)), date(2024, 6, 7), 106.0),
     ],
 )
 def test_a_date_only_boundary_includes_that_days_close_and_a_closed_day_takes_the_last_session(
@@ -475,8 +479,14 @@ def test_a_date_only_boundary_includes_that_days_close_and_a_closed_day_takes_th
     assert inputs.price_date == session
 
 
+def test_a_timestamp_boundary_during_a_session_reads_the_close_of_the_session_before() -> None:
+    inputs, _ = _nvidia(datetime(2024, 5, 2, 15, 0, tzinfo=timezone(timedelta(hours=-4))))
+    assert inputs.price == pytest.approx(103.0)
+    assert inputs.price_date == date(2024, 5, 1)
+
+
 def test_nvidias_split_after_the_count_scales_it_to_the_price_basis() -> None:
-    inputs, _ = _nvidia(datetime(2024, 4, 30, tzinfo=UTC))
+    inputs, _ = _nvidia(_end_of(date(2024, 4, 30)))
     evidence = inputs.market_cap()
     assert evidence.result.status is MetricStatus.OK
     assert evidence.scaled_share_count == 24_640_000_000.0  # the 10-for-1 split of 2024-06-10 follows the filing
@@ -518,7 +528,7 @@ def test_a_row_of_the_retrieval_day_is_not_read_as_the_close_of_that_day() -> No
 def test_a_history_retrieved_the_next_utc_day_reads_the_close_of_the_as_of_day() -> None:
     history = SplitStub(synthetic_history(_TODAY_ROWS, adjustment_date=date(2024, 5, 1)))
     next_day = _retrieved(history, datetime(2024, 5, 1, 0, 30, tzinfo=UTC))
-    inputs, _ = _nvidia(datetime(2024, 4, 30, tzinfo=UTC), next_day)
+    inputs, _ = _nvidia(_end_of(date(2024, 4, 30)), next_day)
     assert inputs.price == pytest.approx(99.0)
     assert inputs.price_date == date(2024, 4, 30)
 

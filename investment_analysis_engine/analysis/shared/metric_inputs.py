@@ -79,6 +79,7 @@ from investment_analysis_engine.data.market_data import (
     SplitAdjustedHistory,
     SplitEvent,
     SplitHistoryEndsBeforeRequestError,
+    last_closed_day_at_boundary,
     last_finished_session_day,
     split_adjusted_close_on_or_before,
 )
@@ -454,7 +455,8 @@ def _price_at_boundary(
     A date-only ``--as-of`` includes that day's close: the session is compared with the boundary's UTC calendar date,
     and a session is read by its exchange-local date. A session dated on or after the UTC day on which the data source
     gave the history may not have ended, so its row is not read as a close and the price is the previous session's
-    (``last_finished_session_day``). The currency is the split-history response's.
+    (``last_finished_session_day``). A timestamp ``--as-of`` inside a UTC day can come before that day's close, so it
+    reads the session before that day (``last_closed_day_at_boundary``). The currency is the split-history response's.
     """
     boundary_day = as_of.astimezone(UTC).date()
     response = _split_history(history, ticker, start, use_cache=use_cache, adjusted_on=None, as_of=boundary_day)
@@ -464,7 +466,11 @@ def _price_at_boundary(
     retrieved_at = None if response.resolution is None else response.resolution.retrieved_at
     last_finished = last_finished_session_day(retrieved_at, response.adjustment_date)
     # A response that ends before the boundary is still refused by the read below, never answered with an older close.
-    read_day = boundary_day if boundary_day > response.adjustment_date else min(boundary_day, last_finished)
+    read_day = (
+        boundary_day
+        if boundary_day > response.adjustment_date
+        else min(last_closed_day_at_boundary(as_of), last_finished)
+    )
     try:
         session, close = split_adjusted_close_on_or_before(response, read_day)
     except (SplitHistoryEndsBeforeRequestError, NoEligibleObservationsError) as exc:

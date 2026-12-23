@@ -6,7 +6,7 @@ quote or a real Bank of Canada rate.
 
 import math
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 from typing import Any
 
 import pytest
@@ -157,7 +157,7 @@ def test_a_conversion_is_either_made_or_failed() -> None:
 
 _ACCESSION = "0000000000-26-000001"
 _ANCHOR = AnchorYearEnd(date(2025, 12, 31), _ACCESSION, "10-K", date(2026, 2, 10), {_ACCESSION: date(2026, 2, 10)})
-_AS_OF = datetime(2026, 3, 4, 23, 59, tzinfo=UTC)
+_AS_OF = datetime.combine(date(2026, 3, 4), time.max, tzinfo=UTC)  # a date-only boundary
 _PUBLISHED = {date(2026, 3, 2): 1.30, date(2026, 3, 3): 1.25, date(2026, 3, 4): 9.99}
 """Synthetic rates; the one dated on the price's own day is absurd, so using it would show."""
 

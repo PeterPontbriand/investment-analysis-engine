@@ -7,7 +7,7 @@ boundary's UTC date (providers treat the end date as exclusive); the strict trun
 before the boundary stays.
 """
 
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta, timezone
 
 import pandas as pd
 import pytest
@@ -29,7 +29,7 @@ EXECUTED_AT = datetime(2026, 3, 1, tzinfo=UTC)
 CONFIG = MomentumConfig(short_window=2, long_window=5, rsi_period=2)
 BAR_COUNT = 20
 BOUNDARY_DAY = 10  # the bar dated 2026-01-11
-BOUNDARY = datetime(2026, 1, 11, 23, 59, 59, tzinfo=UTC)
+BOUNDARY = datetime.combine(date(2026, 1, 11), time.max, tzinfo=UTC)  # a date-only boundary
 
 
 class _EndDateProvider(BaseDataClient):
@@ -274,7 +274,7 @@ def test_a_boundary_at_the_series_start_date_is_fetched_and_keeps_the_first_bar(
 ) -> None:
     provider = _EndDateProvider(_closes())
 
-    run = _run(_client(provider, migrated_database), as_of=datetime(2026, 1, 1, tzinfo=UTC))
+    run = _run(_client(provider, migrated_database), as_of=datetime.combine(date(2026, 1, 1), time.max, tzinfo=UTC))
 
     assert provider.calls == [("ACME", START, "2026-01-02")]
     assert run.metrics is not None

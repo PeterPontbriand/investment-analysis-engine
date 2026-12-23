@@ -108,6 +108,10 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   as a close, in market capitalization and Momentum as in the price lookup. No `/v1` change and no stored shape change.
   The next release candidate's notes say that an analysis dated today now uses the last finished session, and that
   runs saved before keep their values.
+  Issue #478, decisions M1 to M4 approved by the project owner on 2026-12-23: a price row dated D counts for a
+  timestamp `as_of` only when the boundary is at or after the end of UTC day D, in Momentum and market capitalization.
+  No `/v1` change and no stored shape change. The next release candidate's notes say that a run with a timestamp
+  `as_of` inside a trading day now uses the previous close, and that runs saved before keep their values.
 - **Branch:** one for each fix.
 - **Detail:** ⚠ no slice plan yet.
 
