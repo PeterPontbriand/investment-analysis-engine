@@ -25,13 +25,13 @@ from investment_analysis_engine.strategies.market_beta.envelope import MarketBet
 from investment_analysis_engine.strategies.market_beta.presenter import build_market_beta_document, render_market_beta
 from investment_analysis_engine.strategies.market_beta.selection import MarketBetaSelection
 from investment_analysis_engine.strategies.market_beta.settings import MarketBetaSettings
+from investment_analysis_engine.strategies.market_beta.vocabulary import SETTINGS_ALIAS
 from investment_analysis_engine.strategies.market_beta.workspace import execute_market_beta, from_market_beta_capture
-from investment_analysis_engine.strategy_wiring import MARKET_BETA
 
 
 def market_beta_settings(context: ApplicationContext) -> MarketBetaSettings:
     """Return Market beta's validated settings from the context's settings folder, loaded once per folder."""
-    return load_component_settings(MARKET_BETA.alias, MarketBetaSettings, context.settings.config_dir)
+    return load_component_settings(SETTINGS_ALIAS, MarketBetaSettings, context.settings.config_dir)
 
 
 def compose_market_beta(

@@ -70,7 +70,7 @@
     "provider_id": "fixture_market",
     "price_adjustment": "adjusted",
     "observation_count": 25,
-    "finished_through": "2026-12-22",
+    "closes_through": "2025-01-14",
     "conversion": null,
     "month_ends": [
       {
@@ -307,7 +307,7 @@
     "provider_id": "fixture_market",
     "price_adjustment": "adjusted",
     "observation_count": 25,
-    "finished_through": "2026-12-22",
+    "closes_through": "2025-01-14",
     "conversion": null,
     "month_ends": [
       {
@@ -676,13 +676,13 @@
       "field_name": "assembly",
       "stage": "inputs",
       "outcome": "note",
-      "message": "BETAX: 25 daily closes from fixture_market (adjusted), final through 2026-12-22; 25 month-end closes."
+      "message": "BETAX: 25 daily closes from fixture_market (adjusted), usable through 2025-01-14; 25 month-end closes."
     },
     {
       "field_name": "assembly",
       "stage": "inputs",
       "outcome": "note",
-      "message": "SPY: 25 daily closes from fixture_market (adjusted), final through 2026-12-22; 25 month-end closes."
+      "message": "SPY: 25 daily closes from fixture_market (adjusted), usable through 2025-01-14; 25 month-end closes."
     },
     {
       "field_name": "security_identity",

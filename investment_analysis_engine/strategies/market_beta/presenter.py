@@ -103,7 +103,9 @@ def _legs(result: MarketBetaResult) -> list[LegEvidence]:
 def _source_line(result: MarketBetaResult) -> str:
     """Return the price providers and, when a series was converted, the source of the rates."""
     legs = _legs(result)
-    providers = sorted({provider_display_name(leg.provider_id) for leg in legs if leg.provider_id is not None})
+    providers = sorted(
+        {provider_display_name(leg.market_data.provider_id) for leg in legs if leg.market_data.provider_id is not None}
+    )
     text = f"Source: {', '.join(providers) if providers else 'unavailable'} (adjusted daily closes)"
     if any(leg.converted for leg in legs):
         text += f"; {provider_display_name(BANK_OF_CANADA_PROVIDER_ID)} ({_RATE_LABEL} exchange rates)"
@@ -141,7 +143,8 @@ def _pair_lines(result: MarketBetaResult) -> Iterator[str]:
 
 
 def _conversion_lines(leg: LegEvidence, currency: str | None) -> Iterator[str]:
-    yield f"Month-end closes of {leg.ticker} in {leg.currency or 'an unknown currency'}, converted into {currency}"
+    source = leg.market_data.currency or "an unknown currency"
+    yield f"Month-end closes of {leg.ticker} in {source}, converted into {currency}"
     for point in leg.month_ends:
         if point.rate is not None and point.converted_close is not None:
             detail = f"{point.converted_close:,.4f} at {point.rate.value} (rate of {point.rate.rate_date.isoformat()})"
@@ -194,11 +197,11 @@ def _series_part(leg: LegEvidence | None, currency: str | None) -> MarketBetaSer
     )
     return MarketBetaSeriesPart(
         ticker=leg.ticker,
-        currency=leg.currency,
-        provider_id=leg.provider_id,
-        price_adjustment=leg.price_adjustment,
-        observation_count=leg.observation_count,
-        finished_through=leg.finished_through,
+        currency=leg.market_data.currency,
+        provider_id=leg.market_data.provider_id,
+        price_adjustment=leg.market_data.price_adjustment,
+        observation_count=leg.market_data.observation_count,
+        closes_through=leg.closes_through,
         conversion=conversion,
         month_ends=tuple(
             MarketBetaMonthEndPart(

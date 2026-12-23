@@ -9,7 +9,7 @@ chooses the window, the benchmark and the return currency, and ``calculation`` h
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Final, Self
 
@@ -37,7 +37,7 @@ from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.data.base_client import DataFetchError
 from investment_analysis_engine.data.exchange_rate import ExchangeRate, ExchangeRates, RateFailure
 from investment_analysis_engine.data.instrument_profile import InstrumentProfile
-from investment_analysis_engine.data.market_data import HistoricalMarketData, MarketDataProvider
+from investment_analysis_engine.data.market_data import HistoricalMarketData, MarketDataContext, MarketDataProvider
 from investment_analysis_engine.data.provider_failure import failure_record
 from investment_analysis_engine.data.quality import HistoricalDataQualityError
 from investment_analysis_engine.reporting.provider_messages import is_no_data, no_data_message
@@ -145,22 +145,18 @@ class LegEvidence:
 
     Attributes:
         ticker: The normalized ticker.
-        currency: The currency the provider quotes the series in, or ``None`` when it did not say.
-        provider_id: The market-data provider.
-        price_adjustment: The adjustment of the closes, such as ``adjusted`` for splits and dividends.
-        observation_count: The daily closes the provider returned.
-        finished_through: The last day whose close was certainly final when the history was read.
+        market_data: What the provider said of the series: its identifier, the currency of its prices (``None`` when
+            it did not say), the adjustment of its closes and the number of daily closes it returned.
+        closes_through: The last day whose close the series may use: the day before the boundary's date, or the last
+            day whose session had certainly ended when the history was read, whichever is earlier.
         converted: Whether the month-end closes were converted into the return currency.
         month_ends: The month-end closes of the window and of the month before it, in month order.
         missing: The months of the window with no return, in month order.
     """
 
     ticker: str
-    currency: str | None
-    provider_id: str | None
-    price_adjustment: str | None
-    observation_count: int
-    finished_through: date
+    market_data: MarketDataContext
+    closes_through: date
     converted: bool
     month_ends: tuple[MonthEndPoint, ...]
     missing: tuple[MissingReturn, ...]
@@ -438,11 +434,13 @@ class MarketBetaAnalyzer(BaseAnalyzer[MarketBetaResult, MarketBetaConfig]):
         )
         evidence = LegEvidence(
             ticker=ticker,
-            currency=source,
-            provider_id=data.context.provider_id or self._provider.provider_id,
-            price_adjustment=data.context.price_adjustment,
-            observation_count=len(data.frame),
-            finished_through=through,
+            market_data=replace(
+                data.context,
+                provider_id=data.context.provider_id or self._provider.provider_id,
+                currency=source,
+                observation_count=len(data.frame),
+            ),
+            closes_through=complete_before - timedelta(days=1),
             converted=source != currency,
             month_ends=points,
             missing=tuple(item for item in returns.missing if window.holds(item.month)),
@@ -477,9 +475,10 @@ def _conversion_stop(leg: LegEvidence, currency: str) -> _Stop | None:
         return None
     if any(point.converted_close is not None for point in leg.month_ends):
         return None
-    if not is_convertible(leg.currency, currency):
+    source = leg.market_data.currency
+    if not is_convertible(source, currency):
         reason = (
-            f"{leg.ticker}'s prices in {leg.currency or 'an unknown currency'} cannot be converted into {currency}: "
+            f"{leg.ticker}'s prices in {source or 'an unknown currency'} cannot be converted into {currency}: "
             "only US and Canadian dollars are converted."
         )
     else:
@@ -545,11 +544,13 @@ class _ResultBuilder:
         for leg in (self.instrument, self.benchmark_series):
             if leg is None:
                 continue
+            market = leg.market_data
+            provider = market.provider_id or "an unnamed provider"
             notes.append(
-                f"{leg.ticker}: {leg.observation_count} daily closes from {leg.provider_id or 'an unnamed provider'} "
-                f"({leg.price_adjustment or 'adjustment not stated'}), final through {leg.finished_through}; "
+                f"{leg.ticker}: {market.observation_count} daily closes from {provider} "
+                f"({market.price_adjustment or 'adjustment not stated'}), usable through {leg.closes_through}; "
                 f"{len(leg.month_ends)} month-end closes"
-                + (f" converted from {leg.currency or 'an unknown currency'}." if leg.converted else ".")
+                + (f" converted from {market.currency or 'an unknown currency'}." if leg.converted else ".")
             )
         return tuple(notes)
 

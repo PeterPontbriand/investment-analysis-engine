@@ -1482,6 +1482,11 @@
         "price-available",
         "price-unavailable",
         "price-earlier-session",
+        "missing-return",
+        "missing-return-no-close",
+        "missing-return-invalid-close",
+        "missing-return-conflicting-closes",
+        "missing-return-no-prior-month-close",
         "license-open",
         "license-attribution-required",
         "license-personal-use-only",
@@ -2576,6 +2581,36 @@
       "definition": "One calculation approach within an analysis strategy. A strategy may offer one method or several.",
       "group": "analysis-strategies-and-results",
       "name": "Method"
+    },
+    "missing-return": {
+      "body": "A month's return needs a usable close at the end of that month and at the end of the month before it. The values are explained in [No Close](help:terms/missing-return-no-close), [Unusable Close](help:terms/missing-return-invalid-close), [Conflicting Closes](help:terms/missing-return-conflicting-closes) and [No Close in the Month Before](help:terms/missing-return-no-prior-month-close).",
+      "definition": "A calendar month that has no return in a monthly return series. A missing return is never filled in or replaced by zero.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Missing Monthly Return"
+    },
+    "missing-return-conflicting-closes": {
+      "body": "See [Missing Monthly Return](help:terms/missing-return) for the whole set of values.",
+      "definition": "The data source gave two different closes for the last trading day of the month, so neither is used.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Conflicting Closes"
+    },
+    "missing-return-invalid-close": {
+      "body": "See [Missing Monthly Return](help:terms/missing-return) for the whole set of values.",
+      "definition": "The last close of the month is not a positive number, so it cannot give a return.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Unusable Close"
+    },
+    "missing-return-no-close": {
+      "body": "See [Missing Monthly Return](help:terms/missing-return) for the whole set of values.",
+      "definition": "The month has no close at all, so neither its own return nor the next month's return exists.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "No Close"
+    },
+    "missing-return-no-prior-month-close": {
+      "body": "See [Missing Monthly Return](help:terms/missing-return) for the whole set of values.",
+      "definition": "The month has a close, but the month before it has none, so no return leads into the month.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "No Close in the Month Before"
     },
     "momentum-states": {
       "body": "The run's status is then [input unavailable](help:terms/status-input-unavailable).\n\nThe values are explained in [Bullish Trend](help:terms/trend-bullish), [Bearish Trend](help:terms/trend-bearish), [Unknown Trend](help:terms/trend-unknown).",

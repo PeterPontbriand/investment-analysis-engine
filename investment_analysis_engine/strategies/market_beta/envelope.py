@@ -85,9 +85,12 @@ class MarketBetaSeriesPart(DocumentPart):
     price_adjustment: str | None = Field(
         description="How the data source adjusted the closes, such as `adjusted` for splits and dividends."
     )
-    observation_count: int = Field(description="The number of daily closes the data source returned.")
-    finished_through: date = Field(
-        description="The last day whose close was certainly the close of a finished session when the data was read."
+    observation_count: int | None = Field(description="The number of daily closes the data source returned.")
+    closes_through: date = Field(
+        description=(
+            "The last day whose close the series may use: the day before the boundary's date, or the last day whose "
+            "session had certainly ended when the data was read, whichever is earlier."
+        )
     )
     conversion: MarketBetaConversionPart | None = Field(
         description="Where the conversion rates come from; null when the series is already in the return currency."

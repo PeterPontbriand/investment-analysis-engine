@@ -2045,6 +2045,36 @@ The market had no finished session on the chosen date, so the price is the close
 
 A weekend, a holiday, a date before the day's session, or a session that may not have ended when the data source gave its history give this. The price's date says which session it is from. See [price as of a date](#price-as-of).
 
+<a id="missing-return"></a>
+### Missing Monthly Return
+A calendar month that has no return in a monthly return series. A missing return is never filled in or replaced by zero.
+
+A month's return needs a usable close at the end of that month and at the end of the month before it. The values are explained in [No Close](#missing-return-no-close), [Unusable Close](#missing-return-invalid-close), [Conflicting Closes](#missing-return-conflicting-closes) and [No Close in the Month Before](#missing-return-no-prior-month-close).
+
+<a id="missing-return-no-close"></a>
+### No Close
+The month has no close at all, so neither its own return nor the next month's return exists.
+
+See [Missing Monthly Return](#missing-return) for the whole set of values.
+
+<a id="missing-return-invalid-close"></a>
+### Unusable Close
+The last close of the month is not a positive number, so it cannot give a return.
+
+See [Missing Monthly Return](#missing-return) for the whole set of values.
+
+<a id="missing-return-conflicting-closes"></a>
+### Conflicting Closes
+The data source gave two different closes for the last trading day of the month, so neither is used.
+
+See [Missing Monthly Return](#missing-return) for the whole set of values.
+
+<a id="missing-return-no-prior-month-close"></a>
+### No Close in the Month Before
+The month has a close, but the month before it has none, so no return leads into the month.
+
+See [Missing Monthly Return](#missing-return) for the whole set of values.
+
 <a id="license-open"></a>
 ### Open Data
 Data whose source's terms allow anyone to copy it and pass it on, such as SEC EDGAR filings.

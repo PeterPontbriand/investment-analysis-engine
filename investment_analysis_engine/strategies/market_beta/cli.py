@@ -31,10 +31,10 @@ from investment_analysis_engine.config import settings
 from investment_analysis_engine.config.component_settings import load_component_settings
 from investment_analysis_engine.strategies.market_beta.selection import MarketBetaSelection
 from investment_analysis_engine.strategies.market_beta.settings import MarketBetaSettings
-from investment_analysis_engine.strategies.market_beta.vocabulary import METHOD_ID
+from investment_analysis_engine.strategies.market_beta.vocabulary import METHOD_ID, SETTINGS_ALIAS
 from investment_analysis_engine.workspace.strategy_types import SelectionMember
 
-_CONFIGURED = load_component_settings("beta", MarketBetaSettings, settings.config_dir)
+_CONFIGURED = load_component_settings(SETTINGS_ALIAS, MarketBetaSettings, settings.config_dir)
 """The settings in effect, which the help shows; the cached loader the startup check also uses."""
 
 

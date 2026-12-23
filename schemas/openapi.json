@@ -6213,6 +6213,12 @@
         "additionalProperties": false,
         "description": "The price series of one side of the regression: the instrument or the benchmark.",
         "properties": {
+          "closes_through": {
+            "description": "The last day whose close the series may use: the day before the boundary's date, or the last day whose session had certainly ended when the data was read, whichever is earlier.",
+            "format": "date",
+            "title": "Closes Through",
+            "type": "string"
+          },
           "conversion": {
             "anyOf": [
               {
@@ -6236,12 +6242,6 @@
             "description": "The ISO 4217 currency code the price is quoted in; null when not known.",
             "title": "Currency"
           },
-          "finished_through": {
-            "description": "The last day whose close was certainly the close of a finished session when the data was read.",
-            "format": "date",
-            "title": "Finished Through",
-            "type": "string"
-          },
           "missing": {
             "description": "The months of the window with no return for this series, each with the reason, in month order.",
             "items": {
@@ -6259,9 +6259,16 @@
             "type": "array"
           },
           "observation_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "description": "The number of daily closes the data source returned.",
-            "title": "Observation Count",
-            "type": "integer"
+            "title": "Observation Count"
           },
           "price_adjustment": {
             "anyOf": [
@@ -6299,7 +6306,7 @@
           "provider_id",
           "price_adjustment",
           "observation_count",
-          "finished_through",
+          "closes_through",
           "conversion",
           "month_ends",
           "missing"

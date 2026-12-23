@@ -15,6 +15,9 @@ MethodId = Literal["monthly_ols_beta"]
 ANALYSIS_ID: Final[AnalysisId] = "market_beta"
 METHOD_ID: Final[MethodId] = "monthly_ols_beta"
 
+SETTINGS_ALIAS: Final = "beta"
+"""The alias that names the strategy's settings file, ``strategies/beta.toml``; the descriptor's alias."""
+
 ConfigSchemaVersion = Literal[1]
 CONFIG_SCHEMA_VERSION: Final[ConfigSchemaVersion] = 1
 
