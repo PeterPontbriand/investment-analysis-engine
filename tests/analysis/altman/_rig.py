@@ -6,7 +6,7 @@ count is a round number, so no real quote is committed.
 
 import copy
 import re
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 import pandas as pd
@@ -22,10 +22,15 @@ from investment_analysis_engine.data.financial.facts import (
     ProviderFact,
 )
 from investment_analysis_engine.data.financial.production import ProductionFinancialFactsProvider
-from investment_analysis_engine.data.financial.provenance import FinancialSubjectKind
+from investment_analysis_engine.data.financial.provenance import FinancialSubjectKind, SourceKind
 from investment_analysis_engine.data.financial.resolver import InputResolver
 from investment_analysis_engine.data.instrument_profile import InstrumentProfile
-from investment_analysis_engine.data.market_data import SPLIT_ADJUSTED_PRICE, MarketDataContext, SplitAdjustedHistory
+from investment_analysis_engine.data.market_data import (
+    SPLIT_ADJUSTED_PRICE,
+    HistoricalDataResolution,
+    MarketDataContext,
+    SplitAdjustedHistory,
+)
 from investment_analysis_engine.data.sec_edgar.cover_listing import (
     CoverListingRequest,
     CoverUnavailableReason,
@@ -143,9 +148,14 @@ class IssuerMarketData:
         adjusted_on: date | None = None,
         as_of: date | None = None,
     ) -> SplitAdjustedHistory:
-        """Return one synthetic close on the fiscal year-end and no split."""
+        """Return one synthetic close on the fiscal year-end and no split.
+
+        For a requested day, the history stands for one read at the start of the next UTC day, after that day's
+        session ended.
+        """
         self.price_requests += 1
         day = as_of or adjusted_on or CLOCK.date()
+        read_at = CLOCK if as_of is None else datetime.combine(day + timedelta(days=1), time.min, UTC)
         frame = pd.DataFrame({"Close": [PRICE, PRICE]}, index=pd.DatetimeIndex([DUKE_YEAR_END, day]))
         return SplitAdjustedHistory(
             close=frame,
@@ -159,6 +169,7 @@ class IssuerMarketData:
                 price_adjustment=SPLIT_ADJUSTED_PRICE,
             ),
             adjustment_date=adjusted_on or day,
+            resolution=HistoricalDataResolution(SourceKind.PROVIDER, read_at, None, read_at),
         )
 
     def resolve_cover_listing(self, request: CoverListingRequest) -> ListingResolution:

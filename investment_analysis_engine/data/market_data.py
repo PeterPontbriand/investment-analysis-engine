@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, ClassVar, Final, Literal, Protocol, runtime_checkable
 
 import numpy as np
@@ -256,6 +256,22 @@ class DatedSplitAdjustedHistoryProvider(Protocol):
             as_of: For a run at a requested day, that day; a stored response that ended before it is not reused.
         """
         ...
+
+
+def last_finished_session_day(retrieved_at: datetime | None, retrieval_day: date) -> date:
+    """Return the last day whose session can hold a finished close in a daily history.
+
+    A history's row dated on or after the UTC day on which the data source gave the history can hold the latest trade
+    of a session that has not ended, so such a row is never read as a close for a requested date. The rule is
+    conservative: a session that ended before midnight UTC of that day still waits for the next UTC day.
+
+    Args:
+        retrieved_at: When the data source gave the history (for a stored history, when it was first fetched), or
+            ``None`` when the time is unknown.
+        retrieval_day: The day that stands for the retrieval day when ``retrieved_at`` is ``None``.
+    """
+    day = retrieval_day if retrieved_at is None else retrieved_at.astimezone(UTC).date()
+    return day - timedelta(days=1)
 
 
 def split_adjusted_close_on_or_before(history: SplitAdjustedHistory, as_of: date) -> tuple[date, float]:
