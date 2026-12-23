@@ -55,10 +55,10 @@ def _exact(
     xs = [Fraction(value) for value in benchmark]
     ys = [Fraction(value) for value in instrument]
     n = Fraction(len(xs))
-    mean_x, mean_y = sum(xs) / n, sum(ys) / n
-    sxx = sum((x - mean_x) ** 2 for x in xs)
-    syy = sum((y - mean_y) ** 2 for y in ys)
-    sxy = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys, strict=True))
+    mean_x, mean_y = sum(xs, Fraction(0)) / n, sum(ys, Fraction(0)) / n
+    sxx = sum(((x - mean_x) ** 2 for x in xs), Fraction(0))
+    syy = sum(((y - mean_y) ** 2 for y in ys), Fraction(0))
+    sxy = sum(((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys, strict=True)), Fraction(0))
     return sxx, syy, sxy, n
 
 
