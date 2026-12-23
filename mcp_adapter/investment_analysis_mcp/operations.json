@@ -816,7 +816,8 @@
        "graham_growth_value",
        "reported_fcf_eps_cagr",
        "piotroski",
-       "altman"
+       "altman",
+       "monthly_ols_beta"
       ],
       "type": "string"
      }

@@ -177,6 +177,15 @@ ian altman DUK --details
 
 Expect a heading that names the company, its ticker and the Altman Z-Score, with the score, the zone and the model. Expect the fiscal year-end and the filing, the industry class, and one line for each ratio. Under the details heading, each ratio shows the operands it used, each with its value and year-end. A utility such as Duke Energy uses the Z″ model. A score is a number, or it is unavailable with a classified reason; a partial score does not exist.
 
+A14. Run Market beta in the quote currency, then in Canadian dollars, with the month pairs:
+
+```powershell
+ian beta AAPL
+ian beta AAPL --return-currency CAD --details
+```
+
+Expect a heading with the ticker, the beta, the adjusted beta and the benchmark. The first run uses SPY and returns in USD; the second uses XIC.TO and returns in CAD. Expect a window line with the first and last month, the number of months with both returns and the minimum, and a line with the correlation, R-squared and the standard error. The window ends with the last complete month. Under the details heading of the second run, expect one line for each month with both returns, and a list of AAPL's month-end closes, each converted into CAD with its rate and the rate's date. The source line names the Bank of Canada as the source of the rates.
+
 ## B. Workspace
 
 These steps save results to the throwaway database. They use a watchlist named `Smoke Test`; [Local Research Workspace](WORKSPACE.md) explains each command in detail.

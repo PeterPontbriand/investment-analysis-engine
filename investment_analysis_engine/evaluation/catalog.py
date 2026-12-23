@@ -32,6 +32,14 @@ from investment_analysis_engine.evaluation.cases.graham_number import (
     GRN_04,
     GRN_05,
 )
+from investment_analysis_engine.evaluation.cases.market_beta import (
+    MARKET_BETA_ARGUMENTS,
+    MARKET_BETA_BROKEN_CHAIN_CASE,
+    MARKET_BETA_CONVERTED_CASE,
+    MARKET_BETA_EXACT_CASE,
+    MARKET_BETA_NOISY_CASE,
+    MARKET_BETA_SHORT_HISTORY_CASE,
+)
 from investment_analysis_engine.evaluation.cases.momentum import (
     MOMENTUM_ARGUMENTS,
     MOMENTUM_BOUNDARY_CASE,
@@ -45,8 +53,8 @@ from investment_analysis_engine.evaluation.runner import DeterministicCaseReques
 from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
 
 DETERMINISTIC_SUITE_ID: Final = "step-2.5-golden-minimum"
-DETERMINISTIC_SUITE_VERSION: Final = "h1-v10"
-DETERMINISTIC_FIXTURE_SET_VERSION: Final = "step-2.5-h1-v6"
+DETERMINISTIC_SUITE_VERSION: Final = "h1-v11"
+DETERMINISTIC_FIXTURE_SET_VERSION: Final = "step-2.5-h1-v7"
 
 DETERMINISTIC_CASES: Final[tuple[Case, ...]] = (
     MOMENTUM_SUCCESS_CASE,
@@ -72,6 +80,11 @@ DETERMINISTIC_CASES: Final[tuple[Case, ...]] = (
     ALT_01,
     ALT_02,
     ALT_03,
+    MARKET_BETA_EXACT_CASE,
+    MARKET_BETA_NOISY_CASE,
+    MARKET_BETA_CONVERTED_CASE,
+    MARKET_BETA_BROKEN_CHAIN_CASE,
+    MARKET_BETA_SHORT_HISTORY_CASE,
 )
 
 
@@ -93,6 +106,7 @@ _REVIEWED_ARGUMENTS: Final = _merge_arguments(
     FCF_GROWTH_ARGUMENTS,
     PIOTROSKI_ARGUMENTS,
     ALTMAN_ARGUMENTS,
+    MARKET_BETA_ARGUMENTS,
 )
 
 

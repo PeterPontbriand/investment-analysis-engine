@@ -264,6 +264,7 @@ CASES: tuple[Case, ...] = (
     ),
     Case("piotroski-success", "piotroski", _arguments("piotroski", "--as-of", "2025-01-15"), 0),
     Case("altman-success", "altman", _arguments("altman"), 0),
+    Case("beta-success", "beta", _arguments("beta"), 0),
     Case(
         "graham-number-provider-error-unclassified",
         "graham-number",

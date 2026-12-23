@@ -1,0 +1,30 @@
+Usage: root beta [OPTIONS] {ticker}
+Measure how strongly a ticker's monthly returns move with a benchmark's
+(Market beta).
+Arguments
+* ticker <str> Target ticker symbol [required]
+Options
+--periods <int> Calendar months of returns, ending with
+the last complete month
+[default: (from settings: 60)]
+--minimum-periods <int> Fewest months with a return for both the
+instrument and the benchmark
+[default: (from settings: 36)]
+--benchmark <str> Benchmark ticker
+[default: (from settings: SPY for USD
+returns, XIC.TO for CAD returns)]
+--return-currency <str> USD or CAD
+[default: (the instrument's quote
+currency)]
+--as-of <str> Point-in-time boundary as YYYY-MM-DD or
+timezone-aware ISO-8601 timestamp
+--no-cache Bypass historical price cache reads and
+writes
+--details Show the inputs
+--diagnostics Show how the result was assembled
+--json Emit stable machine-readable JSON
+--save-run Persist this attempt as a durable Analysis
+Run
+--no-provider-check Do not send a test request to a provider
+after it fails
+--help Show this message and exit.

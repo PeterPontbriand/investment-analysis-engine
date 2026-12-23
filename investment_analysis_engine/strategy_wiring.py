@@ -142,6 +142,34 @@ from investment_analysis_engine.strategies.graham_number.vocabulary import (
     HEADLINE_TERMS as GRAHAM_NUMBER_HEADLINE_TERMS,
 )
 from investment_analysis_engine.strategies.graham_number.vocabulary import METHOD_ID as GRAHAM_NUMBER_METHOD_ID
+from investment_analysis_engine.strategies.market_beta.analyzer import MarketBetaResult
+from investment_analysis_engine.strategies.market_beta.codec import (
+    decode_market_beta,
+    encode_market_beta,
+    market_beta_native_status,
+    market_beta_ticker,
+)
+from investment_analysis_engine.strategies.market_beta.envelope import MarketBetaDocument
+from investment_analysis_engine.strategies.market_beta.replay import (
+    headline_market_beta,
+    project_market_beta,
+    project_market_beta_document,
+)
+from investment_analysis_engine.strategies.market_beta.selection import MarketBetaSelection
+from investment_analysis_engine.strategies.market_beta.selection import reads_sec_edgar as market_beta_reads_sec_edgar
+from investment_analysis_engine.strategies.market_beta.settings import MarketBetaSettings
+from investment_analysis_engine.strategies.market_beta.tool import (
+    MarketBetaToolArguments,
+    MarketBetaToolDependencies,
+    MarketBetaToolHandler,
+)
+from investment_analysis_engine.strategies.market_beta.vocabulary import ANALYSIS_ID as MARKET_BETA_ANALYSIS_ID
+from investment_analysis_engine.strategies.market_beta.vocabulary import CODE_TERMS as MARKET_BETA_CODE_TERMS
+from investment_analysis_engine.strategies.market_beta.vocabulary import (
+    CONFIG_SCHEMA_VERSION as MARKET_BETA_CONFIG_SCHEMA_VERSION,
+)
+from investment_analysis_engine.strategies.market_beta.vocabulary import HEADLINE_TERMS as MARKET_BETA_HEADLINE_TERMS
+from investment_analysis_engine.strategies.market_beta.vocabulary import METHOD_ID as MARKET_BETA_METHOD_ID
 from investment_analysis_engine.strategies.momentum.analyzer import MomentumRun
 from investment_analysis_engine.strategies.momentum.codec import (
     decode_momentum,
@@ -568,7 +596,41 @@ ALTMAN: Final = StrategyDescriptor(
     code_terms=ALTMAN_CODE_TERMS,
 )
 
-STRATEGIES: Final = (MOMENTUM, GRAHAM_NUMBER, GRAHAM_GROWTH, FCF_GROWTH, PIOTROSKI, ALTMAN)
+MARKET_BETA_BEHAVIOR: Final = StrategyBehavior[MarketBetaSelection, MarketBetaResult, MarketBetaToolDependencies](
+    selection_type=MarketBetaSelection,
+    result_type=MarketBetaResult,
+    deps_type=MarketBetaToolDependencies,
+    encode=encode_market_beta,
+    decode=decode_market_beta,
+    ticker_of=market_beta_ticker,
+    handler=MarketBetaToolHandler,
+    native_status=market_beta_native_status,
+    headline=headline_market_beta,
+    project=project_market_beta,
+    document=project_market_beta_document,
+    reads_sec_edgar=market_beta_reads_sec_edgar,
+)
+MARKET_BETA: Final = StrategyDescriptor(
+    analysis_id=MARKET_BETA_ANALYSIS_ID,
+    method_id=MARKET_BETA_METHOD_ID,
+    alias="beta",
+    label="Market beta",
+    term="beta-strategy",
+    tool=ToolName.ANALYZE_MARKET_BETA,
+    tool_arguments=MarketBetaToolArguments,
+    behavior=MARKET_BETA_BEHAVIOR,
+    config_schema_version=MARKET_BETA_CONFIG_SCHEMA_VERSION,
+    method_version=1,
+    result_schema_version=1,
+    evidence_codec_version=1,
+    json_envelope=MarketBetaDocument,
+    settings_type=MarketBetaSettings,
+    selection_settings_fields=("periods", "minimum_periods"),
+    headline_terms=MARKET_BETA_HEADLINE_TERMS,
+    code_terms=MARKET_BETA_CODE_TERMS,
+)
+
+STRATEGIES: Final = (MOMENTUM, GRAHAM_NUMBER, GRAHAM_GROWTH, FCF_GROWTH, PIOTROSKI, ALTMAN, MARKET_BETA)
 
 
 @dataclass(frozen=True)

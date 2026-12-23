@@ -12,13 +12,21 @@ from investment_analysis_engine.strategies.graham_growth.selection import Graham
 from investment_analysis_engine.strategies.graham_growth.service import GrahamGrowthAnalysis
 from investment_analysis_engine.strategies.graham_number.selection import GrahamNumberSelection
 from investment_analysis_engine.strategies.graham_number.service import GrahamNumberAnalysis
+from investment_analysis_engine.strategies.market_beta.analyzer import MarketBetaResult
+from investment_analysis_engine.strategies.market_beta.selection import MarketBetaSelection
 from investment_analysis_engine.strategies.momentum.analyzer import MomentumRun
 from investment_analysis_engine.strategies.momentum.selection import MomentumSelection
 from investment_analysis_engine.strategies.piotroski.analyzer import PiotroskiResult
 from investment_analysis_engine.strategies.piotroski.selection import PiotroskiSelection
 
 NativeEvidence = (
-    MomentumRun | GrahamNumberAnalysis | GrahamGrowthAnalysis | FCFEarningsGrowthResult | PiotroskiResult | AltmanResult
+    MomentumRun
+    | GrahamNumberAnalysis
+    | GrahamGrowthAnalysis
+    | FCFEarningsGrowthResult
+    | PiotroskiResult
+    | AltmanResult
+    | MarketBetaResult
 )
 SelectionMember = (
     MomentumSelection
@@ -27,5 +35,6 @@ SelectionMember = (
     | FCFGrowthSelection
     | PiotroskiSelection
     | AltmanSelection
+    | MarketBetaSelection
 )
 AnalysisSelection = Annotated[SelectionMember, Field(discriminator="method_id")]

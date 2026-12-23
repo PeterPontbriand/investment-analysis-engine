@@ -120,6 +120,54 @@
       ],
       "title": "A Beginner's Guide to Investment Analysis"
     },
+    "beta": {
+      "introduction": "Market beta measures how strongly an investment's monthly returns moved with a benchmark's monthly returns. A beta of 1 means that the investment moved, on average, as much as the benchmark. A beta of 1.5 means that it moved one and a half times as much. A beta of 0.5 means that it moved half as much. A negative beta means that it tended to move the other way.\n\nThe strategy reads daily price histories only. It reads no SEC data, so it also works for an ETF and for a company that files only in Canada. The result describes past months. It is not a forecast, a valuation or an investment recommendation.",
+      "sections": [
+        {
+          "heading": "What the strategy calculates",
+          "id": "what-the-strategy-calculates",
+          "level": 2,
+          "markdown": "The strategy reads the daily adjusted closes of the investment and of the benchmark. An adjusted close includes splits and dividends, so a return from it is a total return. For each calendar month, the strategy takes the adjusted close of the month's last trading day. The return of a month is the simple return from the previous month's close to that month's close.\n\nThe strategy pairs the two series by calendar month, not by exact date. A month with no close breaks the chain: the return into that month and the return out of it are both missing. A month is used only when both the investment and the benchmark have a return for it.\n\nFrom the month pairs, the strategy calculates these values:\n\n| Value | Meaning |\n|---|---|\n| Beta | The ordinary least-squares slope of the investment's returns on the benchmark's returns: their sample covariance divided by the benchmark's sample variance. This is \"raw beta\". |\n| Adjusted beta | 0.67 × beta + 0.33. This Blume adjustment moves the beta one third of the way toward 1, because measured betas tend to move toward 1 over time. |\n| Correlation | How closely the month pairs follow a straight line, from −1 to 1. |\n| R-squared | The square of the correlation: the share of the investment's monthly variation that the benchmark's returns explain. |\n| Standard error of beta | How precisely the months determine the beta. A beta ± two standard errors is a rough range for the true value. |\n\nThe returns are total returns. No risk-free rate is subtracted, and no intercept (\"alpha\") is reported. See [Financial Math & Data Conventions](help:documents/finance-math#market-beta-strategy) for the normative formulas and the edge-case rules."
+        },
+        {
+          "heading": "The window",
+          "id": "the-window",
+          "level": 3,
+          "markdown": "The window is a number of calendar months, 60 by default. It ends with the last complete month before the boundary: a month is complete when its last day is before the boundary's date. A run on 2025-01-15 therefore ends with December 2024. A daily close from a trading session that may not have ended is never used.\n\nIf fewer months than the minimum have a return for both series, the beta is unavailable with the reason `insufficient_history`. The minimum is 36 months by default. If some months of the window are missing but enough remain, the beta uses the remaining months, and a warning says how many months it used."
+        },
+        {
+          "heading": "The benchmark",
+          "id": "the-benchmark",
+          "level": 3,
+          "markdown": "The benchmark is one ticker, read in the same way as the investment. If you name none, the default follows the return currency: SPY for US dollars and XIC.TO for Canadian dollars. The result records the benchmark and whether it was the default. An ETF's adjusted close includes its distributions, so its returns are on the same basis as the investment's. An index level such as the S&P 500 index has no dividends, so the strategy does not use it as a default."
+        },
+        {
+          "heading": "The return currency",
+          "id": "the-return-currency",
+          "level": 3,
+          "markdown": "The returns are measured in one currency. You can name US dollars or Canadian dollars. If you name none, it is the investment's [quote currency](help:terms/quote-currency). A series whose quote currency differs from the return currency is converted month by month before its returns are calculated. For example, a Canadian investor can measure `AAPL` in Canadian dollars against XIC.TO.\n\nEach month-end close is converted with the [Bank of Canada daily average rate](help:terms/bank-of-canada-daily-rate) of the close's own day, or the latest earlier rate that is at most 7 days older. A rate is used only if it was published before the boundary. The Bank of Canada series starts on 2017-01-03, so a month-end close before that date has no rate, and its months are missing. A month-end close without a usable rate breaks the chain in the same way as a month without a close.\n\nThe beta is unavailable with the reason `incompatible_currency` in these cases: a series needs a conversion between other currencies than US and Canadian dollars; no rate could be read for any of a series' month-end closes; or the return currency has no default benchmark and you named none. An investment quoted in another currency can still be measured in that currency against a benchmark that you name in the same currency, because no conversion is needed."
+        },
+        {
+          "heading": "Reading the result",
+          "id": "reading-the-result",
+          "level": 2,
+          "markdown": "The example below uses synthetic prices from the test fixtures. It does not describe a real investment.\n\n```text\nBETAX — Market beta: 1.12 (adjusted 1.08) against SPY\nWindow: 2023-01 to 2024-12 · 24 months, 24 with both returns (minimum 12) · returns in USD · benchmark SPY (default)\nCorrelation 0.96 · R-squared 0.92 · standard error of beta 0.07\nAdjusted beta = 0.67 × beta + 0.33 (Blume adjustment toward 1)\nSource: Yahoo Finance (adjusted daily closes)\nLimitation: Beta describes how the investment's monthly returns moved with the benchmark's in past months. It measures only the part of the risk that moves with that market, it changes over time, and it is not a forecast or an investment recommendation.\n```\n\nA beta is one number or none. A missing price is never replaced by zero, and a missing month never becomes a two-month return.\n\nA beta with a low R-squared describes a weak relationship: the benchmark explains little of the investment's movement. A large standard error means that the months do not determine the beta well. A beta measured against one benchmark is not comparable with a beta measured against another, or over another window.\n\nIn a side-by-side comparison of runs, the strategy offers three cells. The **Beta** cell shows the raw beta. The **Adjusted beta** cell shows the adjusted value. The **Benchmark** cell shows the benchmark ticker."
+        },
+        {
+          "heading": "Data sources",
+          "id": "data-sources",
+          "level": 2,
+          "markdown": "The daily adjusted closes of the investment and of the benchmark come from the default price source. The exchange rates come from the Bank of Canada. The Bank of Canada does not endorse this application. A beta derived from the price source's data has the [license class](help:terms/license-class) of that data."
+        },
+        {
+          "heading": "Limitations",
+          "id": "limitations",
+          "level": 2,
+          "markdown": "- **Past months only.** Beta describes how the investment moved with the benchmark in the window. It changes over time.\n- **Market risk only.** Beta measures only the part of the movement that follows the benchmark. An investment with a low beta can still be very volatile.\n- **One benchmark.** The value depends on the benchmark. A blended benchmark is not supported.\n- **Total returns.** No risk-free rate is subtracted, so the result is a total-return beta.\n- **Two currencies.** Only US and Canadian dollars are converted."
+        }
+      ],
+      "title": "Market Beta Strategy"
+    },
     "fcf-growth": {
       "introduction": "The Free Cash Flow & Earnings Growth strategy is a deterministic historical screen. It asks whether a company produced positive, measurable growth in both free cash flow (FCF) and diluted earnings per share (EPS) over a common span of completed fiscal years.\n\nThe result is a `PASS`, `FAIL`, or `INDETERMINATE` screen—not a valuation, moat rating, forecast, or investment recommendation.\n\nExplanations follow the selected classification basis: total-company FCF or FCF per diluted share. Those measures can move in opposite directions when share counts change. The detailed evidence retains component currency, source/cache origin, derivation notes and reasons for unavailable optional metrics. The effective analysis time controls input eligibility as well as the reported execution time; filings made after that time are never admitted into an analysis at an earlier date.",
       "sections": [
@@ -466,6 +514,48 @@
           "markdown": "The score is `ok` only when every ratio of the model is `ok`. A ratio that is not `ok` makes the score `unavailable` with that ratio's reason; the first ratio in the order X1 to X5 decides. No partial score exists.\n\n- Total assets and total liabilities must be positive; otherwise the ratio is unavailable with `nonpositive_denominator`.\n- Negative retained earnings, equity, EBIT and working capital are valid.\n- The monetary operands of one ratio must share one currency; otherwise the ratio is unavailable with `incompatible_currency`. Market capitalization is in the filing currency: a price in Canadian dollars with statements in US dollars, or the other way round, is converted by the shared market capitalization (see [Market capitalization](help:documents/finance-math#market-capitalization)). A price in any other currency than the statements makes the classic Z unavailable with `incompatible_currency`. The strategy converts no statement values.\n- An unavailable market capitalization makes the classic Z unavailable with its reason code. The strategy does not fall back to Z″.\n\nExecution status is `ok` when the score has a zone, `input_unavailable` when it has none, `provider_error` after a data source failure, and `not_applicable` for a financial issuer or an ETF.\n\nSee the [Altman Z-Score Strategy Guide](help:documents/altman)."
         },
         {
+          "heading": "Market Beta Strategy",
+          "id": "market-beta-strategy",
+          "level": 2,
+          "markdown": "The strategy calculates the market beta of one investment against one benchmark from monthly total returns. It uses ordinary least squares, the definition that the capital asset pricing model gives beta (Sharpe, 1964): the covariance of the investment's returns with the benchmark's returns, divided by the variance of the benchmark's returns. The adjusted beta follows Blume (1971, 1975), who found that measured betas move toward 1 over time. Its weights, 0.67 and 0.33, are the rounded form of the adjustment that data services such as Bloomberg show. The weights are named constants of the strategy, not settings."
+        },
+        {
+          "heading": "Monthly returns",
+          "id": "monthly-returns",
+          "level": 3,
+          "markdown": "```text\nP(m)  = adjusted close of the last trading day of calendar month m\nr(m)  = P(m) / P(m-1) - 1          only when months m-1 and m both have a close\n```\n\nThe close is the daily close adjusted for splits and dividends, so a return is a total return. No risk-free rate is subtracted. Each series takes its own last trading day of a month, and the two series are paired by calendar month, not by exact date. A month without a close breaks the chain: the returns into it and out of it are both missing. A missing month is never bridged by a two-month return, and a missing return is never zero. A month pair is used only when both series have a return for that month."
+        },
+        {
+          "heading": "The window and the point-in-time rule",
+          "id": "the-window-and-the-point-in-time-rule",
+          "level": 3,
+          "markdown": "The window is `periods` calendar months, 60 by default and from 24 to 120. It ends with the last complete month: the month before the month of the boundary's date in UTC. A month is complete only when its last calendar day is before that date. A daily bar is used only when its trading session had certainly ended when the history was read. Returns from back-adjusted closes do not change when a later split or dividend re-scales earlier prices, so the adjusted history is safe for a past boundary.\n\nWith fewer month pairs than `minimum_periods` (36 by default, from 12 up to `periods`), the result is unavailable with `insufficient_history`. With fewer pairs than `periods` but at least the minimum, the beta uses the pairs that exist, and the result carries a warning that names the number of months."
+        },
+        {
+          "heading": "Currency conversion of a series",
+          "id": "currency-conversion-of-a-series",
+          "level": 3,
+          "markdown": "Every series whose quote currency differs from the return currency is converted before its returns are calculated. The return currency is US or Canadian dollars when the selection names it, and otherwise the instrument's quote currency.\n\n```text\nP_converted(m) = P(m) × rate      (US dollars into Canadian dollars)\nP_converted(m) = P(m) / rate      (Canadian dollars into US dollars)\nrate           = Bank of Canada FXUSDCAD daily average, Canadian dollars per US dollar\n```\n\nThe rate is the one dated on the close's own day, or the latest earlier one, at most 7 days older. It is used only if it was published before the boundary: the Bank publishes a day's rate after 16:30 Eastern Time, so a rate is used from the next calendar day. This differs from a converted live quote, which uses the rate strictly before the quote's day, because that day's rate does not exist yet. The Bank's daily series starts on 2017-01-03; a close before it has no rate. A close without a usable rate has no converted value, so its month breaks the chain. The close records the reason: `exchange_rate_unavailable` when no rate was read, or `exchange_rate_stale` when the latest rate is more than 7 days older. If a series cannot be converted at all, because the pair is not US and Canadian dollars or no rate was read, the result is unavailable with `incompatible_currency`."
+        },
+        {
+          "heading": "The statistics",
+          "id": "the-statistics",
+          "level": 3,
+          "markdown": "For the n month pairs `(x_k, y_k)`, with `x` the benchmark's return and `y` the investment's return:\n\n```text\nx̄ = Σ x_k / n                    ȳ = Σ y_k / n\nSxx = Σ (x_k - x̄)²               Syy = Σ (y_k - ȳ)²              Sxy = Σ (x_k - x̄)(y_k - ȳ)\n\nbeta            = Sxy / Sxx\nadjusted beta   = 0.67 × beta + 0.33\ncorrelation     = Sxy / √(Sxx × Syy)\nR-squared       = correlation²\nstandard error  = √( (Syy - beta × Sxy) / (n - 2) / Sxx )\n```\n\nThe sums are calculated in two passes with exactly rounded summation (`math.fsum`), so the result does not depend on the order of the months. The sample covariance and variance have the same divisor, n − 1, so it cancels in the beta. The standard error is the usual one of an ordinary least-squares slope with an intercept, and it needs at least three pairs. The intercept is not reported."
+        },
+        {
+          "heading": "Outcomes",
+          "id": "outcomes",
+          "level": 3,
+          "markdown": "- Sxx of zero, a benchmark whose returns never varied, makes the beta unavailable with `nonpositive_denominator`.\n- Syy of zero, an investment whose returns never varied, gives a beta of zero and an unavailable correlation and R-squared.\n- A return that is not a finite number makes the beta unavailable with `invalid_request`.\n\nExecution status is `ok` when the beta has a value, `input_unavailable` when it has none, and `provider_error` after a data source failure for either series."
+        },
+        {
+          "heading": "Independent check",
+          "id": "independent-check",
+          "level": 3,
+          "markdown": "The Golden Suite holds a series built so that the beta is exactly 1.5 with an R-squared of 1, and a noisy series whose beta, R-squared and standard error were calculated independently: with exact rational arithmetic (Python's `fractions`), with `statistics.linear_regression` and `statistics.correlation`, and with `numpy.polyfit`. The three agree with the strategy to at least 12 significant digits.\n\nSee the [Market Beta Strategy Guide](help:documents/beta)."
+        },
+        {
           "heading": "Shared metrics",
           "id": "shared-metrics",
           "level": 2,
@@ -517,7 +607,7 @@
           "heading": "Source notes",
           "id": "source-notes",
           "level": 2,
-          "markdown": "- Benjamin Graham, *The Intelligent Investor*, Chapter 14: defensive-investor limits on price relative to average earnings and book value, including the combined product limit of 22.5.\n- Benjamin Graham, *The Intelligent Investor*, Chapter 11: simplified growth-stock formula and cautions about the reliability of projected growth.\n- Federal Reserve Bank of St. Louis FRED, [Moody's Seasoned Aaa Corporate Bond Yield (AAA)](https://fred.stlouisfed.org/series/AAA): useful background on a defined AAA corporate-bond-yield series; this application does not currently retrieve it automatically.\n\nSecondary calculators or articles may illustrate common modern usage, but they do not override the formula, input, provenance, and naming conventions documented here."
+          "markdown": "- Benjamin Graham, *The Intelligent Investor*, Chapter 14: defensive-investor limits on price relative to average earnings and book value, including the combined product limit of 22.5.\n- Benjamin Graham, *The Intelligent Investor*, Chapter 11: simplified growth-stock formula and cautions about the reliability of projected growth.\n- William F. Sharpe, \"Capital Asset Prices: A Theory of Market Equilibrium under Conditions of Risk\", *The Journal of Finance* 19(3), 1964: beta as the covariance of an asset's return with the market's return, divided by the market's variance.\n- Marshall E. Blume, \"On the Assessment of Risk\", *The Journal of Finance* 26(1), 1971, and \"Betas and Their Regression Tendencies\", *The Journal of Finance* 30(3), 1975: measured betas move toward 1 over time, the basis of the adjusted beta.\n- Federal Reserve Bank of St. Louis FRED, [Moody's Seasoned Aaa Corporate Bond Yield (AAA)](https://fred.stlouisfed.org/series/AAA): useful background on a defined AAA corporate-bond-yield series; this application does not currently retrieve it automatically.\n\nSecondary calculators or articles may illustrate common modern usage, but they do not override the formula, input, provenance, and naming conventions documented here."
         }
       ],
       "title": "Financial Math & Data Conventions"
@@ -1287,6 +1377,18 @@
       "title": "Altman Z-Score Strategy terms"
     },
     {
+      "id": "market-beta-strategy-terms",
+      "terms": [
+        "beta-strategy",
+        "market-beta",
+        "adjusted-beta",
+        "beta-benchmark",
+        "beta-periods",
+        "return-currency"
+      ],
+      "title": "Market Beta Strategy terms"
+    },
+    {
       "id": "outcomes-statuses-and-reasons",
       "terms": [
         "outcome-completed",
@@ -1406,6 +1508,12 @@
       "definition": "Whether a financial figure covers the whole consolidated group, the parent company alone, or one segment of the business.",
       "group": "market-data-and-timing",
       "name": "Accounting Scope"
+    },
+    "adjusted-beta": {
+      "body": "",
+      "definition": "A beta moved one third of the way toward 1: 0.67 × beta + 0.33. Measured betas tend to move toward 1 over time, so many data services show this adjusted value next to the measured one.",
+      "group": "market-beta-strategy-terms",
+      "name": "Adjusted Beta"
     },
     "altman-model": {
       "body": "An issuer in the manufacturer class gets the classic Z. Every other non-financial issuer, including a utility, gets Z″. The values are explained in [Classic Z](help:terms/altman-model-z), [Z″](help:terms/altman-model-z-double-prime).",
@@ -1556,6 +1664,24 @@
       "definition": "Basic EPS divides profit by the weighted-average common shares actually outstanding. Diluted EPS also counts potentially dilutive securities such as options and convertible instruments.",
       "group": "company-financial-measures",
       "name": "Basic EPS / Diluted EPS"
+    },
+    "beta-benchmark": {
+      "body": "An ETF that holds a market is used rather than the market's index, because an ETF's adjusted price includes its distributions in the same way as the investment's price includes its dividends.",
+      "definition": "The ticker whose monthly returns an investment's returns are compared with. If you name none, it is SPY for returns in US dollars and XIC.TO for returns in Canadian dollars.",
+      "group": "market-beta-strategy-terms",
+      "name": "Benchmark (Market Beta)"
+    },
+    "beta-periods": {
+      "body": "A month is complete when its last day is before the [as-of date](help:terms/as-of-date). The minimum is the fewest months that must have a return for both the investment and the benchmark, 36 by default.\n\nA month counts only when both have a close at the end of that month and of the month before it. A missing month is never filled in.",
+      "definition": "The calendar months whose returns a beta uses, ending with the last complete month. It is 60 months by default.",
+      "group": "market-beta-strategy-terms",
+      "name": "Window (Market Beta)"
+    },
+    "beta-strategy": {
+      "body": "The strategy reads daily price histories only, so it also works for an ETF and for a company that files only in Canada. See [market beta](help:terms/market-beta), [adjusted beta](help:terms/adjusted-beta), [benchmark](help:terms/beta-benchmark), [window](help:terms/beta-periods) and [return currency](help:terms/return-currency).",
+      "definition": "A measure of how strongly an investment's monthly returns moved with a benchmark's returns in past months. It is not a forecast or an investment recommendation.",
+      "group": "market-beta-strategy-terms",
+      "name": "Market Beta Strategy"
     },
     "book-value": {
       "body": "It may differ greatly from market value and may not capture internally generated intangible assets.",
@@ -2427,6 +2553,12 @@
       "group": "valuation-and-price-comparison",
       "name": "Margin of Safety (MOS)"
     },
+    "market-beta": {
+      "body": "It is the slope of a straight line fitted through the month pairs of the two returns. A beta of 1 means that the investment moved as much as the benchmark, and a negative beta means that it tended to move the other way. The returns include dividends, and no risk-free rate is subtracted. A beta from fewer months than the minimum is unavailable. A beta against one benchmark or window is not comparable with a beta against another.",
+      "definition": "How much an investment's monthly return moved, on average, for each unit of a benchmark's monthly return. A beta of 1.5 means one and a half times as much.",
+      "group": "market-beta-strategy-terms",
+      "name": "Market Beta"
+    },
     "market-capitalization": {
       "body": "The share count is scaled by every stock split after the date it was taken, and the price is the split-adjusted close. It is available only for an issuer whose annual filing is a 10-K, whose quote currency equals its filing currency or can be converted into it, and whose listing on the filing's cover page is a share of the issuer. A price in Canadian dollars with statements in US dollars, or the other way round, is converted into the statements' currency, so market capitalization is in that currency. See [currency conversion](help:terms/currency-conversion). See [Financial Math](help:documents/finance-math#shared-metrics).",
       "definition": "Common shares outstanding multiplied by the share price, both on the basis of the same date.",
@@ -2918,6 +3050,12 @@
       "definition": "The time the application obtained a value. It differs from the as-of date: an old financial statement can be retrieved today and still keep its historical reporting date.",
       "group": "market-data-and-timing",
       "name": "Retrieval Time"
+    },
+    "return-currency": {
+      "body": "See [quote currency](help:terms/quote-currency). A price series in the other of the two currencies is converted month by month with the [Bank of Canada daily average rate](help:terms/bank-of-canada-daily-rate) of each month-end close's own day. See [currency conversion](help:terms/currency-conversion).",
+      "definition": "The currency that a beta's monthly returns are measured in. It is US or Canadian dollars when you name one, and otherwise the investment's quote currency.",
+      "group": "market-beta-strategy-terms",
+      "name": "Return Currency"
     },
     "roa": {
       "body": "",

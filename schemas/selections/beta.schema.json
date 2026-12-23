@@ -1,0 +1,74 @@
+{
+  "additionalProperties": false,
+  "description": "The Market beta selection: the window, the benchmark, the return currency and the shared fields.\n\n``periods`` and ``minimum_periods`` are copied from the strategy's settings when the selection is created, so a\nlater edit of the settings never changes a saved entry. ``benchmark`` and ``return_currency`` stay empty unless\nchosen: the return currency then follows the instrument's quote currency, and the benchmark the return currency.",
+  "properties": {
+    "as_of": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Run the analysis as of this date (the end of that day, UTC) or this moment, which needs a timezone offset; leave empty for the latest data.",
+      "title": "As of",
+      "x-term": "as-of-date"
+    },
+    "benchmark": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Ticker of the market the instrument is compared with; leave empty for the default of the return currency.",
+      "title": "Benchmark",
+      "x-term": "beta-benchmark"
+    },
+    "minimum_periods": {
+      "description": "Fewest months with a return for both the instrument and the benchmark that a beta needs, from 12 up to the number of months.",
+      "title": "Minimum months",
+      "type": "integer",
+      "x-term": "beta-periods"
+    },
+    "periods": {
+      "description": "Number of calendar months of returns the beta looks back over, from 24 to 120, ending with the last complete month.",
+      "title": "Months",
+      "type": "integer",
+      "x-term": "beta-periods"
+    },
+    "return_currency": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Currency the returns are measured in, USD or CAD; leave empty for the instrument's quote currency.",
+      "title": "Return currency",
+      "x-term": "return-currency"
+    },
+    "use_cache": {
+      "default": true,
+      "description": "Whether the analysis may read and write the local cache of fetched data.",
+      "title": "Use cached data",
+      "type": "boolean",
+      "x-term": "cache"
+    }
+  },
+  "title": "MarketBetaSelection",
+  "type": "object"
+}

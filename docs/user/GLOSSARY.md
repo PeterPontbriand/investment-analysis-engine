@@ -1449,6 +1449,46 @@ Everything the company owes at a fiscal year-end. Where the filing states no tot
 
 ---
 
+## Market Beta Strategy terms
+
+<a id="beta-strategy"></a>
+### Market Beta Strategy
+A measure of how strongly an investment's monthly returns moved with a benchmark's returns in past months. It is not a forecast or an investment recommendation.
+
+The strategy reads daily price histories only, so it also works for an ETF and for a company that files only in Canada. See [market beta](#market-beta), [adjusted beta](#adjusted-beta), [benchmark](#beta-benchmark), [window](#beta-periods) and [return currency](#return-currency).
+
+<a id="market-beta"></a>
+### Market Beta
+How much an investment's monthly return moved, on average, for each unit of a benchmark's monthly return. A beta of 1.5 means one and a half times as much.
+
+It is the slope of a straight line fitted through the month pairs of the two returns. A beta of 1 means that the investment moved as much as the benchmark, and a negative beta means that it tended to move the other way. The returns include dividends, and no risk-free rate is subtracted. A beta from fewer months than the minimum is unavailable. A beta against one benchmark or window is not comparable with a beta against another.
+
+<a id="adjusted-beta"></a>
+### Adjusted Beta
+A beta moved one third of the way toward 1: 0.67 × beta + 0.33. Measured betas tend to move toward 1 over time, so many data services show this adjusted value next to the measured one.
+
+<a id="beta-benchmark"></a>
+### Benchmark (Market Beta)
+The ticker whose monthly returns an investment's returns are compared with. If you name none, it is SPY for returns in US dollars and XIC.TO for returns in Canadian dollars.
+
+An ETF that holds a market is used rather than the market's index, because an ETF's adjusted price includes its distributions in the same way as the investment's price includes its dividends.
+
+<a id="beta-periods"></a>
+### Window (Market Beta)
+The calendar months whose returns a beta uses, ending with the last complete month. It is 60 months by default.
+
+A month is complete when its last day is before the [as-of date](#as-of-date). The minimum is the fewest months that must have a return for both the investment and the benchmark, 36 by default.
+
+A month counts only when both have a close at the end of that month and of the month before it. A missing month is never filled in.
+
+<a id="return-currency"></a>
+### Return Currency
+The currency that a beta's monthly returns are measured in. It is US or Canadian dollars when you name one, and otherwise the investment's quote currency.
+
+See [quote currency](#quote-currency). A price series in the other of the two currencies is converted month by month with the [Bank of Canada daily average rate](#bank-of-canada-daily-rate) of each month-end close's own day. See [currency conversion](#currency-conversion).
+
+---
+
 ## Outcomes, statuses and reasons
 
 These entries explain the words an analysis uses to say how it went: the outcome of a run, the status of a

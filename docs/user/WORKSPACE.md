@@ -193,6 +193,7 @@ Each strategy's flags and notes are in the Watchlist options section of its guid
 | `fcf-growth` | FCF Growth | `reported_fcf_eps_cagr` | [Watchlist options](strategies/FCF_GROWTH.md#watchlist-options) |
 | `piotroski` | Piotroski F-Score | `piotroski` | [Watchlist options](strategies/PIOTROSKI.md#watchlist-options) |
 | `altman` | Altman Z-Score | `altman` | [Watchlist options](strategies/ALTMAN.md#watchlist-options) |
+| `beta` | Market beta | `monthly_ols_beta` | [Watchlist options](strategies/BETA.md#watchlist-options) |
 <!-- END GENERATED strategy-table -->
 
 ## Refreshing a watchlist
