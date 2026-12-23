@@ -1,8 +1,8 @@
 """The dated closes of a daily price history, for the monthly-return capability.
 
 A daily history from the market-data provider is a frame indexed by its bars. This module turns it into the dated closes
-that ``monthly_returns`` reads, with the calendar day of each bar and only the bars whose session had certainly ended
-when the data source gave the history.
+that ``monthly_returns`` reads, with the calendar day of each bar, and gives the last day whose bar is certainly the
+close of a session that had ended when the data source gave the history.
 
 A zoned daily index whose every bar is at local midnight is dated by its local calendar days, as Momentum reads it; any
 other index is read in UTC. A close that is not a finite positive number is kept, so that ``monthly_returns`` can report

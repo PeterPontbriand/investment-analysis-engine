@@ -543,7 +543,7 @@ The sums are calculated in two passes with exactly rounded summation (`math.fsum
 
 - Sxx of zero, a benchmark whose returns never varied, makes the beta unavailable with `nonpositive_denominator`.
 - Syy of zero, an investment whose returns never varied, gives a beta of zero and an unavailable correlation and R-squared.
-- A return that is not a finite number makes the beta unavailable with `invalid_request`.
+- A statistic whose arithmetic leaves the finite number range is unavailable with `invalid_request`. A close that is not a finite positive number gives its month no return (`invalid_close`).
 
 Execution status is `ok` when the beta has a value, `input_unavailable` when it has none, and `provider_error` after a data source failure for either series.
 
