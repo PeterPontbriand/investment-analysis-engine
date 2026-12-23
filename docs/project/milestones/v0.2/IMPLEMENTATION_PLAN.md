@@ -414,6 +414,8 @@ Status: APPROVED by the project owner on 2026-12-12, with N22 amended (Windows s
 
 - **Recommended:** the desktop releases as `1.0.0` together with engine `1.0.0`, pinned to it. GUI.6 "Preview release" becomes the release-candidate test round, with a temporary `test-build-*` pre-release as the tester rule says. macOS stays unsigned ($0 budget). Windows signing (#73, SignPath Foundation) must be complete before `1.0.0` ships (amended by the project owner on 2026-12-12).
 
+- **Amended on 2026-12-23 by the project owner:** the desktop `1.0.0` ships unsigned on Windows, and signing comes in a later release. This is the outcome that D684 of the desktop's GUI.5 plan describes for a refusal, taken now without waiting for SignPath's answer. The application to SignPath Foundation stays open, and the signing step (GUI.5e5) is built when SignPath accepts. The Engine's `1.0.0` never waited for signing.
+
 ### H. Order and the assistant
 
 #### N23. Overall order
