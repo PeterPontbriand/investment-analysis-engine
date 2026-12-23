@@ -28,6 +28,7 @@ from investment_analysis_engine.data.repositories.workspaces import (
 from investment_analysis_engine.data.yfinance.client import YFinanceClient
 from scripts import build_sample
 from scripts.build_sample import audit_lines, entry_reports, finish_database, prepare
+from scripts.release_assets import normalize_version, read_project_version
 from tests.application._refresh_fakes import FakeRuns, Probe, fakes
 
 pytestmark = pytest.mark.usefixtures("stub_yahoo_identity_metadata")
@@ -84,7 +85,9 @@ def test_a_build_of_completed_entries_writes_the_bundle_with_its_description(
     description = json.loads((out / BUNDLE_DESCRIPTION_NAME).read_text(encoding="utf-8"))
     assert description["definition_version"] == SAMPLE_DEFINITION_VERSION
     assert description["built_on"] == "2026-12-03"
-    assert description["engine_version"].startswith("0.2.0a")
+    assert description["engine_version"] == normalize_version(
+        read_project_version(Path(build_sample.__file__).resolve().parents[1] / "pyproject.toml")
+    )
     assert sorted(path.name for path in out.iterdir()) == sorted([BUNDLE_DATABASE_NAME, BUNDLE_DESCRIPTION_NAME])
     assert bundled_sample(out).available is True
     assert any(line.startswith("AUDIT: rows per table") for line in printed)

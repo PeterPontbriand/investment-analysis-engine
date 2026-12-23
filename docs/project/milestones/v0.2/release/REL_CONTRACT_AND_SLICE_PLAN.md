@@ -25,8 +25,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | REL.1 | [Release-candidate readiness](#rel1--release-candidate-readiness) | Complete | 2026-12-22 |
 | REL.2 | [Sample workspaces after an engine update](#rel2--sample-workspaces-after-an-engine-update) | Complete | 2026-12-22 |
 | REL.7 | [The clean clone check](#rel7--the-clean-clone-check) | Complete | 2026-12-22 |
-| REL.3 | [The stability promise in the user documents](#rel3--the-stability-promise-in-the-user-documents) | In progress | |
-| REL.4 | [Release candidate 1](#rel4--release-candidate-1) | Planned | |
+| REL.3 | [The stability promise in the user documents](#rel3--the-stability-promise-in-the-user-documents) | Complete | 2026-12-22 |
+| REL.4 | [Release candidate 1](#rel4--release-candidate-1) | In progress | |
 | REL.5 | [Fix rounds and later release candidates](#rel5--fix-rounds-and-later-release-candidates) | Planned | |
 | REL.6 | [Release 1.0.0](#rel6--release-100) | Planned | |
 
@@ -68,7 +68,7 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   in any release (N3, with `ian evaluate`, FZ6), and the change rules (N4).
 - **Scope:** the section "What stays stable from `v1.0.0`" in `docs/user/API.md`, and a paragraph in the section "What
   may change between versions" of `docs/user/USAGE.md` that links to it. No glossary entry is needed.
-- **Branch:** `docs/rel-3-stability-promise`.
+- **Branch:** `docs/rel-3-stability-promise`, merged as pull request #475.
 - **Detail:** [Appendix A of the milestone plan](../IMPLEMENTATION_PLAN.md#appendix-a-path-to-release-100-decisions), N2 to N4.
 
 ### REL.7 — The clean clone check
@@ -90,8 +90,10 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 - **Problem:** the desktop application, the MCP adapter and the suite installer need a frozen engine to test against.
 - **Decision:** the release change sets the version to `1.0.0rc1` and completes its notes. After the project owner
   pushes the tag `v1.0.0rc1`, only fixes go in (N20).
-- **Scope:** `pyproject.toml`, the version line in `uv.lock`, `schemas/openapi.json`, `docs/releases/1.0.0rc1.md`.
-- **Branch:** to be set.
+- **Scope:** `pyproject.toml`, `mcp_adapter/pyproject.toml`, the two version lines in `uv.lock`, the version in
+  `schemas/openapi.json` and `mcp_adapter/investment_analysis_mcp/operations.json`, `docs/releases/1.0.0rc1.md`, and
+  `tests/scripts/test_build_sample.py`, whose check of the sample's engine version expected a `0.2.0a` version.
+- **Branch:** `feat/rel-4-rc1-version`.
 - **Detail:** [Section 4](#4-the-release-checks).
 
 ### REL.5 — Fix rounds and later release candidates

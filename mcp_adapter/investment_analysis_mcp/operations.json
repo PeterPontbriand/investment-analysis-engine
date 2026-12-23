@@ -1,5 +1,5 @@
 {
- "api_version": "0.2.0a17 (v1)",
+ "api_version": "1.0.0rc1 (v1)",
  "operations": [
   {
    "body_parameters": [
