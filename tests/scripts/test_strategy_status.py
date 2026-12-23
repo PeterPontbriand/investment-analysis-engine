@@ -17,12 +17,14 @@ FCF_GROWTH_PACKAGE = "investment_analysis_engine/strategies/fcf_growth"
 
 
 def _module_of(alias: str) -> str:
-    return alias.replace("-", "_")
+    """Return the name of the strategy package of ``alias``, read from where its tool arguments are defined."""
+    descriptor = next(item for item in STRATEGIES if item.alias == alias)
+    return descriptor.tool_arguments.__module__.split(".")[2]
 
 
 @pytest.mark.parametrize("alias", [item.alias for item in STRATEGIES])
 def test_every_declared_strategy_is_done(alias: str, capsys: pytest.CaptureFixture[str]) -> None:
-    assert strategy_status.main([_module_of(alias)]) == 0
+    assert strategy_status.main([_module_of(alias), "--alias", alias]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert len(lines) == len(load_sites())
     assert all(line.startswith("done     ") for line in lines)

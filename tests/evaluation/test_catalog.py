@@ -12,6 +12,7 @@ from investment_analysis_engine.evaluation.cases.altman import ALTMAN_ARGUMENTS,
 from investment_analysis_engine.evaluation.cases.fcf_growth import FCF_GROWTH_ARGUMENTS, FCF_GROWTH_CASES
 from investment_analysis_engine.evaluation.cases.graham_growth import GRAHAM_GROWTH_ARGUMENTS, GRAHAM_GROWTH_CASES
 from investment_analysis_engine.evaluation.cases.graham_number import GRAHAM_NUMBER_ARGUMENTS, GRAHAM_NUMBER_CASES
+from investment_analysis_engine.evaluation.cases.market_beta import MARKET_BETA_ARGUMENTS, MARKET_BETA_CASES
 from investment_analysis_engine.evaluation.cases.momentum import MOMENTUM_ARGUMENTS, MOMENTUM_CASES
 from investment_analysis_engine.evaluation.cases.piotroski import PIOTROSKI_ARGUMENTS, PIOTROSKI_CASES
 from investment_analysis_engine.evaluation.catalog import (
@@ -35,6 +36,7 @@ from investment_analysis_engine.strategies.altman.tool import AltmanToolArgument
 from investment_analysis_engine.strategies.fcf_growth.tool import FCFEarningsGrowthToolArguments
 from investment_analysis_engine.strategies.graham_growth.tool import GrahamGrowthValueToolArguments
 from investment_analysis_engine.strategies.graham_number.tool import GrahamNumberToolArguments
+from investment_analysis_engine.strategies.market_beta.tool import MarketBetaToolArguments
 from investment_analysis_engine.strategies.momentum.tool import MomentumToolArguments
 from investment_analysis_engine.strategies.piotroski.tool import PiotroskiToolArguments
 from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
@@ -74,11 +76,16 @@ def test_canonical_catalog_has_exactly_the_unique_reviewed_cases() -> None:
         "ALT-01",
         "ALT-02",
         "ALT-03",
+        "BETA-01",
+        "BETA-02",
+        "BETA-03",
+        "BETA-04",
+        "BETA-05",
     )
     assert tuple(case.case_id for case in DETERMINISTIC_CASES) == expected_ids
     requests = build_deterministic_requests()
     assert tuple(request.case.case_id for request in requests) == expected_ids
-    assert len({request.case.case_id for request in requests}) == 23
+    assert len({request.case.case_id for request in requests}) == 28
 
 
 @pytest.mark.asyncio
@@ -89,9 +96,9 @@ async def test_canonical_suite_produces_one_passing_versioned_report() -> None:
     assert report.suite_id == DETERMINISTIC_SUITE_ID
     assert report.suite_version == DETERMINISTIC_SUITE_VERSION
     assert report.fixture_set_version == DETERMINISTIC_FIXTURE_SET_VERSION
-    assert report.total_cases == 23
-    assert report.executed_cases == 23
-    assert report.passed_cases == 23
+    assert report.total_cases == 28
+    assert report.executed_cases == 28
+    assert report.passed_cases == 28
     assert report.failed_cases == 0
     assert report.overall_pass_rate == 1.0
     assert all(result.outcome is CaseOutcome.PASS for result in report.case_results)
@@ -150,6 +157,7 @@ async def test_canonical_runner_detects_mutated_domain_outcomes(
         (FCF_GROWTH_CASES, FCF_GROWTH_ARGUMENTS, FCFEarningsGrowthToolArguments),
         (PIOTROSKI_CASES, PIOTROSKI_ARGUMENTS, PiotroskiToolArguments),
         (ALTMAN_CASES, ALTMAN_ARGUMENTS, AltmanToolArguments),
+        (MARKET_BETA_CASES, MARKET_BETA_ARGUMENTS, MarketBetaToolArguments),
     ],
 )
 def test_each_case_module_declares_arguments_for_exactly_its_cases_with_its_own_model(
@@ -174,11 +182,12 @@ def test_the_case_modules_together_hold_the_catalog_cases_exactly_once() -> None
             FCF_GROWTH_CASES,
             PIOTROSKI_CASES,
             ALTMAN_CASES,
+            MARKET_BETA_CASES,
         )
         for case in cases
     ]
     assert sorted(module_ids) == sorted(case.case_id for case in DETERMINISTIC_CASES)
-    assert len(module_ids) == len(set(module_ids)) == 23
+    assert len(module_ids) == len(set(module_ids)) == 28
 
 
 def test_a_case_with_no_reviewed_arguments_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:

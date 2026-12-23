@@ -491,6 +491,68 @@ Execution status is `ok` when the score has a zone, `input_unavailable` when it 
 
 See the [Altman Z-Score Strategy Guide](strategies/ALTMAN.md).
 
+## Market Beta Strategy
+
+The strategy calculates the market beta of one investment against one benchmark from monthly total returns. It uses ordinary least squares, the definition that the capital asset pricing model gives beta (Sharpe, 1964): the covariance of the investment's returns with the benchmark's returns, divided by the variance of the benchmark's returns. The adjusted beta follows Blume (1971, 1975), who found that measured betas move toward 1 over time. Its weights, 0.67 and 0.33, are the rounded form of the adjustment that data services such as Bloomberg show. The weights are named constants of the strategy, not settings.
+
+### Monthly returns
+
+```text
+P(m)  = adjusted close of the last trading day of calendar month m
+r(m)  = P(m) / P(m-1) - 1          only when months m-1 and m both have a close
+```
+
+The close is the daily close adjusted for splits and dividends, so a return is a total return. No risk-free rate is subtracted. Each series takes its own last trading day of a month, and the two series are paired by calendar month, not by exact date. A month without a close breaks the chain: the returns into it and out of it are both missing. A missing month is never bridged by a two-month return, and a missing return is never zero. A month pair is used only when both series have a return for that month.
+
+### The window and the point-in-time rule
+
+The window is `periods` calendar months, 60 by default and from 24 to 120. It ends with the last complete month: the month before the month of the boundary's date in UTC. A month is complete only when its last calendar day is before that date. A daily bar is used only when its trading session had certainly ended when the history was read. Returns from back-adjusted closes do not change when a later split or dividend re-scales earlier prices, so the adjusted history is safe for a past boundary.
+
+With fewer month pairs than `minimum_periods` (36 by default, from 12 up to `periods`), the result is unavailable with `insufficient_history`. With fewer pairs than `periods` but at least the minimum, the beta uses the pairs that exist, and the result carries a warning that names the number of months.
+
+### Currency conversion of a series
+
+Every series whose quote currency differs from the return currency is converted before its returns are calculated. The return currency is US or Canadian dollars when the selection names it, and otherwise the instrument's quote currency.
+
+```text
+P_converted(m) = P(m) × rate      (US dollars into Canadian dollars)
+P_converted(m) = P(m) / rate      (Canadian dollars into US dollars)
+rate           = Bank of Canada FXUSDCAD daily average, Canadian dollars per US dollar
+```
+
+The rate is the one dated on the close's own day, or the latest earlier one, at most 7 days older. It is used only if it was published before the boundary: the Bank publishes a day's rate after 16:30 Eastern Time, so a rate is used from the next calendar day. This differs from a converted live quote, which uses the rate strictly before the quote's day, because that day's rate does not exist yet. The Bank's daily series starts on 2017-01-03; a close before it has no rate. A close without a usable rate has no converted value, so its month breaks the chain. The close records the reason: `exchange_rate_unavailable` when no rate was read, or `exchange_rate_stale` when the latest rate is more than 7 days older. If a series cannot be converted at all, because the pair is not US and Canadian dollars or no rate was read, the result is unavailable with `incompatible_currency`.
+
+### The statistics
+
+For the n month pairs `(x_k, y_k)`, with `x` the benchmark's return and `y` the investment's return:
+
+```text
+x̄ = Σ x_k / n                    ȳ = Σ y_k / n
+Sxx = Σ (x_k - x̄)²               Syy = Σ (y_k - ȳ)²              Sxy = Σ (x_k - x̄)(y_k - ȳ)
+
+beta            = Sxy / Sxx
+adjusted beta   = 0.67 × beta + 0.33
+correlation     = Sxy / √(Sxx × Syy)
+R-squared       = correlation²
+standard error  = √( (Syy - beta × Sxy) / (n - 2) / Sxx )
+```
+
+The sums are calculated in two passes with exactly rounded summation (`math.fsum`), so the result does not depend on the order of the months. The sample covariance and variance have the same divisor, n − 1, so it cancels in the beta. The standard error is the usual one of an ordinary least-squares slope with an intercept, and it needs at least three pairs. The intercept is not reported.
+
+### Outcomes
+
+- Sxx of zero, a benchmark whose returns never varied, makes the beta unavailable with `nonpositive_denominator`.
+- Syy of zero, an investment whose returns never varied, gives a beta of zero and an unavailable correlation and R-squared.
+- A statistic whose arithmetic leaves the finite number range is unavailable with `invalid_request`. A close that is not a finite positive number gives its month no return (`invalid_close`).
+
+Execution status is `ok` when the beta has a value, `input_unavailable` when it has none, and `provider_error` after a data source failure for either series.
+
+### Independent check
+
+The Golden Suite holds a series built so that the beta is exactly 1.5 with an R-squared of 1, and a noisy series whose beta, R-squared and standard error were calculated independently: with exact rational arithmetic (Python's `fractions`), with `statistics.linear_regression` and `statistics.correlation`, and with `numpy.polyfit`. The three agree with the strategy to at least 12 significant digits.
+
+See the [Market Beta Strategy Guide](strategies/BETA.md).
+
 ## Shared metrics
 
 These metrics are defined once and used by every strategy that needs them. Each is a pure calculation over resolved inputs; every result is a typed outcome that is either `ok` with a finite number or `unavailable` with a reason code and a reason. Nothing missing becomes zero, neutral or `NaN`, except the absent components named below. Balance-sheet values are instants at the anchor fiscal year-end *t*; annual values are those of the fiscal year ending at *t*. Free cash flow and the FCF yield keep their entries under [Free Cash Flow & Earnings Growth Strategy](#free-cash-flow--earnings-growth-strategy).
@@ -593,6 +655,8 @@ The critical inputs are current assets, current liabilities, net PP&E and cash. 
 
 - Benjamin Graham, *The Intelligent Investor*, Chapter 14: defensive-investor limits on price relative to average earnings and book value, including the combined product limit of 22.5.
 - Benjamin Graham, *The Intelligent Investor*, Chapter 11: simplified growth-stock formula and cautions about the reliability of projected growth.
+- William F. Sharpe, "Capital Asset Prices: A Theory of Market Equilibrium under Conditions of Risk", *The Journal of Finance* 19(3), 1964: beta as the covariance of an asset's return with the market's return, divided by the market's variance.
+- Marshall E. Blume, "On the Assessment of Risk", *The Journal of Finance* 26(1), 1971, and "Betas and Their Regression Tendencies", *The Journal of Finance* 30(3), 1975: measured betas move toward 1 over time, the basis of the adjusted beta.
 - Federal Reserve Bank of St. Louis FRED, [Moody's Seasoned Aaa Corporate Bond Yield (AAA)](https://fred.stlouisfed.org/series/AAA): useful background on a defined AAA corporate-bond-yield series; this application does not currently retrieve it automatically.
 
 Secondary calculators or articles may illustrate common modern usage, but they do not override the formula, input, provenance, and naming conventions documented here.

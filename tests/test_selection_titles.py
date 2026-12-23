@@ -28,6 +28,10 @@ _LABELS = {
     "policy.classification_basis": "Classification basis",
     "policy.forward_policy": "Forward policy",
     "policy.historical_horizon": "Historical horizon",
+    "periods": "Months",
+    "minimum_periods": "Minimum months",
+    "benchmark": "Benchmark",
+    "return_currency": "Return currency",
 }
 
 

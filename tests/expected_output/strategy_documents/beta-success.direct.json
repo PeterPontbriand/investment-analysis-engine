@@ -1,0 +1,713 @@
+{
+  "schema_version": 1,
+  "analysis": "market_beta",
+  "method": "monthly_ols_beta",
+  "ticker": "BETAX",
+  "status": "ok",
+  "provider_failure": null,
+  "provider_check": null,
+  "requested_as_of": "2025-01-15",
+  "effective_as_of": "<wall-clock>",
+  "anchor_filing": null,
+  "security_identity": {
+    "ticker": "BETAX",
+    "instrument_name": null,
+    "listing_venue": null,
+    "issuer_identifier": null,
+    "instrument_identifier": null,
+    "provider_id": null,
+    "resolved_at": null
+  },
+  "instrument_kind": null,
+  "result_schema_version": 1,
+  "method_version": 1,
+  "reason_code": null,
+  "reason": null,
+  "explanation": null,
+  "periods": 24,
+  "minimum_periods": 12,
+  "first_month": "2023-01",
+  "last_month": "2024-12",
+  "return_currency": "USD",
+  "benchmark": "SPY",
+  "benchmark_is_default": true,
+  "statistics": {
+    "beta": {
+      "status": "ok",
+      "value": 1.1227994616419914,
+      "reason_code": null,
+      "reason": null
+    },
+    "adjusted_beta": {
+      "status": "ok",
+      "value": 1.0822756393001343,
+      "reason_code": null,
+      "reason": null
+    },
+    "correlation": {
+      "status": "ok",
+      "value": 0.9578113705431254,
+      "reason_code": null,
+      "reason": null
+    },
+    "r_squared": {
+      "status": "ok",
+      "value": 0.9174026215417003,
+      "reason_code": null,
+      "reason": null
+    },
+    "standard_error": {
+      "status": "ok",
+      "value": 0.07182803716364113,
+      "reason_code": null,
+      "reason": null
+    },
+    "pair_count": 24
+  },
+  "instrument": {
+    "ticker": "BETAX",
+    "currency": "USD",
+    "provider_id": "fixture_market",
+    "price_adjustment": "adjusted",
+    "observation_count": 25,
+    "closes_through": "2025-01-14",
+    "conversion": null,
+    "month_ends": [
+      {
+        "month": "2022-12",
+        "day": "2022-12-30",
+        "close": 50.0,
+        "converted_close": 50.0,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-01",
+        "day": "2023-01-31",
+        "close": 51.65,
+        "converted_close": 51.65,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-02",
+        "day": "2023-02-28",
+        "close": 53.5094,
+        "converted_close": 53.5094,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-03",
+        "day": "2023-03-31",
+        "close": 55.59626659999999,
+        "converted_close": 55.59626659999999,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-04",
+        "day": "2023-04-28",
+        "close": 56.652595665399986,
+        "converted_close": 56.652595665399986,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-05",
+        "day": "2023-05-31",
+        "close": 57.89895277003879,
+        "converted_close": 57.89895277003879,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-06",
+        "day": "2023-06-30",
+        "close": 59.346426589289756,
+        "converted_close": 59.346426589289756,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-07",
+        "day": "2023-07-31",
+        "close": 59.6431587222362,
+        "converted_close": 59.6431587222362,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-08",
+        "day": "2023-08-31",
+        "close": 60.120303992014094,
+        "converted_close": 60.120303992014094,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-09",
+        "day": "2023-09-29",
+        "close": 60.781627335926245,
+        "converted_close": 60.781627335926245,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-10",
+        "day": "2023-10-31",
+        "close": 60.23459268990291,
+        "converted_close": 60.23459268990291,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-11",
+        "day": "2023-11-30",
+        "close": 59.87318513376349,
+        "converted_close": 59.87318513376349,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-12",
+        "day": "2023-12-29",
+        "close": 59.693565578362204,
+        "converted_close": 59.693565578362204,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-01",
+        "day": "2024-01-31",
+        "close": 59.693565578362204,
+        "converted_close": 59.693565578362204,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-02",
+        "day": "2024-02-29",
+        "close": 58.49969426679496,
+        "converted_close": 58.49969426679496,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-03",
+        "day": "2024-03-29",
+        "close": 57.50519946425945,
+        "converted_close": 57.50519946425945,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-04",
+        "day": "2024-04-30",
+        "close": 56.70012667175982,
+        "converted_close": 56.70012667175982,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-05",
+        "day": "2024-05-31",
+        "close": 54.77232236491998,
+        "converted_close": 54.77232236491998,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-06",
+        "day": "2024-06-28",
+        "close": 53.07438037160746,
+        "converted_close": 53.07438037160746,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-07",
+        "day": "2024-07-31",
+        "close": 51.58829772120245,
+        "converted_close": 51.58829772120245,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-08",
+        "day": "2024-08-30",
+        "close": 53.03277005739612,
+        "converted_close": 53.03277005739612,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-09",
+        "day": "2024-09-30",
+        "close": 54.676785929175395,
+        "converted_close": 54.676785929175395,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-10",
+        "day": "2024-10-31",
+        "close": 56.53579665076736,
+        "converted_close": 56.53579665076736,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-11",
+        "day": "2024-11-29",
+        "close": 57.3272978038781,
+        "converted_close": 57.3272978038781,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-12",
+        "day": "2024-12-31",
+        "close": 58.30186186654402,
+        "converted_close": 58.30186186654402,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      }
+    ],
+    "missing": []
+  },
+  "benchmark_series": {
+    "ticker": "SPY",
+    "currency": "USD",
+    "provider_id": "fixture_market",
+    "price_adjustment": "adjusted",
+    "observation_count": 25,
+    "closes_through": "2025-01-14",
+    "conversion": null,
+    "month_ends": [
+      {
+        "month": "2022-12",
+        "day": "2022-12-30",
+        "close": 400.0,
+        "converted_close": 400.0,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-01",
+        "day": "2023-01-31",
+        "close": 412.0,
+        "converted_close": 412.0,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-02",
+        "day": "2023-02-28",
+        "close": 422.9866666666666,
+        "converted_close": 422.9866666666666,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-03",
+        "day": "2023-03-31",
+        "close": 432.8563555555555,
+        "converted_close": 432.8563555555555,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-04",
+        "day": "2023-04-28",
+        "close": 441.5134826666666,
+        "converted_close": 441.5134826666666,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-05",
+        "day": "2023-05-31",
+        "close": 448.872040711111,
+        "converted_close": 448.872040711111,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-06",
+        "day": "2023-06-30",
+        "close": 454.8570012539259,
+        "converted_close": 454.8570012539259,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-07",
+        "day": "2023-07-31",
+        "close": 459.40557126646513,
+        "converted_close": 459.40557126646513,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-08",
+        "day": "2023-08-31",
+        "close": 462.4682750749082,
+        "converted_close": 462.4682750749082,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-09",
+        "day": "2023-09-29",
+        "close": 464.0098359918246,
+        "converted_close": 464.0098359918246,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-10",
+        "day": "2023-10-31",
+        "close": 464.0098359918246,
+        "converted_close": 464.0098359918246,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-11",
+        "day": "2023-11-30",
+        "close": 462.46313653851854,
+        "converted_close": 462.46313653851854,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2023-12",
+        "day": "2023-12-29",
+        "close": 459.38004896159504,
+        "converted_close": 459.38004896159504,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-01",
+        "day": "2024-01-31",
+        "close": 454.7862484719791,
+        "converted_close": 454.7862484719791,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-02",
+        "day": "2024-02-29",
+        "close": 448.72243182568604,
+        "converted_close": 448.72243182568604,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-03",
+        "day": "2024-03-29",
+        "close": 441.2437246285913,
+        "converted_close": 441.2437246285913,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-04",
+        "day": "2024-04-30",
+        "close": 432.41885013601944,
+        "converted_close": 432.41885013601944,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-05",
+        "day": "2024-05-31",
+        "close": 422.329076966179,
+        "converted_close": 422.329076966179,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-06",
+        "day": "2024-06-28",
+        "close": 411.0669682470809,
+        "converted_close": 411.0669682470809,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-07",
+        "day": "2024-07-31",
+        "close": 398.7349591996685,
+        "converted_close": 398.7349591996685,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-08",
+        "day": "2024-08-30",
+        "close": 410.69700797565855,
+        "converted_close": 410.69700797565855,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-09",
+        "day": "2024-09-30",
+        "close": 421.6489281883428,
+        "converted_close": 421.6489281883428,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-10",
+        "day": "2024-10-31",
+        "close": 431.48740317940417,
+        "converted_close": 431.48740317940417,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-11",
+        "day": "2024-11-29",
+        "close": 440.11715124299224,
+        "converted_close": 440.11715124299224,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      },
+      {
+        "month": "2024-12",
+        "day": "2024-12-31",
+        "close": 447.4524370970421,
+        "converted_close": 447.4524370970421,
+        "rate": null,
+        "rate_date": null,
+        "failure": null
+      }
+    ],
+    "missing": []
+  },
+  "pairs": [
+    {
+      "month": "2023-01",
+      "instrument": 0.03299999999999992,
+      "benchmark": 0.030000000000000027
+    },
+    {
+      "month": "2023-02",
+      "instrument": 0.03600000000000003,
+      "benchmark": 0.026666666666666616
+    },
+    {
+      "month": "2023-03",
+      "instrument": 0.038999999999999924,
+      "benchmark": 0.023333333333333428
+    },
+    {
+      "month": "2023-04",
+      "instrument": 0.018999999999999906,
+      "benchmark": 0.020000000000000018
+    },
+    {
+      "month": "2023-05",
+      "instrument": 0.02200000000000002,
+      "benchmark": 0.016666666666666607
+    },
+    {
+      "month": "2023-06",
+      "instrument": 0.02499999999999991,
+      "benchmark": 0.01333333333333342
+    },
+    {
+      "month": "2023-07",
+      "instrument": 0.004999999999999893,
+      "benchmark": 0.010000000000000009
+    },
+    {
+      "month": "2023-08",
+      "instrument": 0.008000000000000007,
+      "benchmark": 0.006666666666666599
+    },
+    {
+      "month": "2023-09",
+      "instrument": 0.010999999999999899,
+      "benchmark": 0.0033333333333334103
+    },
+    {
+      "month": "2023-10",
+      "instrument": -0.009000000000000008,
+      "benchmark": 0.0
+    },
+    {
+      "month": "2023-11",
+      "instrument": -0.006000000000000005,
+      "benchmark": -0.0033333333333332993
+    },
+    {
+      "month": "2023-12",
+      "instrument": -0.0030000000000000027,
+      "benchmark": -0.006666666666666821
+    },
+    {
+      "month": "2024-01",
+      "instrument": 0.0,
+      "benchmark": -0.010000000000000009
+    },
+    {
+      "month": "2024-02",
+      "instrument": -0.020000000000000018,
+      "benchmark": -0.013333333333333308
+    },
+    {
+      "month": "2024-03",
+      "instrument": -0.017000000000000015,
+      "benchmark": -0.016666666666666607
+    },
+    {
+      "month": "2024-04",
+      "instrument": -0.013999999999999901,
+      "benchmark": -0.020000000000000018
+    },
+    {
+      "month": "2024-05",
+      "instrument": -0.03400000000000014,
+      "benchmark": -0.023333333333333317
+    },
+    {
+      "month": "2024-06",
+      "instrument": -0.031000000000000028,
+      "benchmark": -0.026666666666666616
+    },
+    {
+      "month": "2024-07",
+      "instrument": -0.028000000000000025,
+      "benchmark": -0.030000000000000027
+    },
+    {
+      "month": "2024-08",
+      "instrument": 0.028000000000000025,
+      "benchmark": 0.030000000000000027
+    },
+    {
+      "month": "2024-09",
+      "instrument": 0.030999999999999917,
+      "benchmark": 0.026666666666666616
+    },
+    {
+      "month": "2024-10",
+      "instrument": 0.03400000000000003,
+      "benchmark": 0.023333333333333428
+    },
+    {
+      "month": "2024-11",
+      "instrument": 0.014000000000000012,
+      "benchmark": 0.020000000000000018
+    },
+    {
+      "month": "2024-12",
+      "instrument": 0.016999999999999904,
+      "benchmark": 0.016666666666666607
+    }
+  ],
+  "input_failure": null,
+  "warnings": [],
+  "limitations": [
+    "Beta describes how the investment's monthly returns moved with the benchmark's in past months. It measures only the part of the risk that moves with that market, it changes over time, and it is not a forecast or an investment recommendation."
+  ],
+  "diagnostics": [
+    {
+      "field_name": "assembly",
+      "stage": "inputs",
+      "outcome": "note",
+      "message": "Window: 24 calendar months from 2023-01 to 2024-12, the last month that ended before 2025-01-15."
+    },
+    {
+      "field_name": "assembly",
+      "stage": "inputs",
+      "outcome": "note",
+      "message": "BETAX: 25 daily closes from fixture_market (adjusted), usable through 2025-01-14; 25 month-end closes."
+    },
+    {
+      "field_name": "assembly",
+      "stage": "inputs",
+      "outcome": "note",
+      "message": "SPY: 25 daily closes from fixture_market (adjusted), usable through 2025-01-14; 25 month-end closes."
+    },
+    {
+      "field_name": "security_identity",
+      "stage": "provider",
+      "outcome": "unavailable",
+      "message": "Provider 'sec_edgar' returned no security identity metadata.",
+      "provider_id": "sec_edgar"
+    },
+    {
+      "field_name": "security_identity",
+      "stage": "provider",
+      "outcome": "unavailable",
+      "message": "Provider 'yfinance' returned no security identity metadata.",
+      "provider_id": "yfinance"
+    },
+    {
+      "field_name": "instrument_kind",
+      "stage": "provider",
+      "outcome": "unavailable",
+      "message": "Provider 'yfinance' returned no instrument-kind metadata.",
+      "provider_id": "yfinance"
+    }
+  ],
+  "license_classes": {
+    "document": [],
+    "parts": {}
+  }
+}

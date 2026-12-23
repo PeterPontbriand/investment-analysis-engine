@@ -13,6 +13,7 @@ from investment_analysis_engine.analysis.run_models import RUN_OUTCOME_TERMS
 from investment_analysis_engine.analysis.shared.applicability import INDUSTRY_CLASS_TERMS
 from investment_analysis_engine.analysis.shared.financial_resolution import PRICE_COMPARISON_STATUS_TERMS
 from investment_analysis_engine.analysis.shared.market_cap import SHARE_COUNT_BASIS_TERMS
+from investment_analysis_engine.analysis.shared.monthly_returns import MISSING_RETURN_TERMS
 from investment_analysis_engine.analysis.shared.split_adjustment import ADJUSTMENT_WINDOW_TERMS
 from investment_analysis_engine.api.refresh_documents import REFRESH_EVENT_KIND_TERMS
 from investment_analysis_engine.core.analysis_status import CALCULATION_STATUS_TERMS
@@ -64,6 +65,7 @@ SHARED_CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = {
     "LicenseClass": LICENSE_CLASS_TERMS,
     "ListingVenue": LISTING_VENUE_TERMS,
     "MetricStatus": METRIC_STATUS_TERMS,
+    "MissingReturnReason": MISSING_RETURN_TERMS,
     "PeriodKind": PERIOD_KIND_TERMS,
     "PriceComparisonStatus": PRICE_COMPARISON_STATUS_TERMS,
     "PriceKind": PRICE_KIND_TERMS,

@@ -467,6 +467,7 @@ def test_the_option_is_on_exactly_the_strategy_commands_and_refresh() -> None:
         "fcf-growth",
         "piotroski",
         "altman",
+        "beta",
         "refresh",
     }
 

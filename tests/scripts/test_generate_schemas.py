@@ -100,6 +100,8 @@ _SAMPLE_VALUES = {
     "short_window": 5,
     "long_window": 20,
     "rsi_period": 14,
+    "periods": 60,
+    "minimum_periods": 36,
 }
 
 
