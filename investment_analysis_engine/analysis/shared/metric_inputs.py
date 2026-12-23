@@ -79,6 +79,7 @@ from investment_analysis_engine.data.market_data import (
     SplitAdjustedHistory,
     SplitEvent,
     SplitHistoryEndsBeforeRequestError,
+    last_finished_session_day,
     split_adjusted_close_on_or_before,
 )
 from investment_analysis_engine.data.provider_failure import failure_record
@@ -448,18 +449,24 @@ def _split_history(  # noqa: PLR0913
 def _price_at_boundary(
     history: DatedSplitAdjustedHistoryProvider, ticker: str, start: date, as_of: datetime, *, use_cache: bool
 ) -> _Price | MetricInputsFailure:
-    """Return the split-adjusted close of the last session on or before ``as_of``, by Momentum's rule (K15).
+    """Return the split-adjusted close of the last finished session on or before ``as_of`` (K15).
 
     A date-only ``--as-of`` includes that day's close: the session is compared with the boundary's UTC calendar date,
-    and a session is read by its exchange-local date. The currency is the split-history response's.
+    and a session is read by its exchange-local date. A session dated on or after the UTC day on which the data source
+    gave the history may not have ended, so its row is not read as a close and the price is the previous session's
+    (``last_finished_session_day``). The currency is the split-history response's.
     """
     boundary_day = as_of.astimezone(UTC).date()
     response = _split_history(history, ticker, start, use_cache=use_cache, adjusted_on=None, as_of=boundary_day)
     if isinstance(response, MetricInputsFailure):
         return response
     currency = response.context.currency
+    retrieved_at = None if response.resolution is None else response.resolution.retrieved_at
+    last_finished = last_finished_session_day(retrieved_at, response.adjustment_date)
+    # A response that ends before the boundary is still refused by the read below, never answered with an older close.
+    read_day = boundary_day if boundary_day > response.adjustment_date else min(boundary_day, last_finished)
     try:
-        session, close = split_adjusted_close_on_or_before(response, boundary_day)
+        session, close = split_adjusted_close_on_or_before(response, read_day)
     except (SplitHistoryEndsBeforeRequestError, NoEligibleObservationsError) as exc:
         unavailable = InputUnavailable(ReasonCode.NOT_AVAILABLE_AS_OF, str(exc))
         return _Price(unavailable, None, currency, response.events, response.adjustment_date)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from types import MappingProxyType
 from typing import Final
 
@@ -23,9 +23,11 @@ from investment_analysis_engine.data.financial.provenance import (
     CapitalExpenditureSign,
     FinancialSubjectKind,
     PeriodKind,
+    SourceKind,
 )
 from investment_analysis_engine.data.market_data import (
     SPLIT_ADJUSTED_PRICE,
+    HistoricalDataResolution,
     MarketDataContext,
     SplitAdjustedHistory,
     SplitEvent,
@@ -325,7 +327,11 @@ class FixtureMarketCapProvider:
 
 
 class FixtureSplitHistoryProvider:
-    """Serve the success fixture's split-adjusted history, adjusted on the day the live path asks for."""
+    """Serve the success fixture's split-adjusted history, adjusted on the day the live path asks for.
+
+    For a requested day, the history stands for one read at the start of the next UTC day, after that day's session
+    ended, so the close of the requested day is a finished close.
+    """
 
     def __init__(self, retrieved_at: datetime, *, with_data: bool) -> None:
         """Retain the clock and whether the fixture holds the success fixture's split history."""
@@ -350,6 +356,7 @@ class FixtureSplitHistoryProvider:
             )
         day = as_of or adjusted_on or self._retrieved_at.date()
         frame = pd.DataFrame({"Close": [FCF_GROWTH_PRICE]}, index=pd.DatetimeIndex([day]))
+        read_at = self._retrieved_at if as_of is None else datetime.combine(day + timedelta(days=1), time.min, UTC)
         return SplitAdjustedHistory(
             close=frame,
             events=(FCF_GROWTH_SPLIT,),
@@ -362,4 +369,5 @@ class FixtureSplitHistoryProvider:
                 price_adjustment=SPLIT_ADJUSTED_PRICE,
             ),
             adjustment_date=adjusted_on or day,
+            resolution=HistoricalDataResolution(SourceKind.PROVIDER, read_at, None, read_at),
         )

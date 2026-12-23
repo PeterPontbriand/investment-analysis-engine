@@ -33,6 +33,7 @@ from investment_analysis_engine.data.market_data import (
     HistoricalMarketData,
     MarketDataContext,
     MarketDataProvider,
+    last_finished_session_day,
 )
 from investment_analysis_engine.data.provider_failure import failure_record
 from investment_analysis_engine.data.quality import (
@@ -452,7 +453,12 @@ class MomentumInputResolver:
         effective_as_of: datetime,
         trace: ResolutionTrace,
     ) -> pd.DataFrame | MomentumUnresolved:
-        """Check the fetched series once, then keep the observations at or before the boundary."""
+        """Check the fetched series once, then keep the observations at or before the boundary.
+
+        With a boundary, a bar dated on or after the UTC day on which the data source gave the series is also dropped:
+        its close can be the latest trade of a session that has not ended (``last_finished_session_day``). Without a
+        boundary the series is kept whole, so a current run's last bar can be such a session.
+        """
         decisions = evaluate_historical_quality(
             data, context=QualityContext(f"{ticker}:historical_close", self._clock(), analysis_as_of=effective_as_of)
         )
@@ -463,7 +469,10 @@ class MomentumInputResolver:
         frame = data.frame
         if as_of is not None:
             timestamps = _observation_instants(frame.index)
-            frame = frame.loc[timestamps <= pd.Timestamp(as_of)]
+            retrieved_at = None if data.resolution is None else data.resolution.retrieved_at
+            last_finished = last_finished_session_day(retrieved_at, self._clock().astimezone(UTC).date())
+            finished_before = pd.Timestamp(last_finished + timedelta(days=1), tz=UTC)
+            frame = frame.loc[(timestamps <= pd.Timestamp(as_of)) & (timestamps < finished_before)]
         else:
             future = evaluate_future_observation(
                 frame, context=QualityContext(f"{ticker}:historical_close", self._clock(), analysis_as_of=None)

@@ -23,7 +23,7 @@ import threading
 from collections.abc import Callable, Mapping
 from concurrent.futures import Future
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Final, Protocol
@@ -43,6 +43,7 @@ from investment_analysis_engine.data.market_data import (
     NoEligibleObservationsError,
     SplitAdjustedHistory,
     SplitHistoryEndsBeforeRequestError,
+    last_finished_session_day,
     split_adjusted_close_on_or_before,
 )
 
@@ -434,8 +435,7 @@ class PriceLookup:
         self._count(source)
         currency = known if known is not None else history.context.currency
         retrieved_at = None if resolution is None else resolution.retrieved_at
-        retrieval_day = history.adjustment_date if retrieved_at is None else retrieved_at.astimezone(UTC).date()
-        last_finished = retrieval_day - timedelta(days=1)
+        last_finished = last_finished_session_day(retrieved_at, history.adjustment_date)
         try:
             session, close = split_adjusted_close_on_or_before(history, min(day, last_finished))
         except (SplitHistoryEndsBeforeRequestError, NoEligibleObservationsError):

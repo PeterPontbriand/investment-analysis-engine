@@ -26,8 +26,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | REL.2 | [Sample workspaces after an engine update](#rel2--sample-workspaces-after-an-engine-update) | Complete | 2026-12-22 |
 | REL.7 | [The clean clone check](#rel7--the-clean-clone-check) | Complete | 2026-12-22 |
 | REL.3 | [The stability promise in the user documents](#rel3--the-stability-promise-in-the-user-documents) | Complete | 2026-12-22 |
-| REL.4 | [Release candidate 1](#rel4--release-candidate-1) | In progress | |
-| REL.5 | [Fix rounds and later release candidates](#rel5--fix-rounds-and-later-release-candidates) | Planned | |
+| REL.4 | [Release candidate 1](#rel4--release-candidate-1) | Complete | 2026-12-23 |
+| REL.5 | [Fix rounds and later release candidates](#rel5--fix-rounds-and-later-release-candidates) | In progress | |
 | REL.6 | [Release 1.0.0](#rel6--release-100) | Planned | |
 
 ## 3. The slices
@@ -103,6 +103,11 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   notes. A change to `/v1` needs the project owner's approval; when an approved change is not additive, the same change
   updates the baseline.
 - **Scope:** fixes only.
+- **Fixes in the round after `1.0.0rc1`:** issue #473, decisions D1 to D13 approved by the project owner on 2026-12-23:
+  for an as-of date, a price row dated on or after the UTC day on which the data source gave the history is not read
+  as a close, in market capitalization and Momentum as in the price lookup. No `/v1` change and no stored shape change.
+  The next release candidate's notes say that an analysis dated today now uses the last finished session, and that
+  runs saved before keep their values.
 - **Branch:** one for each fix.
 - **Detail:** ⚠ no slice plan yet.
 

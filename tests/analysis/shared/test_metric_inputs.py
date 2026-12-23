@@ -48,7 +48,7 @@ from investment_analysis_engine.data.financial.resolver import (
     LeftOutObservation,
     LeftOutReason,
 )
-from investment_analysis_engine.data.market_data import SplitEvent
+from investment_analysis_engine.data.market_data import HistoricalDataResolution, SplitEvent
 from investment_analysis_engine.data.sec_edgar.cover_listing import ListingEvidence, ListingResolution, SecurityKind
 from investment_analysis_engine.data.sec_edgar.financial_facts import (
     SEC_PROVIDER_ID,
@@ -494,6 +494,39 @@ def test_a_response_that_ends_before_as_of_is_refused() -> None:
     assert refused.reason_code is ReasonCode.NOT_AVAILABLE_AS_OF
     assert "ends at its adjustment date" in refused.reason
     assert inputs.market_cap().result.reason_code is ReasonCode.NOT_AVAILABLE_AS_OF
+
+
+def _retrieved(history: SplitStub, retrieved_at: datetime | None) -> SplitStub:
+    """Return ``history`` with the retrieval evidence of a response given at ``retrieved_at``."""
+    assert history.history is not None
+    resolution = HistoricalDataResolution(SourceKind.PROVIDER, retrieved_at, None, retrieved_at or LIVE_NOW)
+    return SplitStub(replace(history.history, resolution=resolution))
+
+
+# Synthetic closes: 87.0 for a finished session, 99.0 for a row that can hold the latest trade of an open session.
+_TODAY_ROWS = {date(2024, 4, 29): 87.0, date(2024, 4, 30): 99.0}
+
+
+def test_a_row_of_the_retrieval_day_is_not_read_as_the_close_of_that_day() -> None:
+    history = SplitStub(synthetic_history(_TODAY_ROWS, adjustment_date=date(2024, 4, 30)))
+    during_the_session = _retrieved(history, datetime(2024, 4, 30, 15, 0, tzinfo=UTC))
+    inputs, _ = _nvidia(datetime(2024, 4, 30, tzinfo=UTC), during_the_session)
+    assert inputs.price == pytest.approx(87.0)
+    assert inputs.price_date == date(2024, 4, 29)
+
+
+def test_a_history_retrieved_the_next_utc_day_reads_the_close_of_the_as_of_day() -> None:
+    history = SplitStub(synthetic_history(_TODAY_ROWS, adjustment_date=date(2024, 5, 1)))
+    next_day = _retrieved(history, datetime(2024, 5, 1, 0, 30, tzinfo=UTC))
+    inputs, _ = _nvidia(datetime(2024, 4, 30, tzinfo=UTC), next_day)
+    assert inputs.price == pytest.approx(99.0)
+    assert inputs.price_date == date(2024, 4, 30)
+
+
+def test_a_history_without_a_retrieval_time_takes_its_adjustment_date_as_the_retrieval_day() -> None:
+    history = SplitStub(synthetic_history(_TODAY_ROWS, adjustment_date=date(2024, 4, 30)))
+    inputs, _ = _nvidia(datetime(2024, 4, 30, tzinfo=UTC), _retrieved(history, None))
+    assert inputs.price_date == date(2024, 4, 29)
 
 
 def test_no_session_on_or_before_as_of_is_unavailable_as_of() -> None:

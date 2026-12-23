@@ -3,7 +3,7 @@
 import hashlib
 import json
 from dataclasses import replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -27,6 +27,7 @@ from investment_analysis_engine.data.market_data import (
     SplitAdjustedHistoryProvider,
     SplitEvent,
     SplitHistoryEndsBeforeRequestError,
+    last_finished_session_day,
     split_adjusted_close_on_or_before,
 )
 from investment_analysis_engine.data.repositories.market_data import MarketDataCacheKey, SQLiteMarketDataRepository
@@ -451,3 +452,23 @@ def test_a_stored_response_is_reused_for_an_as_of_only_when_it_was_adjusted_on_o
     )
     assert provider.calls == 2
     assert again.adjustment_date == date(2026, 10, 28)
+
+
+@pytest.mark.parametrize(
+    ("retrieved_at", "last_finished"),
+    [
+        (datetime(2026, 12, 22, 15, 0, tzinfo=UTC), date(2026, 12, 21)),
+        (datetime(2026, 12, 22, 23, 59, tzinfo=UTC), date(2026, 12, 21)),
+        (datetime(2026, 12, 23, 0, 0, tzinfo=UTC), date(2026, 12, 22)),
+        # 20:00 in Toronto on 22 December is 01:00 UTC on 23 December: the session of 22 December is finished.
+        (datetime(2026, 12, 22, 20, 0, tzinfo=timezone(timedelta(hours=-5))), date(2026, 12, 22)),
+    ],
+)
+def test_the_last_finished_session_day_is_the_day_before_the_utc_day_of_retrieval(
+    retrieved_at: datetime, last_finished: date
+) -> None:
+    assert last_finished_session_day(retrieved_at, date(2000, 1, 1)) == last_finished
+
+
+def test_without_a_retrieval_time_the_given_day_stands_for_the_retrieval_day() -> None:
+    assert last_finished_session_day(None, date(2026, 12, 22)) == date(2026, 12, 21)
