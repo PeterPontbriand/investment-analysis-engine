@@ -46,6 +46,7 @@ EXPECTED_COLUMNS = {
     "database_identity": "singleton database_id",
     "listing_links": ("link_id ticker outcome cik share_class_figi us_ticker resolved_at superseded_at schema_version"),
     "exchange_rates": "rate_id series rate_date value fetched_at schema_version",
+    "exchange_rate_spans": "span_id series first_date last_date fetched_at schema_version",
     "refresh_records": (
         "refresh_id watchlist_id watchlist_name origin state queued_at started_at ended_at entry_count "
         "unexpected_problem_count not_started_count schema_version"

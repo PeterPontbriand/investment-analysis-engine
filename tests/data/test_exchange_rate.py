@@ -12,7 +12,10 @@ from investment_analysis_engine.data.exchange_rate import (
     ExchangeRates,
     InMemoryRateStore,
     RateFailure,
+    RateSpan,
     RateUnavailableError,
+    merge_spans,
+    uncovered_days,
 )
 from investment_analysis_engine.data.financial.facts import FinancialProviderError
 
@@ -164,3 +167,109 @@ def test_the_first_stored_rate_of_a_date_is_kept() -> None:
     assert found is not None
     assert found.value == 1.4266
     assert store.latest_before(USD_CAD_SERIES, date(2026, 12, 3)) is None
+
+
+def _span(first: date, last: date, fetched_at: datetime = NOW) -> RateSpan:
+    return RateSpan(USD_CAD_SERIES, first, last, fetched_at)
+
+
+def test_a_span_must_run_forward_and_carry_an_aware_time() -> None:
+    with pytest.raises(ValueError, match="first day"):
+        _span(date(2026, 12, 4), date(2026, 12, 1))
+    with pytest.raises(ValueError, match="timezone-aware"):
+        _span(date(2026, 12, 1), date(2026, 12, 4), datetime(2026, 12, 6, 12, 0))
+
+
+def test_overlapping_and_adjacent_spans_merge_and_keep_the_oldest_read_time() -> None:
+    older = datetime(2026, 12, 1, tzinfo=UTC)
+    merged = merge_spans(
+        [
+            _span(date(2026, 12, 9), date(2026, 12, 10)),
+            _span(date(2026, 12, 1), date(2026, 12, 4), older),
+            _span(date(2026, 12, 5), date(2026, 12, 8)),
+            _span(date(2026, 11, 1), date(2026, 11, 5)),
+        ]
+    )
+    assert merged == [_span(date(2026, 11, 1), date(2026, 11, 5)), _span(date(2026, 12, 1), date(2026, 12, 10), older)]
+
+
+def test_uncovered_days_are_the_gaps_between_spans() -> None:
+    spans = [_span(date(2026, 12, 3), date(2026, 12, 4)), _span(date(2026, 12, 8), date(2026, 12, 9))]
+    assert uncovered_days(spans, date(2026, 12, 1), date(2026, 12, 12)) == [
+        (date(2026, 12, 1), date(2026, 12, 2)),
+        (date(2026, 12, 5), date(2026, 12, 7)),
+        (date(2026, 12, 10), date(2026, 12, 12)),
+    ]
+    assert uncovered_days(spans, date(2026, 12, 3), date(2026, 12, 4)) == []
+    assert uncovered_days(spans, date(2026, 12, 5), date(2026, 12, 6)) == [(date(2026, 12, 5), date(2026, 12, 6))]
+    assert uncovered_days([], date(2026, 12, 1), date(2026, 12, 2)) == [(date(2026, 12, 1), date(2026, 12, 2))]
+
+
+def test_a_range_lists_the_published_rates_and_skips_the_weekend() -> None:
+    source = Source()
+    result = _rates(source).rates_between(USD_CAD_SERIES, date(2026, 11, 27), date(2026, 12, 4))
+    assert result.failure is None
+    assert [rate.rate_date for rate in result.rates] == sorted(PUBLISHED)
+    assert source.requests == [(USD_CAD_SERIES, date(2026, 11, 27), date(2026, 12, 4))]
+
+
+def test_a_second_range_inside_the_first_reads_nothing_and_a_weekend_is_not_read_again() -> None:
+    source = Source()
+    rates = _rates(source)
+    rates.rates_between(USD_CAD_SERIES, date(2026, 11, 27), date(2026, 12, 4))
+    again = rates.rates_between(USD_CAD_SERIES, date(2026, 11, 28), date(2026, 11, 30))
+    assert [rate.rate_date for rate in again.rates] == [date(2026, 11, 30)]
+    assert len(source.requests) == 1
+
+
+def test_a_wider_range_reads_only_the_days_no_span_covers() -> None:
+    source = Source()
+    rates = _rates(source)
+    rates.rates_between(USD_CAD_SERIES, date(2026, 11, 30), date(2026, 12, 2))
+    result = rates.rates_between(USD_CAD_SERIES, date(2026, 11, 27), date(2026, 12, 4))
+    assert len(result.rates) == len(PUBLISHED)
+    assert source.requests[1:] == [
+        (USD_CAD_SERIES, date(2026, 11, 27), date(2026, 11, 29)),
+        (USD_CAD_SERIES, date(2026, 12, 3), date(2026, 12, 4)),
+    ]
+
+
+def test_a_source_failure_keeps_the_stored_rates_and_records_no_span() -> None:
+    store = InMemoryRateStore()
+    store.put_many([ExchangeRate(USD_CAD_SERIES, date(2026, 12, 3), 1.4266, NOW)])
+    source = Source(fail=True)
+    result = _rates(source, store).rates_between(USD_CAD_SERIES, date(2026, 12, 1), date(2026, 12, 4))
+    assert result.failure is RateFailure.UNAVAILABLE
+    assert [rate.rate_date for rate in result.rates] == [date(2026, 12, 3)]
+    assert store.spans(USD_CAD_SERIES) == []
+
+
+def test_a_range_before_the_series_began_starts_at_the_first_published_rate() -> None:
+    source = Source({date(2017, 1, 3): 1.3435, date(2017, 1, 4): 1.3315})
+    result = _rates(source).rates_between(USD_CAD_SERIES, date(2016, 12, 1), date(2017, 1, 6))
+    assert result.failure is None
+    assert [rate.rate_date for rate in result.rates] == [date(2017, 1, 3), date(2017, 1, 4)]
+
+
+def test_days_not_yet_published_are_not_recorded_as_read() -> None:
+    source = Source()
+    store = InMemoryRateStore()
+    rates = _rates(source, store)
+    rates.rates_between(USD_CAD_SERIES, date(2026, 12, 1), date(2026, 12, 10))
+    assert store.spans(USD_CAD_SERIES) == [_span(date(2026, 12, 1), date(2026, 12, 5))]
+    rates.rates_between(USD_CAD_SERIES, date(2026, 12, 1), date(2026, 12, 10))
+    assert source.requests[1] == (USD_CAD_SERIES, date(2026, 12, 6), date(2026, 12, 10))
+
+
+def test_a_range_that_runs_backward_is_refused() -> None:
+    with pytest.raises(ValueError, match="start"):
+        _rates(Source()).rates_between(USD_CAD_SERIES, date(2026, 12, 4), date(2026, 12, 1))
+
+
+def test_a_quote_read_records_its_span_so_the_next_quote_day_reads_only_new_days() -> None:
+    source = Source()
+    rates = _rates(source)
+    rates.rate_for(USD_CAD_SERIES, date(2026, 12, 4))
+    result = rates.rates_between(USD_CAD_SERIES, date(2026, 11, 27), date(2026, 12, 3))
+    assert len(result.rates) == 5
+    assert len(source.requests) == 1
