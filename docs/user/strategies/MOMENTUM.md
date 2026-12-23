@@ -68,7 +68,7 @@ See [Financial Math](../FINANCE_MATH.md#momentum-strategy) for the exact determi
 
 Only price observations at or before the as-of boundary are used. The boundary is a date or a timezone-aware timestamp. A run can bypass historical price cache reads and writes.
 
-The result reports the latest observation that remained after the boundary was applied, not the boundary you requested. A date-only boundary includes that whole day, with one exception: a price dated on or after the day on which the data source gave the history is left out, because its session may not have ended (see [finished closes](../FINANCE_MATH.md#finished-closes-for-an-as_of-date)). So an as-of run for today uses the prices up to the last finished session.
+The result reports the latest observation that remained after the boundary was applied, not the boundary you requested. A date-only boundary includes that whole day, with one exception: a price dated on or after the day on which the data source gave the history is left out, because its session may not have ended (see [finished closes](../FINANCE_MATH.md#finished-closes)). So an as-of run for today uses the prices up to the last finished session.
 
 A run without an as-of date keeps every price that the data source gave. Its last observation can be a session that has not ended, so that close can still change.
 
