@@ -45,6 +45,7 @@ from investment_analysis_engine.api.selection_forms import SelectionFormDocument
 from investment_analysis_engine.core.scopes import Scope
 from investment_analysis_engine.data.price_lookup import MAX_PRICE_TICKERS
 from investment_analysis_engine.reporting.documents.company_about import CompanyAboutDocument
+from investment_analysis_engine.reporting.documents.exchange_rates import RATE_RULE_TEXT, ExchangeRatesDocument
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.instrument_profile import InstrumentProfileDocument
 from investment_analysis_engine.reporting.documents.prices import PricesDocument
@@ -446,6 +447,36 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
             ),
         ),
         _responses((PricesDocument,), database=True),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/exchange-rates",
+        "get_exchange_rates",
+        "Show the newest published Bank of Canada rate of Canadian dollars for one US dollar (series FXUSDCAD, the "
+        "indicative daily average), or with start and end every published daily rate of that range, oldest first. "
+        "The newest rate is the newest dated before today in UTC. A day with no published rate, such as a weekend or "
+        "a holiday, has no item, and a range before 2017-01-03, when the series begins, starts at the first "
+        "published rate. The endpoint lists published rates and chooses none for a date. " + RATE_RULE_TEXT + " Each "
+        "item has its rate_date, its usable_from (the day after) and when the engine read it. The engine reads only "
+        "the days it has not read before and keeps them in the workspace's database; if the Bank of Canada cannot be "
+        "read, the answer holds the stored rates and its reason_code is exchange_rate_unavailable, and a newest rate "
+        "older than the rule allows gets exchange_rate_stale. Saves no run. Data from the Bank of Canada: its terms "
+        "require attribution (license class attribution_required).",
+        (
+            _query(
+                "start",
+                "The first day of a range, as YYYY-MM-DD. Give it with end, or leave both out for the newest rate.",
+                ("format", "date"),
+            ),
+            _query(
+                "end",
+                "The last day of a range, as YYYY-MM-DD, no later than today in UTC and at most 3653 days after "
+                "start, both days counted. Give it with start, or leave both out for the newest rate.",
+                ("format", "date"),
+            ),
+        ),
+        _responses((ExchangeRatesDocument,), database=True),
         scope=Scope.READ,
     ),
     RouteSpec(

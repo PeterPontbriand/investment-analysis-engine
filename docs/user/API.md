@@ -336,6 +336,7 @@ The endpoints that read use `GET`; the actions are below.
 | `/v1/instrument-profiles/{ticker}` | none | the ticker's stored instrument profile document (see [Instrument profiles](#instrument-profiles)) |
 | `/v1/company-about/{ticker}` | none | the ticker's stored company details document (see [Company details](#company-details)) |
 | `/v1/prices` | `tickers` (required), `as_of`, `max_age_seconds` | the price document: the current prices, or the prices as of a date, of up to 50 tickers (see [Prices](#prices)) |
+| `/v1/exchange-rates` | `start`, `end` (give both or neither) | the exchange-rate document: the newest published Bank of Canada rate, or the published rates of a range of days (see [Exchange rates](#exchange-rates)) |
 | `/v1/help` | none | the help index document (see [Help](#help)) |
 | `/v1/help/terms/{term_id}` | none | one glossary term |
 | `/v1/help/documents/{document_id}` | none | one help document with its sections |
@@ -576,6 +577,79 @@ The document is published as `schemas/prices.schema.json`. In this example the p
 ```
 
 `ian prices TICKER... [--as-of DATE] [--max-age-seconds N] [--json]` gives the same document on the command line.
+
+### Exchange rates
+
+`GET /v1/exchange-rates` (scope `read`) gives the published daily rates of one series: `FXUSDCAD`, the Bank of Canada
+[daily average rate](GLOSSARY.md#bank-of-canada-daily-rate) in Canadian dollars for one US dollar. It saves no run. The
+engine reads only the days it has not read before and keeps them in the workspace's database, so a repeated request
+needs no new read. The request has two forms:
+
+- Without parameters, the document holds the newest rate dated before today in UTC.
+- With `start` and `end` (dates written `YYYY-MM-DD`), the document holds every published rate dated from `start` to
+  `end`, oldest first. `end` is no later than today in UTC, and the range spans at most 3653 days, both days counted.
+  Give both parameters or neither. The series begins on 2017-01-03, so one request can return all of it. A range that
+  starts earlier is not an error: its first item is the first published rate.
+
+A day with no published rate, such as a weekend or a holiday, has no item. Each item has `rate_date`, `rate`,
+`usable_from` (the day after `rate_date`, because the Bank of Canada publishes a day's rate after 16:30 Eastern Time)
+and `fetched_at` (when the engine read the rate).
+
+**Which rate applies to a date.** The endpoint lists published rates and chooses none. The rule is: the rate for a value
+dated on a day is the rate dated that day, or the newest earlier one that is at most 7 days older than the day, and only
+one the engine had read by then. When no such rate exists, the value cannot be converted. A client that converts values
+applies this rule and cites it. The `description` of the endpoint in `GET /v1/openapi.json` states it too.
+
+**When rates are missing or old.** The request fails only when a parameter is invalid (`invalid_parameter`). If the Bank
+of Canada cannot be read for some days, the document still lists the stored rates of the request, and `reason_code` is
+`exchange_rate_unavailable`. The newest rate has `reason_code` `exchange_rate_stale` when it is dated more than 7 days
+before today, and no rate at all gives an empty `items` and `exchange_rate_unavailable`. Both codes have a
+[glossary term](GLOSSARY.md#currency-conversion), listed by [References](#references).
+
+The rates are Bank of Canada data. Its terms ask you to name the Bank of Canada as the source and to say when you
+changed a rate. `source` is `bank_of_canada`, and `license_classes` marks `items` with `attribution_required`. Through
+the [MCP adapter](MCP_ADAPTER.md), the tool `get_exchange_rates` passes the rates through in every data-use mode,
+because that class does not limit use to one person.
+
+The document is published as `schemas/exchange-rates.schema.json`. In this example the rates are made up:
+
+```json
+{
+  "schema_version": 1,
+  "series": "FXUSDCAD",
+  "base_currency": "USD",
+  "quote_currency": "CAD",
+  "source": "bank_of_canada",
+  "rate_label": "indicative daily average",
+  "range_start": "2026-12-07",
+  "range_end": "2026-12-08",
+  "evaluated_at": "2026-12-20T15:00:03.120000+00:00",
+  "items": [
+    {
+      "rate_date": "2026-12-07",
+      "rate": 1.4,
+      "usable_from": "2026-12-08",
+      "fetched_at": "2026-12-20T15:00:02.900000+00:00"
+    },
+    {
+      "rate_date": "2026-12-08",
+      "rate": 1.41,
+      "usable_from": "2026-12-09",
+      "fetched_at": "2026-12-20T15:00:02.900000+00:00"
+    }
+  ],
+  "reason_code": null,
+  "reason": null,
+  "license_classes": {
+    "document": ["attribution_required"],
+    "parts": {
+      "items": ["attribution_required"]
+    }
+  }
+}
+```
+
+`ian exchange-rates [--start DATE --end DATE] [--json]` gives the same document on the command line.
 
 ### Listing venues
 

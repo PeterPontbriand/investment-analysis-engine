@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from investment_analysis_engine.reporting.documents.about import AboutDocument
 from investment_analysis_engine.reporting.documents.company_about import CompanyAboutDocument
 from investment_analysis_engine.reporting.documents.database import DatabaseMaintenanceReport
+from investment_analysis_engine.reporting.documents.exchange_rates import ExchangeRatesDocument
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.health import ProviderHealthDocument
 from investment_analysis_engine.reporting.documents.instrument_profile import InstrumentProfileDocument
@@ -94,6 +95,7 @@ DOCUMENTS: Final = (
     JsonDocument("about.schema.json", AboutDocument, ("about",)),
     JsonDocument("instrument-profile.schema.json", InstrumentProfileDocument, ("instrument show",)),
     JsonDocument("company-about.schema.json", CompanyAboutDocument, ("instrument about",)),
+    JsonDocument("exchange-rates.schema.json", ExchangeRatesDocument, ("exchange-rates",)),
     JsonDocument("prices.schema.json", PricesDocument, ("prices",)),
     JsonDocument("workspaces.schema.json", WorkspacesDocument, ("workspace list",)),
     JsonDocument("workspace.schema.json", WorkspaceDocument, ("workspace create", "workspace delete")),
