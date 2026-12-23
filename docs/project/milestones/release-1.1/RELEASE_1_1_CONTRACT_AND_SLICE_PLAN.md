@@ -139,7 +139,7 @@ the owner's time. That is why the units are cut into waves and built before the 
 
 ## Appendix A: decisions EN1 to EN12
 
-The decision list, kept word for word, with its headings one level lower.
+Approved by the project owner on 2026-12-23 without change. The decision list, kept word for word, with its headings one level lower.
 
 ### What is true today
 
