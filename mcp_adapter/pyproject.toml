@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "investment-analysis-mcp"
-version = "1.0.0rc1"
+version = "1.0.0rc2"
 description = "MCP adapter for the Investment Analysis Engine: offers the engine's local HTTP API to an MCP host as tools"
 requires-python = ">=3.12"
 license = "Apache-2.0"

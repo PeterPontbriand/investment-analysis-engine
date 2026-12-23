@@ -112,6 +112,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   timestamp `as_of` only when the boundary is at or after the end of UTC day D, in Momentum and market capitalization.
   No `/v1` change and no stored shape change. The next release candidate's notes say that a run with a timestamp
   `as_of` inside a trading day now uses the previous close, and that runs saved before keep their values.
+- **Release candidate 2:** `1.0.0rc2` carries both fixes. Its notes are `docs/releases/1.0.0rc2.md`. The change that
+  prepares it sets the version, as REL.4 did, and the project owner pushes the tag.
 - **Branch:** one for each fix.
 - **Detail:** ⚠ no slice plan yet.
 
