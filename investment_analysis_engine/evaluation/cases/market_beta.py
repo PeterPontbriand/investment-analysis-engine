@@ -117,7 +117,7 @@ MARKET_BETA_CONVERTED_CASE: Final = Case(
             DomainOutcomeExpectation(field_path="execution_status", expected_value="ok"),
             DomainOutcomeExpectation(field_path="return_currency", expected_value="USD"),
             DomainOutcomeExpectation(field_path="benchmark", expected_value="SPY"),
-            DomainOutcomeExpectation(field_path="instrument.currency", expected_value="CAD"),
+            DomainOutcomeExpectation(field_path="instrument.market_data.currency", expected_value="CAD"),
             DomainOutcomeExpectation(field_path="instrument.converted", expected_value=True),
             DomainOutcomeExpectation(field_path="benchmark_series.converted", expected_value=False),
         ),
