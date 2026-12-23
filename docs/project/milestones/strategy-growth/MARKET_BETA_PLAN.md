@@ -14,7 +14,8 @@ The plan for Market beta, the engine's first per-instrument risk measure (Master
   rules it must follow ([BT18](#bt18-how-does-the-engine-get-ready-for-portfolio-beta)).
 - **Rules it follows:** `AGENTS.md`, the [Analysis Strategy Development Guide](../../STRATEGY_DEVELOPMENT.md) and the
   decisions BT1 to BT20 in [Appendix A](#appendix-a-decisions-bt1-to-bt20). It adds no data provider and costs $0.
-- **When:** after release 1.0.0. The code ships in a `1.x` release. Before the freeze, the
+- **When:** after release 1.0.0. The code ships in release 1.1.0
+  ([plan](../release-1.1/RELEASE_1_1_CONTRACT_AND_SLICE_PLAN.md)). Before the freeze, the
   [API review](../v0.2/IMPLEMENTATION_PLAN.md#19-api-review-before-the-freeze) confirms that release 1.0.0 blocks
   neither this strategy nor a later portfolio operation.
 
@@ -23,10 +24,14 @@ The plan for Market beta, the engine's first per-instrument risk measure (Master
 | Order | Work | Status | Completed |
 | :--- | :--- | :--- | :--- |
 | 1 | [Plan record](#bt0--plan-record) | Complete | 2026-12-17 |
-| 2 | [Shared capabilities (BT.1)](#bt1--shared-capabilities) | Planned | |
-| 3 | [Market beta strategy (BT.2)](#bt2--market-beta-strategy) | Planned | |
+| 2 | [Exchange-rate range and spans (BT.1a)](#bt1a--exchange-rate-range-and-spans) | Planned | |
+| 3 | [Monthly returns (BT.1b)](#bt1b--monthly-returns) | Planned | |
+| 4 | [Price-series conversion (BT.1c)](#bt1c--price-series-conversion) | Planned | |
+| 5 | [Market beta strategy (BT.2)](#bt2--market-beta-strategy) | Planned | |
 
-BT.1 starts after release 1.0.0, on the project owner's word.
+The units ship in release 1.1.0. The [release 1.1.0 plan](../release-1.1/RELEASE_1_1_CONTRACT_AND_SLICE_PLAN.md)
+sets their order beside the exchange-rate endpoint: they are built on branches before release 1.0.0 and merge after
+it. BT.1 is cut into three units so that two of them can be built at the same time.
 
 ## Work units
 
@@ -38,16 +43,45 @@ BT.1 starts after release 1.0.0, on the project owner's word.
 - **Branch:** `docs/bt0-market-beta-plan`.
 - **Detail:** [Appendix A](#appendix-a-decisions-bt1-to-bt20).
 
-### BT.1 — Shared capabilities
+### BT.1a — Exchange-rate range and spans
 
-- **Problem:** no shared layer returns a range of exchange rates, builds monthly returns or converts a price series.
-- **Decision:** add the three capabilities of BT14 to the shared layers that own them, so that later risk measures
-  and the portfolio operation reuse them.
-- **Scope:** a range of daily rates from `ExchangeRates`; month-end closes and monthly simple returns from an adjusted
-  daily series; conversion of a dated price series into another currency with typed evidence and the rate rule of
-  BT12. Tests with synthetic prices and rates.
-- **Branch:** to be set.
-- **Detail:** ⚠ no slice plan yet.
+- **Problem:** no shared layer returns a range of exchange rates. The stored rates cannot tell a day that has no rate
+  from a day that was never read, so a range cannot be served from them alone.
+- **Decision:** the first capability of BT14. `ExchangeRates` returns the published rates of a series from a start
+  date to an end date, oldest first. A new table `exchange_rate_spans` (series, first date, last date, when read),
+  added by migration `0019`, records each span read from the Bank of Canada; overlapping and adjacent spans merge. A
+  range request reads only the parts that no span covers. The one-quote reads of `rate_for` record their spans too
+  ([EN5](../release-1.1/RELEASE_1_1_CONTRACT_AND_SLICE_PLAN.md#en5-how-does-the-engine-know-which-dates-it-has-already-read)).
+- **Scope:** `data/exchange_rate.py` (the range method, span records in the `RateStore` protocol and in
+  `InMemoryRateStore`), `data/repositories/exchange_rates.py`, `data/repositories/schema.py`, migration
+  `0019_exchange_rate_spans`, and tests with a fake source and synthetic rates: merged spans, a source failure that
+  keeps the stored rates, a range before 2017-01-03, and the migration on a database written by `1.0.0rc1`.
+- **Branch:** `feat/bt-1a-rate-range`.
+- **Detail:** this section and [BT14](#bt14-which-shared-capabilities-does-beta-need).
+
+### BT.1b — Monthly returns
+
+- **Problem:** no shared layer builds monthly returns from a daily price series.
+- **Decision:** the second capability of BT14, in a new module `analysis/shared/monthly_returns.py`: the month-end
+  close (the last trading day of each calendar month), the simple return between two consecutive calendar months, a
+  missing month that breaks the chain (BT7), pairing two series by calendar month, and the rule of BT15 that drops a
+  month whose last calendar day is not before the boundary's date. Results are typed and carry reason codes; no value
+  is NaN.
+- **Scope:** the module and its tests with synthetic closes. No currency and no regression.
+- **Branch:** `feat/bt-1b-monthly-returns`.
+- **Detail:** BT5, BT7 and BT15.
+
+### BT.1c — Price-series conversion
+
+- **Problem:** no shared layer converts a dated price series into another currency.
+- **Decision:** the third capability of BT14, in a new module beside `analysis/shared/quote_conversion.py`. Each dated
+  close is converted with the rate of BT12 and gets typed evidence. A close with no usable rate gets
+  `exchange_rate_unavailable` or `exchange_rate_stale`. Only USD and CAD. The rule of CAN.2 for a live quote does not
+  change.
+- **Scope:** the module and its tests with synthetic closes and rates, including a historical boundary that hides a
+  rate published later.
+- **Branch:** `feat/bt-1c-series-conversion`.
+- **Detail:** BT11 to BT13.
 
 ### BT.2 — Market beta strategy
 
@@ -57,8 +91,10 @@ BT.1 starts after release 1.0.0, on the project owner's word.
 - **Scope:** the strategy from the generator; its selection fields `benchmark`, `return_currency`, `periods` and
   `minimum_periods`; its `settings.toml`; presenter, user guide, glossary terms and a `FINANCE_MATH.md` section;
   Golden Suite cases (BT20); regenerated schemas and MCP operations.
-- **Branch:** to be set.
-- **Detail:** ⚠ no slice plan yet.
+- **Review:** the thread checks the expected values of the noisy Golden Suite case with an independent calculation and
+  says how in the pull request.
+- **Branch:** `feat/bt-2-market-beta`.
+- **Detail:** BT3 to BT13, BT15 to BT17 and BT20.
 
 ## Scope limits
 

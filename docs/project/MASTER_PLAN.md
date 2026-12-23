@@ -298,7 +298,7 @@ Work after release 1.0.0. It adds strategies one at a time, and the use of the I
 - ETF aggregation ([P2-ETF](milestones/v0.2/IMPLEMENTATION_PLAN.md#47a-p2--durable-instrument-profiles--etf-aggregate-fcf-growth)), which still needs its own provider-evidence and product-policy decision;
 - the candidates of Step 4.1 below.
 
-A new strategy is an additive change, so it ships in a `1.x` release. A strategy that a [simulated contributor run](SIMULATED_CONTRIBUTOR_RUN.md) adds ships in 1.0.0 only if it merges before the first release candidate.
+A new strategy is an additive change, so it ships in a `1.x` release. Release 1.1.0 holds Market beta and the exchange-rate endpoint that Investment Analysis Portfolio needs: the [release 1.1.0 plan](milestones/release-1.1/RELEASE_1_1_CONTRACT_AND_SLICE_PLAN.md). A strategy that a [simulated contributor run](SIMULATED_CONTRIBUTOR_RUN.md) adds ships in 1.0.0 only if it merges before the first release candidate.
 
 ### **Milestone v1.0: Continuous Verification**
 **Retired on 2026-12-12.** Its only step, 6.3, is met: the canonical Golden Suite runs inside pytest on every pull request and every push to `main`. The text below is kept as history.
