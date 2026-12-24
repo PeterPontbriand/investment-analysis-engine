@@ -283,3 +283,25 @@ def test_the_suite_turns_the_provider_check_off_in_one_place() -> None:
     from investment_analysis_engine.config import settings  # noqa: PLC0415
 
     assert settings.provider_check is False
+
+
+def test_the_test_only_refresh_delay_is_off_by_default_and_needs_an_explicit_data_folder(tmp_path: Path) -> None:
+    assert ProjectSettings().test_only_refresh_entry_delay_seconds == 0
+    with pytest.raises(ValidationError, match="data_dir or database_url"):
+        ProjectSettings(test_only_refresh_entry_delay_seconds=1)
+    assert (
+        ProjectSettings(
+            test_only_refresh_entry_delay_seconds=1, data_dir=tmp_path
+        ).test_only_refresh_entry_delay_seconds
+        == 1
+    )
+    with pytest.raises(ValidationError):
+        ProjectSettings(test_only_refresh_entry_delay_seconds=61, data_dir=tmp_path)
+
+
+def test_the_test_only_refresh_delay_is_read_from_its_environment_variable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("IAN_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("IAN_TEST_ONLY_REFRESH_ENTRY_DELAY_SECONDS", "2")
+    assert ProjectSettings().test_only_refresh_entry_delay_seconds == 2

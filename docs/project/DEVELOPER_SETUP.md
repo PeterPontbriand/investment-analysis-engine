@@ -89,6 +89,12 @@ bash "$(git rev-parse --show-toplevel)/scripts/run-quality-gates.sh" --slice
 
 The slice check is the routine local gate for code changes. For documentation-only changes, follow the documented docs-only checks in the quality-gates section. The wrapper records complete output under `.tmp/quality-runs/`.
 
+## Slow a refresh for an application's tests
+
+An application's tests can act on a refresh while it runs only if the refresh lasts long enough. Set `IAN_TEST_ONLY_REFRESH_ENTRY_DELAY_SECONDS` to a number of seconds, from more than 0 to 60, for the engine process that the tests start. The engine then waits that long before it analyzes each entry of a refresh, in a refresh job of `ian serve` and in `ian refresh`. A stop request ends the wait early.
+
+The engine refuses a positive value unless `IAN_DATA_DIR` or `IAN_DATABASE_URL` is also set, so the setting never slows the refreshes of a user's own database. The engine writes a warning to the log when a refresh waits. Do not set it in normal use.
+
 ## Next steps
 
 ### Find a suitable first task

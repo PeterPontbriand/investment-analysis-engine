@@ -246,6 +246,20 @@ class ProjectSettings(BaseSettings):
         ),
     )
 
+    # Test-only slowing of a refresh, so another application's tests can act on a refresh while it runs.
+    test_only_refresh_entry_delay_seconds: float = Field(
+        default=0.0,
+        ge=0,
+        le=60,
+        allow_inf_nan=False,
+        description=(
+            "For tests only: seconds to wait before each entry of a refresh is analyzed, so that a test can act on a "
+            "refresh while it runs. Zero by default, which adds no wait. The engine refuses a positive value unless "
+            "the data folder or the database is set explicitly, and logs a warning while a refresh waits. A stop "
+            "request ends the wait early. Read as IAN_TEST_ONLY_REFRESH_ENTRY_DELAY_SECONDS."
+        ),
+    )
+
     # Human-readable operational logging. The file name, size, rotation and encoding are the LOG_* constants above.
     log_level: str = Field(
         default="INFO",
@@ -360,6 +374,11 @@ class ProjectSettings(BaseSettings):
         """
         # Assignments below add fields to model_fields_set, so the user's choices are captured first.
         user_set = frozenset(self.model_fields_set)
+        if self.test_only_refresh_entry_delay_seconds > 0 and not {"data_dir", "database_url"} & user_set:
+            raise ValueError(
+                "test_only_refresh_entry_delay_seconds needs data_dir or database_url set explicitly, "
+                "so that it never slows the refreshes of your own database."
+            )
         self.config_dir = self.config_dir.resolve()
         self.data_dir = self.data_dir.resolve()
         self.log_dir = self.log_dir.resolve()
