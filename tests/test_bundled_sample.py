@@ -10,7 +10,13 @@ import json
 from pathlib import Path
 
 from investment_analysis_engine.application.context import ApplicationContext
-from investment_analysis_engine.application.runs import _stored_run, list_refreshes, list_runs
+from investment_analysis_engine.application.runs import (
+    _stored_run,
+    get_run_overview,
+    list_refreshes,
+    list_runs,
+    replay_run_text,
+)
 from investment_analysis_engine.application.sample_definition import (
     SAMPLE_DEFINITION_VERSION,
     SAMPLE_DIRECT_ANALYSIS,
@@ -26,6 +32,7 @@ from investment_analysis_engine.data.repositories.workspaces import (
     MAX_BUNDLE_BYTES,
     bundled_sample,
 )
+from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.strategy_wiring import BY_ALIAS
 from investment_analysis_engine.workspace.runs import RefreshQuery, RunQuery
 from scripts.build_sample import yahoo_findings
@@ -80,6 +87,10 @@ def test_the_bundled_sample_opens_with_exactly_the_definitions_entries_and_every
         ]
         for run in runs:
             assert _stored_run(context, run.analysis_run_id).analysis_run_id == run.analysis_run_id
+            # Reading the record is not enough: the overview and the text decode the evidence, which fails for a run
+            # stored under a result schema version that this engine no longer reads.
+            assert get_run_overview(context, run.analysis_run_id).analysis_run_id == run.analysis_run_id
+            assert replay_run_text(context, run.analysis_run_id, PresentationMode.CONCISE)
     finally:
         discard_sample_workspace(base)
 
