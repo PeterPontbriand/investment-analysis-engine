@@ -25,6 +25,7 @@ The `yfinance` Python library is Apache-2.0. That license covers the library's c
 ### Yahoo Finance
 
 - The Yahoo terms ban automated collection of data. `yfinance` is an automated reader. So even use A (below) is in a grey area: the terms give no permission for it.
+- The [Yahoo Finance fallback record](YAHOO_FALLBACK_RECORD.md) states what stops if Yahoo stops and how a replacement would be chosen.
 - The project keeps Yahoo as the default price source for use A only. Yahoo can block or change its service at any time. When a price cannot be read, the engine names the failed source and leaves out the price comparison. Facts from the SEC still work.
 - The user documents tell the investor that Yahoo prices are for their own use. They call Yahoo the default price source. They do not call `yfinance` an official Yahoo interface.
 - "No" for Yahoo below means that the terms ban the use unless Yahoo gives written permission. It does not mean that the law bans it.
