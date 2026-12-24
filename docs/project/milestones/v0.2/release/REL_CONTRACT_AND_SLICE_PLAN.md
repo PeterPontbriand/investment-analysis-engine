@@ -127,7 +127,7 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   the baseline again, so that from then on the check compares with `1.0.0` itself. The project owner pushes the tag
   `v1.0.0` only when every check of [section 4](#4-the-release-checks) holds on the same commit.
 - **Scope:** the release files as in REL.4, the baseline, and the milestone's closing changes.
-- **Branch:** to be set.
+- **Branch:** `feat/rel-6-release-1-0-0`.
 - **Detail:** [Section 4](#4-the-release-checks).
 
 ## 4. The release checks
