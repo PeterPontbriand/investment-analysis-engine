@@ -114,6 +114,9 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   `as_of` inside a trading day now uses the previous close, and that runs saved before keep their values.
 - **Release candidate 2:** `1.0.0rc2` carries both fixes. Its notes are `docs/releases/1.0.0rc2.md`. The change that
   prepares it sets the version, as REL.4 did, and the project owner pushes the tag.
+- **Release candidate 3:** `1.0.0rc3` carries the prepared sample. The sample's free cash flow growth run was stored under
+  result schema 10, which the engine no longer reads, and the test did not decode it. The test now reads the overview and
+  the text of every sample run. Its notes are `docs/releases/1.0.0rc3.md`.
 - **Branch:** one for each fix.
 - **Detail:** ⚠ no slice plan yet.
 
