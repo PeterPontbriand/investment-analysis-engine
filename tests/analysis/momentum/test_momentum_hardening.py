@@ -1,6 +1,6 @@
 """Slice F regression coverage for Momentum's shared contracts."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time
 
 import pandas as pd
 import pytest
@@ -29,7 +29,7 @@ def test_resolver_truncates_future_bars_and_retains_provenance() -> None:
         FixtureMarketDataProvider(frame),
         clock=lambda: datetime(2026, 2, 1, tzinfo=UTC),
     )
-    boundary = datetime(2026, 1, 3, 23, 59, tzinfo=UTC)
+    boundary = datetime.combine(date(2026, 1, 3), time.max, tzinfo=UTC)  # a date-only boundary
 
     resolved = resolver.resolve(
         ticker="TEST", start_date="2026-01-01", as_of=boundary, effective_as_of=boundary, use_cache=True

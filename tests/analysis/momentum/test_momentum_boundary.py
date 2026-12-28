@@ -6,7 +6,7 @@ truncation to observations at or before ``as_of``, and a data-quality check on t
 ``--as-of`` run fetches is tested in ``test_momentum_as_of_fetch.py``.
 """
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from unittest.mock import MagicMock
 
 import pandas as pd
@@ -49,8 +49,12 @@ def _bar_time(position: int) -> datetime:
     return FIRST_BAR + timedelta(days=position)
 
 
-def test_as_of_keeps_the_bar_exactly_at_the_boundary() -> None:
-    run = _run([float(10 + value) for value in range(10)], as_of=_bar_time(7))
+def _end_of_bar_day(position: int) -> datetime:
+    return datetime.combine(_bar_time(position).date(), time.max, tzinfo=UTC)
+
+
+def test_as_of_keeps_the_bar_of_the_day_whose_end_is_the_boundary() -> None:
+    run = _run([float(10 + value) for value in range(10)], as_of=_end_of_bar_day(7))
 
     assert run.metrics is not None
     assert run.metrics.current_price == 17.0
@@ -133,7 +137,7 @@ def test_live_run_rejects_a_bar_dated_beyond_the_skew_tolerance_with_a_specific_
 
 
 def test_as_of_run_is_unaffected_because_truncation_already_excludes_the_future_bar() -> None:
-    run = _run_with_final_bar(timedelta(days=30), as_of=_bar_time(7))
+    run = _run_with_final_bar(timedelta(days=30), as_of=_end_of_bar_day(7))
 
     assert run.metrics is not None
     assert run.metrics.current_price == 17.0

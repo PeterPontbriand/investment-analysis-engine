@@ -1,0 +1,64 @@
+name: Commit identity
+
+# Fails a pull request when a commit has an author or committer other than the project owner,
+# or a message with an AI attribution trailer. A squash merge copies every commit author into
+# a Co-authored-by line, and GitHub then lists that author as a contributor.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  identity:
+    name: Commit identity
+    # Dependabot pull requests are never merged, so they are not checked.
+    if: github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check commit authors and trailers
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+
+          allowed = "105376314+PeterPontbriand@users.noreply.github.com"
+          out = subprocess.run(
+              ["gh", "api", "--paginate",
+               f"repos/{os.environ['REPOSITORY']}/pulls/{os.environ['NUMBER']}/commits?per_page=100",
+               "--jq", ".[] | {sha: .sha, commit: .commit} | tojson"],
+              check=True, capture_output=True, text=True,
+          ).stdout
+          commits = [json.loads(line) for line in out.splitlines() if line.strip()]
+          bad = []
+          trailer = re.compile(r"^(Co-authored-by|Claude-Session):", re.I | re.M)
+          for item in commits:
+              info = item["commit"]
+              author = info["author"]["email"]
+              committer = info["committer"]["email"]
+              problems = []
+              if author != allowed:
+                  problems.append(f"author {author}")
+              if committer not in (allowed, "noreply@github.com"):
+                  problems.append(f"committer {committer}")
+              if trailer.search(info["message"]):
+                  problems.append("a Co-authored-by or Claude-Session line")
+              if problems:
+                  bad.append(f"{item['sha'][:8]}: " + ", ".join(problems))
+          if bad:
+              print("These commits would add a contributor or attribution:")
+              print("\n".join(bad))
+              print(f"Fix: git rebase --exec 'git commit --amend --no-edit --reset-author' with user.email {allowed}.")
+              sys.exit(1)
+          print("All commits use the project owner's address.")
+          PYTHON

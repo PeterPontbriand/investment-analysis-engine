@@ -34,10 +34,10 @@ def test_every_run_of_the_shipped_sample_keeps_its_id_and_stays_readable_after_t
     database = SQLiteDatabase(ProjectSettings(database_url=f"sqlite:///{path.as_posix()}"))
     try:
         repository = SQLiteAnalysisRunRepository(database)
-        for run_id, *_ in before:
+        for run_id, _refresh_id, stored_version, _envelope in before:
             run = repository.get(UUID(str(run_id)))
             assert run is not None
-            assert (run.analysis_run_id, run.run_schema_version) == (UUID(str(run_id)), 4)
+            assert (run.analysis_run_id, run.run_schema_version) == (UUID(str(run_id)), stored_version)
     finally:
         database.close()
     with closing(sqlite3.connect(path)) as connection:

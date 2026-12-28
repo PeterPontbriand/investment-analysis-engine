@@ -113,6 +113,7 @@ from investment_analysis_engine.application.database_care import (
 from investment_analysis_engine.application.database_identity import follow_database_identity
 from investment_analysis_engine.application.diagnostics import build_diagnostic_report
 from investment_analysis_engine.application.entry_check import add_watchlist_entries_checked
+from investment_analysis_engine.application.exchange_rates import look_up_exchange_rates
 from investment_analysis_engine.application.failures import SavingFailureError, describe_failure
 from investment_analysis_engine.application.instrument_profiles import (
     get_instrument_profile,
@@ -189,6 +190,7 @@ from investment_analysis_engine.data.repositories.workspaces import WorkspaceKin
 from investment_analysis_engine.help.bundle import load_help_bundle
 from investment_analysis_engine.help.locales import DEFAULT_LOCALE
 from investment_analysis_engine.reporting.documents.company_about import build_company_about_document
+from investment_analysis_engine.reporting.documents.exchange_rates import build_exchange_rates_document
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.instrument_profile import build_instrument_profile_document
 from investment_analysis_engine.reporting.documents.prices import build_prices_document
@@ -612,6 +614,25 @@ def _prices(context: ApplicationContext, parameters: RequestParameters) -> BaseM
     )
 
 
+def _date_parameter(parameters: RequestParameters, name: str) -> date | None:
+    """Return the query parameter ``name`` as a date, or ``None`` when it is not given."""
+    text = parameters.query.get(name)
+    if text is None:
+        return None
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        raise InvalidParameterError(f"{name} must be a date written YYYY-MM-DD.", parameters=(name,)) from None
+
+
+def _exchange_rates(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    return build_exchange_rates_document(
+        look_up_exchange_rates(
+            context, start=_date_parameter(parameters, "start"), end=_date_parameter(parameters, "end")
+        )
+    )
+
+
 def _instrument_profile(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
     return build_instrument_profile_document(get_instrument_profile(context, parameters.path["ticker"]))
 
@@ -1024,6 +1045,7 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
         "look_up_instrument_profile": _instrument_profile_lookup,
         "get_company_about": _company_about,
         "get_prices": _prices,
+        "get_exchange_rates": _exchange_rates,
         "look_up_company_about": _company_about_lookup,
         "get_help_index": _help_index,
         "get_help_term": _help_term,
