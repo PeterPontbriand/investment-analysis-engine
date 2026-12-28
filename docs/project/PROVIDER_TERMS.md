@@ -11,7 +11,7 @@ This record states what each data provider's published terms say, and what the p
 
 ## What each provider's terms say
 
-The pages below were read on 2026-12-08. Read them again before each release that adds a provider, before the first release that is not a pre-release, and before any hosted or paid use.
+The pages below were read on 2026-12-08, and again on 2026-12-28 before release 1.0.0. The Yahoo terms had a new version, dated 2026-12-11. Its sections 2(d), 2(e) and 2(h) still say what the table states. No page has a change that affects the project's rules. Read the pages again before each release that adds a provider and before any hosted or paid use.
 
 | Provider (`provider_id`) | What the engine takes | Terms, in short | Source |
 | :--- | :--- | :--- | :--- |

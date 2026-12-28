@@ -27,8 +27,8 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
 | REL.7 | [The clean clone check](#rel7--the-clean-clone-check) | Complete | 2026-12-22 |
 | REL.3 | [The stability promise in the user documents](#rel3--the-stability-promise-in-the-user-documents) | Complete | 2026-12-22 |
 | REL.4 | [Release candidate 1](#rel4--release-candidate-1) | Complete | 2026-12-23 |
-| REL.5 | [Fix rounds and later release candidates](#rel5--fix-rounds-and-later-release-candidates) | In progress | |
-| REL.6 | [Release 1.0.0](#rel6--release-100) | Planned | |
+| REL.5 | [Fix rounds and later release candidates](#rel5--fix-rounds-and-later-release-candidates) | Complete | 2026-12-28 |
+| REL.6 | [Release 1.0.0](#rel6--release-100) | Complete | 2026-12-28 |
 
 ## 3. The slices
 
@@ -127,7 +127,12 @@ Placement among other work packages: [milestone plan](../IMPLEMENTATION_PLAN.md#
   the baseline again, so that from then on the check compares with `1.0.0` itself. The project owner pushes the tag
   `v1.0.0` only when every check of [section 4](#4-the-release-checks) holds on the same commit.
 - **Scope:** the release files as in REL.4, the baseline, and the milestone's closing changes.
-- **Branch:** to be set.
+- **Check 6 at the release:** the desktop's `1.0.0-rc.2` ran on Engine `1.0.0rc3`. It passed the manual check on Windows
+  and the automatic checks on Windows, Linux and macOS
+  ([the acceptance record](https://github.com/PeterPontbriand/investment-analysis-desktop/issues/150)). The manual round on
+  a Mac was still open. The project owner decided on 2026-12-28 to release Engine `1.0.0` before it. A defect that the Mac
+  round finds in the engine is fixed in a `1.0.x` release. The desktop's `1.0.0` waits for the Mac round.
+- **Branch:** `feat/rel-6-release-1-0-0`.
 - **Detail:** [Section 4](#4-the-release-checks).
 
 ## 4. The release checks

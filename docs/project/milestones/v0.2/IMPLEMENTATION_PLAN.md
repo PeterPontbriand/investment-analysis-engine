@@ -6,8 +6,7 @@ service, up to engine release 1.0.0.
 ## At a glance
 
 - **What this milestone is:** the work that ends with engine release 1.0.0, the first release that is not a
-  pre-release. The remaining work is the release itself, through release candidates
-  ([row 20](release/REL_CONTRACT_AND_SLICE_PLAN.md)).
+  pre-release. The release is prepared in [row 20](release/REL_CONTRACT_AND_SLICE_PLAN.md).
 - **What it is not:** more strategies (they come after 1.0.0, in the Master Plan's
   [Strategy growth](../../MASTER_PLAN.md#strategy-growth)), remote access, several users, Parquet/Arrow export, a
   graphical interface in this repository, or anything that involves a language model.
@@ -60,8 +59,8 @@ Appendix B explains the codes of the completed rows.
 | 19A | [Price lookup for tickers (WP)](#19a-price-lookup-for-tickers) | Complete | 2026-12-20 |
 | 19B | [User documentation access (DOC.1)](#19b-user-documentation-access) | Complete | 2026-12-22 |
 | 19C | [Price lookup fixes (WP15 to WP24)](#19c-price-lookup-fixes) | Complete | 2026-12-22 |
-| 20 | [Release 1.0.0 (REL)](release/REL_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
-| 15D | [Simulated strategy contributor run](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Planned | |
+| 20 | [Release 1.0.0 (REL)](release/REL_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-28 |
+| Deferred | [Simulated strategy contributor run (15D)](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Deferred | |
 | Deferred | [Remote access (SVC.9)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc9--remote-access) | Deferred | |
 | Deferred | [Several workspaces and new periods (SVC.10, SVC.10a)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc10--several-workspaces-for-one-user) | Deferred | |
 | Deferred | [Several users (SVC.11)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc11--several-users) | Deferred | |
