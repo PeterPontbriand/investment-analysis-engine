@@ -20,9 +20,9 @@ Placement among other work: [Master Plan, Strategy growth](../../MASTER_PLAN.md#
 
 | Order | Unit | Status | Completed |
 | :--- | :--- | :--- | :--- |
-| 1 | [Plan record](#plan-record) | In progress | |
-| 2 | [BT.1a Exchange-rate range and spans](#bt1a--exchange-rate-range-and-spans) | Next | |
-| 3 | [BT.1b Monthly returns](#bt1b--monthly-returns) | Planned | |
+| 1 | [Plan record](#plan-record) | Complete | 2026-12-23 |
+| 2 | [BT.1a Exchange-rate range and spans](#bt1a--exchange-rate-range-and-spans) | Complete | 2026-12-28 |
+| 3 | [BT.1b Monthly returns](#bt1b--monthly-returns) | Next | |
 | 4 | [FX.1 The exchange-rate endpoint](#fx1--the-exchange-rate-endpoint) | Planned | |
 | 5 | [BT.1c Price-series conversion](#bt1c--price-series-conversion) | Planned | |
 | 6 | [BT.2 Market beta strategy](#bt2--market-beta-strategy) | Planned | |
