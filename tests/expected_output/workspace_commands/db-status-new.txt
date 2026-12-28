@@ -1,5 +1,5 @@
 exit 0
 --- stdout
-Database: "<database>" State: ready Revision: 0018_schedule_due_results; expected: 0018_schedule_due_results Database is ready.
+Database: "<database>" State: ready Revision: 0019_exchange_rate_spans; expected: 0019_exchange_rate_spans Database is ready.
 --- stderr
 

@@ -68,13 +68,14 @@ def test_cli_schema_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
                         "database_identity",
                         "listing_links",
                         "exchange_rates",
+                        "exchange_rate_spans",
                         "refresh_records",
                         "schedules",
                     }
                 )
                 assert set(tables) == expected
                 versions = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars().all()
-                assert versions == ([] if operation == "downgrade" else ["0018_schedule_due_results"])
+                assert versions == ([] if operation == "downgrade" else ["0019_exchange_rate_spans"])
         finally:
             database.close()
     assert not unused.exists()
@@ -107,7 +108,7 @@ def test_workspace_revision_downgrade_retains_predecessor_data(tmp_path: Path) -
         command.upgrade(config, "head")
         with database.read() as connection:
             version = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-            assert version == "0018_schedule_due_results"
+            assert version == "0019_exchange_rate_spans"
     finally:
         database.close()
 
@@ -232,7 +233,7 @@ def test_borrowed_transaction_is_not_committed_or_closed(tmp_path: Path) -> None
             assert not connection.closed
             assert connection.in_transaction()
             revision = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
-            assert revision == "0018_schedule_due_results"
+            assert revision == "0019_exchange_rate_spans"
             raise RuntimeError("outer rollback")
 
     try:
@@ -568,7 +569,7 @@ def test_telemetry_revision_drops_the_events_of_an_engine_0_2_0a7_database(tmp_p
                 "INSERT INTO watchlists VALUES ('watchlist-1','core','Core','2026-09-15T12:00:00.000000Z',NULL)"
             )
 
-        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0018_schedule_due_results")
+        assert readiness.upgrade_database(database) == (ReadinessOutcome.UPGRADED, "0019_exchange_rate_spans")
         assert ensure_database_ready(database) is ReadinessOutcome.READY
         with database.read() as connection:
             tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
@@ -718,5 +719,36 @@ def test_schedule_due_results_revision_keeps_each_schedule_and_downgrades(tmp_pa
             days = connection.exec_driver_sql("SELECT days FROM schedules").scalar_one()
         assert days == "mon,wed"
         assert "last_due_result" not in columns
+    finally:
+        database.close()
+
+
+def test_exchange_rate_spans_revision_keeps_stored_rates_of_an_engine_1_0_0rc1_database(tmp_path: Path) -> None:
+    """A database written by 1.0.0rc1 keeps its rates, gets an empty span table, and downgrades without losing rates."""
+    path = tmp_path / "engine-1.0.0rc1.sqlite3"
+    config = migration_config(path)
+    command.upgrade(config, "0018_schedule_due_results")
+    database = SQLiteDatabase(ProjectSettings(database_url=f"sqlite:///{path.as_posix()}"))
+    try:
+        with database.transaction() as connection:
+            connection.exec_driver_sql(
+                "INSERT INTO exchange_rates (series, rate_date, value, fetched_at, schema_version) "
+                "VALUES ('FXUSDCAD', '2026-12-04', 1.4213, '2026-12-06T12:00:00.000000Z', 1)"
+            )
+        command.upgrade(config, "head")
+        assert ensure_database_ready(database) is ReadinessOutcome.READY
+        with database.read() as connection:
+            assert connection.exec_driver_sql("SELECT count(*) FROM exchange_rate_spans").scalar_one() == 0
+            assert connection.exec_driver_sql("SELECT count(*) FROM exchange_rates").scalar_one() == 1
+        with pytest.raises(IntegrityError), database.transaction() as connection:
+            connection.exec_driver_sql(
+                "INSERT INTO exchange_rate_spans (series, first_date, last_date, fetched_at, schema_version) "
+                "VALUES ('FXUSDCAD', '2026-12-05', '2026-12-01', '2026-12-06T12:00:00.000000Z', 1)"
+            )
+        command.downgrade(config, "0018_schedule_due_results")
+        with database.read() as connection:
+            tables = set(connection.exec_driver_sql("SELECT name FROM sqlite_schema WHERE type='table'").scalars())
+            assert "exchange_rate_spans" not in tables
+            assert connection.exec_driver_sql("SELECT count(*) FROM exchange_rates").scalar_one() == 1
     finally:
         database.close()

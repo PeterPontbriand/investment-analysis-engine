@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, ClassVar, Final, Literal, Protocol, runtime_checkable
 
 import numpy as np
@@ -272,6 +272,22 @@ def last_finished_session_day(retrieved_at: datetime | None, retrieval_day: date
     """
     day = retrieval_day if retrieved_at is None else retrieved_at.astimezone(UTC).date()
     return day - timedelta(days=1)
+
+
+def last_closed_day_at_boundary(as_of: datetime) -> date:
+    """Return the last day whose close is final at the boundary instant ``as_of``.
+
+    A daily row is dated by the exchange's local day, and its close is set when that session ends. The engine does not
+    know an exchange's closing time, so the end of the UTC day stands in for it: every supported exchange closes before
+    midnight UTC. A row dated D counts only when ``as_of`` is at or after the last instant of UTC day D, which is the
+    instant a date-only ``as_of`` stands for. A boundary inside a UTC day therefore gives the day before it.
+
+    Args:
+        as_of: The timezone-aware point-in-time boundary.
+    """
+    boundary = as_of.astimezone(UTC)
+    day = boundary.date()
+    return day if boundary.timetz().replace(tzinfo=None) == time.max else day - timedelta(days=1)
 
 
 def split_adjusted_close_on_or_before(history: SplitAdjustedHistory, as_of: date) -> tuple[date, float]:

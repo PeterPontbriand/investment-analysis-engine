@@ -1,6 +1,8 @@
 """The refresh operations: preparing (the checks, the snapshot, the ID) and running (the outcome and progress)."""
 
+import logging
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -395,3 +397,43 @@ def test_no_entry_runs_when_any_entry_is_rejected(isolated_cli_settings: Project
         )
 
     assert runs.calls == []
+
+
+def test_the_test_only_delay_waits_before_each_entry_and_warns(
+    isolated_cli_settings: ProjectSettings, caplog: pytest.LogCaptureFixture
+) -> None:
+    context = _seed(isolated_cli_settings.model_copy(update={"test_only_refresh_entry_delay_seconds": 0.2}))
+
+    with fakes(Probe()), caplog.at_level(logging.WARNING, logger="investment_analysis_engine.application.refresh"):
+        started = time.monotonic()
+        outcome = _refresh(context, WatchlistName("Core"), workers=1)
+        elapsed = time.monotonic() - started
+
+    assert elapsed >= 0.4
+    assert [result.ticker for result in outcome.document.results] == ["AAPL", "MSFT"]
+    assert "test_only_refresh_entry_delay_seconds" in caplog.text
+
+
+def test_a_stop_request_ends_the_test_only_delay_early(isolated_cli_settings: ProjectSettings) -> None:
+    context = _seed(isolated_cli_settings.model_copy(update={"test_only_refresh_entry_delay_seconds": 60}))
+    stop = threading.Event()
+
+    def on_started(_event: RefreshProgress[StrategyRun]) -> None:
+        stop.set()
+
+    with fakes(Probe()):
+        started = time.monotonic()
+        outcome = _refresh(context, WatchlistName("Core"), workers=1, cancellation=stop, on_progress=on_started)
+        elapsed = time.monotonic() - started
+
+    assert elapsed < 30
+    assert [result.ticker for result in outcome.document.results] == ["AAPL"]
+
+
+def test_no_delay_is_added_by_default(isolated_cli_settings: ProjectSettings, caplog: pytest.LogCaptureFixture) -> None:
+    context = _seed(isolated_cli_settings)
+
+    with fakes(Probe()), caplog.at_level(logging.WARNING):
+        _refresh(context, WatchlistName("Core"), workers=1)
+
+    assert "test_only_refresh_entry_delay_seconds" not in caplog.text
