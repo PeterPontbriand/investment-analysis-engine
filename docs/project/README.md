@@ -60,7 +60,7 @@ User-facing financial semantics remain authoritative in:
 - [Analysis Strategy Guides](../user/strategies/README.md)
 ## Documentation authority for implementation work
 
-Precedence between documents is defined once, in [`AGENTS.md` §2](../../AGENTS.md#2-documentation-precedence).
+Precedence between documents is defined once, in [`AGENTS.md` §2](../../AGENTS.md#2-documentation-precedence). Agent skills in `.agents/skills/` rank below those documents. After a change to a skill, run `uv run python -m scripts.sync_skills` to rewrite the copy in `.claude/skills/`; a test fails when the copies differ.
 
 ## Diagrams
 

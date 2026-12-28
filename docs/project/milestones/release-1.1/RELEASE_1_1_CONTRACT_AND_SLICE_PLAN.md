@@ -107,7 +107,7 @@ The units run in four waves (EN4). Units in one wave run at the same time:
   `CONTRIBUTING.md` and `docs/project/README.md`. A trial by an agent with no earlier context is recorded in the pull
   request text (SK7).
 - **Branch:** `feat/sk-1-agent-skills`.
-- **Detail:** [Appendix B](#appendix-b-decisions-sk1-to-sk9-agent-skills-issue-496), SK1 to SK9. ⚠ no slice plan yet
+- **Detail:** [Appendix B](#appendix-b-decisions-sk1-to-sk9-agent-skills-issue-496), SK1 to SK9, and the [spec](specs/sk-1.md).
 
 ### UX.1 — Explanations of unavailable tests and metrics
 
