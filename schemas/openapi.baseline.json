@@ -630,6 +630,9 @@
               },
               {
                 "$ref": "#/components/schemas/AltmanDocument"
+              },
+              {
+                "$ref": "#/components/schemas/MarketBetaDocument"
               }
             ],
             "description": "The strategy's document, as its command's --json writes it; its analysis key says which strategy."
@@ -2266,9 +2269,229 @@
         "title": "EraseRequest",
         "type": "object"
       },
+      "ExchangeRateItem": {
+        "additionalProperties": false,
+        "description": "One day's published rate.",
+        "properties": {
+          "fetched_at": {
+            "description": "When the engine read the rate from the Bank of Canada.",
+            "format": "date-time",
+            "title": "Fetched At",
+            "type": "string"
+          },
+          "rate": {
+            "description": "Canadian dollars for one US dollar, as the Bank of Canada publishes it.",
+            "title": "Rate",
+            "type": "number"
+          },
+          "rate_date": {
+            "description": "The day the rate describes, as YYYY-MM-DD.",
+            "format": "date",
+            "title": "Rate Date",
+            "type": "string"
+          },
+          "usable_from": {
+            "description": "The first day a value may use this rate, as YYYY-MM-DD: the day after `rate_date`.",
+            "format": "date",
+            "title": "Usable From",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rate_date",
+          "rate",
+          "usable_from",
+          "fetched_at"
+        ],
+        "title": "ExchangeRateItem",
+        "type": "object"
+      },
+      "ExchangeRatesDocument": {
+        "additionalProperties": false,
+        "description": "The published rates of one series: the newest one, or those of a range of days.\n\n``schema_version`` is this document's own lineage and is independent of every other document's.",
+        "properties": {
+          "base_currency": {
+            "description": "The currency that one unit of is priced: `USD`.",
+            "title": "Base Currency",
+            "type": "string"
+          },
+          "evaluated_at": {
+            "description": "When the request was answered.",
+            "format": "date-time",
+            "title": "Evaluated At",
+            "type": "string"
+          },
+          "items": {
+            "description": "The published rates, oldest first: for the newest rate, at most one; for a range, every rate dated in the range. A day with no published rate, such as a weekend or a holiday, has no item, and a range before 2017-01-03, when the series begins, starts at the first published rate. The rate the engine uses for a value dated on a day is the rate dated that day, or the newest earlier one that is at most 7 days older than the day, and only one the engine had read by then; no such rate means the value cannot be converted.",
+            "items": {
+              "$ref": "#/components/schemas/ExchangeRateItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "license_classes": {
+            "$ref": "#/components/schemas/LicenseClassesPart",
+            "description": "The license classes of the Bank of Canada data in the document, for the document as a whole."
+          },
+          "quote_currency": {
+            "description": "The currency the rate is written in: `CAD`.",
+            "title": "Quote Currency",
+            "type": "string"
+          },
+          "range_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last day of the requested range, as YYYY-MM-DD; null when the newest rate was asked for.",
+            "title": "Range End"
+          },
+          "range_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first day of the requested range, as YYYY-MM-DD; null when the newest rate was asked for.",
+            "title": "Range Start"
+          },
+          "rate_label": {
+            "description": "What kind of rate it is, as the Bank of Canada calls it.",
+            "title": "Rate Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same as `reason_code`, in words for people; null when it is null.",
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RateFailure"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`exchange_rate_unavailable` when the Bank of Canada could not be read for some days of the request, or when no newest rate was found, so `items` can be incomplete; `exchange_rate_stale` when the newest rate is dated more than 7 days before today. Null otherwise."
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "series": {
+            "description": "The identifier of the rate series, `FXUSDCAD`.",
+            "title": "Series",
+            "type": "string"
+          },
+          "source": {
+            "description": "The identifier of the data source, such as `yahoo_finance`.",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "series",
+          "base_currency",
+          "quote_currency",
+          "source",
+          "rate_label",
+          "range_start",
+          "range_end",
+          "evaluated_at",
+          "items",
+          "reason_code",
+          "reason",
+          "license_classes"
+        ],
+        "title": "ExchangeRatesDocument",
+        "type": "object"
+      },
+      "ExplainedMetricResultPart": {
+        "additionalProperties": false,
+        "description": "One metric with the explanation of why it has no value; the explanation is null when it has a value.",
+        "properties": {
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplanationPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the metric has no value, in words for an investor; null when it has a value.",
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/MetricStatus"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The value of the metric; null when it has none.",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "status",
+          "value",
+          "reason_code",
+          "reason",
+          "explanation"
+        ],
+        "title": "ExplainedMetricResultPart",
+        "type": "object"
+      },
       "ExplanationPart": {
         "additionalProperties": false,
-        "description": "Why a run has no result: what the analysis needs, what was found, why no result is right, what to do.\n\nIt is built from stored structure only. A part is null where there is nothing to say.",
+        "description": "Why a run, or a test or metric inside a run, has no result: what is needed, what was found, why, what to do.\n\nIt is built from stored structure only. A part is null where there is nothing to say.",
         "properties": {
           "found": {
             "anyOf": [
@@ -2427,7 +2650,7 @@
             "title": "Effective As Of"
           },
           "eps_cagr": {
-            "$ref": "#/components/schemas/MetricResultPart"
+            "$ref": "#/components/schemas/ExplainedMetricResultPart"
           },
           "explanation": {
             "anyOf": [
@@ -2440,13 +2663,13 @@
             ]
           },
           "fcf_cagr": {
-            "$ref": "#/components/schemas/MetricResultPart"
+            "$ref": "#/components/schemas/ExplainedMetricResultPart"
           },
           "fcf_per_share_cagr": {
-            "$ref": "#/components/schemas/MetricResultPart"
+            "$ref": "#/components/schemas/ExplainedMetricResultPart"
           },
           "fcf_yield": {
-            "$ref": "#/components/schemas/MetricResultPart"
+            "$ref": "#/components/schemas/ExplainedMetricResultPart"
           },
           "forward_evidence": {
             "$ref": "#/components/schemas/FCFForwardEvidencePart"
@@ -5620,6 +5843,733 @@
         "title": "LocaleItem",
         "type": "object"
       },
+      "MarketBetaConversionPart": {
+        "additionalProperties": false,
+        "description": "Where the rates that converted a series' month-end closes come from.",
+        "properties": {
+          "label": {
+            "description": "How the rate is described: an indicative daily average.",
+            "title": "Label",
+            "type": "string"
+          },
+          "series": {
+            "description": "The rate's series: Canadian dollars per one US dollar.",
+            "title": "Series",
+            "type": "string"
+          },
+          "source": {
+            "description": "The provider of the rates: `bank_of_canada`.",
+            "title": "Source",
+            "type": "string"
+          },
+          "target_currency": {
+            "description": "The return currency the closes are converted into.",
+            "title": "Target Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "series",
+          "label",
+          "target_currency"
+        ],
+        "title": "MarketBetaConversionPart",
+        "type": "object"
+      },
+      "MarketBetaDocument": {
+        "additionalProperties": false,
+        "description": "The Market beta document.\n\n``beta --json`` and a replay write it.",
+        "properties": {
+          "analysis": {
+            "const": "market_beta",
+            "description": "The identifier of the analysis (the strategy) that produced the result.",
+            "title": "Analysis",
+            "type": "string"
+          },
+          "anchor_filing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnchorFilingPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "benchmark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The benchmark ticker; null when none could be chosen.",
+            "title": "Benchmark"
+          },
+          "benchmark_is_default": {
+            "description": "Whether the benchmark is the default for the return currency.",
+            "title": "Benchmark Is Default",
+            "type": "boolean"
+          },
+          "benchmark_series": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketBetaSeriesPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diagnostics": {
+            "description": "One entry for each step of finding the inputs, in the order the steps ran.",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DiagnosticPart"
+                },
+                {
+                  "$ref": "#/components/schemas/ProviderDiagnosticPart"
+                }
+              ]
+            },
+            "title": "Diagnostics",
+            "type": "array"
+          },
+          "effective_as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "format": "date-time",
+                "type": "string"
+              }
+            ],
+            "description": "A date (YYYY-MM-DD) when the boundary was given as a date, else an ISO 8601 instant with its UTC offset.",
+            "title": "Effective As Of"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplanationPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_month": {
+            "description": "The first month of the window, written `YYYY-MM`.",
+            "title": "First Month",
+            "type": "string"
+          },
+          "input_failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketBetaInputFailurePart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "instrument": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketBetaSeriesPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "instrument_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstrumentKindPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_month": {
+            "description": "The last month of the window, the last complete month before the boundary, written `YYYY-MM`.",
+            "title": "Last Month",
+            "type": "string"
+          },
+          "license_classes": {
+            "$ref": "#/components/schemas/LicenseClassesPart",
+            "description": "The license classes of the provider data in the document and in each part, derived from the providers the document names and from what its strategy declares each part is computed from.",
+            "readOnly": true
+          },
+          "limitations": {
+            "description": "Limits of the method that apply to this result, in words for an investor.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "method": {
+            "const": "monthly_ols_beta",
+            "description": "The identifier of the method that produced the result, such as `momentum-sma-crossover`.",
+            "title": "Method",
+            "type": "string"
+          },
+          "method_version": {
+            "description": "The version of the method's calculation rules.",
+            "title": "Method Version",
+            "type": "integer"
+          },
+          "minimum_periods": {
+            "description": "The fewest month pairs the run required for a beta.",
+            "title": "Minimum Periods",
+            "type": "integer"
+          },
+          "pairs": {
+            "description": "The months of the window in which both series have a return, in month order.",
+            "items": {
+              "$ref": "#/components/schemas/MarketBetaPairPart"
+            },
+            "title": "Pairs",
+            "type": "array"
+          },
+          "periods": {
+            "description": "The calendar months of the window.",
+            "title": "Periods",
+            "type": "integer"
+          },
+          "provider_check": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProviderCheckItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The result of the data source check the run made, one item for each source checked; null when no check was made.",
+            "title": "Provider Check"
+          },
+          "provider_failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the run has no beta, in words for an investor; null when it has one.",
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requested_as_of": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  }
+                ],
+                "description": "A date (YYYY-MM-DD) when the boundary was given as a date, else an ISO 8601 instant with its UTC offset."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The point-in-time boundary the caller asked for; null when the run used the current time.",
+            "title": "Requested As Of"
+          },
+          "result_schema_version": {
+            "description": "The version of the stored result shape this document was made from.",
+            "title": "Result Schema Version",
+            "type": "integer"
+          },
+          "return_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The currency the returns are measured in; null when it could not be decided.",
+            "title": "Return Currency"
+          },
+          "schema_version": {
+            "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "security_identity": {
+            "$ref": "#/components/schemas/SecurityIdentityPart"
+          },
+          "statistics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketBetaStatisticsPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/CalculationStatus"
+          },
+          "ticker": {
+            "description": "The ticker symbol, in the engine's normal form (upper case).",
+            "title": "Ticker",
+            "type": "string"
+          },
+          "warnings": {
+            "description": "Warnings about the run, in words for an investor.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schema_version",
+          "analysis",
+          "method",
+          "ticker",
+          "status",
+          "provider_failure",
+          "provider_check",
+          "requested_as_of",
+          "effective_as_of",
+          "anchor_filing",
+          "security_identity",
+          "instrument_kind",
+          "result_schema_version",
+          "method_version",
+          "reason_code",
+          "reason",
+          "explanation",
+          "periods",
+          "minimum_periods",
+          "first_month",
+          "last_month",
+          "return_currency",
+          "benchmark",
+          "benchmark_is_default",
+          "statistics",
+          "instrument",
+          "benchmark_series",
+          "pairs",
+          "input_failure",
+          "warnings",
+          "limitations",
+          "diagnostics",
+          "license_classes"
+        ],
+        "title": "MarketBetaDocument",
+        "type": "object"
+      },
+      "MarketBetaInputFailurePart": {
+        "additionalProperties": false,
+        "description": "The input whose provider failure stopped the run, and the explanation.",
+        "properties": {
+          "input_name": {
+            "description": "The name of the input whose data source failure stopped the run.",
+            "title": "Input Name",
+            "type": "string"
+          },
+          "reason": {
+            "description": "What the data source reported, in words for an investor.",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "input_name",
+          "reason"
+        ],
+        "title": "MarketBetaInputFailurePart",
+        "type": "object"
+      },
+      "MarketBetaMissingMonthPart": {
+        "additionalProperties": false,
+        "description": "A month of the window for which a series has no monthly return.",
+        "properties": {
+          "month": {
+            "description": "A calendar month, written `YYYY-MM`.",
+            "title": "Month",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/MissingReturnReason"
+          }
+        },
+        "required": [
+          "month",
+          "reason"
+        ],
+        "title": "MarketBetaMissingMonthPart",
+        "type": "object"
+      },
+      "MarketBetaMonthEndPart": {
+        "additionalProperties": false,
+        "description": "The close of one complete month's last trading day, and its value in the return currency.",
+        "properties": {
+          "close": {
+            "description": "The adjusted close of that day, in the series' own currency.",
+            "title": "Close",
+            "type": "number"
+          },
+          "converted_close": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The close in the return currency; null when the conversion could not be made.",
+            "title": "Converted Close"
+          },
+          "day": {
+            "description": "The last trading day of the month in the series.",
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RateFailure"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a needed conversion could not be made, or null when it was made or not needed."
+          },
+          "month": {
+            "description": "A calendar month, written `YYYY-MM`.",
+            "title": "Month",
+            "type": "string"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rate used, or null when no conversion was made.",
+            "title": "Rate"
+          },
+          "rate_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date the rate describes, or null when no conversion was made.",
+            "title": "Rate Date"
+          }
+        },
+        "required": [
+          "month",
+          "day",
+          "close",
+          "converted_close",
+          "rate",
+          "rate_date",
+          "failure"
+        ],
+        "title": "MarketBetaMonthEndPart",
+        "type": "object"
+      },
+      "MarketBetaPairPart": {
+        "additionalProperties": false,
+        "description": "The returns of the instrument and of the benchmark in one calendar month.",
+        "properties": {
+          "benchmark": {
+            "description": "The benchmark's simple return for the month.",
+            "title": "Benchmark",
+            "type": "number"
+          },
+          "instrument": {
+            "description": "The instrument's simple return for the month (0.05 is 5 percent).",
+            "title": "Instrument",
+            "type": "number"
+          },
+          "month": {
+            "description": "A calendar month, written `YYYY-MM`.",
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "instrument",
+          "benchmark"
+        ],
+        "title": "MarketBetaPairPart",
+        "type": "object"
+      },
+      "MarketBetaSelection": {
+        "additionalProperties": false,
+        "description": "The Market beta selection: the window, the benchmark, the return currency and the shared fields.\n\n``periods`` and ``minimum_periods`` are copied from the strategy's settings when the selection is created, so a\nlater edit of the settings never changes a saved entry. ``benchmark`` and ``return_currency`` stay empty unless\nchosen: the return currency then follows the instrument's quote currency, and the benchmark the return currency.",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Run the analysis as of this date (the end of that day, UTC) or this moment, which needs a timezone offset; leave empty for the latest data.",
+            "title": "As of",
+            "x-term": "as-of-date"
+          },
+          "benchmark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Ticker of the market the instrument is compared with; leave empty for the default of the return currency.",
+            "title": "Benchmark",
+            "x-term": "beta-benchmark"
+          },
+          "minimum_periods": {
+            "description": "Fewest months with a return for both the instrument and the benchmark that a beta needs, from 12 up to the number of months.",
+            "title": "Minimum months",
+            "type": "integer",
+            "x-term": "beta-periods"
+          },
+          "periods": {
+            "description": "Number of calendar months of returns the beta looks back over, from 24 to 120, ending with the last complete month.",
+            "title": "Months",
+            "type": "integer",
+            "x-term": "beta-periods"
+          },
+          "return_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Currency the returns are measured in, USD or CAD; leave empty for the instrument's quote currency.",
+            "title": "Return currency",
+            "x-term": "return-currency"
+          },
+          "use_cache": {
+            "default": true,
+            "description": "Whether the analysis may read and write the local cache of fetched data.",
+            "title": "Use cached data",
+            "type": "boolean",
+            "x-term": "cache"
+          }
+        },
+        "title": "MarketBetaSelection",
+        "type": "object"
+      },
+      "MarketBetaSeriesPart": {
+        "additionalProperties": false,
+        "description": "The price series of one side of the regression: the instrument or the benchmark.",
+        "properties": {
+          "closes_through": {
+            "description": "The last day whose close the series may use: the day before the boundary's date, or the last day whose session had certainly ended when the data was read, whichever is earlier.",
+            "format": "date",
+            "title": "Closes Through",
+            "type": "string"
+          },
+          "conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketBetaConversionPart"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the conversion rates come from; null when the series is already in the return currency."
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ISO 4217 currency code the price is quoted in; null when not known.",
+            "title": "Currency"
+          },
+          "missing": {
+            "description": "The months of the window with no return for this series, each with the reason, in month order.",
+            "items": {
+              "$ref": "#/components/schemas/MarketBetaMissingMonthPart"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "month_ends": {
+            "description": "The month-end closes of the window and of the month before it, in month order.",
+            "items": {
+              "$ref": "#/components/schemas/MarketBetaMonthEndPart"
+            },
+            "title": "Month Ends",
+            "type": "array"
+          },
+          "observation_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The number of daily closes the data source returned.",
+            "title": "Observation Count"
+          },
+          "price_adjustment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the data source adjusted the closes, such as `adjusted` for splits and dividends.",
+            "title": "Price Adjustment"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of the data source, such as `yahoo_finance`.",
+            "title": "Provider Id"
+          },
+          "ticker": {
+            "description": "The ticker of the series.",
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "currency",
+          "provider_id",
+          "price_adjustment",
+          "observation_count",
+          "closes_through",
+          "conversion",
+          "month_ends",
+          "missing"
+        ],
+        "title": "MarketBetaSeriesPart",
+        "type": "object"
+      },
+      "MarketBetaStatisticsPart": {
+        "additionalProperties": false,
+        "description": "The statistics of the regression of the instrument's monthly returns on the benchmark's.",
+        "properties": {
+          "adjusted_beta": {
+            "$ref": "#/components/schemas/MetricResultPart"
+          },
+          "beta": {
+            "$ref": "#/components/schemas/MetricResultPart"
+          },
+          "correlation": {
+            "$ref": "#/components/schemas/ExplainedMetricResultPart"
+          },
+          "pair_count": {
+            "description": "The number of month pairs the statistics use.",
+            "title": "Pair Count",
+            "type": "integer"
+          },
+          "r_squared": {
+            "$ref": "#/components/schemas/ExplainedMetricResultPart"
+          },
+          "standard_error": {
+            "$ref": "#/components/schemas/ExplainedMetricResultPart"
+          }
+        },
+        "required": [
+          "beta",
+          "adjusted_beta",
+          "correlation",
+          "r_squared",
+          "standard_error",
+          "pair_count"
+        ],
+        "title": "MarketBetaStatisticsPart",
+        "type": "object"
+      },
       "MetricResultPart": {
         "additionalProperties": false,
         "description": "One metric: its status, its value when the status is ok, and the reason it has none otherwise.",
@@ -5679,6 +6629,17 @@
           "not_applicable"
         ],
         "title": "MetricStatus",
+        "type": "string"
+      },
+      "MissingReturnReason": {
+        "description": "Why a calendar month has no return.",
+        "enum": [
+          "no_close",
+          "invalid_close",
+          "conflicting_closes",
+          "no_prior_month_close"
+        ],
+        "title": "MissingReturnReason",
         "type": "string"
       },
       "MomentumDataResolutionPart": {
@@ -6790,6 +7751,16 @@
             "title": "Diagnostics",
             "type": "array"
           },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplanationPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "group": {
             "description": "The group the test belongs to, such as `Efficiency`.",
             "title": "Group",
@@ -6856,7 +7827,8 @@
           "operands",
           "diagnostics",
           "reason_code",
-          "reason"
+          "reason",
+          "explanation"
         ],
         "title": "PiotroskiTestPart",
         "type": "object"
@@ -9709,6 +10681,9 @@
               },
               {
                 "$ref": "#/components/schemas/AltmanSelection"
+              },
+              {
+                "$ref": "#/components/schemas/MarketBetaSelection"
               }
             ],
             "description": "The JSON Schema of the selection fields a request may carry, as schemas/selections publishes it."
@@ -10232,6 +11207,7 @@
                 "altman": "#/components/schemas/AltmanSelection",
                 "graham_growth_value": "#/components/schemas/GrahamGrowthSelection",
                 "graham_number": "#/components/schemas/GrahamNumberSelection",
+                "monthly_ols_beta": "#/components/schemas/MarketBetaSelection",
                 "piotroski": "#/components/schemas/PiotroskiSelection",
                 "reported_fcf_eps_cagr": "#/components/schemas/FCFGrowthSelection",
                 "sma_crossover": "#/components/schemas/MomentumSelection"
@@ -10256,6 +11232,9 @@
               },
               {
                 "$ref": "#/components/schemas/AltmanSelection"
+              },
+              {
+                "$ref": "#/components/schemas/MarketBetaSelection"
               }
             ],
             "title": "Selection"
@@ -10535,7 +11514,7 @@
   "info": {
     "description": "The endpoints of `ian serve` and of the engine service. Every request carries a bearer token: the per-launch token of `ian serve`, or a registered client's token. A request may name its workspace in the IAN-Workspace header; without it the request uses the workspace default. A client may send an IAN-Client header, name/version, which the engine never refuses. A client must tolerate unknown fields, unknown values and a higher schema_version.",
     "title": "Investment Analysis Engine local API",
-    "version": "1.0.0 (v1)"
+    "version": "1.1.0 (v1)"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -15603,6 +16582,379 @@
         },
         "summary": "Bring the user's database up to date after a verified backup of its data. A new database is created with no backup. Refused while a refresh runs.",
         "x-ian-scope": "admin"
+      }
+    },
+    "/v1/exchange-rates": {
+      "get": {
+        "operationId": "get_exchange_rates",
+        "parameters": [
+          {
+            "description": "The first day of a range, as YYYY-MM-DD. Give it with end, or leave both out for the newest rate.",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last day of a range, as YYYY-MM-DD, no later than today in UTC and at most 3653 days after start, both days counted. Give it with start, or leave both out for the newest rate.",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExchangeRatesDocument"
+                }
+              }
+            },
+            "description": "The document.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "A rejected parameter, or a Host or Origin the server does not allow.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No valid bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "The challenge: Bearer.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The token does not grant the permission the endpoint needs.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No such resource or workspace, or, for a request that asks a data provider, no data provider has data for it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The endpoint does not accept this method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The database is busy.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Show the newest published Bank of Canada rate of Canadian dollars for one US dollar (series FXUSDCAD, the indicative daily average), or with start and end every published daily rate of that range, oldest first. The newest rate is the newest dated before today in UTC. A day with no published rate, such as a weekend or a holiday, has no item, and a range before 2017-01-03, when the series begins, starts at the first published rate. The endpoint lists published rates and chooses none for a date. The rate the engine uses for a value dated on a day is the rate dated that day, or the newest earlier one that is at most 7 days older than the day, and only one the engine had read by then; no such rate means the value cannot be converted. Each item has its rate_date, its usable_from (the day after) and when the engine read it. The engine reads only the days it has not read before and keeps them in the workspace's database; if the Bank of Canada cannot be read, the answer holds the stored rates and its reason_code is exchange_rate_unavailable, and a newest rate older than the rule allows gets exchange_rate_stale. Saves no run. Data from the Bank of Canada: its terms require attribution (license class attribution_required).",
+        "x-ian-scope": "read"
       }
     },
     "/v1/help": {
@@ -21629,6 +22981,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/AltmanDocument"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MarketBetaDocument"
                     }
                   ]
                 }
@@ -24760,7 +26115,8 @@
                 "graham_growth_value",
                 "reported_fcf_eps_cagr",
                 "piotroski",
-                "altman"
+                "altman",
+                "monthly_ols_beta"
               ],
               "type": "string"
             }
