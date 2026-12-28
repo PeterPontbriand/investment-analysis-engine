@@ -22,8 +22,8 @@ Placement among other work: [Master Plan, Strategy growth](../../MASTER_PLAN.md#
 | :--- | :--- | :--- | :--- |
 | 1 | [Plan record](#plan-record) | Complete | 2026-12-23 |
 | 2 | [BT.1a Exchange-rate range and spans](#bt1a--exchange-rate-range-and-spans) | Complete | 2026-12-28 |
-| 3 | [BT.1b Monthly returns](#bt1b--monthly-returns) | Next | |
-| 4 | [FX.1 The exchange-rate endpoint](#fx1--the-exchange-rate-endpoint) | Planned | |
+| 3 | [BT.1b Monthly returns](#bt1b--monthly-returns) | Complete | 2026-12-28 |
+| 4 | [FX.1 The exchange-rate endpoint](#fx1--the-exchange-rate-endpoint) | Next | |
 | 5 | [BT.1c Price-series conversion](#bt1c--price-series-conversion) | Planned | |
 | 6 | [BT.2 Market beta strategy](#bt2--market-beta-strategy) | Planned | |
 | 7 | [REL11 Release 1.1.0](#rel11--release-110) | Planned | |
