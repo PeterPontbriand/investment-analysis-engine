@@ -469,8 +469,17 @@ def _figure_metric(result: FCFEarningsGrowthResult, key: str) -> MetricResult:
 
 
 def _figure(result: FCFEarningsGrowthResult, profile: InstrumentProfile | None, key: str) -> ExplainedMetricResultPart:
-    """Return the document part of a figure, with its explanation when it has no value."""
-    return explained_metric_part(_figure_metric(result, key), key, company_name(profile, result.ticker), EXPLANATIONS)
+    """Return the document part of a figure, with its explanation when it has no value inside a scored run.
+
+    A run that has no result carries the explanation of the whole run, so its figures carry none.
+    """
+    return explained_metric_part(
+        _figure_metric(result, key),
+        key,
+        company_name(profile, result.ticker),
+        EXPLANATIONS,
+        explain_unavailable=result.execution_status is CalculationStatus.OK,
+    )
 
 
 def _figure_explanation_lines(result: FCFEarningsGrowthResult, profile: InstrumentProfile | None) -> list[str]:

@@ -50,39 +50,21 @@
     "value": null,
     "reason_code": "invalid_request",
     "reason": "subject_id and currency are required.",
-    "explanation": {
-      "needs": "The growth rate of free cash flow compares its first and last year of the span.",
-      "found": "A value given to the analysis was not valid.",
-      "why_no_number": "An invalid value cannot be calculated with.",
-      "you_can": "Correct the value and run the analysis again.",
-      "term": "unavailable-by-design"
-    }
+    "explanation": null
   },
   "fcf_per_share_cagr": {
     "status": "unavailable",
     "value": null,
     "reason_code": "invalid_request",
     "reason": "subject_id and currency are required.",
-    "explanation": {
-      "needs": "The growth rate of free cash flow per share compares its first and last year of the span.",
-      "found": "A value given to the analysis was not valid.",
-      "why_no_number": "An invalid value cannot be calculated with.",
-      "you_can": "Correct the value and run the analysis again.",
-      "term": "unavailable-by-design"
-    }
+    "explanation": null
   },
   "eps_cagr": {
     "status": "unavailable",
     "value": null,
     "reason_code": "invalid_request",
     "reason": "subject_id and currency are required.",
-    "explanation": {
-      "needs": "The growth rate of earnings per share compares its first and last year of the span.",
-      "found": "A value given to the analysis was not valid.",
-      "why_no_number": "An invalid value cannot be calculated with.",
-      "you_can": "Correct the value and run the analysis again.",
-      "term": "unavailable-by-design"
-    }
+    "explanation": null
   },
   "trend_classification": "insufficient_or_nonmeaningful_growth",
   "market_capitalization": {

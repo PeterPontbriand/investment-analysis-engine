@@ -477,15 +477,30 @@ def metric_case(metric: MetricResult, input_key: str, company: str) -> Explanati
 
 
 def explained_metric_part(
-    metric: MetricResult, input_key: str, company: str, catalogue: StrategyExplanations
+    metric: MetricResult,
+    input_key: str,
+    company: str,
+    catalogue: StrategyExplanations,
+    *,
+    explain_unavailable: bool = True,
 ) -> ExplainedMetricResultPart:
-    """Return the document part of a metric, with its explanation when it has no value."""
+    """Return the document part of a metric, with its explanation when it has no value.
+
+    Args:
+        metric: The metric.
+        input_key: The catalogue key of the metric's input.
+        company: The company's name from the stored profile, else the ticker.
+        catalogue: The strategy's catalogue.
+        explain_unavailable: ``False`` when the run that holds the metric has no result, because the run's own
+            explanation then covers it.
+    """
+    case = metric_case(metric, input_key, company) if explain_unavailable else None
     return ExplainedMetricResultPart(
         status=metric.status,
         value=metric.value,
         reason_code=metric.reason_code,
         reason=metric.reason,
-        explanation=explanation_part(metric_case(metric, input_key, company), catalogue),
+        explanation=explanation_part(case, catalogue),
     )
 
 

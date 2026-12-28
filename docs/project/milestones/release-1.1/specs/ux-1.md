@@ -25,6 +25,7 @@ result, in the JSON document and on the command line, for new and saved runs ali
 ## Out of scope
 
 - A change to what a strategy calculates, to a status or reason code, or to a stored result, codec or method version.
+- The Graham price comparison, and the forward evidence of FCF Growth (see step 3).
 - Ratios and operands nested inside a test that is itself explained (the test's explanation covers them).
 - Strategies added after this unit declare their own part cases (BT.2's spec says so).
 
@@ -44,12 +45,17 @@ The unit is built in stages on one branch. Each stage ends with the fast check.
 1. **Piotroski tests (done).** `PiotroskiTestPart.explanation`; catalogue keys `test_1` to `test_9`, each declared for
    eight codes; document version 9; the command-line block; the walking conformance test
    (`tests/test_part_explanation_conformance.py`) and `tests/analysis/piotroski/test_piotroski_test_explanations.py`.
-2. **FCF Growth.** `fcf_yield` (optional, so unavailable inside a scored run), and the CAGR metrics where a scored run
-   holds an unavailable one. Same pattern; version plus one.
-3. **Graham Number and Graham Growth.** The unavailable price comparison inside a run that has a value.
-4. **Momentum.** An unavailable relative strength index or crossover inside a run that has a result.
-5. **Altman Z-Score.** An unavailable variable or market capitalization of a scored run, if the walk finds one.
-6. Extend the walking test to each strategy of steps 2 to 5, and regenerate schemas, help and stored output.
+2. **FCF Growth (done).** The three growth rates and the yield (`ExplainedMetricResultPart`), document version 19. A
+   figure carries an explanation only when its run has a result; a run with no result carries its own. The forward
+   evidence and the market capitalization result are not explained: the forward evidence has no data source by design
+   and the market capitalization is the evidence behind the yield.
+3. **The walk's other findings (done, no change).** The walk over every evaluation case found no unavailable test or
+   metric in a scored run of Graham Number, Graham Growth, Momentum or Altman Z-Score. Momentum's unavailable
+   relative strength index and crossover occur only in runs with no result, which the run's explanation covers.
+   Graham's unavailable price comparison is a relationship with its own reason texts, not a test or a metric (UX1), so
+   it is outside this unit.
+4. Regenerate schemas, help and stored output after each stage (`scripts.generate_schemas`, `scripts.generate_openapi`,
+   `scripts.generate_help`, `tests._strategy_document_output`, `tests._direct_command_output`).
 
 ## Norms and safeguards
 
@@ -66,7 +72,7 @@ The unit is built in stages on one branch. Each stage ends with the fast check.
 
 ## Report
 
-The commit hash, the diff stat, the last fast-check result, and which stages are done.
+The commit hash, the diff stat, the last fast-check result and the acceptance results.
 
 ## Handoff
 
@@ -75,10 +81,12 @@ After merge: one desktop issue to show the explanation beside each unavailable p
 ## PR text
 
 Title: `feat(explanations): explain unavailable tests and metrics inside a scored run (UX.1)`. The description follows the
-pull request template, closes issue #313 once every stage is done, and lists the document version bumps under
+pull request template, closes issue #313, and lists the document version bumps under
 "User-visible changes".
 
 ## Change log
 
 - 2026-12-28: stage 1 (Piotroski) built. The command-line block groups tests with identical explanations, but each
   test's "needs" text names the test, so in practice each test has its own entry. Stages 2 to 6 follow.
+- 2026-12-28: stage 2 (FCF Growth) built; the walk found no other strategy with a part of this kind. Tests that pin
+  FCF Growth's document version 18 now pin 19.
