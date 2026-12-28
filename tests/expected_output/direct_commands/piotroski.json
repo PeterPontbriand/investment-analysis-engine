@@ -1,5 +1,5 @@
 {
-  "schema_version": 8,
+  "schema_version": 9,
   "analysis": "piotroski",
   "method": "piotroski",
   "ticker": "AAPL",
@@ -135,7 +135,8 @@
       ],
       "diagnostics": [],
       "reason_code": null,
-      "reason": null
+      "reason": null,
+      "explanation": null
     },
     {
       "number": 2,
@@ -218,7 +219,8 @@
       ],
       "diagnostics": [],
       "reason_code": null,
-      "reason": null
+      "reason": null,
+      "explanation": null
     },
     {
       "number": 3,
@@ -371,7 +373,8 @@
       ],
       "diagnostics": [],
       "reason_code": null,
-      "reason": null
+      "reason": null,
+      "explanation": null
     },
     {
       "number": 4,
@@ -447,7 +450,8 @@
       ],
       "diagnostics": [],
       "reason_code": null,
-      "reason": null
+      "reason": null,
+      "explanation": null
     },
     {
       "number": 5,
@@ -681,7 +685,8 @@
       ],
       "diagnostics": [],
       "reason_code": null,
-      "reason": null
+      "reason": null,
+      "explanation": null
     },
     {
       "number": 6,
@@ -828,7 +833,8 @@
       ],
       "diagnostics": [],
       "reason_code": null,
-      "reason": null
+      "reason": null,
+      "explanation": null
     },
     {
       "number": 7,
@@ -898,7 +904,8 @@
       ],
       "diagnostics": [],
       "reason_code": null,
-      "reason": null
+      "reason": null,
+      "explanation": null
     },
     {
       "number": 8,
@@ -1057,7 +1064,8 @@
       ],
       "diagnostics": [],
       "reason_code": null,
-      "reason": null
+      "reason": null,
+      "explanation": null
     },
     {
       "number": 9,
@@ -1210,7 +1218,8 @@
       ],
       "diagnostics": [],
       "reason_code": null,
-      "reason": null
+      "reason": null,
+      "explanation": null
     }
   ],
   "input_failure": null,
