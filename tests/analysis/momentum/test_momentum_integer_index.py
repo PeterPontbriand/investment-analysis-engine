@@ -5,7 +5,7 @@ instead of reading the index as epoch nanoseconds (which produced observation da
 Frames with an allowlisted date index keep their own dates in the result's provenance.
 """
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
@@ -129,7 +129,9 @@ def test_python_date_index_with_an_as_of_boundary_keeps_its_own_dates() -> None:
     provider = MagicMock()
     provider.fetch_historical_data.return_value = _data(pd.Index(DAYS))
     analyzer = MomentumAnalyzer(market_data_provider=provider, start_date="2026-01-01")
-    context = AnalysisContext(as_of=datetime(2026, 8, 13, 23, 59, tzinfo=UTC), executed_at=EXECUTED_AT, use_cache=True)
+    context = AnalysisContext(
+        as_of=datetime.combine(date(2026, 8, 13), time.max, tzinfo=UTC), executed_at=EXECUTED_AT, use_cache=True
+    )
 
     run = analyzer.run_analysis("ACME", context, MomentumConfig(short_window=2, long_window=3, rsi_period=2))
 

@@ -212,8 +212,8 @@ System settings are managed through the project's centralized `ProjectSettings` 
 | Order | Release | Status | Completed |
 | :--- | :--- | :--- | :--- |
 | 1 | [v0.1 — orchestration](#milestone-v01-core-orchestration-engine) | Complete | 2026-07-31 |
-| 2 | [v0.2 — analysis and research workspace, ends with release 1.0.0](milestones/v0.2/IMPLEMENTATION_PLAN.md#sequence-and-status) | In progress | |
-| 3 | [Strategy growth, after release 1.0.0](#strategy-growth) | Planned | |
+| 2 | [v0.2 — analysis and research workspace, ends with release 1.0.0](milestones/v0.2/IMPLEMENTATION_PLAN.md#sequence-and-status) | Complete | 2026-12-28 |
+| 3 | [Strategy growth, after release 1.0.0](#strategy-growth) | Next | |
 | 4 | [Filing evidence and filters, after release 1.0.0](#milestone-v03-deterministic-filing-evidence-and-filters) | Planned | |
 | 5 | [Analytics expansion and localization, after release 1.0.0](#milestone-v04-analytics-expansion--canadian-localization) | Planned | |
 | 6 | [v1.0 — continuous verification](#milestone-v10-continuous-verification) | Retired | |
@@ -298,7 +298,7 @@ Work after release 1.0.0. It adds strategies one at a time, and the use of the I
 - ETF aggregation ([P2-ETF](milestones/v0.2/IMPLEMENTATION_PLAN.md#47a-p2--durable-instrument-profiles--etf-aggregate-fcf-growth)), which still needs its own provider-evidence and product-policy decision;
 - the candidates of Step 4.1 below.
 
-A new strategy is an additive change, so it ships in a `1.x` release. A strategy that a [simulated contributor run](SIMULATED_CONTRIBUTOR_RUN.md) adds ships in 1.0.0 only if it merges before the first release candidate.
+A new strategy is an additive change, so it ships in a `1.x` release. Release 1.1.0 holds Market beta and the exchange-rate endpoint that Investment Analysis Portfolio needs: the [release 1.1.0 plan](milestones/release-1.1/RELEASE_1_1_CONTRACT_AND_SLICE_PLAN.md). A strategy that a [simulated contributor run](SIMULATED_CONTRIBUTOR_RUN.md) adds ships in 1.0.0 only if it merges before the first release candidate.
 
 ### **Milestone v1.0: Continuous Verification**
 **Retired on 2026-12-12.** Its only step, 6.3, is met: the canonical Golden Suite runs inside pytest on every pull request and every push to `main`. The text below is kept as history.

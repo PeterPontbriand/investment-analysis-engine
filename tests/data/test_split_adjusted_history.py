@@ -3,7 +3,7 @@
 import hashlib
 import json
 from dataclasses import replace
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -27,6 +27,7 @@ from investment_analysis_engine.data.market_data import (
     SplitAdjustedHistoryProvider,
     SplitEvent,
     SplitHistoryEndsBeforeRequestError,
+    last_closed_day_at_boundary,
     last_finished_session_day,
     split_adjusted_close_on_or_before,
 )
@@ -472,3 +473,25 @@ def test_the_last_finished_session_day_is_the_day_before_the_utc_day_of_retrieva
 
 def test_without_a_retrieval_time_the_given_day_stands_for_the_retrieval_day() -> None:
     assert last_finished_session_day(None, date(2026, 12, 22)) == date(2026, 12, 21)
+
+
+_NEW_YORK_WINTER = timezone(timedelta(hours=-5))
+
+
+@pytest.mark.parametrize(
+    ("as_of", "last_closed"),
+    [
+        # A date-only boundary is the last instant of its UTC day: that day's close counts.
+        (datetime.combine(date(2026, 12, 22), time.max, tzinfo=UTC), date(2026, 12, 22)),
+        # 15:00 in New York is during the session of 22 December: its close is set later, at 16:00.
+        (datetime(2026, 12, 22, 15, 0, tzinfo=_NEW_YORK_WINTER), date(2026, 12, 21)),
+        # 22:00 in New York is 03:00 UTC on 23 December: the session of 22 December has ended, 23 December has not.
+        (datetime(2026, 12, 22, 22, 0, tzinfo=_NEW_YORK_WINTER), date(2026, 12, 22)),
+        (datetime(2026, 12, 23, 0, 0, tzinfo=UTC), date(2026, 12, 22)),
+        (datetime(2026, 12, 22, 23, 59, 59, tzinfo=UTC), date(2026, 12, 21)),
+    ],
+)
+def test_a_day_counts_at_a_boundary_only_when_the_boundary_is_at_the_end_of_that_utc_day(
+    as_of: datetime, last_closed: date
+) -> None:
+    assert last_closed_day_at_boundary(as_of) == last_closed

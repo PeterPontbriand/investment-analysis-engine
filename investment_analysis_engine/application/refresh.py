@@ -547,7 +547,19 @@ def run_refresh(
             exchange_rates=SQLiteExchangeRateRepository(database),
         )
 
+        entry_delay = context.settings.test_only_refresh_entry_delay_seconds
+        if entry_delay > 0:
+            logger.warning(
+                "Refresh %s waits %s seconds before each entry, as test_only_refresh_entry_delay_seconds asks. "
+                "This setting is for tests only.",
+                prepared.snapshot.refresh_id,
+                entry_delay,
+            )
+
         def executor(ticker: str, selection: AnalysisSelection) -> StrategyRun:
+            if entry_delay > 0:
+                # A stop request ends the wait early, so stopping is tested as it happens in real use.
+                (cancellation or threading.Event()).wait(entry_delay)
             return _run_job(stored_links, ticker, selection, profile_cache=profile_cache)
 
         try:
