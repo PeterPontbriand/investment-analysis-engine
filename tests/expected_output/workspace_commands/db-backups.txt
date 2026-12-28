@@ -1,5 +1,5 @@
 exit 0
 --- stdout
-<backup> <time> UTC manual revision 0018_schedule_due_results <size> <backup> <time> UTC manual revision 0018_schedule_due_results <size>
+<backup> <time> UTC manual revision 0019_exchange_rate_spans <size> <backup> <time> UTC manual revision 0019_exchange_rate_spans <size>
 --- stderr
 

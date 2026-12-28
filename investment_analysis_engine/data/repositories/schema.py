@@ -641,6 +641,46 @@ exchange_rates = sa.Table(
         name="ck_exchange_rates_schema_version_range",
     ),
 )
+exchange_rate_spans = sa.Table(
+    "exchange_rate_spans",
+    metadata,
+    sa.Column("span_id", sa.INTEGER(), nullable=False),
+    sa.Column("series", sa.TEXT(), nullable=False),
+    sa.Column("first_date", sa.TEXT(), nullable=False),
+    sa.Column("last_date", sa.TEXT(), nullable=False),
+    sa.Column("fetched_at", sa.TEXT(), nullable=False),
+    sa.Column("schema_version", sa.INTEGER(), nullable=False),
+    sa.PrimaryKeyConstraint("span_id", name="pk_exchange_rate_spans"),
+    sa.UniqueConstraint("series", "first_date", name="uq_exchange_rate_spans_1"),
+    sa.CheckConstraint("length(trim(series)) > 0", name="ck_exchange_rate_spans_series_nonempty"),
+    sa.CheckConstraint(
+        (
+            "length(first_date) = 10 AND first_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' "
+            "AND date(first_date) = first_date"
+        ),
+        name="ck_exchange_rate_spans_first_date_iso",
+    ),
+    sa.CheckConstraint(
+        (
+            "length(last_date) = 10 AND last_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' "
+            "AND date(last_date) = last_date"
+        ),
+        name="ck_exchange_rate_spans_last_date_iso",
+    ),
+    sa.CheckConstraint("first_date <= last_date", name="ck_exchange_rate_spans_order"),
+    sa.CheckConstraint(
+        (
+            "length(fetched_at) = 27 AND fetched_at GLOB "
+            "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-"
+            "9][0-9][0-9][0-9][0-9][0-9]Z' AND datetime(fetched_at) IS NOT NULL"
+        ),
+        name="ck_exchange_rate_spans_fetched_at_utc",
+    ),
+    sa.CheckConstraint(
+        "typeof(schema_version) = 'integer' AND schema_version >= 1",
+        name="ck_exchange_rate_spans_schema_version_range",
+    ),
+)
 _REFRESH_RECORD_STATES = "'queued', 'running', 'completed', 'stopped', 'failed', 'interrupted'"
 _REFRESH_RECORD_ENDED = "'completed', 'stopped', 'failed', 'interrupted'"
 
