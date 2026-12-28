@@ -11,7 +11,7 @@ This record states what each data provider's published terms say, and what the p
 
 ## What each provider's terms say
 
-The pages below were read on 2026-12-08. Read them again before each release that adds a provider, before the first release that is not a pre-release, and before any hosted or paid use.
+The pages below were read on 2026-12-08, and again on 2026-12-28 before release 1.0.0. The Yahoo terms had a new version, dated 2026-12-11. Its sections 2(d), 2(e) and 2(h) still say what the table states. No page has a change that affects the project's rules. Read the pages again before each release that adds a provider and before any hosted or paid use.
 
 | Provider (`provider_id`) | What the engine takes | Terms, in short | Source |
 | :--- | :--- | :--- | :--- |
@@ -25,6 +25,7 @@ The `yfinance` Python library is Apache-2.0. That license covers the library's c
 ### Yahoo Finance
 
 - The Yahoo terms ban automated collection of data. `yfinance` is an automated reader. So even use A (below) is in a grey area: the terms give no permission for it.
+- The [Yahoo Finance fallback record](YAHOO_FALLBACK_RECORD.md) states what stops if Yahoo stops and how a replacement would be chosen.
 - The project keeps Yahoo as the default price source for use A only. Yahoo can block or change its service at any time. When a price cannot be read, the engine names the failed source and leaves out the price comparison. Facts from the SEC still work.
 - The user documents tell the investor that Yahoo prices are for their own use. They call Yahoo the default price source. They do not call `yfinance` an official Yahoo interface.
 - "No" for Yahoo below means that the terms ban the use unless Yahoo gives written permission. It does not mean that the law bans it.

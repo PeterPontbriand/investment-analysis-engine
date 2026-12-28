@@ -35,6 +35,12 @@ A daily price history can hold a row for a session that has not ended. During ma
 - The rule is conservative. A session that ended before midnight UTC, such as a session in Toronto or New York, waits for the next UTC day. A run after midnight UTC for the same date reads that day's close.
 - A run without an `as_of` date does not use this rule. Momentum then keeps the last row, and market capitalization uses the current quote.
 
+A close is set when its session ends, so an `as_of` timestamp inside a session must not read that session's close. The application does not know when an exchange closes. It uses the end of the UTC day instead, because every supported exchange closes before midnight UTC. So, for an `as_of` timestamp, a row dated D counts only when the timestamp is at or after the end of UTC day D. Market capitalization and Momentum follow this rule.
+
+- An `as_of` date is the end of its UTC day, so a date includes that day's close.
+- An `as_of` timestamp inside a UTC day uses the last row before that day. For example, `2026-12-22T15:00-05:00` uses the close of 21 December.
+- The rule is conservative. A timestamp after the close but before midnight UTC, such as 17:00 in New York, also uses the close of the day before.
+
 ### Resolution and provenance
 
 Where a strategy resolves financial facts, each required value follows the documented precedence:
