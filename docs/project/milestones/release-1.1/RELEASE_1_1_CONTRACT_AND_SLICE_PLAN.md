@@ -121,7 +121,7 @@ The units run in four waves (EN4). Units in one wave run at the same time:
   carried word for word in the unit's spec (UX5).
 - **Branch:** `feat/ux-1-part-explanations`.
 - **Detail:** [Appendix C](#appendix-c-decisions-ux1-to-ux9-explain-unavailable-tests-and-metrics-issue-313), UX1 to
-  UX9. ⚠ no slice plan yet
+  UX9, and the [spec](specs/ux-1.md).
 
 ### SK.2 — Strategy implementation skill
 

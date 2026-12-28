@@ -1513,6 +1513,8 @@ An analysis gives no result rather than one built on a guess. An unavailable res
 
 Each unavailable result explains itself in up to four parts: what the analysis needs, what was found, why there is no result, and what you can do. A missing value is never replaced by zero or an estimate, and information published after the analysis date is never used. Where an analysis accepts an override, entering a value you know can give a result. See [unavailable](#outcome-unavailable) and [not applicable](#not-applicable).
 
+A single test or metric inside a result that does have a number can also be unavailable. It explains itself in the same four parts, and the rest of the result stands. An unavailable test is never counted as a fail.
+
 <a id="outcome-failed"></a>
 ### Failed
 A run outcome meaning the analysis stopped because an input was invalid or a data source failed. No result was produced.

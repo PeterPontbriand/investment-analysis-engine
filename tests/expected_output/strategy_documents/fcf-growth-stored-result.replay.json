@@ -1,5 +1,5 @@
 {
-  "schema_version": 18,
+  "schema_version": 19,
   "analysis": "fcf_earnings_growth",
   "method": "reported_fcf_eps_cagr",
   "ticker": "KO",
@@ -1474,19 +1474,22 @@
     "status": "ok",
     "value": 0.0,
     "reason_code": null,
-    "reason": null
+    "reason": null,
+    "explanation": null
   },
   "fcf_per_share_cagr": {
     "status": "ok",
     "value": 0.0,
     "reason_code": null,
-    "reason": null
+    "reason": null,
+    "explanation": null
   },
   "eps_cagr": {
     "status": "ok",
     "value": 0.0,
     "reason_code": null,
-    "reason": null
+    "reason": null,
+    "explanation": null
   },
   "trend_classification": "neither_growing",
   "market_capitalization": {
@@ -1555,7 +1558,8 @@
     "status": "ok",
     "value": 5.0,
     "reason_code": null,
-    "reason": null
+    "reason": null,
+    "explanation": null
   },
   "forward_evidence": {
     "status": "unavailable",
