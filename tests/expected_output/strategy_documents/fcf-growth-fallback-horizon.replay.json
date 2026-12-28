@@ -1,5 +1,5 @@
 {
-  "schema_version": 18,
+  "schema_version": 19,
   "analysis": "fcf_earnings_growth",
   "method": "reported_fcf_eps_cagr",
   "ticker": "ACME",
@@ -1382,19 +1382,22 @@
     "status": "ok",
     "value": 11.199004528465784,
     "reason_code": null,
-    "reason": null
+    "reason": null,
+    "explanation": null
   },
   "fcf_per_share_cagr": {
     "status": "ok",
     "value": 11.199004528465784,
     "reason_code": null,
-    "reason": null
+    "reason": null,
+    "explanation": null
   },
   "eps_cagr": {
     "status": "ok",
     "value": 20.507113208761506,
     "reason_code": null,
-    "reason": null
+    "reason": null,
+    "explanation": null
   },
   "trend_classification": "both_growing",
   "market_capitalization": null,
@@ -1402,7 +1405,14 @@
     "status": "unavailable",
     "value": null,
     "reason_code": "missing_fact",
-    "reason": "Provider 'sec_edgar' does not give an anchor year-end."
+    "reason": "Provider 'sec_edgar' does not give an anchor year-end.",
+    "explanation": {
+      "needs": "The free cash flow yield divides the latest free cash flow by the company's market value, so it needs a share price and a share count at the analysis date.",
+      "found": "The data source gave no market capitalization for ACME that this analysis can use.",
+      "why_no_number": "A missing value is never replaced by zero or an estimate: a guessed figure would give a result that looks precise but is not.",
+      "you_can": "Check that the ticker names the company you mean.",
+      "term": "unavailable-by-design"
+    }
   },
   "forward_evidence": {
     "status": "unavailable",

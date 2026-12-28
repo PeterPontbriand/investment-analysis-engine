@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Final
 
 from investment_analysis_engine.analysis.shared.market_cap import ListingCheck, MarketCapEvidence
 from investment_analysis_engine.analysis.shared.split_adjustment import AdjustmentWindow
+from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.failure_classification import provider_failure_of
 from investment_analysis_engine.core.metric_result import MetricResult, MetricStatus
 from investment_analysis_engine.core.provider_check_element import ProviderCheckItem
@@ -15,18 +17,23 @@ from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD
 from investment_analysis_engine.data.security_identity import SecurityIdentityResolution, security_display_label
 from investment_analysis_engine.reporting.documents.shared_parts import (
+    ExplainedMetricResultPart,
     ExplanationPart,
     LeftOutYearPart,
     anchor_filing_part,
     identity_diagnostic_parts,
     instrument_kind_part_of,
-    metric_result_part,
     profile_diagnostic_parts,
     security_identity_part,
     trace_parts,
 )
 from investment_analysis_engine.reporting.documents.strategy_document import strategy_document_json
-from investment_analysis_engine.reporting.explanations import explanation_lines, explanation_part
+from investment_analysis_engine.reporting.explanations import (
+    company_name,
+    explained_metric_part,
+    explanation_lines,
+    explanation_part,
+)
 from investment_analysis_engine.reporting.input_provenance import input_detail_lines, investor_value
 from investment_analysis_engine.reporting.listing_venue_text import identity_venue_text
 from investment_analysis_engine.reporting.presentation import (
@@ -44,7 +51,14 @@ from investment_analysis_engine.strategies.fcf_growth.envelope import (
     FCFObservationPart,
     FCFPolicyPart,
 )
-from investment_analysis_engine.strategies.fcf_growth.explanations import EXPLANATIONS, explanation_case
+from investment_analysis_engine.strategies.fcf_growth.explanations import (
+    EPS_CAGR,
+    EXPLANATIONS,
+    FCF_CAGR,
+    FCF_PER_SHARE_CAGR,
+    FCF_YIELD,
+    explanation_case,
+)
 from investment_analysis_engine.strategies.fcf_growth.models import FCFEarningsGrowthResult
 from investment_analysis_engine.strategies.fcf_growth.vocabulary import (
     ANALYSIS_ID,
@@ -199,6 +213,9 @@ def _concise(
             f"({result.policy.forward_policy.value.replace('_', ' ')})"
         )
     lines.append(_source_summary(result))
+    explained = _figure_explanation_lines(result, profile)
+    if explained:
+        lines.extend(["", *explained, ""])
     lines.extend(f"Warning: {warning}" for warning in result.warnings)
     lines.extend(f"Limitation: {limitation}" for limitation in _limitations(result))
     return lines
@@ -431,6 +448,43 @@ def _kind_detail_lines(profile: InstrumentProfile | None) -> list[str]:
     ]
 
 
+_FIGURE_LABELS: Final = {
+    FCF_CAGR: "Free cash flow CAGR",
+    FCF_PER_SHARE_CAGR: "FCF per diluted share CAGR",
+    EPS_CAGR: "Diluted EPS CAGR",
+    FCF_YIELD: "FCF yield",
+}
+"""The figures that can have no value in a scored run, by catalogue key, with their text labels."""
+
+
+def _figure_metric(result: FCFEarningsGrowthResult, key: str) -> MetricResult:
+    """Return the figure of the catalogue key."""
+    if key == FCF_CAGR:
+        return result.fcf_cagr
+    if key == FCF_PER_SHARE_CAGR:
+        return result.fcf_per_share_cagr
+    if key == EPS_CAGR:
+        return result.eps_cagr
+    return result.fcf_yield
+
+
+def _figure(result: FCFEarningsGrowthResult, profile: InstrumentProfile | None, key: str) -> ExplainedMetricResultPart:
+    """Return the document part of a figure, with its explanation when it has no value."""
+    return explained_metric_part(_figure_metric(result, key), key, company_name(profile, result.ticker), EXPLANATIONS)
+
+
+def _figure_explanation_lines(result: FCFEarningsGrowthResult, profile: InstrumentProfile | None) -> list[str]:
+    """Return the block that explains the figures with no value inside a scored run, or nothing when all have one."""
+    if result.execution_status is not CalculationStatus.OK:
+        return []
+    block: list[str] = []
+    for key, label in _FIGURE_LABELS.items():
+        shown = explanation_lines(_figure(result, profile, key).explanation)
+        if shown:
+            block.extend([label, *(f"  {line}" for line in shown)])
+    return ["Why some figures have no result", *block] if block else []
+
+
 def _explanation(result: FCFEarningsGrowthResult, profile: InstrumentProfile | None) -> ExplanationPart | None:
     """Return the explanation of a run that has no result, built from its stored structure."""
     return explanation_part(explanation_case(result, profile), EXPLANATIONS)
@@ -478,16 +532,16 @@ def _document(
         left_out_years=tuple(
             LeftOutYearPart.model_validate(item, from_attributes=True) for item in result.left_out_years
         ),
-        fcf_cagr=metric_result_part(result.fcf_cagr),
-        fcf_per_share_cagr=metric_result_part(result.fcf_per_share_cagr),
-        eps_cagr=metric_result_part(result.eps_cagr),
+        fcf_cagr=_figure(result, profile, FCF_CAGR),
+        fcf_per_share_cagr=_figure(result, profile, FCF_PER_SHARE_CAGR),
+        eps_cagr=_figure(result, profile, EPS_CAGR),
         trend_classification=result.trend_classification,
         market_capitalization=(
             None
             if result.market_capitalization is None
             else FCFMarketCapPart.model_validate(result.market_capitalization, from_attributes=True)
         ),
-        fcf_yield=metric_result_part(result.fcf_yield),
+        fcf_yield=_figure(result, profile, FCF_YIELD),
         forward_evidence=FCFForwardEvidencePart.model_validate(result.forward_evidence, from_attributes=True),
         warnings=result.warnings,
         limitations=_limitations(result),

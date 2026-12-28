@@ -1,5 +1,5 @@
 {
-  "schema_version": 18,
+  "schema_version": 19,
   "analysis": "fcf_earnings_growth",
   "method": "reported_fcf_eps_cagr",
   "ticker": "ACME",
@@ -47,19 +47,40 @@
     "status": "unavailable",
     "value": null,
     "reason_code": "missing_fact",
-    "reason": "No usable operating_cash_flow facts were returned."
+    "reason": "No usable operating_cash_flow facts were returned.",
+    "explanation": {
+      "needs": "The growth rate of free cash flow compares its first and last year of the span.",
+      "found": "SEC EDGAR gave no free cash flow for ACME that this analysis can use.",
+      "why_no_number": "A missing value is never replaced by zero or an estimate: a guessed figure would give a result that looks precise but is not.",
+      "you_can": "Check that the ticker names the company you mean.",
+      "term": "unavailable-by-design"
+    }
   },
   "fcf_per_share_cagr": {
     "status": "unavailable",
     "value": null,
     "reason_code": "missing_fact",
-    "reason": "No usable operating_cash_flow facts were returned."
+    "reason": "No usable operating_cash_flow facts were returned.",
+    "explanation": {
+      "needs": "The growth rate of free cash flow per share compares its first and last year of the span.",
+      "found": "SEC EDGAR gave no free cash flow per diluted share for ACME that this analysis can use.",
+      "why_no_number": "A missing value is never replaced by zero or an estimate: a guessed figure would give a result that looks precise but is not.",
+      "you_can": "Check that the ticker names the company you mean.",
+      "term": "unavailable-by-design"
+    }
   },
   "eps_cagr": {
     "status": "unavailable",
     "value": null,
     "reason_code": "missing_fact",
-    "reason": "No usable operating_cash_flow facts were returned."
+    "reason": "No usable operating_cash_flow facts were returned.",
+    "explanation": {
+      "needs": "The growth rate of earnings per share compares its first and last year of the span.",
+      "found": "SEC EDGAR gave no diluted earnings per share for ACME that this analysis can use.",
+      "why_no_number": "A missing value is never replaced by zero or an estimate: a guessed figure would give a result that looks precise but is not.",
+      "you_can": "Check that the ticker names the company you mean.",
+      "term": "unavailable-by-design"
+    }
   },
   "trend_classification": "insufficient_or_nonmeaningful_growth",
   "market_capitalization": null,
@@ -67,7 +88,14 @@
     "status": "unavailable",
     "value": null,
     "reason_code": "missing_fact",
-    "reason": "No completed fiscal year of free cash flow was resolved."
+    "reason": "No completed fiscal year of free cash flow was resolved.",
+    "explanation": {
+      "needs": "The free cash flow yield divides the latest free cash flow by the company's market value, so it needs a share price and a share count at the analysis date.",
+      "found": "The data source gave no market capitalization for ACME that this analysis can use.",
+      "why_no_number": "A missing value is never replaced by zero or an estimate: a guessed figure would give a result that looks precise but is not.",
+      "you_can": "Check that the ticker names the company you mean.",
+      "term": "unavailable-by-design"
+    }
   },
   "forward_evidence": {
     "status": "unavailable",

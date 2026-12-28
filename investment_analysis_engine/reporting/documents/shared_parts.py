@@ -190,6 +190,12 @@ class MetricResultPart(DocumentPart):
     reason: str | None = Field(description=METRIC_REASON_TEXT)
 
 
+class ExplainedMetricResultPart(MetricResultPart):
+    """One metric with the explanation of why it has no value; the explanation is null when it has a value."""
+
+    explanation: ExplanationPart | None
+
+
 class PriceConversionPart(DocumentPart):
     """The conversion of a market price into the filing currency, or why a needed conversion could not be made."""
 

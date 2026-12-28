@@ -141,6 +141,68 @@
       "title": "DiagnosticPart",
       "type": "object"
     },
+    "ExplainedMetricResultPart": {
+      "additionalProperties": false,
+      "description": "One metric with the explanation of why it has no value; the explanation is null when it has a value.",
+      "properties": {
+        "explanation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExplanationPart"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the metric has no value, in words for an investor; null when it has a value.",
+          "title": "Reason"
+        },
+        "reason_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReasonCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/MetricStatus"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The value of the metric; null when it has none.",
+          "title": "Value"
+        }
+      },
+      "required": [
+        "status",
+        "value",
+        "reason_code",
+        "reason",
+        "explanation"
+      ],
+      "title": "ExplainedMetricResultPart",
+      "type": "object"
+    },
     "ExplanationPart": {
       "additionalProperties": false,
       "description": "Why a run, or a test or metric inside a run, has no result: what is needed, what was found, why, what to do.\n\nIt is built from stored structure only. A part is null where there is nothing to say.",
@@ -1884,7 +1946,7 @@
       "title": "Effective As Of"
     },
     "eps_cagr": {
-      "$ref": "#/$defs/MetricResultPart"
+      "$ref": "#/$defs/ExplainedMetricResultPart"
     },
     "explanation": {
       "anyOf": [
@@ -1897,13 +1959,13 @@
       ]
     },
     "fcf_cagr": {
-      "$ref": "#/$defs/MetricResultPart"
+      "$ref": "#/$defs/ExplainedMetricResultPart"
     },
     "fcf_per_share_cagr": {
-      "$ref": "#/$defs/MetricResultPart"
+      "$ref": "#/$defs/ExplainedMetricResultPart"
     },
     "fcf_yield": {
-      "$ref": "#/$defs/MetricResultPart"
+      "$ref": "#/$defs/ExplainedMetricResultPart"
     },
     "forward_evidence": {
       "$ref": "#/$defs/FCFForwardEvidencePart"

@@ -1,4 +1,8 @@
-"""What FCF Growth says when a run has no result: its inputs, its cases and the case a stored run is."""
+"""What FCF Growth says when a run has no result, or a figure of a scored run has none.
+
+It holds the strategy's inputs and cases, the case a stored run is, and the keys of the figures that can be unavailable
+inside a run that has a result.
+"""
 
 from __future__ import annotations
 
@@ -23,6 +27,11 @@ CAPITAL_EXPENDITURES: Final = "capital_expenditures"
 EPS: Final = "eps"
 WEIGHTED_AVERAGE_DILUTED_SHARES: Final = "weighted_average_diluted_shares"
 ANNUAL_HISTORY: Final = "annual_history"
+FCF_CAGR: Final = "fcf_cagr"
+FCF_PER_SHARE_CAGR: Final = "fcf_per_share_cagr"
+EPS_CAGR: Final = "eps_cagr"
+FCF_YIELD: Final = "fcf_yield"
+_FIGURES: Final = (FCF_CAGR, FCF_PER_SHARE_CAGR, EPS_CAGR, FCF_YIELD)
 
 _FIELDS: Final = (OPERATING_CASH_FLOW, CAPITAL_EXPENDITURES, EPS, WEIGHTED_AVERAGE_DILUTED_SHARES)
 _FAILED_OUTCOMES: Final = frozenset(
@@ -47,6 +56,36 @@ _HISTORY_CODES: Final = (
     ReasonCode.INCOMPATIBLE_CURRENCY,
     ReasonCode.AMBIGUOUS_FACT,
 )
+
+_GROWTH_CODES: Final = (
+    ReasonCode.SIGN_CHANGE,
+    ReasonCode.NONPOSITIVE_BEGINNING,
+    ReasonCode.NONPOSITIVE_ENDING,
+    ReasonCode.INSUFFICIENT_HISTORY,
+    ReasonCode.NON_CONTIGUOUS_HISTORY,
+    ReasonCode.MISSING_FACT,
+    ReasonCode.EARLIER_BASIS,
+    ReasonCode.INCOMPATIBLE_PERIOD,
+    ReasonCode.INCOMPATIBLE_UNITS,
+    ReasonCode.INCOMPATIBLE_CURRENCY,
+)
+_YIELD_CODES: Final = (
+    ReasonCode.MISSING_FACT,
+    ReasonCode.STALE_ANCHOR,
+    ReasonCode.MARKET_CAP_UNAVAILABLE,
+    ReasonCode.QUOTE_TIMING_UNUSABLE,
+    ReasonCode.NOT_AVAILABLE_AS_OF,
+    ReasonCode.PROVIDER_NO_DATA,
+    ReasonCode.INCOMPATIBLE_CURRENCY,
+    ReasonCode.NONPOSITIVE_DENOMINATOR,
+)
+_FIGURE_CODES: Final = {
+    FCF_CAGR: _GROWTH_CODES,
+    FCF_PER_SHARE_CAGR: _GROWTH_CODES,
+    EPS_CAGR: _GROWTH_CODES,
+    FCF_YIELD: _YIELD_CODES,
+}
+"""The reason codes each figure can carry when it has no value inside a run that has a result."""
 
 _SPAN_SUFFIX: Final = "for each year of the span."
 
@@ -86,6 +125,33 @@ EXPLANATIONS: Final = StrategyExplanations(
                 you_can=None,
                 source_id="sec_edgar",
             ),
+            FCF_CAGR: InputTexts(
+                label="free cash flow",
+                needs="The growth rate of free cash flow compares its first and last year of the span.",
+                you_can=None,
+                source_id="sec_edgar",
+            ),
+            FCF_PER_SHARE_CAGR: InputTexts(
+                label="free cash flow per diluted share",
+                needs="The growth rate of free cash flow per share compares its first and last year of the span.",
+                you_can=None,
+                source_id="sec_edgar",
+            ),
+            EPS_CAGR: InputTexts(
+                label="diluted earnings per share",
+                needs="The growth rate of earnings per share compares its first and last year of the span.",
+                you_can=None,
+                source_id="sec_edgar",
+            ),
+            FCF_YIELD: InputTexts(
+                label="market capitalization",
+                needs=(
+                    "The free cash flow yield divides the latest free cash flow by the company's market value, so it "
+                    "needs a share price and a share count at the analysis date."
+                ),
+                you_can=None,
+                source_id=None,
+            ),
             ANNUAL_HISTORY: InputTexts(
                 label="annual history",
                 needs=(
@@ -109,6 +175,12 @@ EXPLANATIONS: Final = StrategyExplanations(
             ),
             *(DeclaredCase(CalculationStatus.INPUT_UNAVAILABLE, code, ANNUAL_HISTORY) for code in _HISTORY_CODES),
             *(DeclaredCase(CalculationStatus.PROVIDER_ERROR, ReasonCode.PROVIDER_ERROR, name) for name in _FIELDS),
+            *(
+                DeclaredCase(status, code, figure)
+                for figure in _FIGURES
+                for code in _FIGURE_CODES[figure]
+                for status in (CalculationStatus.INPUT_UNAVAILABLE, CalculationStatus.NOT_APPLICABLE)
+            ),
         }
     ),
 )
