@@ -30,9 +30,9 @@ Placement among other work: [Master Plan, Strategy growth](../../MASTER_PLAN.md#
 | 5 | [BT.1c Price-series conversion](#bt1c--price-series-conversion) | Complete | 2026-12-28 |
 | 6 | [SK.1 Agent skills and the proposal skill](#sk1--agent-skills-and-the-proposal-skill) | Complete | 2026-12-28 |
 | 7 | [UX.1 Explanations of unavailable tests and metrics](#ux1--explanations-of-unavailable-tests-and-metrics) | Complete | 2026-12-28 |
-| 8 | [SK.2 Strategy implementation skill](#sk2--strategy-implementation-skill) | Next | |
-| 9 | [BT.2 Market beta strategy](#bt2--market-beta-strategy) | Planned | |
-| 10 | [REL11 Release 1.1.0](#rel11--release-110) | Planned | |
+| 8 | [SK.2 Strategy implementation skill](#sk2--strategy-implementation-skill) | Complete | 2026-12-28 |
+| 9 | [BT.2 Market beta strategy](#bt2--market-beta-strategy) | Complete | 2026-12-28 |
+| 10 | [REL11 Release 1.1.0](#rel11--release-110) | Next | |
 
 The units run in four waves (EN4). Units in one wave run at the same time:
 
@@ -130,7 +130,7 @@ The units run in four waves (EN4). Units in one wave run at the same time:
   the generated files and the gate, in the form of SK4 and after the trial of SK7 passed for SK.1 (SK5).
 - **Scope:** the skill in both folders and its trial record in the pull request text.
 - **Branch:** `feat/sk-2-implementation-skill`.
-- **Detail:** [Appendix B](#appendix-b-decisions-sk1-to-sk9-agent-skills-issue-496), SK5. ⚠ no slice plan yet
+- **Detail:** [Appendix B](#appendix-b-decisions-sk1-to-sk9-agent-skills-issue-496), SK5, and the [spec](specs/sk-2.md).
 
 ### BT.2 — Market beta strategy
 
