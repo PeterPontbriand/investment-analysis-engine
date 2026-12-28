@@ -18,6 +18,8 @@ A strategy is a new way of analyzing a company, such as the Altman Z-Score. The 
 
 Do not send a code pull request before the spec exists. You may run a private experiment. That choice is yours, and the maintainer does not promise to read or use it.
 
+If you work with a coding agent, the repository holds a skill for steps 1 to 3: `.agents/skills/strategy-proposal/` (`.claude/skills/strategy-proposal/` is a copy). An agent that reads project skills finds it in your checkout. The skill ranks below `AGENTS.md` and this guide.
+
 Read the [Strategy Development Guide](docs/project/STRATEGY_DEVELOPMENT.md) before you write the decision list, and its [Data you may use](docs/project/STRATEGY_DEVELOPMENT.md#data-you-may-use) section before you plan any fixture. [`AGENTS.md`](AGENTS.md) §2 says which document wins when two documents differ.
 
 ## A short route to a contribution

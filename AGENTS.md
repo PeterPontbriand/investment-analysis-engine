@@ -134,12 +134,11 @@ Use [`IR_CONTRACT_AND_SLICE_PLAN.md`](docs/project/milestones/v0.2/integration-r
 - Honor explicit review gates in the active milestone plan. If a step says to stop for human review, stop there.
 - When an instruction says to stop and report if a task cannot be done without a named workaround, a substitute
   workaround also needs approval before it is used.
-- A change to a persisted selection, evidence or result shape bumps that shape's version field. Runs stored under an
-  older version stay in the database and are refused by version when read (`UnsupportedRunVersionError`), never
-  misread. No migration or compatibility decoder is written unless the active plan requires one. From `v1.0.0`, the
-  run record rules in [Architecture §2](docs/project/ARCHITECTURE.md#2-architectural-invariants) (saved runs are
-  durable) apply instead: the change keeps a reader for the older shape. The pull request lists such a change among
-  its user-visible changes.
+- A change to a persisted selection, evidence or result shape bumps that shape's version field and keeps a reader for
+  every shape released since `v1.0.0`, as the run record rules in
+  [Architecture §2](docs/project/ARCHITECTURE.md#2-architectural-invariants) (saved runs are durable) say. A run stored
+  under a version that no reader accepts is refused by version when read (`UnsupportedRunVersionError`), never misread.
+  The pull request lists such a change among its user-visible changes.
 - A change to the local HTTP API follows the [local HTTP API rules](docs/project/ARCHITECTURE.md#local-http-api-rules).
 - "Open items" are not an acceptable outcome of a design decision; decide, or escalate to the project owner.
 
@@ -499,4 +498,4 @@ Each subject below is written down in exactly one place; anything else that ment
 - Financial mathematics → `docs/user/FINANCE_MATH.md`
 - Domain terms → `docs/user/GLOSSARY.md` (investor terms, plus an excluded command-line section) and `docs/project/CONTRIBUTOR_GLOSSARY.md` (contributor terms); entry rules in `docs/project/README.md`'s "Glossary entries" section
 - Hardware → `docs/user/HARDWARE.md`
-- Convenience slash commands → `.claude/commands/` (lower authority than the documents above)
+- Agent skills → `.agents/skills/` (the source) and `.claude/skills/` (a copy that `uv run python -m scripts.sync_skills` writes, and a test keeps equal); convenience slash commands → `.claude/commands/`. Both have lower authority than the documents above.

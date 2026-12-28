@@ -81,8 +81,8 @@ copy of the application points `ian` at that copy instead. To remove the command
 ### Install the engine alone
 
 A *release* is a ready-made copy of one version of the application, published on the project's
-[releases page](https://github.com/PeterPontbriand/investment-analysis-engine/releases). The first releases are pre-releases (versions such
-as `0.2.0a14`). Installing one needs no Git, no copy of the project's files and no Python of your own. The suite installer will run the same
+[releases page](https://github.com/PeterPontbriand/investment-analysis-engine/releases). A version such as
+`1.1.0rc1` is a pre-release, which is for testing. Installing one needs no Git, no copy of the project's files and no Python of your own. The suite installer will run the same
 install script that this section describes. The Git route above stays the route for developers and for anyone who wants to read or change the code.
 
 The script puts the engine in the [runtime folder](#the-runtime-folder), starts the engine service, makes it start at login, and puts the
@@ -103,7 +103,7 @@ The script puts the engine in the [runtime folder](#the-runtime-folder), starts 
 
    The launcher uses the `uv` on your computer when it is version 0.12.4 or newer. An older `uv` makes a service that opens a console window at each login. Otherwise the launcher installs one `uv` version, which it names, into the runtime folder. Then it runs
    `install_engine.py` with a Python 3.12 that `uv` manages. The launcher takes `install_engine.py` from its own folder, or downloads the
-   newest release's copy. `--version 0.2.0a14` names a release instead; that version is only an example.
+   newest release's copy. `--version 1.0.0` names a release instead; that version is only an example.
 3. Open a new terminal, and check:
 
    ```bash

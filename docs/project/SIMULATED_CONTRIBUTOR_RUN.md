@@ -16,6 +16,10 @@
 
 ## 2. Sequence and status
 
+The run was not a condition of release 1.0.0, and it did not start before it.
+
+- **Reconsider at:** the next strategy of [Strategy growth](MASTER_PLAN.md#strategy-growth), the work after release 1.0.0.
+
 One run is active at a time. Run 1 starts when the project owner says "go" in the project chat. Its phase 1 then becomes Next. The Altman Z-Score decision list is settled first, so that no strategy decision list is under review twice.
 
 | Unit | Scope | Status | Completed |

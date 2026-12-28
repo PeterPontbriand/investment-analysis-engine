@@ -9,14 +9,16 @@ shows them.
 Commands
 refresh Execute every entry in a watchlist and, by default, persist
 each result.
+exchange-rates Show the newest published Bank of Canada rate, or with
+--start and --end every published rate of that range.
 prices Show the current price of each ticker, or with --as-of its
 price as of that date, without running an analysis.
 about Show the engine's version, installation folder and commit.
 health Check that Yahoo and SEC EDGAR still answer in the shape the
 adapters read.
 serve Serve the read API on loopback until standard input closes.
-momentum Execute SMA crossover momentum analysis over daily historical
-market prices.
+momentum Execute SMA crossover momentum analysis over daily
+historical market prices.
 graham-number Execute the Graham Number earnings-and-book-value screen.
 graham-growth Execute Graham Growth Value with explicit growth and
 AAA-yield assumptions.
@@ -24,8 +26,8 @@ fcf-growth Execute the historical free-cash-flow and diluted-EPS growth
 screen.
 piotroski Run the Piotroski F-Score analysis.
 altman Run the Altman Z-Score analysis.
-evaluate Run the versioned Golden Suite and write one machine-readable
-report.
+evaluate Run the versioned Golden Suite and write one
+machine-readable report.
 db Inspect or explicitly migrate application storage.
 watchlist Manage named watchlists of tickers and their analysis
 selections.
@@ -39,5 +41,5 @@ refreshes a watchlist.
 instrument Show what the engine knows about an instrument.
 service Run the engine as one service that every application on this
 computer uses, and start it at login.
-client List, add, change or remove the applications that may use the
-engine service.
+client List, add, change or remove the applications that may use
+the engine service.

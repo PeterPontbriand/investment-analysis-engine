@@ -37,7 +37,7 @@ Commands work in your own [workspace](GLOSSARY.md#own-workspace) unless you name
 
 ### What may change between versions
 
-The documents and endpoints that other applications read follow the [version rules](API.md#version-rules) of the local API. Until `v1.0.0`, an incompatible change is allowed when it is recorded and the `schema_version` of each document it changes is raised. From `v1.0.0`, a document or endpoint of `v1` takes only additive changes: a new field, a new optional parameter, a new value. A change that is not additive goes into a new endpoint or a new version, and the old one stays for at least two feature releases and six months. A document that is to go away is marked deprecated for that period. An application reads `features` in `GET /v1/info` to find out what an engine can do, and does not compare version numbers. A key you do not know, or a higher `schema_version`, is not an error: ignore what you do not know.
+The documents and endpoints that other applications read follow the [version rules](API.md#version-rules) of the local API. From `v1.0.0`, a document or endpoint of `v1` takes only additive changes: a new field, a new optional parameter, a new value. A change that is not additive goes into a new endpoint or a new version, and the old one stays for at least two feature releases and six months. A document that is to go away is marked deprecated for that period. An application reads `features` in `GET /v1/info` to find out what an engine can do, and does not compare version numbers. A key you do not know, or a higher `schema_version`, is not an error: ignore what you do not know.
 
 From `v1.0.0`, the names of commands and options and the documents that `--json` prints stay stable across every `1.x` release. The terminal text of a command may change in any release, so a script reads `--json`. `ian serve` and `ian evaluate` are not part of that promise. [What stays stable from `v1.0.0`](API.md#what-stays-stable-from-v100) lists the whole promise.
 
@@ -244,7 +244,7 @@ The same rule covers every published JSON document, whether a command writes it 
   - a new required request parameter, or a changed default;
   - a different HTTP status for an existing condition.
 
-This rule applies from the first engine release that is not a pre-release (`v1.0.0`). Until then a change to a published document may be incompatible when the change is recorded and the document's `schema_version` is raised.
+This rule applies from engine release `v1.0.0`.
 
 A program that reads this output must tolerate unknown fields, unknown values and a higher `schema_version`. The published files in `schemas/` are exact (each `schema_version` is a constant and no unknown key is allowed). They describe this engine version. Validate against them in tests, not against the output of a newer engine in production.
 
@@ -441,6 +441,22 @@ for today, whose session may not have ended. A price is in the listing's own cur
 writes it (`GBp` is pence, a hundredth of `GBP`), and is never converted. A ticker whose price cannot be found gets a line with the reason, and the command still
 prints the others. The command takes at most 50 tickers, each given once. `--json` prints the document published as
 `schemas/prices.schema.json`, which the [API guide](API.md#prices) describes.
+
+## Showing exchange rates
+
+```bash
+ian exchange-rates
+ian exchange-rates --start 2026-12-01 --end 2026-12-15
+ian exchange-rates --start 2026-12-01 --end 2026-12-15 --json
+```
+
+`ian exchange-rates` prints the Bank of Canada daily average rate of Canadian dollars for one US dollar. Without
+options it prints the newest published rate. With `--start` and `--end` (both, written `YYYY-MM-DD`) it prints every
+published rate in that range, one line for each day. A day with no published rate, such as a weekend, has no line. The
+command reads from the Bank of Canada only the days the engine has not read before, keeps them in the workspace's
+database, and saves no run. If the Bank of Canada cannot be read, the command prints the stored rates with the reason.
+Name the Bank of Canada as the source when you share a rate, and say if you changed it. `--json` prints the document
+published as `schemas/exchange-rates.schema.json`, which the [API guide](API.md#exchange-rates) describes.
 
 ## Showing what an instrument is
 
