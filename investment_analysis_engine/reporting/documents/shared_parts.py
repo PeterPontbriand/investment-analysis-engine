@@ -90,7 +90,7 @@ class DocumentPart(BaseModel):
 
 
 class ExplanationPart(DocumentPart):
-    """Why a run has no result: what the analysis needs, what was found, why no result is right, what to do.
+    """Why a run, or a test or metric inside a run, has no result: what is needed, what was found, why, what to do.
 
     It is built from stored structure only. A part is null where there is nothing to say.
     """
@@ -188,6 +188,12 @@ class MetricResultPart(DocumentPart):
     value: float | None = Field(description="The value of the metric; null when it has none.")
     reason_code: ReasonCode | None
     reason: str | None = Field(description=METRIC_REASON_TEXT)
+
+
+class ExplainedMetricResultPart(MetricResultPart):
+    """One metric with the explanation of why it has no value; the explanation is null when it has a value."""
+
+    explanation: ExplanationPart | None
 
 
 class PriceConversionPart(DocumentPart):

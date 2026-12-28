@@ -75,6 +75,9 @@ TOOL_RULES: Final[Mapping[str, ToolRule]] = MappingProxyType(
         "get_help_references": ToolRule(Scope.READ, Change.NOTHING),
         # Scope read, but a price the engine fetches is kept in its cache, as GET /v1/prices describes.
         "get_prices": ToolRule(Scope.READ, Change.CACHE),
+        # Scope read, but a rate the engine reads is kept in the workspace's database, as GET /v1/exchange-rates
+        # describes.
+        "get_exchange_rates": ToolRule(Scope.READ, Change.CACHE),
         # Scope analyze.
         "analyze": ToolRule(Scope.ANALYZE, Change.RECORDS_WHEN_SAVED),
         "look_up_instrument_profile": ToolRule(Scope.ANALYZE, Change.CACHE),

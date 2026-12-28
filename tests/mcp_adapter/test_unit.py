@@ -31,8 +31,8 @@ def test_read_scope_offers_only_tools_that_change_no_records() -> None:
     names = offered_tool_names(frozenset({Scope.READ}), can_confirm=False)
     assert names
     assert all(TOOL_RULES[name].change in {Change.NOTHING, Change.CACHE} for name in names)
-    # The price lookup is the one read tool that may keep a fetched price in the engine's cache.
-    assert [name for name in names if TOOL_RULES[name].change is Change.CACHE] == ["get_prices"]
+    # The price lookup and the exchange-rate lookup are the read tools that may keep fetched data in the engine.
+    assert [name for name in names if TOOL_RULES[name].change is Change.CACHE] == ["get_prices", "get_exchange_rates"]
 
 
 def test_without_confirmation_no_tool_that_always_changes_records_is_offered() -> None:

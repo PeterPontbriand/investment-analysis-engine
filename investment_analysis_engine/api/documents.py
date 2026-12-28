@@ -25,6 +25,7 @@ FEATURES: tuple[str, ...] = (
     "client_tokens",
     "diagnostics",
     "durable_runs",
+    "exchange_rates",
     "idle_stop",
     "license_classes",
     "openapi",

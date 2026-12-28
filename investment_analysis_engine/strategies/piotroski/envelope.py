@@ -34,7 +34,7 @@ from investment_analysis_engine.reporting.documents.strategy_document import (
 )
 from investment_analysis_engine.strategies.piotroski.vocabulary import AnalysisId, CheckOutcome, Completeness, MethodId
 
-DOCUMENT_SCHEMA_VERSION: Final = 8
+DOCUMENT_SCHEMA_VERSION: Final = 9
 
 
 class PiotroskiOperandPart(DocumentPart):
@@ -65,6 +65,7 @@ class PiotroskiTestPart(DocumentPart):
     diagnostics: tuple[str, ...] = Field(description="Notes about how the test was run, in order.")
     reason_code: ReasonCode | None
     reason: str | None = Field(description="Why the test is unavailable, in words for an investor; null when it ran.")
+    explanation: ExplanationPart | None
 
 
 class PiotroskiSourceFilingPart(DocumentPart):

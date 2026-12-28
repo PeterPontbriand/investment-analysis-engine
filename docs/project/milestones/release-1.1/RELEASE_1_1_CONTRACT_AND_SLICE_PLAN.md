@@ -26,11 +26,11 @@ Placement among other work: [Master Plan, Strategy growth](../../MASTER_PLAN.md#
 | 1 | [Plan record](#plan-record) | Complete | 2026-12-23 |
 | 2 | [BT.1a Exchange-rate range and spans](#bt1a--exchange-rate-range-and-spans) | Complete | 2026-12-28 |
 | 3 | [BT.1b Monthly returns](#bt1b--monthly-returns) | Complete | 2026-12-28 |
-| 4 | [FX.1 The exchange-rate endpoint](#fx1--the-exchange-rate-endpoint) | Next | |
-| 5 | [BT.1c Price-series conversion](#bt1c--price-series-conversion) | Planned | |
-| 6 | [SK.1 Agent skills and the proposal skill](#sk1--agent-skills-and-the-proposal-skill) | Planned | |
-| 7 | [UX.1 Explanations of unavailable tests and metrics](#ux1--explanations-of-unavailable-tests-and-metrics) | Planned | |
-| 8 | [SK.2 Strategy implementation skill](#sk2--strategy-implementation-skill) | Planned | |
+| 4 | [FX.1 The exchange-rate endpoint](#fx1--the-exchange-rate-endpoint) | Complete | 2026-12-28 |
+| 5 | [BT.1c Price-series conversion](#bt1c--price-series-conversion) | Complete | 2026-12-28 |
+| 6 | [SK.1 Agent skills and the proposal skill](#sk1--agent-skills-and-the-proposal-skill) | Complete | 2026-12-28 |
+| 7 | [UX.1 Explanations of unavailable tests and metrics](#ux1--explanations-of-unavailable-tests-and-metrics) | Complete | 2026-12-28 |
+| 8 | [SK.2 Strategy implementation skill](#sk2--strategy-implementation-skill) | Next | |
 | 9 | [BT.2 Market beta strategy](#bt2--market-beta-strategy) | Planned | |
 | 10 | [REL11 Release 1.1.0](#rel11--release-110) | Planned | |
 
@@ -107,7 +107,7 @@ The units run in four waves (EN4). Units in one wave run at the same time:
   `CONTRIBUTING.md` and `docs/project/README.md`. A trial by an agent with no earlier context is recorded in the pull
   request text (SK7).
 - **Branch:** `feat/sk-1-agent-skills`.
-- **Detail:** [Appendix B](#appendix-b-decisions-sk1-to-sk9-agent-skills-issue-496), SK1 to SK9, and the [spec](specs/sk-1.md).
+- **Detail:** [Appendix B](#appendix-b-decisions-sk1-to-sk9-agent-skills-issue-496), SK1 to SK9. ⚠ no slice plan yet
 
 ### UX.1 — Explanations of unavailable tests and metrics
 
@@ -121,7 +121,7 @@ The units run in four waves (EN4). Units in one wave run at the same time:
   carried word for word in the unit's spec (UX5).
 - **Branch:** `feat/ux-1-part-explanations`.
 - **Detail:** [Appendix C](#appendix-c-decisions-ux1-to-ux9-explain-unavailable-tests-and-metrics-issue-313), UX1 to
-  UX9. ⚠ no slice plan yet
+  UX9, and the [spec](specs/ux-1.md).
 
 ### SK.2 — Strategy implementation skill
 

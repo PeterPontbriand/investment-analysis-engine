@@ -442,6 +442,22 @@ writes it (`GBp` is pence, a hundredth of `GBP`), and is never converted. A tick
 prints the others. The command takes at most 50 tickers, each given once. `--json` prints the document published as
 `schemas/prices.schema.json`, which the [API guide](API.md#prices) describes.
 
+## Showing exchange rates
+
+```bash
+ian exchange-rates
+ian exchange-rates --start 2026-12-01 --end 2026-12-15
+ian exchange-rates --start 2026-12-01 --end 2026-12-15 --json
+```
+
+`ian exchange-rates` prints the Bank of Canada daily average rate of Canadian dollars for one US dollar. Without
+options it prints the newest published rate. With `--start` and `--end` (both, written `YYYY-MM-DD`) it prints every
+published rate in that range, one line for each day. A day with no published rate, such as a weekend, has no line. The
+command reads from the Bank of Canada only the days the engine has not read before, keeps them in the workspace's
+database, and saves no run. If the Bank of Canada cannot be read, the command prints the stored rates with the reason.
+Name the Bank of Canada as the source when you share a rate, and say if you changed it. `--json` prints the document
+published as `schemas/exchange-rates.schema.json`, which the [API guide](API.md#exchange-rates) describes.
+
 ## Showing what an instrument is
 
 ```bash

@@ -428,6 +428,34 @@
    "input_schema": {
     "additionalProperties": false,
     "properties": {
+     "end": {
+      "description": "The last day of a range, as YYYY-MM-DD, no later than today in UTC and at most 3653 days after start, both days counted. Give it with start, or leave both out for the newest rate.",
+      "format": "date",
+      "type": "string"
+     },
+     "start": {
+      "description": "The first day of a range, as YYYY-MM-DD. Give it with end, or leave both out for the newest rate.",
+      "format": "date",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_exchange_rates",
+   "path": "/v1/exchange-rates",
+   "path_parameters": [],
+   "query_parameters": [
+    "start",
+    "end"
+   ],
+   "summary": "Show the newest published Bank of Canada rate of Canadian dollars for one US dollar (series FXUSDCAD, the indicative daily average), or with start and end every published daily rate of that range, oldest first. The newest rate is the newest dated before today in UTC. A day with no published rate, such as a weekend or a holiday, has no item, and a range before 2017-01-03, when the series begins, starts at the first published rate. The endpoint lists published rates and chooses none for a date. The rate the engine uses for a value dated on a day is the rate dated that day, or the newest earlier one that is at most 7 days older than the day, and only one the engine had read by then; no such rate means the value cannot be converted. Each item has its rate_date, its usable_from (the day after) and when the engine read it. The engine reads only the days it has not read before and keeps them in the workspace's database; if the Bank of Canada cannot be read, the answer holds the stored rates and its reason_code is exchange_rate_unavailable, and a newest rate older than the rule allows gets exchange_rate_stale. Saves no run. Data from the Bank of Canada: its terms require attribution (license class attribution_required)."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
      "document_id": {
       "description": "The document's ID.",
       "type": "string"

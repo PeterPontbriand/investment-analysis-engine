@@ -1,5 +1,5 @@
 {
-  "schema_version": 18,
+  "schema_version": 19,
   "analysis": "fcf_earnings_growth",
   "method": "reported_fcf_eps_cagr",
   "ticker": "ACME",
@@ -47,19 +47,22 @@
     "status": "unavailable",
     "value": null,
     "reason_code": "missing_fact",
-    "reason": "No usable operating_cash_flow facts were returned."
+    "reason": "No usable operating_cash_flow facts were returned.",
+    "explanation": null
   },
   "fcf_per_share_cagr": {
     "status": "unavailable",
     "value": null,
     "reason_code": "missing_fact",
-    "reason": "No usable operating_cash_flow facts were returned."
+    "reason": "No usable operating_cash_flow facts were returned.",
+    "explanation": null
   },
   "eps_cagr": {
     "status": "unavailable",
     "value": null,
     "reason_code": "missing_fact",
-    "reason": "No usable operating_cash_flow facts were returned."
+    "reason": "No usable operating_cash_flow facts were returned.",
+    "explanation": null
   },
   "trend_classification": "insufficient_or_nonmeaningful_growth",
   "market_capitalization": null,
@@ -67,7 +70,8 @@
     "status": "unavailable",
     "value": null,
     "reason_code": "missing_fact",
-    "reason": "No completed fiscal year of free cash flow was resolved."
+    "reason": "No completed fiscal year of free cash flow was resolved.",
+    "explanation": null
   },
   "forward_evidence": {
     "status": "unavailable",
