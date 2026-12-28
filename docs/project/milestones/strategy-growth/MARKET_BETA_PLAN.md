@@ -26,8 +26,8 @@ The plan for Market beta, the engine's first per-instrument risk measure (Master
 | 1 | [Plan record](#bt0--plan-record) | Complete | 2026-12-17 |
 | 2 | [Exchange-rate range and spans (BT.1a)](#bt1a--exchange-rate-range-and-spans) | Complete | 2026-12-28 |
 | 3 | [Monthly returns (BT.1b)](#bt1b--monthly-returns) | Complete | 2026-12-28 |
-| 4 | [Price-series conversion (BT.1c)](#bt1c--price-series-conversion) | Next | |
-| 5 | [Market beta strategy (BT.2)](#bt2--market-beta-strategy) | Planned | |
+| 4 | [Price-series conversion (BT.1c)](#bt1c--price-series-conversion) | Complete | 2026-12-28 |
+| 5 | [Market beta strategy (BT.2)](#bt2--market-beta-strategy) | Next | |
 
 The units ship in release 1.1.0. The [release 1.1.0 plan](../release-1.1/RELEASE_1_1_CONTRACT_AND_SLICE_PLAN.md)
 sets their order beside the exchange-rate endpoint: they are built on branches before release 1.0.0 and merge after
