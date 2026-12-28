@@ -1,5 +1,5 @@
 {
-  "schema_version": 18,
+  "schema_version": 19,
   "analysis": "fcf_earnings_growth",
   "method": "reported_fcf_eps_cagr",
   "ticker": "ACME",
@@ -55,19 +55,22 @@
     "status": "not_applicable",
     "value": null,
     "reason_code": "instrument_kind_not_applicable",
-    "reason": "Reported company free-cash-flow and diluted-EPS growth analysis does not apply directly to an ETF. No holdings-level or aggregate ETF analysis was performed."
+    "reason": "Reported company free-cash-flow and diluted-EPS growth analysis does not apply directly to an ETF. No holdings-level or aggregate ETF analysis was performed.",
+    "explanation": null
   },
   "fcf_per_share_cagr": {
     "status": "not_applicable",
     "value": null,
     "reason_code": "instrument_kind_not_applicable",
-    "reason": "Reported company free-cash-flow and diluted-EPS growth analysis does not apply directly to an ETF. No holdings-level or aggregate ETF analysis was performed."
+    "reason": "Reported company free-cash-flow and diluted-EPS growth analysis does not apply directly to an ETF. No holdings-level or aggregate ETF analysis was performed.",
+    "explanation": null
   },
   "eps_cagr": {
     "status": "not_applicable",
     "value": null,
     "reason_code": "instrument_kind_not_applicable",
-    "reason": "Reported company free-cash-flow and diluted-EPS growth analysis does not apply directly to an ETF. No holdings-level or aggregate ETF analysis was performed."
+    "reason": "Reported company free-cash-flow and diluted-EPS growth analysis does not apply directly to an ETF. No holdings-level or aggregate ETF analysis was performed.",
+    "explanation": null
   },
   "trend_classification": "insufficient_or_nonmeaningful_growth",
   "market_capitalization": null,
@@ -75,7 +78,8 @@
     "status": "not_applicable",
     "value": null,
     "reason_code": "instrument_kind_not_applicable",
-    "reason": "Reported company free-cash-flow and diluted-EPS growth analysis does not apply directly to an ETF. No holdings-level or aggregate ETF analysis was performed."
+    "reason": "Reported company free-cash-flow and diluted-EPS growth analysis does not apply directly to an ETF. No holdings-level or aggregate ETF analysis was performed.",
+    "explanation": null
   },
   "forward_evidence": {
     "status": "unavailable",

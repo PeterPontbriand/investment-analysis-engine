@@ -103,6 +103,8 @@ Limitation: Follows the Piotroski nine-test structure, with the net change in sh
 
 The title shows the instrument name before the ticker, as in "Apple Inc. (AAPL)", when the instrument profile gives one; the example above shows the ticker alone because no profile is attached to it.
 
+Below the tests, the command line explains each unavailable test in the four parts of [why a result can be unavailable](../GLOSSARY.md#unavailable-by-design): what the test needs, what was found, why the test has no result, and what you can do. The JSON document carries the same four parts in the `explanation` of each unavailable test, and `null` for a test that was decided.
+
 With fewer than six available tests there is no score. The usual reading of the scale applies to complete scores only: a high score (8 or 9) is conventionally read as financial strength and a low score (0 or 1) as weakness. A partial score gets a note saying so and is not ranked against complete scores.
 
 In a side-by-side comparison of runs the strategy offers two cells. The **Score** cell shows "7 of 9", or "5 of 6" for a partial score. The **Completeness** cell shows "complete" or "partial (1, 3, 4 unavailable)". The comparison also shows the fiscal year-end and the taxonomy of the filing.

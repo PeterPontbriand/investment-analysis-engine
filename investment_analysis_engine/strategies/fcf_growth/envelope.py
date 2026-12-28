@@ -55,6 +55,7 @@ from investment_analysis_engine.reporting.documents.shared_fields import (
 )
 from investment_analysis_engine.reporting.documents.shared_parts import (
     DocumentPart,
+    ExplainedMetricResultPart,
     ExplanationPart,
     JsonNumber,
     LeftOutYearPart,
@@ -77,7 +78,7 @@ from investment_analysis_engine.strategies.fcf_growth.vocabulary import (
     TrendClassification,
 )
 
-DOCUMENT_SCHEMA_VERSION: Final = 18
+DOCUMENT_SCHEMA_VERSION: Final = 19
 
 
 class FCFResolvedInputPart(DocumentPart):
@@ -261,12 +262,12 @@ class FCFBody(DocumentPart):
         description="The annual free cash flow observations, oldest first."
     )
     left_out_years: tuple[LeftOutYearPart, ...] = Field(description=LEFT_OUT_YEARS_TEXT)
-    fcf_cagr: MetricResultPart
-    fcf_per_share_cagr: MetricResultPart
-    eps_cagr: MetricResultPart
+    fcf_cagr: ExplainedMetricResultPart
+    fcf_per_share_cagr: ExplainedMetricResultPart
+    eps_cagr: ExplainedMetricResultPart
     trend_classification: TrendClassification
     market_capitalization: FCFMarketCapPart | None
-    fcf_yield: MetricResultPart
+    fcf_yield: ExplainedMetricResultPart
     forward_evidence: FCFForwardEvidencePart
 
 

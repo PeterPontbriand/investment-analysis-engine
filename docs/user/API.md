@@ -780,8 +780,10 @@ A strategy document whose run has no result (its `status` is `input_unavailable`
 holds an `explanation` beside its `reason`: `needs`, `found`, `why_no_number` and `you_can`, each a text or `null`,
 and `term`, always `unavailable-by-design`, the help term that explains the four parts. `explanation` is `null` when the
 run has a result or its `status` is `invalid_input`. It is built from the stored run, so a run saved before it existed
-has one too. The documents' `schema_version` is 16 for Momentum, 17 for Graham Number and Graham Growth, 18 for FCF
-Growth, 8 for Piotroski and 3 for Altman Z-Score. Each one also carries `license_classes` ([License marks](#license-marks)).
+has one too. A part of a run that has a result can carry the same `explanation` when the part is unavailable, and `null`
+otherwise. Each of the nine tests of a Piotroski document does so, and so do the three growth rates and the yield of an FCF
+Growth document. The documents' `schema_version` is 16 for Momentum, 17 for Graham Number and Graham Growth, 19 for FCF
+Growth, 9 for Piotroski and 3 for Altman Z-Score. Each one also carries `license_classes` ([License marks](#license-marks)).
 
 ### Schedules
 

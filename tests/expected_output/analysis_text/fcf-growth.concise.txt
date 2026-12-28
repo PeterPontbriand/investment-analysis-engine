@@ -10,5 +10,13 @@ FCF per diluted share CAGR: +10.20%
 Diluted EPS CAGR: +17.61%
 Trend: Both free cash flow and diluted EPS increased over the measured period.
 Source: SEC EDGAR; latest evidence available 2025-02-01
+
+Why some figures have no result
+FCF yield
+  What the analysis needs: The free cash flow yield divides the latest free cash flow by the company's market value, so it needs a share price and a share count at the analysis date.
+  What was found: The data source gave no market capitalization for ACME that this analysis can use.
+  Why there is no result: A missing value is never replaced by zero or an estimate: a guessed figure would give a result that looks precise but is not.
+  What you can do: Check that the ticker names the company you mean.
+
 Warning: FCF yield is unavailable: Provider 'sec_edgar' does not give an anchor year-end.
 Limitation: Historical financial strength does not establish market opportunity, scarcity, durability of moat, or an investment recommendation.

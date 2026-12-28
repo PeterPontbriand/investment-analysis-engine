@@ -17,11 +17,14 @@ from types import MappingProxyType
 from typing import Final
 
 from investment_analysis_engine.core.analysis_status import CalculationStatus
-from investment_analysis_engine.core.metric_result import ReasonCode
+from investment_analysis_engine.core.metric_result import MetricResult, MetricStatus, ReasonCode
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.instrument_profile import InstrumentProfile
 from investment_analysis_engine.data.provider_names import provider_display_name
-from investment_analysis_engine.reporting.documents.shared_parts import ExplanationPart
+from investment_analysis_engine.reporting.documents.shared_parts import (
+    ExplainedMetricResultPart,
+    ExplanationPart,
+)
 
 _NO_INPUT_PHRASE: Final = "the data it needs"
 _NO_SOURCE_PHRASE: Final = "the data source"
@@ -447,6 +450,57 @@ def explanation_part(case: ExplanationCase | None, catalogue: StrategyExplanatio
         why_no_number=explanation.why_no_number,
         you_can=explanation.you_can,
         term="unavailable-by-design",
+    )
+
+
+def metric_case(metric: MetricResult, input_key: str, company: str) -> ExplanationCase | None:
+    """Return the case of a metric that has no value inside a run that has a result, or ``None`` when it has one.
+
+    It reads stored structure only: the metric's status and reason code, and the catalogue key of its input.
+    """
+    if metric.status is MetricStatus.OK:
+        return None
+    status = (
+        CalculationStatus.NOT_APPLICABLE
+        if metric.status is MetricStatus.NOT_APPLICABLE
+        else CalculationStatus.INPUT_UNAVAILABLE
+    )
+    return ExplanationCase(
+        status=status,
+        reason_code=metric.reason_code,
+        input=input_key,
+        part=None,
+        provider_kind=None,
+        source_id=None,
+        company=company,
+    )
+
+
+def explained_metric_part(
+    metric: MetricResult,
+    input_key: str,
+    company: str,
+    catalogue: StrategyExplanations,
+    *,
+    explain_unavailable: bool = True,
+) -> ExplainedMetricResultPart:
+    """Return the document part of a metric, with its explanation when it has no value.
+
+    Args:
+        metric: The metric.
+        input_key: The catalogue key of the metric's input.
+        company: The company's name from the stored profile, else the ticker.
+        catalogue: The strategy's catalogue.
+        explain_unavailable: ``False`` when the run that holds the metric has no result, because the run's own
+            explanation then covers it.
+    """
+    case = metric_case(metric, input_key, company) if explain_unavailable else None
+    return ExplainedMetricResultPart(
+        status=metric.status,
+        value=metric.value,
+        reason_code=metric.reason_code,
+        reason=metric.reason,
+        explanation=explanation_part(case, catalogue),
     )
 
 

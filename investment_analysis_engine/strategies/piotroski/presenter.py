@@ -43,7 +43,11 @@ from investment_analysis_engine.strategies.piotroski.envelope import (
     PiotroskiTestPart,
     PiotroskiUnavailablePart,
 )
-from investment_analysis_engine.strategies.piotroski.explanations import EXPLANATIONS, explanation_case
+from investment_analysis_engine.strategies.piotroski.explanations import (
+    EXPLANATIONS,
+    explanation_case,
+    explanation_of_test,
+)
 from investment_analysis_engine.strategies.piotroski.vocabulary import (
     ANALYSIS_ID,
     METHOD_ID,
@@ -212,6 +216,24 @@ def _test_lines(result: PiotroskiResult) -> Iterator[str]:
         yield f"  {test.number} {test.name:<{name_width}}{test.outcome.value:<{_OUTCOME_WIDTH}}{detail}"
 
 
+def _test_explanation_lines(result: PiotroskiResult) -> list[str]:
+    """Return the block that explains the unavailable tests: one entry for each distinct explanation, once."""
+    assert result.f_score is not None
+    groups: dict[tuple[str, ...], list[int]] = {}
+    for test in result.f_score.tests:
+        shown = explanation_lines(explanation_of_test(result, test))
+        if shown:
+            groups.setdefault(tuple(shown), []).append(test.number)
+    if not groups:
+        return []
+    block = ["Why some tests have no result"]
+    for shown_lines, numbers in groups.items():
+        label = "Test" if len(numbers) == 1 else "Tests"
+        block.append(f"{label} {', '.join(str(number) for number in numbers)}")
+        block.extend(f"  {line}" for line in shown_lines)
+    return block
+
+
 def _explanation(result: PiotroskiResult) -> ExplanationPart | None:
     """Return the explanation of a run that has no result, built from its stored structure."""
     return explanation_part(explanation_case(result), EXPLANATIONS)
@@ -235,6 +257,9 @@ def _concise(result: PiotroskiResult, label: str) -> list[str]:
     if score.completeness is None:
         lines.append(f"Reason: {result.reason}")
         lines.extend(explanation_lines(_explanation(result)))
+    explained = _test_explanation_lines(result)
+    if explained:
+        lines += ["", *explained]
     return [*lines, _source_line(result), f"Limitation: {_LIMITATION}"]
 
 
@@ -293,7 +318,7 @@ def _operand_part(name: str, item: ResolvedInput) -> PiotroskiOperandPart:
     return PiotroskiOperandPart(name=name, input=part)
 
 
-def _test_part(test: PiotroskiTestResult) -> PiotroskiTestPart:
+def _test_part(result: PiotroskiResult, test: PiotroskiTestResult) -> PiotroskiTestPart:
     return PiotroskiTestPart(
         number=test.number,
         name=test.name,
@@ -306,6 +331,7 @@ def _test_part(test: PiotroskiTestResult) -> PiotroskiTestPart:
         diagnostics=test.diagnostics,
         reason_code=test.reason_code,
         reason=test.reason,
+        explanation=explanation_of_test(result, test),
     )
 
 
@@ -352,7 +378,7 @@ def _document(
         completeness=None if score is None else score.completeness,
         available_count=None if score is None else score.available_count,
         unavailable_tests=() if score is None else score.unavailable_tests,
-        tests=() if score is None else tuple(_test_part(test) for test in score.tests),
+        tests=() if score is None else tuple(_test_part(result, test) for test in score.tests),
         input_failure=(
             None if failure is None else PiotroskiInputFailurePart(input_name=failure.input_name, reason=failure.reason)
         ),

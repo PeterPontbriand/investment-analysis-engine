@@ -2424,9 +2424,71 @@
         "title": "ExchangeRatesDocument",
         "type": "object"
       },
+      "ExplainedMetricResultPart": {
+        "additionalProperties": false,
+        "description": "One metric with the explanation of why it has no value; the explanation is null when it has a value.",
+        "properties": {
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplanationPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the metric has no value, in words for an investor; null when it has a value.",
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/MetricStatus"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The value of the metric; null when it has none.",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "status",
+          "value",
+          "reason_code",
+          "reason",
+          "explanation"
+        ],
+        "title": "ExplainedMetricResultPart",
+        "type": "object"
+      },
       "ExplanationPart": {
         "additionalProperties": false,
-        "description": "Why a run has no result: what the analysis needs, what was found, why no result is right, what to do.\n\nIt is built from stored structure only. A part is null where there is nothing to say.",
+        "description": "Why a run, or a test or metric inside a run, has no result: what is needed, what was found, why, what to do.\n\nIt is built from stored structure only. A part is null where there is nothing to say.",
         "properties": {
           "found": {
             "anyOf": [
@@ -2585,7 +2647,7 @@
             "title": "Effective As Of"
           },
           "eps_cagr": {
-            "$ref": "#/components/schemas/MetricResultPart"
+            "$ref": "#/components/schemas/ExplainedMetricResultPart"
           },
           "explanation": {
             "anyOf": [
@@ -2598,13 +2660,13 @@
             ]
           },
           "fcf_cagr": {
-            "$ref": "#/components/schemas/MetricResultPart"
+            "$ref": "#/components/schemas/ExplainedMetricResultPart"
           },
           "fcf_per_share_cagr": {
-            "$ref": "#/components/schemas/MetricResultPart"
+            "$ref": "#/components/schemas/ExplainedMetricResultPart"
           },
           "fcf_yield": {
-            "$ref": "#/components/schemas/MetricResultPart"
+            "$ref": "#/components/schemas/ExplainedMetricResultPart"
           },
           "forward_evidence": {
             "$ref": "#/components/schemas/FCFForwardEvidencePart"
@@ -6948,6 +7010,16 @@
             "title": "Diagnostics",
             "type": "array"
           },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplanationPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "group": {
             "description": "The group the test belongs to, such as `Efficiency`.",
             "title": "Group",
@@ -7014,7 +7086,8 @@
           "operands",
           "diagnostics",
           "reason_code",
-          "reason"
+          "reason",
+          "explanation"
         ],
         "title": "PiotroskiTestPart",
         "type": "object"
