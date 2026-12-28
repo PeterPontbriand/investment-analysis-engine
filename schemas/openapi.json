@@ -6545,7 +6545,7 @@
             "$ref": "#/components/schemas/MetricResultPart"
           },
           "correlation": {
-            "$ref": "#/components/schemas/MetricResultPart"
+            "$ref": "#/components/schemas/ExplainedMetricResultPart"
           },
           "pair_count": {
             "description": "The number of month pairs the statistics use.",
@@ -6553,10 +6553,10 @@
             "type": "integer"
           },
           "r_squared": {
-            "$ref": "#/components/schemas/MetricResultPart"
+            "$ref": "#/components/schemas/ExplainedMetricResultPart"
           },
           "standard_error": {
-            "$ref": "#/components/schemas/MetricResultPart"
+            "$ref": "#/components/schemas/ExplainedMetricResultPart"
           }
         },
         "required": [

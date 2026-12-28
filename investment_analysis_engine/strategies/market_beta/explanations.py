@@ -1,4 +1,8 @@
-"""What Market beta says when a run has no result: its inputs, its cases and the case a stored run is."""
+"""What Market beta says when a run has no result, or a statistic of a run that has a beta has none.
+
+It holds the strategy's inputs and cases, the case a stored run is, and the keys of the statistics that can be
+unavailable inside a run that has a result.
+"""
 
 from types import MappingProxyType
 from typing import Final
@@ -26,7 +30,19 @@ RETURN_CURRENCY: Final = "return_currency"
 MONTH_PAIRS: Final = "month_pairs"
 """The catalogue key of the months in which both series have a return."""
 
+FIT: Final = "fit"
+"""The catalogue key of the correlation and of R-squared, which need the same thing and fail together."""
+
+STANDARD_ERROR: Final = "standard_error"
+"""The catalogue key of the standard error of beta."""
+
 _PRICE_INPUTS: Final = (INSTRUMENT_PRICES, BENCHMARK_PRICES)
+
+_TOO_LARGE: Final = CaseTexts(
+    found="The monthly returns are too large for the calculation to give a finite number.",
+    why_no_number="A value outside the range of numbers would not be a usable statistic. The beta still stands.",
+    you_can="Check the price history for errors.",
+)
 
 EXPLANATIONS: Final = StrategyExplanations(
     inputs=MappingProxyType(
@@ -63,6 +79,24 @@ EXPLANATIONS: Final = StrategyExplanations(
                 needs=(
                     "Market beta is the slope of the investment's monthly returns against the benchmark's, so it needs "
                     "enough months in which both have a return."
+                ),
+                you_can=None,
+                source_id=None,
+            ),
+            FIT: InputTexts(
+                label="monthly returns",
+                needs=(
+                    "The correlation and R-squared measure how closely the investment's monthly returns follow the "
+                    "benchmark's, so both series need returns that change from month to month."
+                ),
+                you_can=None,
+                source_id=None,
+            ),
+            STANDARD_ERROR: InputTexts(
+                label="monthly returns",
+                needs=(
+                    "The standard error of beta measures how far the monthly returns lie from the fitted line, so it "
+                    "needs at least three months in which both series have a return."
                 ),
                 you_can=None,
                 source_id=None,
@@ -107,6 +141,21 @@ EXPLANATIONS: Final = StrategyExplanations(
                 why_no_number="A value outside the range of numbers would not be a usable beta.",
                 you_can="Check the price history for errors.",
             ),
+            (FIT, None, ReasonCode.NONPOSITIVE_DENOMINATOR): CaseTexts(
+                found="The monthly returns of {company} did not vary over the window.",
+                why_no_number=(
+                    "Returns that never change cannot follow or oppose the benchmark's, so there is nothing to "
+                    "correlate. The beta still stands."
+                ),
+                you_can="Check that the ticker still trades, or choose a window in which its price moved.",
+            ),
+            (FIT, None, ReasonCode.INVALID_REQUEST): _TOO_LARGE,
+            (STANDARD_ERROR, None, ReasonCode.INSUFFICIENT_HISTORY): CaseTexts(
+                found="Fewer than three months in the window have a return for both {company} and the benchmark.",
+                why_no_number="Two points always lie on a line, so they say nothing about the error of its slope.",
+                you_can="Choose a longer window.",
+            ),
+            (STANDARD_ERROR, None, ReasonCode.INVALID_REQUEST): _TOO_LARGE,
         }
     ),
     declared=frozenset(
@@ -115,6 +164,10 @@ EXPLANATIONS: Final = StrategyExplanations(
             DeclaredCase(CalculationStatus.INPUT_UNAVAILABLE, ReasonCode.INSUFFICIENT_HISTORY, MONTH_PAIRS),
             DeclaredCase(CalculationStatus.INPUT_UNAVAILABLE, ReasonCode.NONPOSITIVE_DENOMINATOR, MONTH_PAIRS),
             DeclaredCase(CalculationStatus.INPUT_UNAVAILABLE, ReasonCode.INVALID_REQUEST, MONTH_PAIRS),
+            DeclaredCase(CalculationStatus.INPUT_UNAVAILABLE, ReasonCode.NONPOSITIVE_DENOMINATOR, FIT),
+            DeclaredCase(CalculationStatus.INPUT_UNAVAILABLE, ReasonCode.INVALID_REQUEST, FIT),
+            DeclaredCase(CalculationStatus.INPUT_UNAVAILABLE, ReasonCode.INSUFFICIENT_HISTORY, STANDARD_ERROR),
+            DeclaredCase(CalculationStatus.INPUT_UNAVAILABLE, ReasonCode.INVALID_REQUEST, STANDARD_ERROR),
             *(
                 DeclaredCase(CalculationStatus.INPUT_UNAVAILABLE, ReasonCode.PROVIDER_NO_DATA, name)
                 for name in _PRICE_INPUTS
@@ -126,7 +179,7 @@ EXPLANATIONS: Final = StrategyExplanations(
         }
     ),
 )
-"""The catalogue: the two price histories, the return currency and the month pairs, and every case a run can give."""
+"""The catalogue: the price histories, the return currency, the month pairs and the statistics, with every case."""
 
 
 def explanation_case(result: MarketBetaResult) -> ExplanationCase | None:

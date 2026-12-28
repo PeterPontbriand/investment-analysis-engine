@@ -21,7 +21,12 @@ from investment_analysis_engine.reporting.documents.shared_fields import (
     QUOTE_CURRENCY_TEXT,
     RESULT_SCHEMA_VERSION_TEXT,
 )
-from investment_analysis_engine.reporting.documents.shared_parts import DocumentPart, ExplanationPart, MetricResultPart
+from investment_analysis_engine.reporting.documents.shared_parts import (
+    DocumentPart,
+    ExplainedMetricResultPart,
+    ExplanationPart,
+    MetricResultPart,
+)
 from investment_analysis_engine.reporting.documents.strategy_document import (
     StrategyDocumentHeader,
     StrategyDocumentTail,
@@ -38,9 +43,9 @@ class MarketBetaStatisticsPart(DocumentPart):
 
     beta: MetricResultPart
     adjusted_beta: MetricResultPart
-    correlation: MetricResultPart
-    r_squared: MetricResultPart
-    standard_error: MetricResultPart
+    correlation: ExplainedMetricResultPart
+    r_squared: ExplainedMetricResultPart
+    standard_error: ExplainedMetricResultPart
     pair_count: int = Field(description="The number of month pairs the statistics use.")
 
 

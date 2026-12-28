@@ -36,6 +36,7 @@ from investment_analysis_engine.evaluation.fixtures.market_beta import (
     fixture_frames,
     noisy_frame,
 )
+from investment_analysis_engine.reporting.explanations import DeclaredCase
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.strategies.market_beta.analyzer import (
     BENCHMARK_PRICES,
@@ -46,6 +47,7 @@ from investment_analysis_engine.strategies.market_beta.analyzer import (
     MarketBetaResult,
 )
 from investment_analysis_engine.strategies.market_beta.codec import decode_market_beta, encode_market_beta
+from investment_analysis_engine.strategies.market_beta.explanations import EXPLANATIONS, FIT, STANDARD_ERROR
 from investment_analysis_engine.strategies.market_beta.presenter import render_market_beta
 
 CONFIG = MarketBetaConfig(periods=24, minimum_periods=12)
@@ -298,6 +300,45 @@ def test_the_result_survives_its_codec_and_every_presentation() -> None:
         assert document["analysis"] == "market_beta"
         for mode in (PresentationMode.CONCISE, PresentationMode.DETAILS, PresentationMode.DIAGNOSTICS):
             assert f"{ticker} — Market beta" in render_market_beta(result, mode)
+
+
+def test_a_flat_instrument_keeps_its_beta_and_explains_the_statistics_it_has_not() -> None:
+    frames = dict(fixture_frames(BETA_NOISY_FIXTURE_ID))
+    frame, currency = frames[BETA_INSTRUMENT]
+    flat = frame.copy()
+    flat[:] = 50.0  # synthetic: a price that never moves
+    frames[BETA_INSTRUMENT] = (flat, currency)
+
+    result = _run(BETA_INSTRUMENT, FixtureBetaMarketData(frames))
+
+    assert result.execution_status is CalculationStatus.OK
+    assert _beta(result) == 0.0
+    statistics = json.loads(render_market_beta(result, PresentationMode.JSON))["statistics"]
+    for key in ("correlation", "r_squared"):
+        assert statistics[key]["reason_code"] == "nonpositive_denominator"
+        assert "did not vary" in statistics[key]["explanation"]["found"]
+    assert statistics["standard_error"]["explanation"] is None
+    concise = render_market_beta(result)
+    assert concise.count("Why some statistics have no result") == 1
+    assert "Correlation, R-squared" in concise
+
+
+def test_every_statistic_that_can_be_unavailable_beside_a_beta_is_a_declared_case() -> None:
+    for key, codes in (
+        (FIT, (ReasonCode.NONPOSITIVE_DENOMINATOR, ReasonCode.INVALID_REQUEST)),
+        (STANDARD_ERROR, (ReasonCode.INSUFFICIENT_HISTORY, ReasonCode.INVALID_REQUEST)),
+    ):
+        for code in codes:
+            assert DeclaredCase(CalculationStatus.INPUT_UNAVAILABLE, code, key) in EXPLANATIONS.declared
+            assert (key, None, code) in EXPLANATIONS.cases
+
+
+def test_a_run_without_a_beta_explains_the_run_and_not_its_statistics() -> None:
+    result = _run(BETA_SHORT_INSTRUMENT, _fixture(BETA_SHORT_HISTORY_FIXTURE_ID))
+    assert result.execution_status is CalculationStatus.INPUT_UNAVAILABLE
+    document = json.loads(render_market_beta(result, PresentationMode.JSON))
+    assert document["explanation"] is not None
+    assert "Why some statistics have no result" not in render_market_beta(result)
 
 
 def test_the_details_show_each_month_and_each_conversion() -> None:

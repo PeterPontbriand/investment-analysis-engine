@@ -48,19 +48,22 @@
       "status": "ok",
       "value": 0.9578113705431254,
       "reason_code": null,
-      "reason": null
+      "reason": null,
+      "explanation": null
     },
     "r_squared": {
       "status": "ok",
       "value": 0.9174026215417003,
       "reason_code": null,
-      "reason": null
+      "reason": null,
+      "explanation": null
     },
     "standard_error": {
       "status": "ok",
       "value": 0.07182803716364113,
       "reason_code": null,
-      "reason": null
+      "reason": null,
+      "explanation": null
     },
     "pair_count": 24
   },

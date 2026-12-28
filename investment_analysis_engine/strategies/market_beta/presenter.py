@@ -19,6 +19,7 @@ from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.security_identity import SecurityIdentityResolution, security_display_label
 from investment_analysis_engine.reporting.documents.shared_parts import (
     DiagnosticPart,
+    ExplainedMetricResultPart,
     ExplanationPart,
     identity_diagnostic_parts,
     instrument_kind_part_of,
@@ -27,7 +28,12 @@ from investment_analysis_engine.reporting.documents.shared_parts import (
     security_identity_part,
 )
 from investment_analysis_engine.reporting.documents.strategy_document import strategy_document_json
-from investment_analysis_engine.reporting.explanations import explanation_lines, explanation_part
+from investment_analysis_engine.reporting.explanations import (
+    company_name,
+    explained_metric_part,
+    explanation_lines,
+    explanation_part,
+)
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.strategies.market_beta.analyzer import LegEvidence, MarketBetaResult
 from investment_analysis_engine.strategies.market_beta.calculation import BLUME_PRIOR, BLUME_WEIGHT
@@ -42,7 +48,12 @@ from investment_analysis_engine.strategies.market_beta.envelope import (
     MarketBetaSeriesPart,
     MarketBetaStatisticsPart,
 )
-from investment_analysis_engine.strategies.market_beta.explanations import EXPLANATIONS, explanation_case
+from investment_analysis_engine.strategies.market_beta.explanations import (
+    EXPLANATIONS,
+    FIT,
+    STANDARD_ERROR,
+    explanation_case,
+)
 from investment_analysis_engine.strategies.market_beta.vocabulary import ANALYSIS_ID, METHOD_ID
 
 _LIMITATION = (
@@ -117,6 +128,40 @@ def _explanation(result: MarketBetaResult) -> ExplanationPart | None:
     return explanation_part(explanation_case(result), EXPLANATIONS)
 
 
+def _explained(result: MarketBetaResult, metric: MetricResult, key: str) -> ExplainedMetricResultPart:
+    """Return the document part of a statistic, with its explanation when it has no value beside a beta that has one.
+
+    A run that has no result carries the explanation of the whole run, so its statistics carry none.
+    """
+    return explained_metric_part(
+        metric,
+        key,
+        company_name(result.instrument_profile, result.ticker),
+        EXPLANATIONS,
+        explain_unavailable=result.execution_status is CalculationStatus.OK,
+    )
+
+
+def _statistic_explanation_lines(result: MarketBetaResult) -> list[str]:
+    """Return the block that explains the statistics with no value beside a beta: each explanation once."""
+    statistics = result.statistics
+    if statistics is None:
+        return []
+    groups: dict[tuple[str, ...], list[str]] = {}
+    for label, metric, key in (
+        ("Correlation", statistics.correlation, FIT),
+        ("R-squared", statistics.r_squared, FIT),
+        ("Standard error of beta", statistics.standard_error, STANDARD_ERROR),
+    ):
+        shown = explanation_lines(_explained(result, metric, key).explanation)
+        if shown:
+            groups.setdefault(tuple(shown), []).append(label)
+    block: list[str] = []
+    for shown_lines, labels in groups.items():
+        block += [", ".join(labels), *(f"  {line}" for line in shown_lines)]
+    return ["", "Why some statistics have no result", *block, ""] if block else []
+
+
 def _concise(result: MarketBetaResult, label: str) -> list[str]:
     lines = [_title(result, label), _window_line(result)]
     if result.execution_status is CalculationStatus.OK:
@@ -124,6 +169,7 @@ def _concise(result: MarketBetaResult, label: str) -> list[str]:
         if fit is not None:
             lines.append(fit)
         lines.append(f"Adjusted beta = {BLUME_WEIGHT} × beta + {BLUME_PRIOR} (Blume adjustment toward 1)")
+        lines += _statistic_explanation_lines(result)
     else:
         lines += [f"Reason: {result.reason}", *explanation_lines(_explanation(result))]
     lines += [f"Warning: {warning}" for warning in result.warnings]
@@ -228,9 +274,9 @@ def _statistics_part(result: MarketBetaResult) -> MarketBetaStatisticsPart | Non
     return MarketBetaStatisticsPart(
         beta=metric_result_part(statistics.beta),
         adjusted_beta=metric_result_part(statistics.adjusted_beta),
-        correlation=metric_result_part(statistics.correlation),
-        r_squared=metric_result_part(statistics.r_squared),
-        standard_error=metric_result_part(statistics.standard_error),
+        correlation=_explained(result, statistics.correlation, FIT),
+        r_squared=_explained(result, statistics.r_squared, FIT),
+        standard_error=_explained(result, statistics.standard_error, STANDARD_ERROR),
         pair_count=statistics.pair_count,
     )
 

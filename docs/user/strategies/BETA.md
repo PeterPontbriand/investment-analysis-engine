@@ -97,6 +97,8 @@ A beta is one number or none. A missing price is never replaced by zero, and a m
 
 A beta with a low R-squared describes a weak relationship: the benchmark explains little of the investment's movement. A large standard error means that the months do not determine the beta well. A beta measured against one benchmark is not comparable with a beta measured against another, or over another window.
 
+A run that has a beta can still have no correlation, R-squared or standard error. An example is an investment whose price did not move in the window. The run then explains each missing statistic in the four parts of [why a result can be unavailable](../GLOSSARY.md#unavailable-by-design).
+
 In a side-by-side comparison of runs, the strategy offers three cells. The **Beta** cell shows the raw beta. The **Adjusted beta** cell shows the adjusted value. The **Benchmark** cell shows the benchmark ticker.
 
 #### On the command line
