@@ -1,0 +1,23 @@
+Usage: root watchlist add-selection beta [OPTIONS] {name} {tickers}...
+Add one Market beta entry per ticker to an existing watchlist.
+Arguments
+* name <str> Watchlist name. [required]
+* tickers <str> Tickers to add this selection for. [required]
+Options
+--periods <int> Calendar months of returns, ending with the
+last complete month
+[default: (from settings: 60)]
+--minimum-periods <int> Fewest months with a return for both the
+instrument and the benchmark
+[default: (from settings: 36)]
+--benchmark <str> Benchmark ticker
+[default: (from settings: SPY for USD
+returns, XIC.TO for CAD returns)]
+--return-currency <str> USD or CAD
+[default: (the instrument's quote currency)]
+--as-of <str> Point-in-time boundary as YYYY-MM-DD or
+timezone-aware ISO-8601 timestamp
+--no-cache Bypass historical price cache reads and
+writes
+--json Emit the updated watchlist document.
+--help Show this message and exit.

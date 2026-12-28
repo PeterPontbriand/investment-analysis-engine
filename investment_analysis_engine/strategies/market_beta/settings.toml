@@ -1,0 +1,8 @@
+# Calendar months the window spans, ending with the last complete month (24 to 120).
+periods = 60
+# Fewest month pairs a beta is calculated from (12 up to periods).
+minimum_periods = 36
+# Benchmark ticker when returns are measured in US dollars.
+usd_benchmark = "SPY"
+# Benchmark ticker when returns are measured in Canadian dollars.
+cad_benchmark = "XIC.TO"

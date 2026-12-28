@@ -32,6 +32,9 @@ from investment_analysis_engine.strategies.graham_growth.cli import command as g
 from investment_analysis_engine.strategies.graham_number.cli import SELECTION_OPTIONS as GRAHAM_NUMBER_OPTIONS
 from investment_analysis_engine.strategies.graham_number.cli import add_selection as graham_number_add_selection
 from investment_analysis_engine.strategies.graham_number.cli import command as graham_number_command
+from investment_analysis_engine.strategies.market_beta.cli import SELECTION_OPTIONS as MARKET_BETA_OPTIONS
+from investment_analysis_engine.strategies.market_beta.cli import add_selection as market_beta_add_selection
+from investment_analysis_engine.strategies.market_beta.cli import command as market_beta_command
 from investment_analysis_engine.strategies.momentum.cli import SELECTION_OPTIONS as MOMENTUM_OPTIONS
 from investment_analysis_engine.strategies.momentum.cli import add_selection as momentum_add_selection
 from investment_analysis_engine.strategies.momentum.cli import command as momentum_command
@@ -43,6 +46,7 @@ from investment_analysis_engine.strategy_wiring import (
     FCF_GROWTH_BEHAVIOR,
     GRAHAM_GROWTH_BEHAVIOR,
     GRAHAM_NUMBER_BEHAVIOR,
+    MARKET_BETA_BEHAVIOR,
     MOMENTUM_BEHAVIOR,
     PIOTROSKI_BEHAVIOR,
     STRATEGIES,
@@ -142,6 +146,14 @@ CLI_STRATEGIES: Final = (
             command=altman_command,
             add_selection=altman_add_selection,
             selection_options=ALTMAN_OPTIONS,
+        ),
+    ),
+    pair_cli(
+        MARKET_BETA_BEHAVIOR,
+        CliComposition(
+            command=market_beta_command,
+            add_selection=market_beta_add_selection,
+            selection_options=MARKET_BETA_OPTIONS,
         ),
     ),
 )

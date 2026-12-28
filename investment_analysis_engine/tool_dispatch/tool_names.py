@@ -16,3 +16,4 @@ class ToolName(StrEnum):
     ANALYZE_FCF_EARNINGS_GROWTH = "analyze_fcf_earnings_growth"
     ANALYZE_PIOTROSKI = "analyze_piotroski"
     ANALYZE_ALTMAN = "analyze_altman"
+    ANALYZE_MARKET_BETA = "analyze_market_beta"

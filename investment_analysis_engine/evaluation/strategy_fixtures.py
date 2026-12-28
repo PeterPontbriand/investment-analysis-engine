@@ -45,6 +45,12 @@ from investment_analysis_engine.strategies.graham_number.evaluation import (
     SAMPLE_SELECTION as GRAHAM_NUMBER_SAMPLE_SELECTION,
 )
 from investment_analysis_engine.strategies.graham_number.evaluation import compose as compose_graham_number
+from investment_analysis_engine.strategies.market_beta.evaluation import FIXTURE_IDS as MARKET_BETA_FIXTURE_IDS
+from investment_analysis_engine.strategies.market_beta.evaluation import REQUIREMENT as MARKET_BETA_REQUIREMENT
+from investment_analysis_engine.strategies.market_beta.evaluation import (
+    SAMPLE_SELECTION as MARKET_BETA_SAMPLE_SELECTION,
+)
+from investment_analysis_engine.strategies.market_beta.evaluation import compose as compose_market_beta
 from investment_analysis_engine.strategies.momentum.evaluation import FIXTURE_IDS as MOMENTUM_FIXTURE_IDS
 from investment_analysis_engine.strategies.momentum.evaluation import REQUIREMENT as MOMENTUM_REQUIREMENT
 from investment_analysis_engine.strategies.momentum.evaluation import SAMPLE_SELECTION as MOMENTUM_SAMPLE_SELECTION
@@ -58,6 +64,7 @@ from investment_analysis_engine.strategy_wiring import (
     FCF_GROWTH_BEHAVIOR,
     GRAHAM_GROWTH_BEHAVIOR,
     GRAHAM_NUMBER_BEHAVIOR,
+    MARKET_BETA_BEHAVIOR,
     MOMENTUM_BEHAVIOR,
     PIOTROSKI_BEHAVIOR,
     StrategyBehavior,
@@ -167,6 +174,15 @@ EVALUATION_STRATEGIES: Final = (
             fixture_ids=ALTMAN_FIXTURE_IDS,
             compose=compose_altman,
             sample_selection=ALTMAN_SAMPLE_SELECTION,
+        ),
+    ),
+    pair_evaluation(
+        MARKET_BETA_BEHAVIOR,
+        EvalComposition(
+            requirement=MARKET_BETA_REQUIREMENT,
+            fixture_ids=MARKET_BETA_FIXTURE_IDS,
+            compose=compose_market_beta,
+            sample_selection=MARKET_BETA_SAMPLE_SELECTION,
         ),
     ),
 )

@@ -1,0 +1,6 @@
+BETAX — Market beta: 1.12 (adjusted 1.08) against SPY
+Window: 2023-01 to 2024-12 · 24 months, 24 with both returns (minimum 12) · returns in USD · benchmark SPY (default)
+Correlation 0.96 · R-squared 0.92 · standard error of beta 0.07
+Adjusted beta = 0.67 × beta + 0.33 (Blume adjustment toward 1)
+Source: fixture_market (adjusted daily closes)
+Limitation: Beta describes how the investment's monthly returns moved with the benchmark's in past months. It measures only the part of the risk that moves with that market, it changes over time, and it is not a forecast or an investment recommendation.

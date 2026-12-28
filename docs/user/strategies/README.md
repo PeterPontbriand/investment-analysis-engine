@@ -10,5 +10,6 @@ An [analysis strategy](../GLOSSARY.md#analysis-strategy) is a deterministic anal
 - [Free Cash Flow & Earnings Growth Strategy](FCF_GROWTH.md) — historical total-company FCF, FCF-per-diluted-share, and diluted-EPS growth screening with explicit `PASS`, `FAIL`, or `INDETERMINATE` classification.
 - [Piotroski F-Score Strategy](PIOTROSKI.md) — nine pass/fail tests on three years of reported statements, scored from 0 to 9 and shown as complete or partial.
 - [Altman Z-Score Strategy](ALTMAN.md) — a screen for financial distress that combines four or five ratios from the latest annual report and reads the score as a safe, grey or distress zone.
+- [Market Beta Strategy](BETA.md) — how strongly an investment's monthly returns moved with a benchmark's, from daily price histories, with the adjusted beta and the statistics of the fit.
 
 Each strategy guide follows the same general order where applicable: what the strategy does, quick start, available methods, presentation modes, inputs/assumptions/overrides, data sources, historical behavior, comparison with other calculators, limitations, and related user documentation.

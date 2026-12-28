@@ -32,7 +32,9 @@ pytestmark = pytest.mark.usefixtures("isolated_cli_settings", "stub_yahoo_identi
 
 _TICKER = "ZZZZQ"
 _REQUIRED_OPTIONS = {"graham-growth": ("--expected-growth", "5", "--aaa-yield", "4.5")}
-_SEC_STRATEGIES = tuple(item for item in STRATEGIES if item.alias != "momentum")
+_PRICE_STRATEGIES = ("momentum", "beta")
+"""The strategies that read price histories only, never SEC EDGAR."""
+_SEC_STRATEGIES = tuple(item for item in STRATEGIES if item.alias not in _PRICE_STRATEGIES)
 
 _FIRST_INPUT = {
     "graham-number": "the company's financial statements",
@@ -127,7 +129,8 @@ def test_the_messages_name_the_provider_and_never_say_the_ticker_does_not_exist(
     sec_fetcher(_fetcher_of(listed=False))
     messages = {item.alias: _invoke(item)["reason"] for item in STRATEGIES}
 
-    assert messages["momentum"] == f"Yahoo Finance returned no price history for {_TICKER}."
+    for alias in _PRICE_STRATEGIES:
+        assert messages[alias] == f"Yahoo Finance returned no price history for {_TICKER}."
     for descriptor in _SEC_STRATEGIES:
         assert messages[descriptor.alias] == (
             f"SEC EDGAR's ticker list does not include {_TICKER}, so {_FIRST_INPUT[descriptor.alias]} could not be "

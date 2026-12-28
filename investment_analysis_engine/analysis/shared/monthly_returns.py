@@ -14,10 +14,12 @@ positive number is never used, and no result holds NaN or infinity.
 
 import calendar
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
+from types import MappingProxyType
+from typing import Final
 
 
 class MissingReturnReason(StrEnum):
@@ -27,6 +29,12 @@ class MissingReturnReason(StrEnum):
     INVALID_CLOSE = "invalid_close"
     CONFLICTING_CLOSES = "conflicting_closes"
     NO_PRIOR_MONTH_CLOSE = "no_prior_month_close"
+
+
+MISSING_RETURN_TERMS: Final[Mapping[str, str]] = MappingProxyType(
+    {reason.value: f"missing-return-{reason.value.replace('_', '-')}" for reason in MissingReturnReason}
+)
+"""The glossary term that explains each reason a calendar month has no return."""
 
 
 @dataclass(frozen=True, order=True)

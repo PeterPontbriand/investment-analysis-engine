@@ -25,6 +25,7 @@ from investment_analysis_engine.strategies.altman.application import run as run_
 from investment_analysis_engine.strategies.fcf_growth.application import run as run_fcf_growth
 from investment_analysis_engine.strategies.graham_growth.application import run as run_graham_growth
 from investment_analysis_engine.strategies.graham_number.application import run as run_graham_number
+from investment_analysis_engine.strategies.market_beta.application import run as run_market_beta
 from investment_analysis_engine.strategies.momentum.application import run as run_momentum
 from investment_analysis_engine.strategies.piotroski.application import run as run_piotroski
 from investment_analysis_engine.strategy_wiring import (
@@ -32,6 +33,7 @@ from investment_analysis_engine.strategy_wiring import (
     FCF_GROWTH_BEHAVIOR,
     GRAHAM_GROWTH_BEHAVIOR,
     GRAHAM_NUMBER_BEHAVIOR,
+    MARKET_BETA_BEHAVIOR,
     MOMENTUM_BEHAVIOR,
     PIOTROSKI_BEHAVIOR,
     STRATEGIES,
@@ -112,6 +114,10 @@ APPLICATION_STRATEGIES: Final = (
     pair_application(
         ALTMAN_BEHAVIOR,
         ApplicationComposition(run=run_altman),
+    ),
+    pair_application(
+        MARKET_BETA_BEHAVIOR,
+        ApplicationComposition(run=run_market_beta),
     ),
 )
 

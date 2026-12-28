@@ -45,6 +45,7 @@ from investment_analysis_engine.strategies.altman.selection import AltmanSelecti
 from investment_analysis_engine.strategies.fcf_growth.selection import FCFGrowthSelection
 from investment_analysis_engine.strategies.graham_growth.selection import GrahamGrowthSelection
 from investment_analysis_engine.strategies.graham_number.selection import GrahamNumberSelection
+from investment_analysis_engine.strategies.market_beta.selection import MarketBetaSelection
 from investment_analysis_engine.strategies.momentum.selection import MomentumSelection
 from investment_analysis_engine.strategies.piotroski.selection import PiotroskiSelection
 from investment_analysis_engine.strategy_wiring import STRATEGIES
@@ -81,6 +82,9 @@ _SELECTIONS: dict[str, SelectionMember] = {
     "fcf-growth": FCFGrowthSelection(use_cache=False),
     "piotroski": PiotroskiSelection(use_cache=False, as_of=datetime(2025, 1, 15, 23, 59, 59, 999999, tzinfo=UTC)),
     "altman": AltmanSelection(use_cache=False, as_of=datetime(2026, 4, 1, 23, 59, 59, 999999, tzinfo=UTC)),
+    "beta": MarketBetaSelection(
+        periods=24, minimum_periods=12, use_cache=False, as_of=datetime(2025, 1, 15, 23, 59, 59, 999999, tzinfo=UTC)
+    ),
 }
 
 

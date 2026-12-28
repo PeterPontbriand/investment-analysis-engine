@@ -29,6 +29,7 @@ from investment_analysis_engine.strategies.altman.selection import AltmanSelecti
 from investment_analysis_engine.strategies.fcf_growth.selection import FCFGrowthSelection
 from investment_analysis_engine.strategies.graham_growth.selection import GrahamGrowthSelection
 from investment_analysis_engine.strategies.graham_number.selection import GrahamNumberSelection
+from investment_analysis_engine.strategies.market_beta.selection import MarketBetaSelection
 from investment_analysis_engine.strategies.momentum.selection import MomentumSelection
 from investment_analysis_engine.strategies.piotroski.selection import PiotroskiSelection
 from investment_analysis_engine.strategy_wiring import STRATEGIES, sec_edgar_strategy_label
@@ -81,6 +82,7 @@ CASES = (
     Case("fcf-growth", (), FCFGrowthSelection(), reads=True),
     Case("piotroski", (), PiotroskiSelection(), reads=True),
     Case("altman", (), AltmanSelection(), reads=True),
+    Case("beta", (), MarketBetaSelection(periods=60, minimum_periods=36), reads=False),
 )
 
 Fetcher = Callable[..., object]
