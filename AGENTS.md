@@ -498,4 +498,4 @@ Each subject below is written down in exactly one place; anything else that ment
 - Financial mathematics → `docs/user/FINANCE_MATH.md`
 - Domain terms → `docs/user/GLOSSARY.md` (investor terms, plus an excluded command-line section) and `docs/project/CONTRIBUTOR_GLOSSARY.md` (contributor terms); entry rules in `docs/project/README.md`'s "Glossary entries" section
 - Hardware → `docs/user/HARDWARE.md`
-- Convenience slash commands → `.claude/commands/` (lower authority than the documents above)
+- Agent skills → `.agents/skills/` (the source) and `.claude/skills/` (a copy that `uv run python -m scripts.sync_skills` writes, and a test keeps equal); convenience slash commands → `.claude/commands/`. Both have lower authority than the documents above.
