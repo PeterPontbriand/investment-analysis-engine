@@ -4,19 +4,19 @@ This guide explains what the application keeps on your computer, how a backup pr
 
 ## What the application keeps
 
-The application keeps your saved data on your own computer. It does not send your data to a server. Your saved data holds your watchlists, your saved runs and the figures the application collected for them. It also holds your [SEC identity](GLOSSARY.md#sec-identity), the name and email address you give so the SEC knows who is asking for its filings.
+The application keeps your saved data on your own computer. It does not send your data to a server. Your saved data holds your watchlists, your saved runs and the figures the application collected for them.
 
 Your saved data lives in one place, in your [own workspace](GLOSSARY.md#own-workspace). A [sample workspace](GLOSSARY.md#sample-workspace) is separate. Nothing you do in a sample workspace changes your own workspace.
 
-The application also keeps its settings in a settings folder. Settings are not part of your saved data, and a backup does not hold them.
+The application also keeps its settings in a settings folder. That folder also holds your [SEC identity](GLOSSARY.md#sec-identity), the name and email address you give so the SEC knows who is asking for its filings. Settings and your SEC identity are not part of your saved data, and a backup does not hold them.
 
 ## What a backup holds
 
-A [backup](GLOSSARY.md#backup) is a complete, checked copy of your saved data. It holds your watchlists, your saved runs, the figures collected for them and your SEC identity. The application checks each backup when it makes it. Each backup is named by the time it was made.
+A [backup](GLOSSARY.md#backup) is a complete, checked copy of your saved data. It holds your watchlists, your saved runs and the figures collected for them. The application checks each backup when it makes it. Each backup is named by the time it was made.
 
 A backup does not hold a sample workspace. A sample workspace holds nothing of yours. When the application creates a sample workspace for you, it uses a fresh copy of its built-in sample figures.
 
-Because a backup holds your SEC identity, treat it as private. Do not share a backup with anyone.
+A backup shows which companies you follow, and one made by an early version of the application can hold your SEC identity. Treat it as private. Do not share a backup with anyone.
 
 ## When backups are made
 
@@ -57,9 +57,9 @@ If the application cannot read your saved data for another reason, it reports a 
 
 Erasing deletes all your saved data and every sample workspace. It cannot be undone, so the application asks you to confirm.
 
-Erasing keeps your backups by default. You can restore one afterwards. A backup holds everything your saved data held, including your SEC identity. When you want nothing kept, delete the backups too. The application asks a second time and tells you how many backups you will lose.
+Erasing keeps your backups by default. You can restore one afterwards. A backup holds everything your saved data held. When you want nothing kept, delete the backups too. The application asks a second time and tells you how many backups you will lose.
 
-Your settings folder is not touched by erasing.
+Erasing does not touch your settings folder, so your SEC identity stays.
 
 ## Guarding against a lost disk
 

@@ -298,7 +298,7 @@ The Bank of Canada's Valet service gives the daily rate that converts a quote in
 
 Every command writes its log records to one file and prints none of them. A record from one of the project's modules
 or from a library such as `yfinance` or `alembic` at the configured level (`IAN_LOG_LEVEL`, `INFO` by default) or above
-goes to `logs/app.log` under the project folder. Set `IAN_LOG_DIR` to move it, and `IAN_LOG_FILE_NAME` to rename it. The
+goes to `app.log` in the log folder. Set `IAN_LOG_DIR` to move the folder. The
 file rotates daily or at 1 MB, keeps five backups and compresses older ones to `.zip`.
 
 Standard output and standard error carry only the command's own result and messages, so `--json` output is unaffected.

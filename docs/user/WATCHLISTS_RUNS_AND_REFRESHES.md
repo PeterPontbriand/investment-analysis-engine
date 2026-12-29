@@ -6,7 +6,7 @@ This guide explains how the application keeps your analyses: how you group them,
 
 A [watchlist](GLOSSARY.md#watchlist) is a named, ordered list of ticker operations that you want to keep for later use. Each item in it is an [entry](GLOSSARY.md#entry). An entry pairs one ticker with one [selection](GLOSSARY.md#selection), which is one analysis method together with its own configuration.
 
-The same method can appear in several entries, for different tickers or for one ticker with different configurations. A watchlist is one list of entries. It is not a ticker lists paired with a method list.
+The same method can appear in several entries, for different tickers or for one ticker with different configurations. A watchlist is one list of entries. It is not a ticker list paired with a method list.
 
 You can add entries to a watchlist and remove them. You can rename a watchlist or delete it. A watchlist keeps a position number for each entry, counted from 1.
 

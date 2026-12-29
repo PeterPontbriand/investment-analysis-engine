@@ -119,7 +119,7 @@ The balance-sheet and income figures come from SEC EDGAR structured filings, at 
 - **Equity includes noncontrolling interest.** Z″ divides total equity, with the part owned by others, by total liabilities. The published paper does not state this choice. The strategy states it in each result.
 - **Common shares only.** The classic Z uses the market value of common shares and leaves out preferred shares.
 - **No financial issuers.** The ratios do not describe a bank, an insurer or a REIT, so those issuers are not applicable.
-- **No conversion of currencies.** See above.
+- **No conversion of statement values.** Only the market price of the classic Z is converted, as described above.
 
 ## Watchlist options
 <!-- help:exclude -->

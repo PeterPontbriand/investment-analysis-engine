@@ -86,7 +86,7 @@ class EraseRequest(RequestBody):
         default=False,
         description=(
             "Also delete every backup of the data. Left out or false, the backups are kept, so the data can be "
-            "restored from one afterwards. Backups hold everything the data held, including the stored SEC identity."
+            "restored from one afterwards. Backups hold everything the data held."
         ),
     )
 

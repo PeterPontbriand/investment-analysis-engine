@@ -31,7 +31,7 @@
           "heading": "Limitations",
           "id": "limitations",
           "level": 2,
-          "markdown": "- **A fitted screen.** The weights come from statistical studies of past companies. The score says how a company's ratios compare with that history, not whether it will fail.\n- **Equity includes noncontrolling interest.** Z″ divides total equity, with the part owned by others, by total liabilities. The published paper does not state this choice. The strategy states it in each result.\n- **Common shares only.** The classic Z uses the market value of common shares and leaves out preferred shares.\n- **No financial issuers.** The ratios do not describe a bank, an insurer or a REIT, so those issuers are not applicable.\n- **No conversion of currencies.** See above."
+          "markdown": "- **A fitted screen.** The weights come from statistical studies of past companies. The score says how a company's ratios compare with that history, not whether it will fail.\n- **Equity includes noncontrolling interest.** Z″ divides total equity, with the part owned by others, by total liabilities. The published paper does not state this choice. The strategy states it in each result.\n- **Common shares only.** The classic Z uses the market value of common shares and leaves out preferred shares.\n- **No financial issuers.** The ratios do not describe a bank, an insurer or a REIT, so those issuers are not applicable.\n- **No conversion of statement values.** Only the market price of the classic Z is converted, as described above."
         }
       ],
       "title": "Altman Z-Score Strategy"
@@ -1069,7 +1069,7 @@
           "heading": "Watchlists and entries",
           "id": "watchlists-and-entries",
           "level": 2,
-          "markdown": "A [watchlist](help:terms/watchlist) is a named, ordered list of ticker operations that you want to keep for later use. Each item in it is an [entry](help:terms/entry). An entry pairs one ticker with one [selection](help:terms/selection), which is one analysis method together with its own configuration.\n\nThe same method can appear in several entries, for different tickers or for one ticker with different configurations. A watchlist is one list of entries. It is not a ticker lists paired with a method list.\n\nYou can add entries to a watchlist and remove them. You can rename a watchlist or delete it. A watchlist keeps a position number for each entry, counted from 1."
+          "markdown": "A [watchlist](help:terms/watchlist) is a named, ordered list of ticker operations that you want to keep for later use. Each item in it is an [entry](help:terms/entry). An entry pairs one ticker with one [selection](help:terms/selection), which is one analysis method together with its own configuration.\n\nThe same method can appear in several entries, for different tickers or for one ticker with different configurations. A watchlist is one list of entries. It is not a ticker list paired with a method list.\n\nYou can add entries to a watchlist and remove them. You can rename a watchlist or delete it. A watchlist keeps a position number for each entry, counted from 1."
         },
         {
           "heading": "Saved runs",
@@ -1123,13 +1123,13 @@
           "heading": "What the application keeps",
           "id": "what-the-application-keeps",
           "level": 2,
-          "markdown": "The application keeps your saved data on your own computer. It does not send your data to a server. Your saved data holds your watchlists, your saved runs and the figures the application collected for them. It also holds your [SEC identity](help:terms/sec-identity), the name and email address you give so the SEC knows who is asking for its filings.\n\nYour saved data lives in one place, in your [own workspace](help:terms/own-workspace). A [sample workspace](help:terms/sample-workspace) is separate. Nothing you do in a sample workspace changes your own workspace.\n\nThe application also keeps its settings in a settings folder. Settings are not part of your saved data, and a backup does not hold them."
+          "markdown": "The application keeps your saved data on your own computer. It does not send your data to a server. Your saved data holds your watchlists, your saved runs and the figures the application collected for them.\n\nYour saved data lives in one place, in your [own workspace](help:terms/own-workspace). A [sample workspace](help:terms/sample-workspace) is separate. Nothing you do in a sample workspace changes your own workspace.\n\nThe application also keeps its settings in a settings folder. That folder also holds your [SEC identity](help:terms/sec-identity), the name and email address you give so the SEC knows who is asking for its filings. Settings and your SEC identity are not part of your saved data, and a backup does not hold them."
         },
         {
           "heading": "What a backup holds",
           "id": "what-a-backup-holds",
           "level": 2,
-          "markdown": "A [backup](help:terms/backup) is a complete, checked copy of your saved data. It holds your watchlists, your saved runs, the figures collected for them and your SEC identity. The application checks each backup when it makes it. Each backup is named by the time it was made.\n\nA backup does not hold a sample workspace. A sample workspace holds nothing of yours. When the application creates a sample workspace for you, it uses a fresh copy of its built-in sample figures.\n\nBecause a backup holds your SEC identity, treat it as private. Do not share a backup with anyone."
+          "markdown": "A [backup](help:terms/backup) is a complete, checked copy of your saved data. It holds your watchlists, your saved runs and the figures collected for them. The application checks each backup when it makes it. Each backup is named by the time it was made.\n\nA backup does not hold a sample workspace. A sample workspace holds nothing of yours. When the application creates a sample workspace for you, it uses a fresh copy of its built-in sample figures.\n\nA backup shows which companies you follow, and one made by an early version of the application can hold your SEC identity. Treat it as private. Do not share a backup with anyone."
         },
         {
           "heading": "When backups are made",
@@ -1159,7 +1159,7 @@
           "heading": "Erasing your data",
           "id": "erasing-your-data",
           "level": 2,
-          "markdown": "Erasing deletes all your saved data and every sample workspace. It cannot be undone, so the application asks you to confirm.\n\nErasing keeps your backups by default. You can restore one afterwards. A backup holds everything your saved data held, including your SEC identity. When you want nothing kept, delete the backups too. The application asks a second time and tells you how many backups you will lose.\n\nYour settings folder is not touched by erasing."
+          "markdown": "Erasing deletes all your saved data and every sample workspace. It cannot be undone, so the application asks you to confirm.\n\nErasing keeps your backups by default. You can restore one afterwards. A backup holds everything your saved data held. When you want nothing kept, delete the backups too. The application asks a second time and tells you how many backups you will lose.\n\nErasing does not touch your settings folder, so your SEC identity stays."
         },
         {
           "heading": "Guarding against a lost disk",
@@ -1743,7 +1743,7 @@
       "name": "Available At / Filing Date / Publication Date"
     },
     "backup": {
-      "body": "A backup you ask for stays until you delete it. The application also makes one before an upgrade and before a restore, and keeps only the newest few of those. Backups keep the data on the same disk, so copy your data folder elsewhere to guard against losing the disk. Deleting all your data deletes the backups too.",
+      "body": "A backup you ask for stays until you delete it. The application also makes one before an upgrade and before a restore, and keeps only the newest few of those. Backups keep the data on the same disk, so copy your data folder elsewhere to guard against losing the disk. Deleting all your data keeps your backups, unless you choose to delete them too.",
       "definition": "A complete, checked copy of your saved data, kept by this application on the same computer and named by the time it was made. Restoring one brings your data back to how it was then.",
       "group": "local-research-workspace",
       "name": "Backup"
