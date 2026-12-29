@@ -7,6 +7,14 @@ from investment_analysis_engine.analysis.base_analyzer import AnalysisContext
 from investment_analysis_engine.analysis.portfolio_input import PortfolioInput
 
 
+class PortfolioAnalysisStopped(Exception):  # noqa: N818 - a signal, not a failure
+    """A run was stopped before every holding was read; it has no result.
+
+    Every portfolio strategy that reads its holdings one at a time raises it when its cancellation is set, so the code
+    that runs a strategy as a job treats a stop alike for each of them.
+    """
+
+
 class BasePortfolioAnalyzer[ResultT, ConfigT](ABC):
     """Abstract base class of every portfolio-wide strategy.
 

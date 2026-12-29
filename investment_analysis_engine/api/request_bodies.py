@@ -13,6 +13,7 @@ from typing import Annotated, NoReturn
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, Strict, ValidationError
 from starlette.requests import Request
 
+from investment_analysis_engine.analysis.portfolio_input import PortfolioInput
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.core.scopes import Scope
 from investment_analysis_engine.workspace.refresh import DEFAULT_WORKERS, MAX_WORKERS, MIN_WORKERS
@@ -240,6 +241,31 @@ class RefreshRequest(RequestBody):
     )
 
 
+class PortfolioAnalysisRequest(RequestBody):
+    """The body that starts a portfolio analysis job: a portfolio and one portfolio strategy's selection."""
+
+    method_id: str = Field(
+        description="The portfolio strategy's method identifier, as GET /v1/portfolio-strategies lists it."
+    )
+    selection: dict[str, JsonValue] = Field(
+        default_factory=dict,
+        description=(
+            "The selection's fields, as GET /v1/portfolio-strategies/{method_id}/selection describes them. A field "
+            "left out takes its configured value; as_of is a date or a timestamp with a timezone offset, as text."
+        ),
+    )
+    portfolio: Annotated[PortfolioInput, Field(strict=False)] = Field(
+        description=(
+            "The portfolio: its return currency, its lines (each with a reference, a currency and a value written as "
+            "decimal text) and its cash, one amount for each currency. An error in a field is named "
+            "portfolio.<field>, with the 0-based index of a line."
+        )
+    )
+    save: bool = Field(
+        default=False, description="Whether to keep the completed analysis as a saved portfolio analysis."
+    )
+
+
 def _path(location: tuple[int | str, ...]) -> str:
     """Return a pydantic error location as the path a client wrote: ``selection.short_window``, ``tickers[1]``."""
     path = ""
@@ -346,6 +372,7 @@ __all__ = [
     "AnalysisRequest",
     "ClientRegistrationRequest",
     "ClientScopesRequest",
+    "PortfolioAnalysisRequest",
     "RefreshEntryRequest",
     "RefreshRequest",
     "RemoveMethodRequest",

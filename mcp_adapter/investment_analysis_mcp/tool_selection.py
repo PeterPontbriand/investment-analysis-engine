@@ -1,8 +1,9 @@
 """Which API operations the adapter offers as tools, and the scope each one needs.
 
 Every other operation stays out: the user's name and email, the client list, the API description, the stored run
-record, the database state and its backups, and every operation that needs ``admin`` or ``engine_admin``. The scope of
-each tool is the scope the engine's route needs. An integration test checks each one against a real engine.
+record and the stored portfolio analysis record, the database state and its backups, and every operation that needs
+``admin`` or ``engine_admin``. The scope of each tool is the scope the engine's route needs. An integration test
+checks each one against a real engine.
 """
 
 from collections.abc import Mapping
@@ -52,6 +53,11 @@ TOOL_RULES: Final[Mapping[str, ToolRule]] = MappingProxyType(
         "get_service_status": ToolRule(Scope.READ, Change.NOTHING),
         "list_strategies": ToolRule(Scope.READ, Change.NOTHING),
         "get_selection_form": ToolRule(Scope.READ, Change.NOTHING),
+        "list_portfolio_strategies": ToolRule(Scope.READ, Change.NOTHING),
+        "get_portfolio_selection_form": ToolRule(Scope.READ, Change.NOTHING),
+        "list_portfolio_analyses": ToolRule(Scope.READ, Change.NOTHING),
+        "get_portfolio_analysis": ToolRule(Scope.READ, Change.NOTHING),
+        "get_portfolio_analysis_job": ToolRule(Scope.READ, Change.NOTHING),
         "list_workspaces": ToolRule(Scope.READ, Change.NOTHING),
         "list_watchlists": ToolRule(Scope.READ, Change.NOTHING),
         "get_watchlist": ToolRule(Scope.READ, Change.NOTHING),
@@ -84,6 +90,8 @@ TOOL_RULES: Final[Mapping[str, ToolRule]] = MappingProxyType(
         "look_up_company_about": ToolRule(Scope.ANALYZE, Change.CACHE),
         "start_refresh": ToolRule(Scope.ANALYZE, Change.RECORDS),
         "stop_refresh_job": ToolRule(Scope.ANALYZE, Change.RECORDS),
+        "start_portfolio_analysis": ToolRule(Scope.ANALYZE, Change.RECORDS_WHEN_SAVED),
+        "stop_portfolio_analysis_job": ToolRule(Scope.ANALYZE, Change.RECORDS),
         # Scope edit.
         "create_watchlist": ToolRule(Scope.EDIT, Change.RECORDS),
         "rename_watchlist": ToolRule(Scope.EDIT, Change.RECORDS),

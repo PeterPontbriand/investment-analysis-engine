@@ -5,6 +5,7 @@ the routes it lists. A response model is a document type; a status with several 
 """
 
 from dataclasses import dataclass, field
+from string import Formatter
 from typing import Any, Final, Literal
 
 from pydantic import BaseModel
@@ -23,6 +24,7 @@ from investment_analysis_engine.api.help_documents import (
     HelpReferencesDocument,
     HelpTermDocument,
 )
+from investment_analysis_engine.api.portfolio_documents import PortfolioAnalysisDocument, PortfolioJobDocument
 from investment_analysis_engine.api.refresh_documents import RefreshJobDocument
 from investment_analysis_engine.api.request_bodies import (
     AddEntriesRequest,
@@ -30,6 +32,7 @@ from investment_analysis_engine.api.request_bodies import (
     ClientRegistrationRequest,
     ClientScopesRequest,
     EraseRequest,
+    PortfolioAnalysisRequest,
     RefreshRequest,
     RemoveMethodRequest,
     RemoveTickersRequest,
@@ -49,7 +52,7 @@ from investment_analysis_engine.reporting.documents.exchange_rates import RATE_R
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.instrument_profile import InstrumentProfileDocument
 from investment_analysis_engine.reporting.documents.prices import PricesDocument
-from investment_analysis_engine.strategy_wiring import STRATEGIES
+from investment_analysis_engine.strategy_wiring import PORTFOLIO_STRATEGIES, STRATEGIES
 from investment_analysis_engine.workspace.runs import RUN_QUERY_MAX_LIMIT
 from investment_analysis_engine.workspace.watchlists import WATCHLIST_PAGE_DEFAULT_LIMIT, WATCHLIST_PAGE_MAX_LIMIT
 from investment_analysis_engine.workspace_documents.database_care import (
@@ -57,6 +60,10 @@ from investment_analysis_engine.workspace_documents.database_care import (
     BackupListDocument,
     DatabaseStatusDocument,
     DatabaseUpgradeDocument,
+)
+from investment_analysis_engine.workspace_documents.portfolio_analyses import (
+    PortfolioAnalysesListDocument,
+    PortfolioAnalysisRecordDocument,
 )
 from investment_analysis_engine.workspace_documents.refreshes import RefreshesListDocument, StoredRefreshDocument
 from investment_analysis_engine.workspace_documents.run_overview import RunOverviewDocument
@@ -94,7 +101,7 @@ DEFAULT_AFTER: Final = 0
 SUCCESS_STATUS_LIMIT: Final = 300
 """The first status that is not a success."""
 
-LOCATION_FIELDS: Final = ("refresh_id",)
+LOCATION_FIELDS: Final = ("refresh_id", "portfolio_analysis_id")
 """The document fields a ``Location`` template may name."""
 
 TEXT_MODES: Final = ("concise", "details", "diagnostics")
@@ -142,7 +149,8 @@ class RouteSpec:
         """
         if self.location is None:
             return None
-        return self.location.format(**{name: getattr(document, name) for name in LOCATION_FIELDS})
+        names = {name for _text, name, _spec, _conversion in Formatter().parse(self.location) if name is not None}
+        return self.location.format(**{name: getattr(document, name) for name in names})
 
     @property
     def success_status(self) -> int:
@@ -238,6 +246,16 @@ def _responses(  # noqa: PLR0913
     if database:
         statuses.append((503, failure))
     return tuple(sorted(statuses))
+
+
+def _portfolio_method_path(description: str) -> ParameterSpec:
+    return ParameterSpec(
+        "method_id",
+        "path",
+        True,
+        description,
+        (("type", "string"), ("enum", [item.method_id for item in PORTFOLIO_STRATEGIES])),
+    )
 
 
 def _method_path(description: str) -> ParameterSpec:
@@ -709,6 +727,98 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         ),
         _responses((RefreshJobDocument,), database=False),
         scope=Scope.ANALYZE,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/portfolio-strategies",
+        "list_portfolio_strategies",
+        "List the portfolio strategies this engine supports. A portfolio strategy measures a whole portfolio, not one "
+        "ticker.",
+        (),
+        _responses((StrategiesDocument,), database=False),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/portfolio-strategies/{method_id}/selection",
+        "get_portfolio_selection_form",
+        "Describe the selection of one portfolio strategy: the JSON Schema of its fields and the configured value of "
+        "each field its settings fill.",
+        (
+            _portfolio_method_path(
+                "The portfolio strategy's method identifier, as GET /v1/portfolio-strategies lists it."
+            ),
+        ),
+        _responses((SelectionFormDocument,), database=False),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/portfolio-analyses",
+        "start_portfolio_analysis",
+        "Start a portfolio analysis job over a portfolio of holdings and cash. A request that is not valid is "
+        "refused and starts no job. One job runs at a time, whatever its kind; a job started while one runs waits in "
+        "the queue. Answers 202 at once, and the Location header names the job.",
+        (),
+        _responses((PortfolioJobDocument,), database=True, status=202, conflict=True),
+        PortfolioAnalysisRequest,
+        location="/v1/portfolio-analyses/{portfolio_analysis_id}/job",
+        scope=Scope.ANALYZE,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/portfolio-analyses/{portfolio_analysis_id}/job",
+        "get_portfolio_analysis_job",
+        "Show a portfolio analysis job, with its events after the sequence given. The job lives in the server's "
+        "memory: after a restart it is gone, and a saved analysis is read from its own endpoint.",
+        (
+            _uuid_path("portfolio_analysis_id", "The analysis's ID, which is its job's."),
+            _after(f"The last event sequence already seen, from 0; {DEFAULT_AFTER} when absent."),
+        ),
+        _responses((PortfolioJobDocument,), database=False),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/portfolio-analyses/{portfolio_analysis_id}/job/stop",
+        "stop_portfolio_analysis_job",
+        "Stop a portfolio analysis job and show it as a poll does. A job that waits in the queue is removed from it. "
+        "A stopped job has no result and saves nothing. Idempotent.",
+        (
+            _uuid_path("portfolio_analysis_id", "The analysis's ID, which is its job's."),
+            _after(f"The last event sequence already seen, from 0; {DEFAULT_AFTER} when absent."),
+        ),
+        _responses((PortfolioJobDocument,), database=False),
+        scope=Scope.ANALYZE,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/portfolio-analyses",
+        "list_portfolio_analyses",
+        "List the saved portfolio analyses one page at a time, most recently completed first.",
+        _watchlist_page(),
+        _responses((PortfolioAnalysesListDocument,), database=True),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/portfolio-analyses/{portfolio_analysis_id}",
+        "get_portfolio_analysis",
+        "Show one saved portfolio analysis: the strategy's document and its text, read from the stored evidence "
+        "without calculation.",
+        (_uuid_path("portfolio_analysis_id", "The analysis's ID."),),
+        _responses((PortfolioAnalysisDocument,), database=True),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/portfolio-analyses/{portfolio_analysis_id}/record",
+        "get_portfolio_analysis_record",
+        "Show the stored record of one saved portfolio analysis as written: its envelope, its versions and the "
+        "identity of its database. It answers for an analysis this engine cannot read.",
+        (_uuid_path("portfolio_analysis_id", "The analysis's ID."),),
+        _responses((PortfolioAnalysisRecordDocument,), database=True),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",

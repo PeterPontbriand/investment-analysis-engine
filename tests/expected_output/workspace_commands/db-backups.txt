@@ -1,5 +1,5 @@
 exit 0
 --- stdout
-<backup> <time> UTC manual revision 0019_exchange_rate_spans <size> <backup> <time> UTC manual revision 0019_exchange_rate_spans <size>
+<backup> <time> UTC manual revision 0020_portfolio_analysis_runs <size> <backup> <time> UTC manual revision 0020_portfolio_analysis_runs <size>
 --- stderr
 

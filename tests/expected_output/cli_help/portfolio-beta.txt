@@ -18,6 +18,8 @@ currency)]
 timezone-aware ISO-8601 timestamp
 --no-cache Bypass historical price cache reads and
 writes
+--save Keep the completed analysis as a saved
+portfolio analysis
 --details Show the inputs
 --diagnostics Show how the result was assembled
 --json Emit stable machine-readable JSON

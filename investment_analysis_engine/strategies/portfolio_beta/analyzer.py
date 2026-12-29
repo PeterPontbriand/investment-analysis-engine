@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from investment_analysis_engine.analysis.base_analyzer import AnalysisContext
-from investment_analysis_engine.analysis.base_portfolio_analyzer import BasePortfolioAnalyzer
+from investment_analysis_engine.analysis.base_portfolio_analyzer import BasePortfolioAnalyzer, PortfolioAnalysisStopped
 from investment_analysis_engine.analysis.portfolio_input import RETURN_CURRENCIES, PortfolioInput, PortfolioLine
 from investment_analysis_engine.analysis.shared.beta_regression import BetaReturnPair, BetaStatistics
 from investment_analysis_engine.analysis.shared.monthly_returns import CalendarMonth
@@ -52,10 +52,6 @@ from investment_analysis_engine.strategies.portfolio_beta.vocabulary import (
 _EASTERN: Final = ZoneInfo("America/New_York")
 _CENT: Final = Decimal("0.01")
 _WEIGHT_PLACES: Final = 12
-
-
-class PortfolioAnalysisStopped(Exception):  # noqa: N818 - a signal, not a failure
-    """The run was stopped before every holding was read; it has no result."""
 
 
 class PortfolioBetaConfig(BaseModel):

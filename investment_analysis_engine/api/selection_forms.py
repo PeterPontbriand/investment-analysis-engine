@@ -17,7 +17,12 @@ from investment_analysis_engine.config.component_settings import load_component_
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.core.strategy_errors import find
 from investment_analysis_engine.reporting.documents.shared_fields import SCHEMA_VERSION_TEXT
-from investment_analysis_engine.strategy_wiring import BY_METHOD_ID, StrategyDescriptor
+from investment_analysis_engine.strategy_wiring import (
+    BY_METHOD_ID,
+    PORTFOLIO_STRATEGIES,
+    PortfolioStrategyDescriptor,
+    StrategyDescriptor,
+)
 
 
 class SelectionFormDocument(BaseModel):
@@ -38,7 +43,9 @@ class SelectionFormDocument(BaseModel):
     )
 
 
-def configured_defaults(context: ApplicationContext, descriptor: StrategyDescriptor) -> dict[str, JsonValue]:
+def configured_defaults(
+    context: ApplicationContext, descriptor: StrategyDescriptor | PortfolioStrategyDescriptor
+) -> dict[str, JsonValue]:
     """Return the configured value of each selection field the strategy's settings fill, as JSON values."""
     if not descriptor.selection_settings_fields or descriptor.settings_type is None:
         return {}
@@ -60,7 +67,24 @@ def build_selection_form_document(context: ApplicationContext, method_id: str) -
     )
 
 
+def build_portfolio_selection_form_document(context: ApplicationContext, method_id: str) -> SelectionFormDocument:
+    """Build the selection form document of the portfolio strategy with ``method_id``.
+
+    Raises:
+        InvalidParameterError: If ``method_id`` is not a declared portfolio method; the parameter is ``method_id``.
+    """
+    descriptor = next((item for item in PORTFOLIO_STRATEGIES if item.method_id == method_id), None)
+    if descriptor is None:
+        raise InvalidParameterError(
+            f"method_id {method_id!r} is not a declared portfolio method.", parameters=("method_id",)
+        )
+    return SelectionFormDocument.model_validate(
+        {"schema": selection_schema(descriptor), "defaults": configured_defaults(context, descriptor)}
+    )
+
+
 __all__ = [
+    "build_portfolio_selection_form_document",
     "SelectionFormDocument",
     "build_selection_form_document",
     "configured_defaults",

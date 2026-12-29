@@ -1541,6 +1541,7 @@
         "failure-backup",
         "failure-operation-in-progress",
         "failure-refresh-running",
+        "failure-portfolio-job-running",
         "failure-sample-workspace",
         "failure-port-unavailable",
         "failure-service-already-running",
@@ -2148,6 +2149,12 @@
       "definition": "The local interface could not start, because the network port it was asked to use is not available.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Port Unavailable"
+    },
+    "failure-portfolio-job-running": {
+      "body": "Wait for it to finish or stop it, then start the next one. See [portfolio analysis](help:terms/portfolio-beta-strategy).",
+      "definition": "A portfolio analysis is already running, and only one background job runs at a time, whether it is a refresh or a portfolio analysis.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Portfolio Analysis Already Running"
     },
     "failure-refresh-running": {
       "body": "Wait for it to finish or stop it, then start the next one. See [refresh](help:terms/refresh).",
