@@ -9,7 +9,7 @@ This is the terse installation/configuration version. If any step is unfamiliar,
 - `uv`
 - Internet access for live data
 
-These steps are intended to work on Windows, macOS, and Linux. The commands below run unchanged in PowerShell, Git Bash, macOS Terminal, or a Linux shell.
+These steps are intended to work on Windows, Linux, and macOS. Windows and Linux are supported. macOS is a preview. The commands below run unchanged in PowerShell, Git Bash, macOS Terminal, or a Linux shell.
 
 ## Install
 
