@@ -879,6 +879,7 @@ version = "1.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
+    { name = "cryptography" },
     { name = "curl-cffi" },
     { name = "httpx" },
     { name = "matplotlib" },
@@ -919,6 +920,7 @@ docs = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.13,<2" },
+    { name = "cryptography", specifier = ">=45" },
     { name = "curl-cffi", specifier = ">=0.15" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "matplotlib", specifier = ">=3.8.0" },
