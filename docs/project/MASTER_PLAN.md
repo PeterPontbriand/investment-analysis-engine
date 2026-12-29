@@ -214,6 +214,7 @@ System settings are managed through the project's centralized `ProjectSettings` 
 | 1 | [v0.1 — orchestration](#milestone-v01-core-orchestration-engine) | Complete | 2026-07-31 |
 | 2 | [v0.2 — analysis and research workspace, ends with release 1.0.0](milestones/v0.2/IMPLEMENTATION_PLAN.md#sequence-and-status) | Complete | 2026-12-28 |
 | 3 | [Strategy growth, after release 1.0.0](#strategy-growth) | In progress | |
+| 3A | [Engine host and failover, after release 1.0.0](milestones/engine-host/ENGINE_HOST_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | In progress | |
 | 4 | [Filing evidence and filters, after release 1.0.0](#milestone-v03-deterministic-filing-evidence-and-filters) | Planned | |
 | 5 | [Analytics expansion and localization, after release 1.0.0](#milestone-v04-analytics-expansion--canadian-localization) | Planned | |
 | 6 | [v1.0 — continuous verification](#milestone-v10-continuous-verification) | Retired | |
