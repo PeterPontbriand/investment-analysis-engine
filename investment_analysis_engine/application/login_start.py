@@ -4,7 +4,8 @@ Each system has its own per-user mechanism, and the engine uses that mechanism a
 
 - Windows: a value in the user's ``Run`` registry key, which Windows lists under "Startup apps" in Task Manager;
 - macOS: a LaunchAgent property list in the user's ``Library/LaunchAgents`` folder;
-- Linux and other systems: a systemd user unit, enabled with ``systemctl --user``.
+- Linux and other systems: a systemd user unit, enabled with ``systemctl --user``. A computer that nobody logs into
+  also needs systemd *lingering* for the user, which :class:`LingerControl` turns on when the user asks.
 
 The command the system runs is :func:`login_command`: the Python interpreter of the engine that set up the start, so
 the start names that exact runtime. On Windows it is ``pythonw.exe``, which opens no console window. Enabling replaces
@@ -12,6 +13,7 @@ a start that already exists, which also repairs one that names an older runtime.
 stop the service itself.
 """
 
+import getpass
 import os
 import plistlib
 import subprocess
@@ -310,6 +312,64 @@ class LinuxLoginStart:
         return (self._folder / f"{SYSTEMD_TARGET}.wants" / SYSTEMD_UNIT_NAME).exists()
 
 
+LINGER_FOLDER: Final = Path("/var/lib/systemd/linger")
+"""The folder in which systemd keeps one empty file for each user whose services start without a login."""
+
+
+class LingerControl:
+    """Whether a Linux user's services start at boot with no login, and the way to turn that on.
+
+    Lingering is a setting of the whole computer for one user. The engine turns it on only when the user asks, and never
+    turns it off: other programs of the user may rely on it.
+    """
+
+    def __init__(self, user: str | None = None, run: CommandRunner = run_quietly, folder: Path = LINGER_FOLDER) -> None:
+        """Keep the user, how to run ``loginctl`` and where systemd records lingering.
+
+        Args:
+            user: The user's login name; the name of the user who runs this process when omitted.
+            run: Runs a command and returns its exit code.
+            folder: The folder in which systemd records the users whose services linger.
+        """
+        self._user = getpass.getuser() if user is None else user
+        self._run = run
+        self._folder = folder
+
+    @property
+    def user(self) -> str:
+        """Return the login name that lingering is set for."""
+        return self._user
+
+    @property
+    def enable_command(self) -> str:
+        """Return the command that turns lingering on, as the user types it."""
+        return f"sudo loginctl enable-linger {self._user}"
+
+    def enabled(self) -> bool:
+        """Return whether the user's services start with no login."""
+        return (self._folder / self._user).exists()
+
+    def enable(self) -> None:
+        """Turn lingering on for the user.
+
+        Raises:
+            LoginStartUnavailableError: If ``loginctl`` is missing or refused; the message gives the command to run
+                with administrator rights.
+        """
+        if self.enabled():
+            return
+        problem = (
+            "The engine cannot start without a login yet. Run this command, then enable the start again: "
+            f"{self.enable_command}"
+        )
+        try:
+            code = self._run(["loginctl", "enable-linger", self._user])
+        except OSError as error:
+            raise LoginStartUnavailableError(problem) from error
+        if code != 0:
+            raise LoginStartUnavailableError(problem)
+
+
 def login_start_for_this_computer(environ: Mapping[str, str] = os.environ) -> LoginStart:
     """Return the start at login of the system this process runs on, for the current user."""
     home = Path.home()
@@ -325,6 +385,7 @@ def login_start_for_this_computer(environ: Mapping[str, str] = os.environ) -> Lo
 
 __all__ = [
     "CARRIED_VARIABLES",
+    "LINGER_FOLDER",
     "ENTRY_MODULE",
     "LAUNCH_AGENT_LABEL",
     "RUN_KEY",
@@ -333,6 +394,7 @@ __all__ = [
     "SYSTEMD_TARGET",
     "SYSTEMD_UNIT_NAME",
     "CommandRunner",
+    "LingerControl",
     "LinuxLoginStart",
     "LoginCommand",
     "LoginStart",

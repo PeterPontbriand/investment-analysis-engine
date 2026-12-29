@@ -15,7 +15,11 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from investment_analysis_engine.application.login_start import LAUNCH_AGENT_LABEL, MacLoginStart
+from investment_analysis_engine.application.login_start import (
+    LAUNCH_AGENT_LABEL,
+    LoginStartUnavailableError,
+    MacLoginStart,
+)
 from investment_analysis_engine.application.service import (
     CREDENTIAL_FILE_NAME,
     SERVICE_FILE_NAME,
@@ -339,3 +343,76 @@ def test_a_stop_without_the_option_asks_the_service_to_stop_at_once(monkeypatch:
 
     assert stopped.exit_code == 1
     assert asked == [False]
+
+
+class _FakeLinger:
+    """Stands in for :class:`LingerControl`: lingering is off until ``enable`` runs, or refuses when told to."""
+
+    refuse = False
+    on = False
+    enabled_calls = 0
+
+    user = "sam"
+
+    def enabled(self) -> bool:
+        return type(self).on
+
+    def enable(self) -> None:
+        if type(self).refuse:
+            raise LoginStartUnavailableError("Run this command: sudo loginctl enable-linger sam")
+        type(self).enabled_calls += 1
+        type(self).on = True
+
+
+@pytest.fixture
+def fake_linger(monkeypatch: pytest.MonkeyPatch) -> type[_FakeLinger]:
+    """Replace the lingering control with a fake that changes nothing on this computer, on a Linux system."""
+    _FakeLinger.refuse = False
+    _FakeLinger.on = False
+    _FakeLinger.enabled_calls = 0
+    monkeypatch.setattr("investment_analysis_engine.cli_service.LingerControl", _FakeLinger)
+    monkeypatch.setattr("investment_analysis_engine.cli_service.sys.platform", "linux")
+    return _FakeLinger
+
+
+@pytest.mark.usefixtures("service_settings")
+def test_enable_with_start_without_login_turns_lingering_on_and_status_says_so(fake_linger: type[_FakeLinger]) -> None:
+    result = runner.invoke(app, ["service", "enable", "--start-without-login"])
+
+    assert result.exit_code == 0, result.output
+    assert fake_linger.enabled_calls == 1
+    assert result.stdout.endswith("It starts at login. It also starts when no one is logged in.\n")
+
+
+@pytest.mark.usefixtures("service_settings")
+def test_enable_without_the_option_leaves_lingering_alone(fake_linger: type[_FakeLinger]) -> None:
+    result = runner.invoke(app, ["service", "enable"])
+
+    assert result.exit_code == 0, result.output
+    assert fake_linger.enabled_calls == 0
+    assert result.stdout.endswith("It starts at login.\n")
+
+
+@pytest.mark.usefixtures("service_settings")
+def test_enable_names_the_command_to_run_when_lingering_needs_administrator_rights(
+    fake_linger: type[_FakeLinger],
+) -> None:
+    fake_linger.refuse = True
+
+    result = runner.invoke(app, ["service", "enable", "--start-without-login", "--json"])
+
+    assert result.exit_code != 0
+    assert "sudo loginctl enable-linger sam" in result.output
+
+
+@pytest.mark.usefixtures("service_settings")
+def test_start_without_login_is_refused_where_it_does_not_apply_and_changes_nothing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr("investment_analysis_engine.cli_service.sys.platform", "win32")
+
+    result = runner.invoke(app, ["service", "enable", "--start-without-login", "--json"])
+
+    assert result.exit_code != 0
+    assert "works only on Linux" in result.output
+    assert not (tmp_path / "LaunchAgents").exists()

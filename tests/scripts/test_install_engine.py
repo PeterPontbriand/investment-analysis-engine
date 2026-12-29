@@ -153,9 +153,16 @@ def run_install(  # noqa: PLR0913
     login: bool = True,
     wait: bool = False,
     update: bool = False,
+    without_login: bool = False,
 ) -> dict[str, object]:
     return ie.install(
-        ctx, ie.check_release_folder(release), adapter=adapter, login_start=login, wait=wait, update=update
+        ctx,
+        ie.check_release_folder(release),
+        adapter=adapter,
+        login_start=login,
+        wait=wait,
+        update=update,
+        start_without_login=without_login,
     )
 
 
@@ -225,6 +232,20 @@ def test_no_login_start_on_a_fresh_install(tmp_path: Path) -> None:
     fake = Fake()
     run_install(make_context(tmp_path, fake), make_release(tmp_path / "rel"), login=False)
     assert fake.login is False
+
+
+def test_start_without_login_is_passed_to_the_enable_command_only_when_asked(tmp_path: Path) -> None:
+    for name in ("plain", "asked"):
+        (tmp_path / name).mkdir()
+    plain = Fake()
+    run_install(make_context(tmp_path / "plain", plain), make_release(tmp_path / "plain-rel"))
+    asked = Fake()
+    run_install(make_context(tmp_path / "asked", asked), make_release(tmp_path / "asked-rel"), without_login=True)
+
+    assert [call[1:] for call in plain.calls if call[1:3] == ["service", "enable"]] == [["service", "enable", "--json"]]
+    assert [call[1:] for call in asked.calls if call[1:3] == ["service", "enable"]] == [
+        ["service", "enable", "--json", "--start-without-login"]
+    ]
 
 
 def test_update_installs_beside_stops_switches_and_removes_the_old_install(tmp_path: Path) -> None:
