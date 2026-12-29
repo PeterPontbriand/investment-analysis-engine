@@ -1,0 +1,149 @@
+name: macOS (advisory)
+
+# macOS is a preview platform, so this check is advisory: no merge and no release waits for it, and it is not a required
+# check. It runs the same checks as the Ubuntu and Windows jobs of the Continuous Integration workflow, on a push to main
+# and on a manual run. GitHub sometimes gives no macOS runner for hours, so the watchdog cancels this run when a macOS job is
+# still queued after 20 minutes. A job that really ran and failed opens or updates one `macos-advisory` issue.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A newer run for the same branch replaces an older one, so a queue of old runs never builds up.
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Classify the change
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+
+    steps:
+      - name: Check out Repository Code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Decide whether only documentation changed
+        id: classify
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          range=""
+          if [ "$EVENT_NAME" = "push" ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+            range="$PUSH_BEFORE..$PUSH_AFTER"
+          fi
+          if [ -z "$range" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only -z --no-renames "$range" | python scripts/ci_changes.py >> "$GITHUB_OUTPUT"
+          fi
+
+  macos-watchdog:
+    name: Watchdog
+    needs: changes
+    if: needs.changes.outputs.docs_only == 'false'
+    permissions:
+      actions: write
+      contents: read
+    uses: ./.github/workflows/macos-watchdog.yaml
+
+  test:
+    name: Validate on macos-latest (Python ${{ matrix.python-version }})
+    needs: changes
+    if: needs.changes.outputs.docs_only == 'false'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
+
+    steps:
+      - name: Check out Repository Code
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: "pyproject.toml"
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install Project and Dependencies
+        run: uv sync --frozen
+
+      - name: Verify Python ${{ matrix.python-version }} is the interpreter under test
+        shell: bash
+        run: uv run python -c "import sys; want='${{ matrix.python-version }}'; got='%d.%d' % sys.version_info[:2]; print(sys.version); assert got == want, f'expected {want}, got {got}'"
+
+      - name: Check the OpenAPI Description Is Current
+        run: uv run python -m scripts.generate_openapi --check
+
+      - name: Check the Help Bundle Is Current
+        run: uv run python -m scripts.generate_help --check
+
+      - name: Enforce Code Formatting (Ruff)
+        run: uv run ruff format --check .
+
+      - name: Enforce Linting Rules (Ruff)
+        run: uv run ruff check .
+
+      - name: Enforce Static Type Safety (MyPy)
+        run: uv run mypy --strict
+
+      - name: Execute Cross-Platform Test Suite with Coverage
+        run: uv run pytest -rs -n auto --cov=investment_analysis_engine --cov=investment_analysis_mcp --cov-report=term-missing --cov-fail-under=85
+
+      - name: Prove the installed package runs outside the repository
+        run: uv run python -m scripts.check_installed_package --real-user-folders
+
+  report:
+    name: Report a macOS failure
+    needs: test
+    # Only a job that ran and failed counts. A cancelled run (no runner) and a skipped run report nothing.
+    if: needs.test.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: Open or update the macOS advisory issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          gh label create macos-advisory --color FBCA04 --description "A macOS check failed on main. macOS is a preview platform, so nothing waits for it." 2>/dev/null || true
+          body="The advisory macOS check failed on commit $COMMIT_SHA. Run: $RUN_URL. macOS is a preview platform: no merge or release waits for this."
+          number="$(gh issue list --label macos-advisory --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --label macos-advisory --title "macOS advisory check failed on main" --body "$body"
+          fi

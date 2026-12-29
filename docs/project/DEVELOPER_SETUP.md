@@ -4,7 +4,7 @@ This guide prepares a local checkout for development. For installing IAN for ord
 
 ## Prepare a checkout
 
-Install [Git](https://git-scm.com/) and [`uv`](https://docs.astral.sh/uv/getting-started/installation/). The project requires Python 3.12 or newer; `.python-version` selects 3.12 for the default local environment. The project uses `uv` to manage its virtual environment and dependencies. Pull requests run the full coverage suite on Ubuntu with Python 3.12 and 3.14; the push-to-main matrix covers Ubuntu, Windows, and macOS with Python 3.12 through 3.14.
+Install [Git](https://git-scm.com/) and [`uv`](https://docs.astral.sh/uv/getting-started/installation/). The project requires Python 3.12 or newer; `.python-version` selects 3.12 for the default local environment. The project uses `uv` to manage its virtual environment and dependencies. Pull requests run the full coverage suite on Ubuntu with Python 3.12 and 3.14; the push-to-main matrix covers Ubuntu and Windows with Python 3.12 through 3.14. macOS is a preview platform: a separate advisory workflow runs the same checks there after a push to main, and nothing waits for it.
 
 The commands below work in PowerShell, Git Bash, macOS Terminal, and Linux shells. Clone the repository (or open a terminal in an existing checkout), then install the locked project and development dependencies:
 
