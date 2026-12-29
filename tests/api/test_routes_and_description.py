@@ -39,6 +39,7 @@ def test_every_route_declares_its_success_document_and_each_failure_status() -> 
             "create_watchlist": 201,
             "create_backup": 201,
             "start_refresh": 202,
+            "start_portfolio_analysis": 202,
             "stop_service": 202,
             "register_client": 201,
             "create_workspace": 201,

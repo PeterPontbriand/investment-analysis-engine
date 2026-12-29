@@ -17,6 +17,7 @@ from investment_analysis_engine.api.authentication import launch_token_authentic
 from investment_analysis_engine.api.checks import ORIGIN_STATE_KEY, RequestChecks, add_cors_headers
 from investment_analysis_engine.api.handlers import (
     Endpoint,
+    PortfolioJobsOfServer,
     RefreshJobsOfServer,
     endpoint_for,
     error_response,
@@ -24,6 +25,7 @@ from investment_analysis_engine.api.handlers import (
 )
 from investment_analysis_engine.api.lan import LAN_OPERATIONS, LanBinding, LanChecks, LanStatusHolder
 from investment_analysis_engine.api.locale_negotiation import LocaleNegotiation, add_locale_headers, locale_of
+from investment_analysis_engine.api.portfolio_documents import event_recorder as portfolio_event_recorder
 from investment_analysis_engine.api.refresh_documents import event_recorder
 from investment_analysis_engine.api.request_context import REQUEST_ID_HEADER, record_of, serving
 from investment_analysis_engine.api.request_log import RequestLog, ServiceActivity
@@ -32,8 +34,10 @@ from investment_analysis_engine.api.routes import ROUTES, RouteSpec
 from investment_analysis_engine.api.workspace_header import WorkspaceHeader, add_workspace_headers
 from investment_analysis_engine.application.backup_checks import NO_BACKUP_CHECKS, BackupChecker
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.jobs import JobLane
+from investment_analysis_engine.application.portfolio_jobs import PortfolioJobs
 from investment_analysis_engine.application.refresh import prepare_refresh
-from investment_analysis_engine.application.refresh_jobs import RefreshJobs
+from investment_analysis_engine.application.refresh_jobs import MAX_QUEUED_REFRESHES, RefreshJobs
 from investment_analysis_engine.application.scheduler import Scheduler, StartScheduledRefresh
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.workspace.refresh import DEFAULT_WORKERS
@@ -152,8 +156,10 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
     context = replace(context, environment_sec_identity=False)
     folder = context.settings.config_dir
     authenticate = service_authenticator(token, folder) if clients else launch_token_authenticator(token, folder)
-    refresh_jobs: RefreshJobsOfServer = RefreshJobs(event_recorder())
     lan_status = LanStatusHolder()
+    lane = JobLane(MAX_QUEUED_REFRESHES)  # one lane: a refresh and a portfolio analysis never run together
+    refresh_jobs: RefreshJobsOfServer = RefreshJobs(event_recorder(), lane)
+    portfolio_jobs: PortfolioJobsOfServer = PortfolioJobs(portfolio_event_recorder(), lane)
     activity = ServiceActivity()
     gate = threading.Lock()
     scheduler = Scheduler(context, _scheduled_start(refresh_jobs, gate)) if clients else None
@@ -164,6 +170,7 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
         activity,
         gate,
         (lambda: None) if scheduler is None else scheduler.next_run,
+        portfolio_jobs=portfolio_jobs,
         backup_checks=(lambda: NO_BACKUP_CHECKS) if backup_checker is None else backup_checker.report,
         lan_status=lan_status.get,
     )

@@ -132,9 +132,9 @@ count = 1
 
 [[patch]]
 path = "tests/expected_output/cli_help/application.txt"
-old = "evaluate Run the versioned Golden Suite"
+old = "portfolio-beta Measure how strongly a whole"
 new = '''ci-probe Run the CI Probe analysis.
-evaluate Run the versioned Golden Suite'''
+portfolio-beta Measure how strongly a whole'''
 count = 1
 
 # The glossary terms of the throwaway strategy: its headline cell names an existing entry, and its own entry is added

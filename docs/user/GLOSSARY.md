@@ -1489,6 +1489,40 @@ See [quote currency](#quote-currency). A price series in the other of the two cu
 
 ---
 
+## Portfolio Beta Strategy terms
+
+<a id="portfolio-beta-strategy"></a>
+### Portfolio Beta Strategy
+A measure of how strongly your whole portfolio's monthly returns moved with a benchmark's returns in past months. It is not a forecast or an investment recommendation.
+
+The strategy values each holding in one return currency, weights the holdings by that value, and measures the portfolio's returns as if the weights had been the same in every month. A holding with no beta of its own is left out. See [portfolio beta](#portfolio-beta), [coverage](#portfolio-coverage), [left-out holdings](#portfolio-left-out-holding) and [common months](#portfolio-common-months).
+
+<a id="portfolio-beta"></a>
+### Portfolio Beta
+How much a portfolio's monthly return moved, on average, for each unit of a benchmark's monthly return. A beta of 1.2 means one and one fifth times as much.
+
+It is the slope of a straight line fitted through the month pairs of the two returns, in the same way as a [market beta](#market-beta). The portfolio's return in a month is the sum of each included holding's return times its weight. A weight is the holding's share of the included value. The beta of the invested holdings is shown first. The beta of the whole portfolio is that beta scaled by the invested share of the whole value, because cash does not move with the benchmark. The portfolio's correlation and R-squared describe the invested holdings only.
+
+<a id="portfolio-coverage"></a>
+### Coverage (Portfolio Beta)
+The share of your holdings' value that the beta includes. The rest was left out, and each left-out holding states why.
+
+Coverage is the included value divided by the included value plus the left-out value. Cash is not part of the coverage. A beta with low coverage describes only a small part of the portfolio.
+
+<a id="portfolio-left-out-holding"></a>
+### Left-out Holding (Portfolio Beta)
+A holding that the portfolio beta does not include. Each one is listed with its reason, and its value counts against the coverage.
+
+A holding is left out when it has no ticker, when you asked to leave it out, or when its own beta cannot be calculated. That happens when the holding has too little price history, when its source has no price data, or when no exchange rate converts it into the return currency. If every holding is left out, the beta is unavailable.
+
+<a id="portfolio-common-months"></a>
+### Common Months (Portfolio Beta)
+The calendar months in which the benchmark and every included holding have a return. The portfolio's returns, and so its beta, use only these months.
+
+A holding with a short history shortens the common months for the whole portfolio. When too few months remain, the beta is unavailable, and the result names the holdings whose missing months cost the most.
+
+---
+
 ## Outcomes, statuses and reasons
 
 These entries explain the words an analysis uses to say how it went: the outcome of a run, the status of a
@@ -1798,6 +1832,12 @@ Wait for the refresh to finish or stop it, then try again. See [refresh](#refres
 A refresh is already running, and only one runs at a time.
 
 Wait for it to finish or stop it, then start the next one. See [refresh](#refresh).
+
+<a id="failure-portfolio-job-running"></a>
+### Portfolio Analysis Already Running
+A portfolio analysis is already running, and only one background job runs at a time, whether it is a refresh or a portfolio analysis.
+
+Wait for it to finish or stop it, then start the next one. See [portfolio analysis](#portfolio-beta-strategy).
 
 <a id="failure-sample-workspace"></a>
 ### Sample Workspace Unavailable

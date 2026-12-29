@@ -102,7 +102,8 @@ The adapter offers only the tools that its client's scopes allow (see
   Yahoo prices, because their terms allow personal use only. Another, `get_exchange_rates`, gives the newest Bank of
   Canada exchange rate or the rates of a range of days; a rate it has to read is kept in the engine's database, so it
   also carries `openWorldHint`. The adapter passes the rates through in every data-use mode.
-- `analyze`: `analyze`, the two live look-ups, and starting and stopping a refresh.
+- `analyze`: `analyze`, the two live look-ups, starting and stopping a refresh, and starting and stopping a
+  portfolio analysis.
 - `edit`: tools that change watchlists, schedules and sample workspaces.
 
 The adapter starts with `read` only. To give it more, find its client ID with `ian client list`, then replace its scopes,
@@ -119,10 +120,10 @@ holds `admin` or `engine_admin`, so no tool erases a database, changes a user or
 ## Changes need your confirmation
 
 A tool that changes your records runs only after you confirm it. These are every `edit` tool, starting and stopping a
-refresh, and `analyze` when its input `save` is true. The adapter asks the host to show you a form with one box to
+refresh, stopping a portfolio analysis, and `analyze` or `start_portfolio_analysis` when its input `save` is true. The adapter asks the host to show you a form with one box to
 tick. The change runs only when you accept the form and tick the box. Any other answer refuses the change.
 
-A host that cannot show such a form gets no tool that always changes your records. Such a host can still call `analyze`,
+A host that cannot show such a form gets no tool that always changes your records. Such a host can still call `analyze` and `start_portfolio_analysis`,
 but a call with `save` true is refused with `confirmation_unavailable`. The tools also carry the MCP hints
 `readOnlyHint` and `destructiveHint`, which many hosts show.
 

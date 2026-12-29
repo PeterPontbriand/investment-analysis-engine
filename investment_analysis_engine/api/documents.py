@@ -16,7 +16,7 @@ from investment_analysis_engine.reporting.documents.shared_fields import SCHEMA_
 from investment_analysis_engine.reporting.documents.strategy_document import document_license_classes
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
-from investment_analysis_engine.strategy_wiring import STRATEGIES
+from investment_analysis_engine.strategy_wiring import PORTFOLIO_STRATEGIES, STRATEGIES
 
 API_VERSIONS: tuple[str, ...] = ("v1",)
 """The API versions this engine serves, as the first path segment of their endpoints."""
@@ -29,6 +29,7 @@ FEATURES: tuple[str, ...] = (
     "idle_stop",
     "license_classes",
     "openapi",
+    "portfolio_analyses",
     "prices",
     "refresh_queue",
     "refresh_records",
@@ -223,6 +224,16 @@ def build_strategies_document() -> StrategiesDocument:
     )
 
 
+def build_portfolio_strategies_document() -> StrategiesDocument:
+    """Build the portfolio strategies document from the declared portfolio strategies."""
+    return StrategiesDocument(
+        items=tuple(
+            StrategyItem(analysis=item.analysis_id, method=item.method_id, label=item.label, term=item.term)
+            for item in PORTFOLIO_STRATEGIES
+        )
+    )
+
+
 def build_replay_text_document(
     mode: TextPresentationMode, text: str, classes: tuple[LicenseClass, ...]
 ) -> ReplayTextDocument:
@@ -254,6 +265,7 @@ __all__ = [
     "ReplayTextDocument",
     "ServiceStopDocument",
     "StrategiesDocument",
+    "build_portfolio_strategies_document",
     "StrategyItem",
     "build_analysis_text_document",
     "build_info_document",

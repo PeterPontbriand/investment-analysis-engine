@@ -664,6 +664,115 @@
    "input_schema": {
     "additionalProperties": false,
     "properties": {
+     "portfolio_analysis_id": {
+      "description": "The analysis's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "portfolio_analysis_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_portfolio_analysis",
+   "path": "/v1/portfolio-analyses/{portfolio_analysis_id}",
+   "path_parameters": [
+    "portfolio_analysis_id"
+   ],
+   "query_parameters": [],
+   "summary": "Show one saved portfolio analysis: the strategy's document and its text, read from the stored evidence without calculation."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "after": {
+      "description": "The last event sequence already seen, from 0; 0 when absent.",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "portfolio_analysis_id": {
+      "description": "The analysis's ID, which is its job's.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "portfolio_analysis_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_portfolio_analysis_job",
+   "path": "/v1/portfolio-analyses/{portfolio_analysis_id}/job",
+   "path_parameters": [
+    "portfolio_analysis_id"
+   ],
+   "query_parameters": [
+    "after"
+   ],
+   "summary": "Show a portfolio analysis job, with its events after the sequence given. The job lives in the server's memory: after a restart it is gone, and a saved analysis is read from its own endpoint."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "portfolio_analysis_id": {
+      "description": "The analysis's ID.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "portfolio_analysis_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_portfolio_analysis_record",
+   "path": "/v1/portfolio-analyses/{portfolio_analysis_id}/record",
+   "path_parameters": [
+    "portfolio_analysis_id"
+   ],
+   "query_parameters": [],
+   "summary": "Show the stored record of one saved portfolio analysis as written: its envelope, its versions and the identity of its database. It answers for an analysis this engine cannot read."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "method_id": {
+      "description": "The portfolio strategy's method identifier, as GET /v1/portfolio-strategies lists it.",
+      "enum": [
+       "portfolio_monthly_ols_beta"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "method_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_portfolio_selection_form",
+   "path": "/v1/portfolio-strategies/{method_id}/selection",
+   "path_parameters": [
+    "method_id"
+   ],
+   "query_parameters": [],
+   "summary": "Describe the selection of one portfolio strategy: the JSON Schema of its fields and the configured value of each field its settings fill."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
      "as_of": {
       "description": "A date, as YYYY-MM-DD, no later than today in UTC: the price is the close of the last finished session on or before it. A session dated on the day the data source gave its history may not have ended, so a request for today gives the close of the last earlier session, with the reason earlier_session. Leave it out for current prices.",
       "format": "date",
@@ -1076,6 +1185,51 @@
    "path_parameters": [],
    "query_parameters": [],
    "summary": "List the applications registered for the user the token acts for, oldest first."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "limit": {
+      "default": 100,
+      "description": "Maximum rows (1 to 500); 100 when absent.",
+      "maximum": 500,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "offset": {
+      "default": 0,
+      "description": "Rows to skip, from 0; 0 when absent.",
+      "minimum": 0,
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "list_portfolio_analyses",
+   "path": "/v1/portfolio-analyses",
+   "path_parameters": [],
+   "query_parameters": [
+    "limit",
+    "offset"
+   ],
+   "summary": "List the saved portfolio analyses one page at a time, most recently completed first."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "list_portfolio_strategies",
+   "path": "/v1/portfolio-strategies",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "List the portfolio strategies this engine supports. A portfolio strategy measures a whole portfolio, not one ticker."
   },
   {
    "body_parameters": null,
@@ -1850,6 +2004,181 @@
   },
   {
    "body_parameters": [
+    "method_id",
+    "portfolio",
+    "save",
+    "selection"
+   ],
+   "input_schema": {
+    "$defs": {
+     "CashAmount": {
+      "additionalProperties": false,
+      "description": "Cash held in one currency.\n\nAttributes:\n    currency: ``USD`` or ``CAD``.\n    amount: The cash in ``currency``; zero or more.",
+      "properties": {
+       "amount": {
+        "$ref": "#/$defs/DecimalText",
+        "description": "The cash in that currency, as decimal text, zero or more."
+       },
+       "currency": {
+        "description": "The currency of the cash, USD or CAD.",
+        "title": "Currency",
+        "type": "string"
+       }
+      },
+      "required": [
+       "currency",
+       "amount"
+      ],
+      "title": "CashAmount",
+      "type": "object"
+     },
+     "DecimalText": {
+      "examples": [
+       "1250.50"
+      ],
+      "type": "string"
+     },
+     "JsonValue": {},
+     "PortfolioInput": {
+      "additionalProperties": false,
+      "description": "A snapshot of the holdings of one portfolio.\n\nAttributes:\n    return_currency: The currency every result amount and return is measured in, ``USD`` or ``CAD``.\n    lines: One to ``MAX_LINES`` lines with unique references and no ticker twice.\n    cash: At most one amount for each currency.",
+      "properties": {
+       "cash": {
+        "default": [],
+        "description": "The cash held, at most one amount for each currency.",
+        "items": {
+         "$ref": "#/$defs/CashAmount"
+        },
+        "title": "Cash",
+        "type": "array"
+       },
+       "lines": {
+        "description": "One to 100 lines, each with its own reference and no ticker twice.",
+        "items": {
+         "$ref": "#/$defs/PortfolioLine"
+        },
+        "maxItems": 100,
+        "minItems": 1,
+        "title": "Lines",
+        "type": "array"
+       },
+       "return_currency": {
+        "description": "The currency every result amount is measured in, USD or CAD; each line is converted to it.",
+        "title": "Return Currency",
+        "type": "string"
+       }
+      },
+      "required": [
+       "return_currency",
+       "lines"
+      ],
+      "title": "PortfolioInput",
+      "type": "object"
+     },
+     "PortfolioLine": {
+      "additionalProperties": false,
+      "description": "One holding of the portfolio.\n\nAttributes:\n    reference: The client's key for the line, echoed back in every result.\n    label: A name for the line, text from outside the engine; ``None`` when none is given.\n    ticker: The normalized ticker, or ``None`` for a holding with no ticker (a bond, a GIC, a fund without one).\n    left_out: Whether the client asks to leave the line out of the calculation.\n    currency: The currency of ``value``, an ISO 4217 code.\n    value: The market value of the line in ``currency``; greater than zero.",
+      "properties": {
+       "currency": {
+        "description": "The currency of the value, a three-letter ISO 4217 code such as USD or CAD.",
+        "title": "Currency",
+        "type": "string"
+       },
+       "label": {
+        "anyOf": [
+         {
+          "maxLength": 120,
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "A name for the line, or null; it is text from outside.",
+        "title": "Label"
+       },
+       "left_out": {
+        "default": false,
+        "description": "Whether to leave the line out of the calculation; it is still reported.",
+        "title": "Left Out",
+        "type": "boolean"
+       },
+       "reference": {
+        "description": "The client's key for the line, unique in the portfolio and echoed back in every result.",
+        "maxLength": 64,
+        "minLength": 1,
+        "title": "Reference",
+        "type": "string"
+       },
+       "ticker": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "The ticker, or null for a holding with no ticker, such as a bond or a GIC.",
+        "title": "Ticker"
+       },
+       "value": {
+        "$ref": "#/$defs/DecimalText",
+        "description": "The market value of the line in its currency, as decimal text above zero."
+       }
+      },
+      "required": [
+       "reference",
+       "currency",
+       "value"
+      ],
+      "title": "PortfolioLine",
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "method_id": {
+      "description": "The portfolio strategy's method identifier, as GET /v1/portfolio-strategies lists it.",
+      "title": "Method Id",
+      "type": "string"
+     },
+     "portfolio": {
+      "$ref": "#/$defs/PortfolioInput",
+      "description": "The portfolio: its return currency, its lines (each with a reference, a currency and a value written as decimal text) and its cash, one amount for each currency. An error in a field is named portfolio.<field>, with the 0-based index of a line."
+     },
+     "save": {
+      "default": false,
+      "description": "Whether to keep the completed analysis as a saved portfolio analysis.",
+      "title": "Save",
+      "type": "boolean"
+     },
+     "selection": {
+      "additionalProperties": {
+       "$ref": "#/$defs/JsonValue"
+      },
+      "description": "The selection's fields, as GET /v1/portfolio-strategies/{method_id}/selection describes them. A field left out takes its configured value; as_of is a date or a timestamp with a timezone offset, as text.",
+      "title": "Selection",
+      "type": "object"
+     }
+    },
+    "required": [
+     "method_id",
+     "portfolio"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "start_portfolio_analysis",
+   "path": "/v1/portfolio-analyses",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Start a portfolio analysis job over a portfolio of holdings and cash. A request that is not valid is refused and starts no job. One job runs at a time, whatever its kind; a job started while one runs waits in the queue. Answers 202 at once, and the Location header names the job."
+  },
+  {
+   "body_parameters": [
     "entries",
     "provider_check",
     "save",
@@ -1955,6 +2284,38 @@
    "path_parameters": [],
    "query_parameters": [],
    "summary": "Start a refresh job over a watchlist or a list of entries. One runs at a time; a refresh started while one runs waits in the queue. Answers 202 at once."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "after": {
+      "description": "The last event sequence already seen, from 0; 0 when absent.",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "portfolio_analysis_id": {
+      "description": "The analysis's ID, which is its job's.",
+      "format": "uuid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "portfolio_analysis_id"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "stop_portfolio_analysis_job",
+   "path": "/v1/portfolio-analyses/{portfolio_analysis_id}/job/stop",
+   "path_parameters": [
+    "portfolio_analysis_id"
+   ],
+   "query_parameters": [
+    "after"
+   ],
+   "summary": "Stop a portfolio analysis job and show it as a poll does. A job that waits in the queue is removed from it. A stopped job has no result and saves nothing. Idempotent."
   },
   {
    "body_parameters": null,

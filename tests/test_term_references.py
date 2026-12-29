@@ -25,7 +25,7 @@ from investment_analysis_engine.data.instrument_profile import INSTRUMENT_KIND_T
 from investment_analysis_engine.help.bundle import TERM_LINK_PREFIX, HelpBundle, load_help_bundle
 from investment_analysis_engine.help.locales import DEFAULT_LOCALE
 from investment_analysis_engine.reporting.headline import CELL_STATUS_TERMS
-from investment_analysis_engine.strategy_wiring import STRATEGIES, StrategyDescriptor
+from investment_analysis_engine.strategy_wiring import PORTFOLIO_STRATEGIES, STRATEGIES, StrategyDescriptor
 from investment_analysis_engine.workspace_documents.refreshes import REFRESH_ORIGIN_KIND_TERMS
 from scripts.repository_root import REPOSITORY_ROOT
 from scripts.strategy_conformance import PRODUCTION, SiteContext, site_glossary_terms
@@ -237,6 +237,10 @@ def _named_terms() -> set[str]:
             (REPOSITORY_ROOT / _SELECTION_DIRECTORY / f"{descriptor.alias}.schema.json").read_text(encoding="utf-8")
         )
         named.update(str(definition["x-term"]) for _name, definition in _selection_properties(schema))
+    for portfolio in PORTFOLIO_STRATEGIES:
+        named.add(portfolio.term)
+        named.update(portfolio.headline_terms.values())
+        named.update(term for table in portfolio.code_terms.values() for term in table.values())
     return named
 
 

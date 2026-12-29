@@ -4,7 +4,7 @@ The analyzer reads the daily price history of the instrument and of one benchmar
 calendar month, converts it into the return currency when its own currency differs, and regresses the instrument's
 monthly simple returns on the benchmark's over the same calendar months. The shared capabilities do the reading
 (``daily_closes``), the monthly returns (``monthly_returns``) and the conversion (``series_conversion``); this module
-chooses the window, the benchmark and the return currency, and ``calculation`` holds the statistics.
+chooses the window, the benchmark and the return currency, and ``analysis.shared.beta_regression`` holds the statistics.
 """
 
 from __future__ import annotations
@@ -16,6 +16,11 @@ from typing import Final, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from investment_analysis_engine.analysis.base_analyzer import AnalysisContext, BaseAnalyzer
+from investment_analysis_engine.analysis.shared.beta_regression import (
+    BetaReturnPair,
+    BetaStatistics,
+    beta_statistics,
+)
 from investment_analysis_engine.analysis.shared.daily_closes import daily_closes, finished_through
 from investment_analysis_engine.analysis.shared.metric_inputs import MetricInputsFailure
 from investment_analysis_engine.analysis.shared.monthly_returns import (
@@ -41,11 +46,6 @@ from investment_analysis_engine.data.market_data import HistoricalMarketData, Ma
 from investment_analysis_engine.data.provider_failure import failure_record
 from investment_analysis_engine.data.quality import HistoricalDataQualityError
 from investment_analysis_engine.reporting.provider_messages import is_no_data, no_data_message
-from investment_analysis_engine.strategies.market_beta.calculation import (
-    BetaReturnPair,
-    BetaStatistics,
-    beta_statistics,
-)
 from investment_analysis_engine.strategies.market_beta.vocabulary import (
     ANALYSIS_ID,
     MAX_PERIODS,

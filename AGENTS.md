@@ -90,6 +90,9 @@ generated lists, test data that pins identifiers or snapshots, and dated records
     hand or by `scripts/new_strategy.py`; generic code receives its slice by injection. A descriptor declares wiring
     only (identifiers, versions, types and references to strategy-owned functions), never calculation, policy or a
     common result type.
+  - Permitted in the same way: the closed tuple of portfolio strategy descriptors, `PORTFOLIO_STRATEGIES`, in the same
+    file. It is the second strategy family ([Architecture §6](docs/project/ARCHITECTURE.md#6-analysis-strategies-the-boundary)),
+    with its own base, `BasePortfolioAnalyzer`.
   - Still prohibited: dynamic discovery, plugin loading, self-registration (including registering decorators), a
     descriptor subclass hierarchy, and factory hierarchies.
 - NEVER turn benchmark fixtures into production cache data.
@@ -201,7 +204,11 @@ Strategies differ in what they compute, not in how they are invoked.
 - Before writing or changing a strategy, or shared code a strategy uses, read `docs/project/ARCHITECTURE.md` §2 and §6, `docs/project/STRATEGY_DEVELOPMENT.md`, and one existing strategy end to end: the one closer in form, as the guide's "Copy structure, not rules" section describes.
 - Select/implement analyzers according to the task, not according to which analyzer existed first. Do not treat Momentum, or any existing analyzer, as the template for a new strategy's configuration, inputs, calculation, or result.
 - Each strategy owns its typed configuration, data inputs, calculation, and result type, and may legitimately differ from existing strategies in all four.
-- Every strategy shares one invocation envelope: it subclasses `BaseAnalyzer[ResultT]` when it has no configuration or `BaseAnalyzer[ResultT, ConfigT]` when it has one typed configuration (never more than one), receives its dependencies (resolvers, providers, policies, clock) at construction, and is invoked as `run_analysis(ticker, context)` or `run_analysis(ticker, context, config)`, where `AnalysisContext` carries cross-cutting execution concerns (point-in-time boundary, effective execution time, cache use, instrument profile). `ResultT` is the complete evidence type production callers consume.
+- A portfolio strategy is a second family with a second envelope, not an exception to the first. It subclasses
+  `BasePortfolioAnalyzer[ResultT, ConfigT]`, receives its dependencies at construction, and is invoked as
+  `run_analysis(portfolio, context, config)`. It follows every other rule of this section: it owns its settings,
+  selection, calculation and result, shares what the shared layers hold, and is listed in `PORTFOLIO_STRATEGIES`.
+- Every instrument strategy shares one invocation envelope: it subclasses `BaseAnalyzer[ResultT]` when it has no configuration or `BaseAnalyzer[ResultT, ConfigT]` when it has one typed configuration (never more than one), receives its dependencies (resolvers, providers, policies, clock) at construction, and is invoked as `run_analysis(ticker, context)` or `run_analysis(ticker, context, config)`, where `AnalysisContext` carries cross-cutting execution concerns (point-in-time boundary, effective execution time, cache use, instrument profile). `ResultT` is the complete evidence type production callers consume.
 - Do not add per-strategy parameters for concerns `AnalysisContext` already carries, and do not bypass a strategy's analyzer by calling its service or calculation functions from composition, orchestration, CLI, or workspace code.
 - When a strategy needs a capability that another strategy could use (a provider request, a data capability, a metric, an input assembly, or a cache or presentation helper) and no shared layer supplies it, the capability is added to the shared layer that should own it, never built inside the strategy. When that file is outside the task's approved scope, stop and report the gap and the proposed shared addition (§4). A strategy keeps a resolver of its own only for evidence specific to its own method.
 - A strategy's user-tunable defaults live in the `settings.toml` beside the module that defines its settings model; a user's `strategies/<alias>.toml` in the settings folder overrides it per key ([ARCHITECTURE §6](docs/project/ARCHITECTURE.md#6-analysis-strategies-the-boundary)). Strategies never read settings; composition loads them and passes them in. A settings model has no defaults.

@@ -263,7 +263,7 @@ These may change in any release, and a program must not depend on them:
 Every response that is not 2xx has a [failure document](../../schemas/failure.schema.json) as its body. A client branches
 on `reason_code`; the HTTP status is coarse and `reason` is a message for people. `parameters` names the offending query
 or path parameter, or the body field by its path (see [Request bodies](#request-bodies)). The codes only the API and `ian serve` use are `not_authenticated`, `host_not_allowed`,
-`origin_not_allowed`, `endpoint_not_found`, `refresh_job_not_found`, `refresh_job_running`, `help_term_not_found`,
+`origin_not_allowed`, `endpoint_not_found`, `refresh_job_not_found`, `refresh_job_running`, `portfolio_job_not_found`, `portfolio_job_running`, `portfolio_analysis_not_found`, `help_term_not_found`,
 `help_document_not_found`, `port_unavailable`, `service_already_running`, `service_start_failed`, `login_start_unavailable`, `sample_unavailable`, `workspace_switch_refused`, `backup_not_found`, `backup_incompatible`, `database_backup_failed`, `operation_in_progress`, `scope_not_granted`, `group_not_found`, `pairing_failed`, `client_not_found`, `workspace_not_found`, `workspace_name_conflict`, `user_limit_reached` and `schedule_not_found`.
 
 | HTTP status | `reason_code` |
@@ -271,8 +271,8 @@ or path parameter, or the body field by its path (see [Request bodies](#request-
 | 400 | `invalid_parameter`, `host_not_allowed`, `origin_not_allowed` |
 | 401 | `not_authenticated` |
 | 403 | `scope_not_granted`, `pairing_failed` |
-| 404 | `group_not_found`, `analysis_run_not_found`, `watchlist_not_found`, `watchlist_entry_not_found`, `refresh_job_not_found`, `help_term_not_found`, `help_document_not_found`, `instrument_profile_not_found`, `company_about_not_found`, `provider_no_data`, `backup_not_found`, `client_not_found`, `workspace_not_found`, `schedule_not_found`, `endpoint_not_found` |
-| 409 | `watchlist_name_conflict`, `stored_selection_unreadable` (an add or a refresh that an unreadable entry of the watchlist refuses), `watchlist_empty` (a watchlist to refresh has no entries), `refresh_job_running`, `sample_unavailable`, `workspace_name_conflict`, `workspace_switch_refused`, `backup_incompatible`, `operation_in_progress`, `user_limit_reached`, `configuration_error` |
+| 404 | `group_not_found`, `analysis_run_not_found`, `watchlist_not_found`, `watchlist_entry_not_found`, `refresh_job_not_found`, `portfolio_job_not_found`, `portfolio_analysis_not_found`, `help_term_not_found`, `help_document_not_found`, `instrument_profile_not_found`, `company_about_not_found`, `provider_no_data`, `backup_not_found`, `client_not_found`, `workspace_not_found`, `schedule_not_found`, `endpoint_not_found` |
+| 409 | `watchlist_name_conflict`, `stored_selection_unreadable` (an add or a refresh that an unreadable entry of the watchlist refuses), `watchlist_empty` (a watchlist to refresh has no entries), `refresh_job_running`, `portfolio_job_running`, `sample_unavailable`, `workspace_name_conflict`, `workspace_switch_refused`, `backup_incompatible`, `operation_in_progress`, `user_limit_reached`, `configuration_error` |
 | 429 | `provider_rate_limited` |
 | 405 | `endpoint_not_found` (a method the endpoint does not declare, `HEAD` included), with an `Allow` header naming the declared method |
 | 502 | `provider_unreachable`, `provider_unexpected_response`, `provider_error` |
@@ -330,6 +330,12 @@ The endpoints that read use `GET`; the actions are below.
 | `/v1/refreshes/{refresh_id}` | none | one refresh, as the refreshes list shows it (see [Refreshes list](#refreshes-list)) |
 | `/v1/refreshes/{refresh_id}/compare` | none | the runs compare document (see [Runs comparison](#runs-comparison)) |
 | `/v1/strategies/{method_id}/selection` | none | `schema_version`, `schema` and `defaults` (see [Selection forms](#selection-forms)) |
+| `/v1/portfolio-strategies` | none | the portfolio strategies, in the shape of `/v1/strategies` (see [Portfolio analyses](#portfolio-analyses)) |
+| `/v1/portfolio-strategies/{method_id}/selection` | none | the selection form of a portfolio strategy, in the shape of the instrument strategies' (see [Portfolio analyses](#portfolio-analyses)) |
+| `/v1/portfolio-analyses` | `limit`, `offset` | the saved portfolio analyses list document (see [Portfolio analyses](#portfolio-analyses)) |
+| `/v1/portfolio-analyses/{portfolio_analysis_id}` | none | one saved portfolio analysis: the strategy's document and its text |
+| `/v1/portfolio-analyses/{portfolio_analysis_id}/record` | none | the stored record of a saved portfolio analysis, readable or not |
+| `/v1/portfolio-analyses/{portfolio_analysis_id}/job` | `after` | the portfolio analysis job document (see [Portfolio analyses](#portfolio-analyses)) |
 | `/v1/instrument-profiles/{ticker}` | none | the ticker's stored instrument profile document (see [Instrument profiles](#instrument-profiles)) |
 | `/v1/company-about/{ticker}` | none | the ticker's stored company details document (see [Company details](#company-details)) |
 | `/v1/prices` | `tickers` (required), `as_of`, `max_age_seconds` | the price document: the current prices, or the prices as of a date, of up to 50 tickers (see [Prices](#prices)) |
@@ -915,12 +921,77 @@ fabricates a result for an entry that never started.
 A server runs one job at a time. A refresh started while one runs waits in a queue, in order of arrival, and starts by
 itself when the one before it ends; up to 10 refreshes wait, and a start past that is 409 `refresh_job_running`. A job is
 running until its `state` is `completed`, `stopped` or `failed`. A workspace switch and the database care actions that
-change the database are refused while a refresh runs or waits. When the server stops, the refresh that runs is stopped
+change the database are refused while a refresh or a portfolio analysis runs or waits. When the server stops, the refresh that runs is stopped
 and every queued refresh ends `stopped` without starting. Requests answered at the same time, the entries of a running refresh, a second server and
 the command line may all use one database: every write takes the database's write lock when it starts and waits up to
 the busy timeout for it, reads never wait for writes, and a write that waits too long is `database_busy`. Requests
 answered at the same time get the same answers they would get one after another. A running refresh works from the
 entries it read when it was accepted, so the server's other actions proceed normally while it runs.
+
+### Portfolio analyses
+
+A portfolio analysis measures a whole portfolio, not one ticker. The portfolio strategies are a family of their own:
+`GET /v1/portfolio-strategies` lists them and `GET /v1/portfolio-strategies/{method_id}/selection` returns the form of a
+strategy's selection, in the same shapes as `/v1/strategies` and the [selection forms](#selection-forms). A `method_id`
+that no portfolio strategy declares is `invalid_parameter` naming `method_id`. The only portfolio strategy today is
+[Portfolio beta](strategies/PORTFOLIO_BETA.md).
+
+An analysis reads the price history of every holding, so it is a job, as a refresh is. `POST /v1/portfolio-analyses`
+starts one and answers 202 at once; the client follows it by polling. The body holds `method_id`, `selection` (optional,
+read as for `POST /v1/analyses`, with its errors named `selection.<field>`), `portfolio` and `save` (optional, `false`
+when absent). `portfolio` holds `return_currency` (`USD` or `CAD`), `lines` and `cash`:
+
+- A line holds `reference` (the client's own key, unique in the portfolio and echoed in the result), `ticker` (`null` for a
+  holding with no ticker, such as a bond), `currency`, `value` and, optionally, `label` and `left_out` (`true` to leave the
+  line out of the calculation; it is still reported). The ticker is normalized as everywhere else.
+- Every amount is **decimal text**, such as `"1250.50"`, never a JSON number, so that no digit is lost. A number is
+  `invalid_parameter` naming the amount, such as `portfolio.lines[0].value`.
+- A line carries its own currency, `USD` or `CAD`, and the engine converts each amount to `return_currency` with the Bank of
+  Canada rate of the analysis's date. `cash` is a list with at most one amount for each currency.
+
+Every check that can be made before a job runs is made before the 202, and its failure is the response, with no job
+started: 400 `invalid_parameter` for a body, a selection or a portfolio that is rejected, 409 `portfolio_job_running` when a
+job runs and 10 jobs already wait behind it, and, when `save` is `true`, 503 `database_busy` or another `database_*` code
+for a database that is not ready. The 202 carries the job document as a poll at `after` 0 would give it, and a `Location`
+header naming the job's URL.
+
+The job's ID is `portfolio_analysis_id`, and it is also the ID of the saved analysis. `GET
+/v1/portfolio-analyses/{portfolio_analysis_id}/job` returns the job, and `POST
+/v1/portfolio-analyses/{portfolio_analysis_id}/job/stop` stops it; both take the optional `after` that a
+[refresh job](#refresh-jobs) takes, and a stop is idempotent. An ID the server does not keep is 404
+`portfolio_job_not_found`. A job lives in the server's memory only, so a restart forgets it; the server keeps the job that
+runs, the jobs that wait and the 10 latest jobs that ended. A saved analysis is read from its own endpoint, whatever
+happened to its job.
+
+The job document is `{schema_version (1), portfolio_analysis_id, method_id, origin, state, save, saved, totals, events,
+next_after, has_more, analysis, failure}`:
+
+- `state` is one of `queued`, `running`, `stopping`, `completed`, `stopped` and `failed`; the vocabulary is open. A job
+  stopped while it runs, or in the queue, is `stopped`: it has no result and saves nothing.
+- `totals` is `{total, finished, remaining}`, counted in holdings: the lines with a ticker that the request did not leave
+  out, the holdings read and the holdings not yet read. `total` is that count from the request until the first holding
+  finishes, and the analysis's own count from then on. A refresh counts `admitted` too; a portfolio analysis reads its
+  holdings in one pass and reports them as they finish, so it has none.
+- An event has `sequence`, `position`, `ticker`, `finished` and `total`, and is recorded when a holding has been read.
+  `after`, `next_after` and `has_more` work as for a refresh job.
+- `analysis` is set when the job is `completed`: `{schema_version, portfolio_analysis_id, document, text}`, where `document`
+  is the strategy's own document (its `analysis` key says which strategy) and `text` is the same analysis as text in
+  every presentation mode. `saved` is `true` when the job completed and `save` was `true`. `failure` is a [failure
+  document](#errors) for `failed`.
+
+`GET /v1/portfolio-analyses` lists the saved analyses, most recently completed first, with `limit` (1 to 500, default 100)
+and `offset`; each item holds `portfolio_analysis_id`, `analysis_id`, `method_id`, `outcome`, `completed_at` and
+`return_currency`. `GET /v1/portfolio-analyses/{portfolio_analysis_id}` returns one analysis in the shape of the job's
+`analysis`, read from its stored evidence without calculation, and `GET /v1/portfolio-analyses/{portfolio_analysis_id}/record`
+returns its stored record as written, with its versions, its `readable` flag and the identity of its database, as
+`/v1/runs/{analysis_run_id}/record` does for a run. An ID that no analysis has is 404 `portfolio_analysis_not_found`. An
+analysis stored under a version this engine cannot read is refused by version and still has its record.
+
+A saved analysis keeps the portfolio exactly as it was sent: every line, its currency and value, and the cash. The saved
+analysis belongs to the workspace that was active when it ran. Every document of an analysis marks the license class of the
+provider data in it as a whole, so a client that must not pass on personal-use data withholds the whole document.
+
+A portfolio analysis runs on the same lane as a refresh: one job at a time, whatever its kind, and a queue of 10.
 
 ### Workspaces
 

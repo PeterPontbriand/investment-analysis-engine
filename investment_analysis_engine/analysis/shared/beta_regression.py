@@ -1,7 +1,8 @@
-"""The Market beta calculation: the least-squares slope of an instrument's monthly returns on a benchmark's.
+"""The beta regression: the least-squares slope of monthly returns on a benchmark's monthly returns.
 
-The calculation is pure. It takes the month pairs (instrument return, benchmark return) and returns the statistics as
-metric results, never NaN or infinity. ``docs/user/FINANCE_MATH.md`` ("Market beta") states each formula.
+The Market beta and Portfolio beta strategies share it. The calculation is pure.
+It takes the month pairs (instrument return, benchmark return) and returns the statistics as metric results, never
+NaN or infinity. ``docs/user/FINANCE_MATH.md`` ("Market beta") states each formula.
 
 With ``x`` the benchmark's returns, ``y`` the instrument's, ``n`` the number of pairs and the sums of squared and cross
 deviations from the means ``Sxx``, ``Syy`` and ``Sxy``:

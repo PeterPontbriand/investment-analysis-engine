@@ -25,10 +25,10 @@ and it serves Investment Analysis Portfolio ([Portfolio plan](https://github.com
 | Order | Work | Status | Completed |
 | :--- | :--- | :--- | :--- |
 | 1 | [Plan record](#bt3-plan-record) | Complete | 2026-12-29 |
-| 2 | [Job core (BT.3a)](#bt3a-job-core) | Next | |
-| 3 | [Portfolio strategy family and Portfolio beta (BT.3b)](#bt3b-portfolio-strategy-family-and-portfolio-beta) | Planned | |
-| 4 | [API, saved runs and MCP (BT.3c)](#bt3c-api-saved-runs-and-mcp) | Planned | |
-| 5 | [Release 1.2.0 (BT.3d)](#bt3d-release-120) | Planned | |
+| 2 | [Job core (BT.3a)](#bt3a-job-core) | Complete | 2026-12-29 |
+| 3 | [Portfolio strategy family and Portfolio beta (BT.3b)](#bt3b-portfolio-strategy-family-and-portfolio-beta) | Complete | 2026-12-29 |
+| 4 | [API, saved runs and MCP (BT.3c)](#bt3c-api-saved-runs-and-mcp) | Complete | 2026-12-29 |
+| 5 | [Release 1.2.0 (BT.3d)](#bt3d-release-120) | Next | |
 
 ## Work units
 
@@ -58,7 +58,10 @@ and it serves Investment Analysis Portfolio ([Portfolio plan](https://github.com
 - **Decision:** PA1 to PA7 and PA17 to PA25. A sibling `BasePortfolioAnalyzer`, the closed tuple `PORTFOLIO_STRATEGIES`, a
   holding runner, and Portfolio beta as the first strategy, with amounts in their own currency converted by the engine.
 - **Scope:** the family, the shared beta statistics, the strategy with its settings, codec, presenter and direct command
-  (PA27), the user guide, glossary terms and `FINANCE_MATH.md` section, the Golden Suite cases, and the rule edits of PA29.
+  (PA27), the user guide, glossary terms and `FINANCE_MATH.md` section, the scenario tests, and the rule edits of PA29.
+  The direct command has no `--save` yet: it needs the saved-run table, so BT.3c adds it. The Golden Suite runner
+  dispatches instrument tools, so the PA31 scenarios are unit tests in `tests/analysis/portfolio_beta/`; Golden Suite cases
+  for portfolio strategies need their own decision.
 - **Branch:** `feat/bt-3b-portfolio-beta`.
 - **Detail:** [Appendix B](#appendix-b-decisions-pa1-to-pa32). ⚠ no slice plan yet.
 
@@ -66,9 +69,13 @@ and it serves Investment Analysis Portfolio ([Portfolio plan](https://github.com
 
 - **Problem:** a client cannot start, follow, keep or read a portfolio analysis.
 - **Decision:** PA10 to PA16 and PA26. Portfolio jobs always answer `202`. A new table keeps saved runs.
-- **Scope:** the nine endpoints, the feature name `portfolio_analyses`, the failure codes, the migration and repository, the
-  saved run and its record, the regenerated OpenAPI file, schemas and `operations.json`, the eight MCP operations with their tests,
-  and a measured cold run of the project owner's real portfolio.
+- **Scope:** the eight endpoints, the feature name `portfolio_analyses`, the failure codes, the migration and repository, the
+  saved run and its record, the regenerated OpenAPI file, schemas and `operations.json`, the seven MCP operations with their
+  tests, the `--save` option of the direct command, and a measured cold run of the project owner's real portfolio.
+  Three points differ from the decisions as written. A job reports `total`, `finished` and `remaining` and no `admitted`,
+  because a portfolio analysis reads its holdings in one pass and learns that a holding is admitted only when it finishes.
+  The request body has no `provider_check`, because the strategy reports a provider failure for each holding, in the result.
+  The stored record is not an MCP operation, as the stored record of a run is not: the adapter never offers a record export.
 - **Branch:** `feat/bt-3c-portfolio-api`.
 - **Detail:** [Appendix B](#appendix-b-decisions-pa1-to-pa32). ⚠ no slice plan yet.
 

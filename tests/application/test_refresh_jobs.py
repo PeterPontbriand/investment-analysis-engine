@@ -9,6 +9,7 @@ from uuid import UUID
 import pytest
 
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.jobs import JobState
 from investment_analysis_engine.application.refresh import PreparedRefresh, prepare_refresh
 from investment_analysis_engine.application.refresh_jobs import (
     MAX_QUEUED_REFRESHES,
@@ -16,7 +17,6 @@ from investment_analysis_engine.application.refresh_jobs import (
     RefreshJobNotFoundError,
     RefreshJobRunningError,
     RefreshJobs,
-    RefreshJobState,
 )
 from investment_analysis_engine.application.strategy_run import StrategyRun
 from investment_analysis_engine.config import ProjectSettings
@@ -121,7 +121,7 @@ def test_an_event_that_cannot_be_built_fails_the_job_and_admits_nothing_more(
         _ended(job)
 
     view = job.view(0, 1_000)
-    assert view.state is RefreshJobState.FAILED
+    assert view.state is JobState.FAILED
     assert isinstance(view.failure, RuntimeError)
     assert str(view.failure) == "cannot build event 2"
     assert view.outcome is None
@@ -144,13 +144,13 @@ def test_a_job_that_raises_has_failed_with_its_events_kept(
         _ended(job)
 
     view = job.view(0, 1_000)
-    assert view.state is RefreshJobState.FAILED
+    assert view.state is JobState.FAILED
     assert view.failure is not None
     assert view.outcome is None
     assert view.events == ()
 
 
-def _state_is(job: RefreshJob[Recorded], state: RefreshJobState) -> Callable[[], bool]:
+def _state_is(job: RefreshJob[Recorded], state: JobState) -> Callable[[], bool]:
     return lambda: job.view(0, 10).state is state
 
 
@@ -170,16 +170,16 @@ def test_a_refresh_started_while_one_runs_is_queued_and_runs_after_it_in_order(
         waiting = (second.view(0, 10), third.view(0, 10))
         running = first.view(0, 10)
         gate.set()
-        _wait(_state_is(second, RefreshJobState.COMPLETED))
-        _wait(_state_is(third, RefreshJobState.COMPLETED))
+        _wait(_state_is(second, JobState.COMPLETED))
+        _wait(_state_is(third, JobState.COMPLETED))
         _wait(lambda: not jobs.is_running())
 
-    assert running.state is RefreshJobState.RUNNING
-    assert [item.state for item in waiting] == [RefreshJobState.QUEUED, RefreshJobState.QUEUED]
+    assert running.state is JobState.RUNNING
+    assert [item.state for item in waiting] == [JobState.QUEUED, JobState.QUEUED]
     assert waiting[0].events == ()
     assert waiting[0].totals == RefreshTotals(admitted=0, finished=0, remaining=1)
     assert jobs.latest() is third
-    assert first.view(0, 10).state is RefreshJobState.COMPLETED
+    assert first.view(0, 10).state is JobState.COMPLETED
     assert jobs.get(third.refresh_id) is third
     with pytest.raises(RefreshJobNotFoundError):  # only the latest job that ended is kept with the running ones
         jobs.get(first.refresh_id)
@@ -198,7 +198,7 @@ def test_the_queue_is_bounded_and_a_start_past_it_is_refused(isolated_cli_settin
         assert full.value.reason_code is FailureReasonCode.REFRESH_JOB_RUNNING
         assert str(first.refresh_id) in str(full.value)
         gate.set()
-        _wait(_state_is(queued[-1], RefreshJobState.COMPLETED))
+        _wait(_state_is(queued[-1], JobState.COMPLETED))
         _wait(lambda: not jobs.is_running())
 
     assert jobs.latest() is queued[-1]
@@ -220,15 +220,15 @@ def test_stopping_a_queued_refresh_removes_it_from_the_queue_and_it_never_runs(
         assert jobs.stop(second.refresh_id) is second  # idempotent
         stopped = second.view(0, 10)
         gate.set()
-        _wait(_state_is(third, RefreshJobState.COMPLETED))
+        _wait(_state_is(third, JobState.COMPLETED))
         _wait(lambda: not jobs.is_running())
 
-    assert stopped.state is RefreshJobState.STOPPED
+    assert stopped.state is JobState.STOPPED
     assert stopped.outcome is not None
     assert stopped.outcome.document.results == ()
     assert stopped.events == ()
     assert [ticker for ticker, _ in runs.calls] == ["AAPL", "AAPL"]  # the first and the third ran; the second did not
-    assert first.view(0, 10).state is RefreshJobState.COMPLETED
+    assert first.view(0, 10).state is JobState.COMPLETED
     with pytest.raises(RefreshJobNotFoundError):
         jobs.stop(UUID(int=0))
 
@@ -244,10 +244,10 @@ def test_stopping_the_running_refresh_leaves_the_queue_to_run(isolated_cli_setti
         jobs.stop(first.refresh_id)
         state_after_stop = first.view(0, 10).state
         gate.set()
-        _wait(_state_is(second, RefreshJobState.COMPLETED))
+        _wait(_state_is(second, JobState.COMPLETED))
         _wait(lambda: not jobs.is_running())
 
-    assert state_after_stop is RefreshJobState.STOPPING
+    assert state_after_stop is JobState.STOPPING
     assert second.view(0, 10).totals.finished == 2
 
 
@@ -265,8 +265,8 @@ def test_a_shutdown_ends_every_queued_refresh_unstarted(isolated_cli_settings: P
         _wait(lambda: not jobs.is_running())
         assert jobs.wait_for_job(30)
 
-    assert second.view(0, 10).state is RefreshJobState.STOPPED
-    assert first.view(0, 10).state in (RefreshJobState.STOPPED, RefreshJobState.COMPLETED)
+    assert second.view(0, 10).state is JobState.STOPPED
+    assert first.view(0, 10).state in (JobState.STOPPED, JobState.COMPLETED)
     assert len(runs.calls) == 1
 
 
@@ -308,7 +308,7 @@ def test_a_new_job_starts_once_the_state_has_ended_though_the_thread_is_still_he
     with fakes(Probe()), _thread_held_after_the_state_is_final(monkeypatch) as release:
         jobs: RefreshJobs[Recorded] = RefreshJobs(_Recorder())
         first = jobs.start(context, _prepared(context))
-        _wait(lambda: first.view(0, 10).state is RefreshJobState.COMPLETED)
+        _wait(lambda: first.view(0, 10).state is JobState.COMPLETED)
 
         assert first.is_running()  # the thread is held, as the shutdown wait sees it
         assert jobs.wait_for_job(0.05) is False
@@ -329,20 +329,20 @@ def test_a_stop_before_every_entry_was_admitted_ends_stopped_and_stop_is_idempot
         jobs: RefreshJobs[Recorded] = RefreshJobs(_Recorder())
         job = jobs.start(context, _prepared(context))
         assert entered.wait(30)
-        assert job.view(0, 1_000).state is RefreshJobState.RUNNING
+        assert job.view(0, 1_000).state is JobState.RUNNING
         job.stop()
         job.stop()
-        assert job.view(0, 1_000).state is RefreshJobState.STOPPING
+        assert job.view(0, 1_000).state is JobState.STOPPING
         gate.set()
         _ended(job)
 
     view = job.view(0, 10_000)
-    assert view.state is RefreshJobState.STOPPED
+    assert view.state is JobState.STOPPED
     assert view.outcome is not None
     assert [result.ticker for result in view.outcome.document.results] == ["AAPL"]
     assert view.totals == RefreshTotals(admitted=1, finished=1, remaining=2)
     job.stop()  # a stop after the end changes nothing
-    assert job.view(0, 10_000).state is RefreshJobState.STOPPED
+    assert job.view(0, 10_000).state is JobState.STOPPED
 
 
 def test_a_stop_after_the_last_admission_ends_completed(isolated_cli_settings: ProjectSettings) -> None:
@@ -354,12 +354,12 @@ def test_a_stop_after_the_last_admission_ends_completed(isolated_cli_settings: P
         assert entered.wait(30)
         _wait(lambda: job.view(0, 1_000).totals.admitted == 2)
         job.stop()
-        assert job.view(0, 1_000).state is RefreshJobState.STOPPING
+        assert job.view(0, 1_000).state is JobState.STOPPING
         gate.set()
         _ended(job)
 
     view = job.view(0, 10_000)
-    assert view.state is RefreshJobState.COMPLETED
+    assert view.state is JobState.COMPLETED
     assert view.outcome is not None
     assert len(view.outcome.document.results) == 2
     assert [kind for _sequence, kind, _position in (item.event for item in view.events)].count("finished") == 2
@@ -382,5 +382,5 @@ def test_the_shutdown_hooks_cancel_a_running_job_and_wait_for_it(isolated_cli_se
         assert jobs.wait_for_job(30) is True
 
     view = job.view(0, 10_000)
-    assert view.state is RefreshJobState.STOPPED  # the second entry was never admitted
+    assert view.state is JobState.STOPPED  # the second entry was never admitted
     assert view.totals == RefreshTotals(admitted=1, finished=1, remaining=1)

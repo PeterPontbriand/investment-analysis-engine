@@ -26,6 +26,7 @@ from investment_analysis_engine.application.group import (
 )
 from investment_analysis_engine.application.instrument_profiles import InstrumentProfileNotFoundError
 from investment_analysis_engine.application.login_start import LoginStartUnavailableError
+from investment_analysis_engine.application.portfolio_jobs import PortfolioJobNotFoundError, PortfolioJobRunningError
 from investment_analysis_engine.application.refresh_jobs import RefreshJobNotFoundError, RefreshJobRunningError
 from investment_analysis_engine.application.service import ServiceAlreadyRunningError
 from investment_analysis_engine.application.service_store import (
@@ -59,8 +60,10 @@ from investment_analysis_engine.data.repositories.database_errors import Databas
 from investment_analysis_engine.data.repositories.workspaces import SampleUnavailableError
 from investment_analysis_engine.reporting.replay_inputs import UnsupportedProjectionError
 from investment_analysis_engine.workspace.codecs import InvalidStoredRunError, UnsupportedRunVersionError
+from investment_analysis_engine.workspace.portfolio_runs import PortfolioAnalysisNotFoundError
 from investment_analysis_engine.workspace.refresh import EmptyRefreshTargetError
 from investment_analysis_engine.workspace.repositories.analysis_runs import AnalysisRunConflictError
+from investment_analysis_engine.workspace.repositories.portfolio_analysis_runs import PortfolioAnalysisConflictError
 from investment_analysis_engine.workspace.repositories.watchlists import (
     WatchlistConflictError,
     WatchlistEntryNotFoundError,
@@ -164,6 +167,9 @@ PINNED_CLASSIFICATIONS: tuple[PinnedClassification, ...] = (
     _row(WatchlistEntryNotFoundError, "watchlist_entry_not_found", "error"),
     _row(RefreshJobNotFoundError, "refresh_job_not_found", "error"),
     _row(RefreshJobRunningError, "refresh_job_running", "error"),
+    _row(PortfolioJobNotFoundError, "portfolio_job_not_found", "error"),
+    _row(PortfolioJobRunningError, "portfolio_job_running", "error"),
+    _row(PortfolioAnalysisNotFoundError, "portfolio_analysis_not_found", "error"),
     _row(SampleUnavailableError, "sample_unavailable", "error"),
     _row(WorkspaceSwitchRefusedError, "workspace_switch_refused", "error"),
     _row(BackupNotFoundError, "backup_not_found", "error"),
@@ -190,6 +196,7 @@ PINNED_CLASSIFICATIONS: tuple[PinnedClassification, ...] = (
     _row(CompanyAboutNotFoundError, "company_about_not_found", "error"),
     _row(WatchlistConflictError, "watchlist_name_conflict", "error"),
     _row(AnalysisRunConflictError, "execution_error", "error"),
+    _row(PortfolioAnalysisConflictError, "execution_error", "error"),
     _row(InternalDefectError, "execution_error", "error"),
     _readiness_row(DatabaseReason.UPGRADE_REQUIRED, "database_upgrade_required"),
     _readiness_row(DatabaseReason.INCOMPATIBLE_SCHEMA, "database_incompatible_schema"),

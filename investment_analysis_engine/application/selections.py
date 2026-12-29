@@ -19,7 +19,7 @@ from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.parameters import ActionParameterError
 from investment_analysis_engine.config.component_settings import load_component_settings
 from investment_analysis_engine.core.strategy_errors import find, undeclared
-from investment_analysis_engine.strategy_wiring import BY_METHOD_ID, StrategyDescriptor
+from investment_analysis_engine.strategy_wiring import BY_METHOD_ID, PortfolioStrategyDescriptor, StrategyDescriptor
 from investment_analysis_engine.workspace.strategy_types import SelectionMember
 
 FIXED_SELECTION_FIELDS: Final = ("analysis_id", "method_id", "config_schema_version")
@@ -129,7 +129,7 @@ def _field_error(entry: ErrorDetails) -> ActionParameterError | None:
     )
 
 
-def selection_schema(descriptor: StrategyDescriptor) -> dict[str, Any]:
+def selection_schema(descriptor: StrategyDescriptor | PortfolioStrategyDescriptor) -> dict[str, Any]:
     """Return the schema of the fields ``build_selection`` accepts for a strategy.
 
     It is the selection model's own schema with the fixed fields removed, ``as_of`` described as a date or a

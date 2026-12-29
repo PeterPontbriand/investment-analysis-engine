@@ -804,3 +804,54 @@ schedules = sa.Table(
         "last_refresh_id IS NULL OR length(last_refresh_id) = 36", name="ck_schedules_last_refresh_id_uuid"
     ),
 )
+
+portfolio_analysis_runs = sa.Table(
+    "portfolio_analysis_runs",
+    metadata,
+    sa.Column("portfolio_analysis_id", sa.TEXT(), nullable=False),
+    sa.Column("analysis_id", sa.TEXT(), nullable=False),
+    sa.Column("method_id", sa.TEXT(), nullable=False),
+    sa.Column("outcome", sa.TEXT(), nullable=False),
+    sa.Column("completed_at", sa.TEXT(), nullable=False),
+    sa.Column("return_currency", sa.TEXT(), nullable=False),
+    sa.Column("run_schema_version", sa.INTEGER(), nullable=False),
+    sa.Column("config_schema_version", sa.INTEGER(), nullable=False),
+    sa.Column("method_version", sa.INTEGER(), nullable=False),
+    sa.Column("result_schema_version", sa.INTEGER(), nullable=False),
+    sa.Column("evidence_codec_version", sa.INTEGER(), nullable=False),
+    sa.Column("envelope_json", sa.TEXT(), nullable=False),
+    sa.PrimaryKeyConstraint("portfolio_analysis_id", name="pk_portfolio_analysis_runs"),
+    sa.CheckConstraint(
+        "length(trim(portfolio_analysis_id)) > 0", name="ck_portfolio_analysis_runs_portfolio_analysis_id_nonempty"
+    ),
+    sa.CheckConstraint("length(trim(analysis_id)) > 0", name="ck_portfolio_analysis_runs_analysis_id_nonempty"),
+    sa.CheckConstraint("length(trim(method_id)) > 0", name="ck_portfolio_analysis_runs_method_id_nonempty"),
+    sa.CheckConstraint(
+        "outcome IN ('completed', 'unavailable', 'not_applicable', 'failed')",
+        name="ck_portfolio_analysis_runs_outcome_enum",
+    ),
+    sa.CheckConstraint(
+        "length(completed_at) = 27 AND completed_at GLOB "
+        "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]."
+        "[0-9][0-9][0-9][0-9][0-9][0-9]Z' AND datetime(completed_at) IS NOT NULL",
+        name="ck_portfolio_analysis_runs_completed_at_utc",
+    ),
+    sa.CheckConstraint("return_currency IN ('USD', 'CAD')", name="ck_portfolio_analysis_runs_return_currency_enum"),
+    *(
+        sa.CheckConstraint(
+            f"typeof({field}) = 'integer' AND {field} >= 1", name=f"ck_portfolio_analysis_runs_{field}_range"
+        )
+        for field in (
+            "run_schema_version",
+            "config_schema_version",
+            "method_version",
+            "result_schema_version",
+            "evidence_codec_version",
+        )
+    ),
+    sa.CheckConstraint(
+        "json_valid(envelope_json) AND json_type(envelope_json) = 'object'",
+        name="ck_portfolio_analysis_runs_envelope_json_object",
+    ),
+    sa.Index("ix_portfolio_analysis_runs_completed_at", "completed_at", "portfolio_analysis_id"),
+)

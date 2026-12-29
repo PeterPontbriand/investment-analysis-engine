@@ -81,6 +81,7 @@ from investment_analysis_engine.reporting.replay_inputs import (
     UnsupportedProjectionError,
 )
 from investment_analysis_engine.strategy_wiring import (
+    PORTFOLIO_STRATEGIES,
     STRATEGIES,
     BehaviorView,
     StrategyBehavior,
@@ -890,6 +891,7 @@ def json_command_gaps(
     """
     gaps: list[str] = []
     by_alias = {item.alias: item for item in descriptors}
+    portfolio_models = {item.alias: item.json_envelope for item in PORTFOLIO_STRATEGIES}
     for command in json_command_paths(app):
         models: list[tuple[str, type[BaseModel]]]
         add_selection_group = "watchlist add-selection"
@@ -902,6 +904,8 @@ def json_command_gaps(
             models = [(document.schema_file, document.model)]
         elif command in by_alias:
             models = [(strategy_schema_file(by_alias[command]), by_alias[command].json_envelope)]
+        elif command in portfolio_models:
+            models = [(f"{command}.schema.json", portfolio_models[command])]
         elif command in STRATEGY_REPLAY_COMMANDS:
             models = [(strategy_schema_file(item), item.json_envelope) for item in descriptors]
         else:
@@ -1447,16 +1451,22 @@ def command_table_gaps(descriptors: tuple[StrategyDescriptor, ...], app: typer.T
     commands = root.commands if isinstance(root, TyperGroup) else {}
     groups = {name for name, command in commands.items() if isinstance(command, TyperGroup)}
     aliases = {item.alias for item in descriptors}
+    portfolio_aliases = {item.alias for item in PORTFOLIO_STRATEGIES}
     gaps.extend(
         f"alias {alias!r} is also a command group or non-strategy command name"
         for alias in sorted(aliases & (groups | NON_STRATEGY_COMMANDS))
     )
-    for name in sorted(set(commands) - aliases - groups - NON_STRATEGY_COMMANDS):
+    for name in sorted(set(commands) - aliases - portfolio_aliases - groups - NON_STRATEGY_COMMANDS):
         gaps.append(
             f"top-level command {name!r} is neither a strategy alias, a command group nor a listed non-strategy command"
         )
     for alias in sorted((aliases & set(commands)) - groups):
         gaps.extend(_strategy_flag_gaps_for(alias, commands[alias].params))
+    gaps.extend(
+        f"portfolio command {alias!r} does not offer --json"
+        for alias in sorted(portfolio_aliases & set(commands))
+        if not any("--json" in parameter.opts for parameter in commands[alias].params)
+    )
     return gaps
 
 

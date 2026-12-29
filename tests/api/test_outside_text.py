@@ -27,6 +27,7 @@ MARKED: Final = frozenset(
         ("InstrumentProfileDocument", "instrument_name"),
         ("PairingJoinedDocument", "host_name"),
         ("PriceItemDocument", "reason"),
+        ("PortfolioJobDocument", "origin"),
         ("ProviderDiagnosticPart", "message"),
         ("RefreshJobDocument", "origin"),
         ("RefreshSummaryDocument", "watchlist_name"),

@@ -16,8 +16,9 @@ import uvicorn
 from investment_analysis_engine.api.app import create_app, refresh_jobs_of
 from investment_analysis_engine.api.handlers import RefreshJobsOfServer
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.jobs import JobState
 from investment_analysis_engine.application.refresh import prepare_refresh
-from investment_analysis_engine.application.refresh_jobs import RefreshJobs, RefreshJobState
+from investment_analysis_engine.application.refresh_jobs import RefreshJobs
 from investment_analysis_engine.application.strategy_run import StrategyRun
 from investment_analysis_engine.cli_serve import (
     GRACEFUL_SHUTDOWN_SECONDS,
@@ -76,16 +77,16 @@ def test_create_app_makes_one_set_of_jobs_per_server() -> None:
 def test_the_job_is_cancelled_the_moment_the_stop_begins(isolated_cli_settings: ProjectSettings) -> None:
     with _running(isolated_cli_settings) as (jobs, gate):
         shutdown = _ShutdownClock(jobs)
-        assert jobs.latest().view(0, 10).state is RefreshJobState.RUNNING
+        assert jobs.latest().view(0, 10).state is JobState.RUNNING
 
         shutdown.begin()
 
-        assert jobs.latest().view(0, 10).state is RefreshJobState.STOPPING  # at once, with the job still blocked
+        assert jobs.latest().view(0, 10).state is JobState.STOPPING  # at once, with the job still blocked
         assert jobs.wait_for_job(0) is False
         shutdown.begin()  # a second call changes nothing
         gate.set()
         assert jobs.wait_for_job(30) is True
-        assert jobs.latest().view(0, 10).state is RefreshJobState.STOPPED  # the second entry was never admitted
+        assert jobs.latest().view(0, 10).state is JobState.STOPPED  # the second entry was never admitted
 
 
 def test_the_job_gets_the_whole_grace_from_the_start_of_the_stop_and_not_after_uvicorn(
@@ -136,7 +137,7 @@ def test_a_job_that_ends_within_the_grace_is_waited_for_and_the_process_is_not_e
 
         finish_refresh_job(jobs, shutdown, exit_process=exits.append)
 
-        assert jobs.latest().view(0, 10).state is RefreshJobState.STOPPED
+        assert jobs.latest().view(0, 10).state is JobState.STOPPED
     assert exits == []
     flushed.assert_not_called()
 

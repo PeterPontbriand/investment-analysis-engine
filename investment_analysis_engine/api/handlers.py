@@ -26,6 +26,7 @@ from investment_analysis_engine.api.documents import (
     ServiceStopDocument,
     build_analysis_text_document,
     build_info_document,
+    build_portfolio_strategies_document,
     build_replay_text_document,
     build_strategies_document,
     installed_engine_version,
@@ -39,6 +40,12 @@ from investment_analysis_engine.api.help_documents import (
 from investment_analysis_engine.api.locale_negotiation import locale_of
 from investment_analysis_engine.api.openapi import openapi_description
 from investment_analysis_engine.api.origins import normalize_origin
+from investment_analysis_engine.api.portfolio_documents import (
+    PortfolioEventDocument,
+    PortfolioJobDocument,
+    build_portfolio_analysis_document,
+    build_portfolio_job_document,
+)
 from investment_analysis_engine.api.refresh_documents import (
     RefreshEventDocument,
     RefreshJobDocument,
@@ -56,6 +63,7 @@ from investment_analysis_engine.api.request_bodies import (
     JoinGroupRequest,
     PairingHelloRequest,
     PairingJoinRequest,
+    PortfolioAnalysisRequest,
     RefreshRequest,
     RemoveMethodRequest,
     RemoveTickersRequest,
@@ -83,7 +91,10 @@ from investment_analysis_engine.api.routes import (
     TEXT_MODES,
     RouteSpec,
 )
-from investment_analysis_engine.api.selection_forms import build_selection_form_document
+from investment_analysis_engine.api.selection_forms import (
+    build_portfolio_selection_form_document,
+    build_selection_form_document,
+)
 from investment_analysis_engine.api.service_documents import build_engine_status
 from investment_analysis_engine.api.workspace_header import WORKSPACE_HEADER, record_workspace
 from investment_analysis_engine.application.analysis import analyze
@@ -101,6 +112,7 @@ from investment_analysis_engine.application.clients import (
 )
 from investment_analysis_engine.application.company_about import get_company_about, lookup_company_about
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.database import open_database
 from investment_analysis_engine.application.database_care import (
     DatabaseCareStatus,
     OperationInProgressError,
@@ -144,6 +156,15 @@ from investment_analysis_engine.application.instrument_profiles import (
     lookup_instrument_profile,
 )
 from investment_analysis_engine.application.parameters import ActionParameterError
+from investment_analysis_engine.application.portfolio_analyses import (
+    execute_portfolio_analysis,
+    get_portfolio_analysis,
+    get_portfolio_analysis_record,
+    list_portfolio_analyses,
+    prepare_portfolio_analysis,
+)
+from investment_analysis_engine.application.portfolio_jobs import PortfolioJob, PortfolioJobs, PortfolioJobView
+from investment_analysis_engine.application.portfolio_selections import portfolio_descriptor
 from investment_analysis_engine.application.prices import look_up_prices
 from investment_analysis_engine.application.refresh import (
     RefreshEntries,
@@ -224,6 +245,10 @@ from investment_analysis_engine.reporting.replay_inputs import TextPresentationM
 from investment_analysis_engine.workspace.strategy_types import SelectionMember
 from investment_analysis_engine.workspace.watchlists import WATCHLIST_PAGE_DEFAULT_LIMIT, WatchlistId
 from investment_analysis_engine.workspace_documents.group import PairingCodeDocument
+from investment_analysis_engine.workspace_documents.portfolio_analyses import (
+    build_portfolio_analyses_list_document,
+    build_portfolio_record_document,
+)
 from investment_analysis_engine.workspace_documents.refreshes import (
     build_refreshes_list_document,
     build_stored_refresh_document,
@@ -907,6 +932,119 @@ def _stop_refresh_job(jobs: RefreshJobsOfServer) -> Operation:
     return operation
 
 
+type PortfolioJobsOfServer = PortfolioJobs[PortfolioEventDocument]
+"""The portfolio analysis jobs of one server, whose events are the API's event documents."""
+
+_PORTFOLIO_SELECTION_RULE = "selection.undeclared_portfolio_method"
+
+
+def _portfolio_selection_names(error: ActionParameterError) -> dict[str, str]:
+    """Return the request's name for each parameter a portfolio selection error names.
+
+    A field of the selection is ``selection.<field>``; an undeclared method is the body's ``method_id``.
+    """
+    return {
+        parameter: "method_id" if item.rule == _PORTFOLIO_SELECTION_RULE else f"selection.{parameter}"
+        for item in error.errors
+        for parameter in item.action_parameters
+    }
+
+
+def _portfolio_job_document(view: PortfolioJobView[PortfolioEventDocument]) -> PortfolioJobDocument:
+    """Build a portfolio job's document; a failed job's exception becomes its failure envelope."""
+    failure = None if view.failure is None else failure_envelope_of(_as_exception(view.failure))
+    return build_portfolio_job_document(view, portfolio_descriptor(view.method_id), failure)
+
+
+def _start_portfolio_analysis(jobs: PortfolioJobsOfServer, gate: threading.Lock) -> Operation:
+    """Return the operation that checks a portfolio analysis request and starts its job; the 202 is a poll at 0."""
+
+    def operation(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+        body = _body(parameters, PortfolioAnalysisRequest)
+        with gate:
+            try:
+                prepared = prepare_portfolio_analysis(
+                    context,
+                    body.method_id,
+                    body.selection,
+                    body.portfolio,
+                    save=body.save,
+                    origin=_caller(parameters).name,
+                )
+            except ActionParameterError as error:
+                raise error.named(_portfolio_selection_names(error)) from None
+            if prepared.save:
+                with open_database(context):
+                    pass  # a database that is missing, busy or not ready is refused before any job exists
+            job = jobs.start(
+                prepared.portfolio_analysis_id,
+                method_id=prepared.descriptor.method_id,
+                origin=prepared.origin,
+                save=prepared.save,
+                holdings=prepared.holdings,
+                execute=lambda cancellation, on_progress: execute_portfolio_analysis(
+                    context, prepared, cancellation, on_progress
+                ),
+            )
+        return _portfolio_job_document(job.view(DEFAULT_AFTER, MAX_REQUEST_BODY_BYTES))
+
+    return operation
+
+
+def _poll_portfolio(job: PortfolioJob[PortfolioEventDocument], parameters: RequestParameters) -> BaseModel:
+    """Return a portfolio job's document with the events after the poll's ``after``."""
+    return _portfolio_job_document(job.view(_after(parameters), MAX_REQUEST_BODY_BYTES))
+
+
+def _get_portfolio_analysis_job(jobs: PortfolioJobsOfServer) -> Operation:
+    def operation(_context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+        return _poll_portfolio(jobs.get(_uuid(parameters, "portfolio_analysis_id", "portfolio analysis")), parameters)
+
+    return operation
+
+
+def _stop_portfolio_analysis_job(jobs: PortfolioJobsOfServer) -> Operation:
+    def operation(_context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+        portfolio_analysis_id = _uuid(parameters, "portfolio_analysis_id", "portfolio analysis")
+        jobs.get(portfolio_analysis_id)  # an unknown job is refused before the request's other parameters are read
+        after = _after(parameters)  # checked before the job is stopped: a rejected request changes nothing
+        job = jobs.stop(portfolio_analysis_id)
+        return _portfolio_job_document(job.view(after, MAX_REQUEST_BODY_BYTES))
+
+    return operation
+
+
+def _portfolio_strategies(_context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+    return build_portfolio_strategies_document()
+
+
+def _portfolio_selection_form(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    return build_portfolio_selection_form_document(context, parameters.path["method_id"])
+
+
+def _list_portfolio_analyses(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    limit, offset = _page(parameters)
+    page = list_portfolio_analyses(context, limit, offset)
+    return build_portfolio_analyses_list_document(page.summaries, has_more=page.has_more)
+
+
+def _get_portfolio_analysis(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    stored = get_portfolio_analysis(context, _uuid(parameters, "portfolio_analysis_id", "portfolio analysis"))
+    return build_portfolio_analysis_document(stored.descriptor, stored.result, stored.run.portfolio_analysis_id)
+
+
+def _get_portfolio_analysis_record(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    record = get_portfolio_analysis_record(context, _uuid(parameters, "portfolio_analysis_id", "portfolio analysis"))
+    return build_portfolio_record_document(
+        portfolio_analysis_id=record.portfolio_analysis_id,
+        engine_version=record.engine_version,
+        database_id=record.database_id,
+        readable=record.readable,
+        versions=record.versions,
+        envelope=record.envelope,
+    )
+
+
 def _list_workspaces(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
     return build_workspaces_document(workspace_status(context, _caller(parameters).user_id))
 
@@ -1154,12 +1292,14 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
     gate: threading.Lock,
     next_run: NextRun,
     *,
+    portfolio_jobs: PortfolioJobsOfServer,
     backup_checks: BackupChecksSource,
     lan_status: LanStatusSource = lambda: None,
 ) -> Mapping[str, Operation]:
     """Return the operation of each route in the table, keyed by the route's operation ID.
 
-    ``refresh_jobs`` is the server's one latest refresh job, which the four refresh routes share. ``gate`` is one lock
+    ``refresh_jobs`` is the server's one latest refresh job, which the four refresh routes share. ``portfolio_jobs``
+    holds the portfolio analysis jobs, which run on the same lane. ``gate`` is one lock
     that makes the check of a running refresh and the start of a refresh or a workspace switch one step, so they never
     overlap; the scheduler holds it to start a refresh too. ``next_run`` gives the next scheduled run for the status,
     and ``backup_checks`` the report of the automatic backup checks.
@@ -1186,6 +1326,11 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
         "get_run_text": _run_text,
         "compare_refresh": _compare,
         "get_selection_form": _selection_form,
+        "list_portfolio_strategies": _portfolio_strategies,
+        "get_portfolio_selection_form": _portfolio_selection_form,
+        "list_portfolio_analyses": _list_portfolio_analyses,
+        "get_portfolio_analysis": _get_portfolio_analysis,
+        "get_portfolio_analysis_record": _get_portfolio_analysis_record,
         "get_instrument_profile": _instrument_profile,
         "look_up_instrument_profile": _instrument_profile_lookup,
         "get_company_about": _company_about,
@@ -1212,6 +1357,9 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
         "get_latest_refresh_job": _get_latest_refresh_job(refresh_jobs),
         "get_refresh_job": _get_refresh_job(refresh_jobs),
         "stop_refresh_job": _stop_refresh_job(refresh_jobs),
+        "start_portfolio_analysis": _start_portfolio_analysis(portfolio_jobs, gate),
+        "get_portfolio_analysis_job": _get_portfolio_analysis_job(portfolio_jobs),
+        "stop_portfolio_analysis_job": _stop_portfolio_analysis_job(portfolio_jobs),
         "list_workspaces": _list_workspaces,
         "create_workspace": _create_workspace,
         "delete_workspace": _delete_workspace(refresh_jobs, gate),
@@ -1245,6 +1393,7 @@ __all__ = [
     "UNEXPECTED_FAILURE_MESSAGE",
     "Endpoint",
     "Operation",
+    "PortfolioJobsOfServer",
     "RefreshJobsOfServer",
     "RequestParameters",
     "endpoint_for",

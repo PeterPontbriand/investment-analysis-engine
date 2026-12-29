@@ -56,6 +56,9 @@ class FailureReasonCode(StrEnum):
     ENDPOINT_NOT_FOUND = "endpoint_not_found"
     REFRESH_JOB_NOT_FOUND = "refresh_job_not_found"
     REFRESH_JOB_RUNNING = "refresh_job_running"
+    PORTFOLIO_JOB_NOT_FOUND = "portfolio_job_not_found"
+    PORTFOLIO_JOB_RUNNING = "portfolio_job_running"
+    PORTFOLIO_ANALYSIS_NOT_FOUND = "portfolio_analysis_not_found"
     PORT_UNAVAILABLE = "port_unavailable"
     HELP_TERM_NOT_FOUND = "help_term_not_found"
     HELP_DOCUMENT_NOT_FOUND = "help_document_not_found"
@@ -158,6 +161,9 @@ FAILURE_REASON_CODE_TERMS: Final[Mapping[str, str]] = MappingProxyType(
         FailureReasonCode.ENDPOINT_NOT_FOUND.value: "failure-not-found",
         FailureReasonCode.REFRESH_JOB_NOT_FOUND.value: "failure-not-found",
         FailureReasonCode.REFRESH_JOB_RUNNING.value: "failure-refresh-running",
+        FailureReasonCode.PORTFOLIO_JOB_NOT_FOUND.value: "failure-not-found",
+        FailureReasonCode.PORTFOLIO_JOB_RUNNING.value: "failure-portfolio-job-running",
+        FailureReasonCode.PORTFOLIO_ANALYSIS_NOT_FOUND.value: "failure-not-found",
         FailureReasonCode.PORT_UNAVAILABLE.value: "failure-port-unavailable",
         FailureReasonCode.HELP_TERM_NOT_FOUND.value: "failure-not-found",
         FailureReasonCode.HELP_DOCUMENT_NOT_FOUND.value: "failure-not-found",

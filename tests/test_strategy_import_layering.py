@@ -51,8 +51,21 @@ _ROOT_IMPORTERS = frozenset(
         "investment_analysis_engine.api.openapi",
         "investment_analysis_engine.api.routes",
         "investment_analysis_engine.api.selection_forms",
+        "investment_analysis_engine.application.portfolio_selections",
+        "investment_analysis_engine.application.portfolio_analyses",
+        "investment_analysis_engine.api.portfolio_documents",
+        "investment_analysis_engine.cli_portfolio",
     }
 )
+# A portfolio strategy is a family of its own (``PORTFOLIO_STRATEGIES``). Its package composes the Market beta
+# strategy once per holding, so it may import that package's analyzer-level and ``application`` files, and the root
+# may import its ``presenter``, because the portfolio descriptor holds the rendering function of its document.
+_PORTFOLIO_PACKAGES = frozenset({"portfolio_beta"})
+_FAMILY_DEPENDENCIES = MappingProxyType({"portfolio_beta": frozenset({"market_beta"})})
+_FAMILY_DEPENDENCY_ROLES = ANALYZER_ROLES | {"application"}
+# The only module outside the strategies that runs a portfolio strategy: the portfolio analysis operations, which the
+# command line and the API both call.
+_PORTFOLIO_RUNNERS = frozenset({"investment_analysis_engine.application.portfolio_analyses"})
 # The evaluation tier pairs each strategy's fixture composition with its core bundle. It may import the root
 # and the ``evaluation`` file of each strategy package, and only the generic evaluation modules listed here
 # import it. As for the root, an entry must exist and import the tier.
@@ -229,6 +242,13 @@ def _role_order_error(source: str, target: str) -> str | None:
     return None
 
 
+def _is_family_dependency(source_package: str, target_package: str, target_role: str) -> bool:
+    """Return whether a portfolio strategy imports a role of a strategy it composes."""
+    return target_package in _FAMILY_DEPENDENCIES.get(source_package, frozenset()) and target_role in (
+        _FAMILY_DEPENDENCY_ROLES
+    )
+
+
 def _strategy_edge_error(source: str, target: str, strategies: frozenset[str]) -> str | None:
     """Report a forbidden import whose importer is in ``investment_analysis_engine/strategies``."""
     source_package, target_package = source.split(".")[2], target.split(".")[2]
@@ -244,7 +264,8 @@ def _strategy_edge_error(source: str, target: str, strategies: frozenset[str]) -
             if source_package not in _GRAHAM_MEMBERS:
                 return f"_graham is imported outside its member strategies: {source} -> {target}"
         elif target_package in strategies and target_package != source_package:
-            return f"strategy import crosses packages: {source} -> {target}"
+            if not _is_family_dependency(source_package, target_package, _role(target.split("."))):
+                return f"strategy import crosses packages: {source} -> {target}"
         elif target_package == source_package:
             return _role_order_error(source, target)
     return None
@@ -314,7 +335,8 @@ def _edge_violations(
         elif len(target_parts) < 3 or target_parts[:2] != ["investment_analysis_engine", "strategies"]:
             continue
         elif source == _ROOT:
-            if target_parts[2] in strategies and _role(target_parts) not in _ROOT_ROLES:
+            roles = _ROOT_ROLES | ({"presenter"} if target_parts[2] in _PORTFOLIO_PACKAGES else set())
+            if target_parts[2] in strategies and _role(target_parts) not in roles:
                 errors.append(f"composition root imports a role it may not: {source} -> {target}")
         elif source in _TIER_ROLES:
             name, role = _TIER_ROLES[source]
@@ -328,6 +350,7 @@ def _edge_violations(
         elif (
             target_parts[2] in strategies
             and _role(target_parts) not in {*ANALYZER_ROLES, "selection", "settings"}
+            and not (source in _PORTFOLIO_RUNNERS and _role(target_parts) == "application")
             and (source, target) not in permitted
             and not _is_own_case_tool(source_parts, target_parts)
         ):

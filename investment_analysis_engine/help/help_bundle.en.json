@@ -556,6 +556,42 @@
           "markdown": "The Golden Suite holds a series built so that the beta is exactly 1.5 with an R-squared of 1, and a noisy series whose beta, R-squared and standard error were calculated independently: with exact rational arithmetic (Python's `fractions`), with `statistics.linear_regression` and `statistics.correlation`, and with `numpy.polyfit`. The three agree with the strategy to at least 12 significant digits.\n\nSee the [Market Beta Strategy Guide](help:documents/beta)."
         },
         {
+          "heading": "Portfolio Beta Strategy",
+          "id": "portfolio-beta-strategy",
+          "level": 2,
+          "markdown": "The strategy calculates the market beta of a whole portfolio against one benchmark. It values each holding in one return currency, weights the holdings by that value, builds the portfolio's monthly returns from the holdings' returns, and fits them with the same ordinary least-squares regression and the same Blume adjustment as the [Market Beta Strategy](help:documents/finance-math#market-beta-strategy). The monthly returns, the window, the point-in-time rule and the currency conversion of each holding's prices are those of the Market Beta Strategy."
+        },
+        {
+          "heading": "Values and weights",
+          "id": "values-and-weights",
+          "level": 3,
+          "markdown": "Each line of the portfolio has a ticker, a currency and a value. Each cash amount has a currency. The return currency is US or Canadian dollars. An amount in the other currency is converted with the Bank of Canada FXUSDCAD daily average rate: the latest rate dated strictly before the boundary's calendar day in Eastern Time, at most 7 days older. A day's rate is published after 16:30 Eastern Time, so it is not used on its own day.\n\n```text\nV = Σ converted value of the holdings included in the beta\nW = Σ converted value of the holdings left out\nC = Σ converted cash\n\nweight(i)            = value(i) / V                  (invested weight)\nweight_with_cash(i)  = value(i) / (V + C)\ncoverage             = V / (V + W)\n```\n\nCash is not a holding of the regression. A holding or cash amount that cannot be converted into the return currency is handled by its kind: a holding is left out with `exchange_rate_unavailable`, and cash that cannot be converted stops the run with that reason, because the invested share would be wrong."
+        },
+        {
+          "heading": "Left-out holdings",
+          "id": "left-out-holdings",
+          "level": 3,
+          "markdown": "A holding is left out, with its reason and its converted value counted in `W`, when it has no ticker (`no_ticker`), when the request asks for it to be left out (`left_out_by_request`), or when its own market beta has no month pairs: `insufficient_history`, `incompatible_currency`, `exchange_rate_unavailable`, `provider_no_data`, `provider_error` or `invalid_request`. A holding whose own beta is unavailable only because the benchmark's returns never varied is not left out for that reason: the benchmark's flat returns fail the whole portfolio with `nonpositive_denominator`. With no included holding the run is unavailable with `no_included_holdings`."
+        },
+        {
+          "heading": "The portfolio's returns",
+          "id": "the-portfolios-returns",
+          "level": 3,
+          "markdown": "```text\ncommon months = months with a return for the benchmark and for every included holding\nR_p(m)        = Σ weight(i) × r_i(m)            for each common month m\n```\n\nThe weights are fixed: they are the weights at the time of the run, applied to every common month, not the weights each month would have had. The common months are at least `minimum_periods`, 36 by default, or the result is unavailable with `insufficient_common_months`. The result then names the holdings whose own missing months cost the most common months (`limiting_holdings`, at most 10): for each, the months only that holding lacks and the number of common months without it."
+        },
+        {
+          "heading": "The statistics",
+          "id": "the-statistics-1",
+          "level": 3,
+          "markdown": "With the n common months, the regression of `R_p` on the benchmark's returns gives the beta, the adjusted beta, the correlation, the R-squared and the standard error exactly as the [Market Beta Strategy](help:documents/finance-math#the-statistics) defines them. These values describe the invested holdings. The whole-portfolio block scales three of them by the invested share of the whole value:\n\n```text\ns                           = V / (V + C)\nwhole-portfolio beta        = s × beta\nwhole-portfolio adjusted    = s × adjusted beta\nwhole-portfolio std. error  = s × standard error\n```\n\nCash is treated as a position with a zero return in every month and a zero beta. The correlation and the R-squared are not scaled: a scaled fit would be a different fit."
+        },
+        {
+          "heading": "Independent check",
+          "id": "independent-check-1",
+          "level": 3,
+          "markdown": "The tests build portfolios from synthetic holdings whose betas are known, and compare the weights, the coverage, the whole-portfolio scaling and the common months with values worked out by hand.\n\nSee the [Portfolio Beta Strategy Guide](help:documents/portfolio-beta)."
+        },
+        {
           "heading": "Shared metrics",
           "id": "shared-metrics",
           "level": 2,
@@ -971,6 +1007,60 @@
         }
       ],
       "title": "Piotroski F-Score Strategy"
+    },
+    "portfolio-beta": {
+      "introduction": "Portfolio beta measures how strongly your whole portfolio's monthly returns moved with a benchmark's monthly returns. A beta of 1 means that the portfolio moved, on average, as much as the benchmark. A beta of 1.2 means that it moved one and one fifth times as much. A beta of 0.5 means that it moved half as much.\n\nThe strategy takes the [market beta](help:documents/beta) of each holding, weights the holdings by their value, and measures the portfolio's returns on the months that every holding and the benchmark share. It reads daily price histories only, so it also works for ETFs and for companies that file only in Canada. The result describes past months. It is not a forecast, a valuation or an investment recommendation.",
+      "sections": [
+        {
+          "heading": "What the strategy calculates",
+          "id": "what-the-strategy-calculates",
+          "level": 2,
+          "markdown": "Every amount is converted into one return currency, US or Canadian dollars, with the [Bank of Canada daily average rate](help:terms/bank-of-canada-daily-rate). The rate is the latest one dated before the boundary's calendar day, so that the rate of a day is never used on the day it is published.\n\nFor each holding, the strategy calculates the holding's market beta over the window, with the same monthly returns, window and conversion as the [Market Beta Strategy](help:documents/beta). A holding's weight is its converted value divided by the total converted value of the included holdings. The portfolio's return in a month is the sum of each holding's weight times its return in that month. The weights are fixed: they are the weights at the time of the run, applied to every month of the window.\n\nThe strategy fits the portfolio's returns on the benchmark's returns on the [common months](help:terms/portfolio-common-months), the months in which the benchmark and every included holding have a return. The fit gives the beta, the adjusted beta, the correlation, the R-squared and the standard error, as for a single investment."
+        },
+        {
+          "heading": "Cash",
+          "id": "cash",
+          "level": 3,
+          "markdown": "Cash has a beta of 0, because it does not move with the benchmark. The result shows two betas. The beta of the invested part describes the included holdings. The beta of the whole portfolio is the first one scaled by the invested share of the whole value, cash included. The correlation and the R-squared describe the invested part only."
+        },
+        {
+          "heading": "Coverage and left-out holdings",
+          "id": "coverage-and-left-out-holdings",
+          "level": 3,
+          "markdown": "A holding that cannot be included is [left out](help:terms/portfolio-left-out-holding) with its reason, and it is never replaced by a guess. A holding with no ticker, such as a bond or a GIC, is left out. A line that you mark as left out is left out. A holding with too little price history, or whose price data or exchange rate is missing, is left out.\n\nThe [coverage](help:terms/portfolio-coverage) is the share of the holdings' value that is in the beta. A beta with low coverage describes only a small part of the portfolio. The result lists each left-out holding with its value and its reason."
+        },
+        {
+          "heading": "When the common months are too few",
+          "id": "when-the-common-months-are-too-few",
+          "level": 3,
+          "markdown": "A holding with a short history shortens the common months for the whole portfolio. If fewer months than the minimum remain, the beta is unavailable with the reason `insufficient_common_months`. The result then names the holdings that cost the most months, and the number of common months there would be without each of them, so that you can choose to leave one out."
+        },
+        {
+          "heading": "The benchmark",
+          "id": "the-benchmark",
+          "level": 3,
+          "markdown": "The benchmark is one ticker. If you name none, the default follows the return currency: SPY for US dollars and XIC.TO for Canadian dollars, as for the Market Beta Strategy."
+        },
+        {
+          "heading": "Reading the result",
+          "id": "reading-the-result",
+          "level": 2,
+          "markdown": "The example below uses synthetic prices from the test fixtures. It does not describe a real portfolio.\n\n```text\nPortfolio beta against SPY (default)\nWindow: 2024-12 to 2026-11 · 24 months, 24 common · returns in USD\nBeta of the whole portfolio, cash included: 0.84 (adjusted 0.86)\nBeta of the invested part: 0.92 (adjusted 0.95)\nCash is 9.1% of the portfolio and has a beta of 0.\nCorrelation 0.84 · R-squared 0.71\nCoverage: 95.2% of the holdings' value is in the beta (10,000.00 USD of 10,500.00 USD)\n  Left out: d (no_ticker): The holding has no ticker.\nWarning: 1 holding(s) are left out of the beta; see the left-out list.\n```\n\nA beta with a low R-squared describes a weak relationship: the benchmark explains little of the portfolio's movement. A large standard error means that the months do not determine the beta well. A beta measured against one benchmark is not comparable with a beta measured against another, or over another window."
+        },
+        {
+          "heading": "Data sources",
+          "id": "data-sources",
+          "level": 2,
+          "markdown": "The daily adjusted closes of every holding and of the benchmark come from the default price source. The exchange rates come from the Bank of Canada. The Bank of Canada does not endorse this application. A beta derived from the price source's data has the [license class](help:terms/license-class) of that data, and the whole result carries it."
+        },
+        {
+          "heading": "Limitations",
+          "id": "limitations",
+          "level": 2,
+          "markdown": "- **Past months only.** Beta describes how the portfolio's holdings moved with the benchmark in the window. It changes over time.\n- **Fixed weights.** The weights are those of the run, applied to every month. The portfolio's actual past weights are not known to the strategy.\n- **Market risk only.** Beta measures only the part of the movement that follows the benchmark.\n- **One benchmark.** The value depends on the benchmark. A blended benchmark is not supported.\n- **Total returns.** No risk-free rate is subtracted.\n- **Two currencies.** Only US and Canadian dollars are converted. A holding in another currency is left out.\n- **Holdings need a ticker.** A holding without a price history cannot be measured."
+        }
+      ],
+      "title": "Portfolio Beta Strategy"
     },
     "watchlists-runs-and-refreshes": {
       "introduction": "This guide explains how the application keeps your analyses: how you group them, how it saves a result and how it brings them up to date. It describes ideas, not screens. Each section addresses one topic.",
@@ -1389,6 +1479,17 @@
       "title": "Market Beta Strategy terms"
     },
     {
+      "id": "portfolio-beta-strategy-terms",
+      "terms": [
+        "portfolio-beta-strategy",
+        "portfolio-beta",
+        "portfolio-coverage",
+        "portfolio-left-out-holding",
+        "portfolio-common-months"
+      ],
+      "title": "Portfolio Beta Strategy terms"
+    },
+    {
       "id": "outcomes-statuses-and-reasons",
       "terms": [
         "outcome-completed",
@@ -1440,6 +1541,7 @@
         "failure-backup",
         "failure-operation-in-progress",
         "failure-refresh-running",
+        "failure-portfolio-job-running",
         "failure-sample-workspace",
         "failure-port-unavailable",
         "failure-service-already-running",
@@ -2047,6 +2149,12 @@
       "definition": "The local interface could not start, because the network port it was asked to use is not available.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Port Unavailable"
+    },
+    "failure-portfolio-job-running": {
+      "body": "Wait for it to finish or stop it, then start the next one. See [portfolio analysis](help:terms/portfolio-beta-strategy).",
+      "definition": "A portfolio analysis is already running, and only one background job runs at a time, whether it is a refresh or a portfolio analysis.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Portfolio Analysis Already Running"
     },
     "failure-refresh-running": {
       "body": "Wait for it to finish or stop it, then start the next one. See [refresh](help:terms/refresh).",
@@ -2713,6 +2821,36 @@
       "definition": "A financial-strength screen that runs nine pass/fail tests on three consecutive fiscal years of reported statements and counts those passed. It is not a valuation.",
       "group": "piotroski-f-score-strategy-terms",
       "name": "Piotroski F-Score Strategy"
+    },
+    "portfolio-beta": {
+      "body": "It is the slope of a straight line fitted through the month pairs of the two returns, in the same way as a [market beta](help:terms/market-beta). The portfolio's return in a month is the sum of each included holding's return times its weight. A weight is the holding's share of the included value. The beta of the invested holdings is shown first. The beta of the whole portfolio is that beta scaled by the invested share of the whole value, because cash does not move with the benchmark. The portfolio's correlation and R-squared describe the invested holdings only.",
+      "definition": "How much a portfolio's monthly return moved, on average, for each unit of a benchmark's monthly return. A beta of 1.2 means one and one fifth times as much.",
+      "group": "portfolio-beta-strategy-terms",
+      "name": "Portfolio Beta"
+    },
+    "portfolio-beta-strategy": {
+      "body": "The strategy values each holding in one return currency, weights the holdings by that value, and measures the portfolio's returns as if the weights had been the same in every month. A holding with no beta of its own is left out. See [portfolio beta](help:terms/portfolio-beta), [coverage](help:terms/portfolio-coverage), [left-out holdings](help:terms/portfolio-left-out-holding) and [common months](help:terms/portfolio-common-months).",
+      "definition": "A measure of how strongly your whole portfolio's monthly returns moved with a benchmark's returns in past months. It is not a forecast or an investment recommendation.",
+      "group": "portfolio-beta-strategy-terms",
+      "name": "Portfolio Beta Strategy"
+    },
+    "portfolio-common-months": {
+      "body": "A holding with a short history shortens the common months for the whole portfolio. When too few months remain, the beta is unavailable, and the result names the holdings whose missing months cost the most.",
+      "definition": "The calendar months in which the benchmark and every included holding have a return. The portfolio's returns, and so its beta, use only these months.",
+      "group": "portfolio-beta-strategy-terms",
+      "name": "Common Months (Portfolio Beta)"
+    },
+    "portfolio-coverage": {
+      "body": "Coverage is the included value divided by the included value plus the left-out value. Cash is not part of the coverage. A beta with low coverage describes only a small part of the portfolio.",
+      "definition": "The share of your holdings' value that the beta includes. The rest was left out, and each left-out holding states why.",
+      "group": "portfolio-beta-strategy-terms",
+      "name": "Coverage (Portfolio Beta)"
+    },
+    "portfolio-left-out-holding": {
+      "body": "A holding is left out when it has no ticker, when you asked to leave it out, or when its own beta cannot be calculated. That happens when the holding has too little price history, when its source has no price data, or when no exchange rate converts it into the return currency. If every holding is left out, the beta is unavailable.",
+      "definition": "A holding that the portfolio beta does not include. Each one is listed with its reason, and its value counts against the coverage.",
+      "group": "portfolio-beta-strategy-terms",
+      "name": "Left-out Holding (Portfolio Beta)"
     },
     "preference-shares": {
       "body": "Some companies also count other instruments that rank alongside them, such as limited recourse capital notes, as separate equity. These are deducted before book value per ordinary share is calculated. See [BVPS](help:terms/bvps) and [ordinary shares](help:terms/ordinary-shares).",

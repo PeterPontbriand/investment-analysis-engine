@@ -22,7 +22,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from investment_analysis_engine.application.selections import selection_schema
-from investment_analysis_engine.strategy_wiring import STRATEGIES, StrategyDescriptor
+from investment_analysis_engine.strategy_wiring import PORTFOLIO_STRATEGIES, STRATEGIES, StrategyDescriptor
 from investment_analysis_engine.workspace_documents.json_documents import DOCUMENTS as GENERIC_DOCUMENTS
 from scripts.repository_root import REPOSITORY_ROOT
 
@@ -56,6 +56,7 @@ def selection_schema_text(descriptor: StrategyDescriptor) -> str:
 DOCUMENTS: tuple[tuple[str, type[BaseModel]], ...] = (
     *((document.schema_file, document.model) for document in GENERIC_DOCUMENTS),
     *((strategy_schema_file(item), item.json_envelope) for item in STRATEGIES),
+    *((f"{item.alias}.schema.json", item.json_envelope) for item in PORTFOLIO_STRATEGIES),
 )
 
 
