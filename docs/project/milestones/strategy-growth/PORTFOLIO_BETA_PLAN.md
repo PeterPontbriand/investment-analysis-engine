@@ -146,7 +146,7 @@ Recommendation: Yahoo Finance prices stay `personal_use_only`, as PF21 says. Usi
 ### PB13. Order of work.
 
 Recommendation, in this order:
-1. Engine 1.1.0 is tagged on commit 253b43e (release PR #504 is already merged). The Portfolio app and the Engine plan wait only for the tag and the published files.
+1. Engine 1.1.0 is done: release PR #504 is merged, and the tag v1.1.0 is on commit 253b43e with the release published. Nothing waits on it.
 2. In parallel: Portfolio PF.3 valuation (needs the 1.1.0 exchange-rate endpoint), and a new Engine unit BT.3 "Portfolio beta operation" planned and built in a thread of its own, shipping in Engine 1.2.0.
 3. Portfolio unit PF.3a "Portfolio beta" (the Beta screen), minimum Engine 1.2.0.
 4. The Portfolio plan changes PF26: portfolio beta moves from "not in version 1" to PF.3a. The Engine plan gets the BT.3 row.
