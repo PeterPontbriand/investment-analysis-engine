@@ -9,6 +9,7 @@ from uuid import UUID
 import pytest
 
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.jobs import JobState
 from investment_analysis_engine.application.refresh import (
     PreparedRefresh,
     interrupt_unfinished_refreshes,
@@ -16,7 +17,7 @@ from investment_analysis_engine.application.refresh import (
     prepare_refresh,
     run_refresh,
 )
-from investment_analysis_engine.application.refresh_jobs import RefreshJob, RefreshJobs, RefreshJobState
+from investment_analysis_engine.application.refresh_jobs import RefreshJob, RefreshJobs
 from investment_analysis_engine.application.runs import get_refresh_summary, list_refreshes
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.clock import utc_now
@@ -207,7 +208,7 @@ def test_a_shutdown_ends_the_records_of_queued_refreshes_stopped(isolated_cli_se
 
     assert waiting is not None
     assert waiting.state is RefreshRecordState.STOPPED
-    assert first.view(0, 10).state in (RefreshJobState.STOPPED, RefreshJobState.COMPLETED)
+    assert first.view(0, 10).state in (JobState.STOPPED, JobState.COMPLETED)
 
 
 def test_an_event_that_cannot_be_built_changes_the_record_to_failed(isolated_cli_settings: ProjectSettings) -> None:
@@ -215,7 +216,7 @@ def test_an_event_that_cannot_be_built_changes_the_record_to_failed(isolated_cli
     with fakes(Probe()):
         jobs: RefreshJobs[Recorded] = RefreshJobs(_Recorder(fail_on=2))
         job = jobs.start(context, _prepared(context))
-        _wait(lambda: job.view(0, 10).state is RefreshJobState.FAILED)
+        _wait(lambda: job.view(0, 10).state is JobState.FAILED)
         _wait(lambda: not jobs.is_running())
         assert jobs.wait_for_job(30)
 
@@ -236,14 +237,14 @@ def test_a_job_that_fails_before_it_runs_ends_its_queued_record_failed(isolated_
         second = jobs.start(context, _prepared(context))
         with patch.object(SQLiteRefreshRecordRepository, "start", side_effect=OSError("disk")):
             gate.set()
-            _wait(lambda: second.view(0, 10).state is RefreshJobState.FAILED)
+            _wait(lambda: second.view(0, 10).state is JobState.FAILED)
         _wait(lambda: not jobs.is_running())
         assert jobs.wait_for_job(30)
 
     record = _record(isolated_cli_settings, second.refresh_id)
     assert record is not None
     assert record.state is RefreshRecordState.FAILED
-    assert first.view(0, 10).state is RefreshJobState.COMPLETED
+    assert first.view(0, 10).state is JobState.COMPLETED
 
 
 def test_the_next_start_ends_a_refresh_that_never_ended_as_interrupted(isolated_cli_settings: ProjectSettings) -> None:
