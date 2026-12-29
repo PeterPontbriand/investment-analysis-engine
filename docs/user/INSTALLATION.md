@@ -122,7 +122,7 @@ The launchers pass their arguments to the script. With no argument they run `ins
 
 | Command | What it does |
 | :--- | :--- |
-| `install` | Installs the engine, as above. `--adapter` adds the [MCP adapter](MCP_ADAPTER.md). `--no-login-start` leaves out the start at login. |
+| `install` | Installs the engine, as above. `--adapter` adds the [MCP adapter](MCP_ADAPTER.md). `--no-login-start` leaves out the start at login. On Linux, `--start-without-login` also starts the service when the computer starts, with no one logged in (see [A computer that stays on](#a-computer-that-stays-on)). |
 | `update` | Installs a newer release beside the live one and switches to it. It refuses an older version. |
 | `adapter add` | Adds the adapter to the live install. `adapter remove` takes it away. |
 | `remove` | Runs `ian service uninstall`: it removes the engine program and keeps every database, backup, setting and log. `--force` stops the service at once. |
@@ -144,6 +144,32 @@ Each release has these files:
 - `install_engine.py`, `install.sh` and `install.ps1`, the install script and its two launchers;
 - `docs-site-<version>.zip`, the pages of the documentation website for this release (the install script does not use it); and
 - `SHA256SUMS`, the checksum of each file above.
+
+### A computer that stays on
+
+An engine service that runs all day, for scheduled refreshes or for several computers, belongs on a computer that stays on. The service
+starts at login. A computer that nobody logs into, such as a small computer on a shelf, needs one more setting: *lingering*, which tells
+Linux to start your services when the computer starts. On Linux, add the option when you install or enable the start at login:
+
+```bash
+sh install.sh --start-without-login
+ian service enable --start-without-login
+```
+
+Linux can refuse the change without administrator rights. The command then prints the one command to run, which is
+`sudo loginctl enable-linger` followed by your user name. `ian service status` says "It also starts when no one is logged in." once
+lingering is on. `ian service uninstall` leaves lingering as it finds it and prints how to turn it off, because other programs may use it.
+The option works only on Linux.
+
+What an always-on computer needs:
+
+- **Storage that survives frequent writes.** The database and its backups are written often. Use a solid-state drive, not a bare memory card.
+- **A way to shut down cleanly.** Shut the computer down with the system's own command or a power button that does it. Pulling the power is the main way to lose data.
+- **A supported system.** The Engine runs on Windows, macOS and Linux. Its automated checks run on x86-64 Linux, not on ARM Linux.
+- **The network.** The computer must be on, and able to reach SEC and Yahoo Finance, at each scheduled refresh.
+
+A Raspberry Pi 4 with 64-bit Debian and a solid-state drive, in a case with a power button that shuts it down cleanly, is the first computer in
+use as an Engine host. That is one example, not a requirement, and it is not yet tested by the Engine's automated checks.
 
 ### Updating an existing installation
 
@@ -312,6 +338,9 @@ table can change in any release.
 | `IAN_YAHOO_FINANCE_REQUESTS_PER_SECOND` | The most requests per second that the engine sends to Yahoo Finance, for every program of the engine on the computer together; from more than 0 to 100. A request waits for its turn and never fails because of this limit. | 4 |
 | `IAN_PROVIDER_CHECK` | Whether a failure from a data provider is followed by one test request to that provider (see [An error starts with a line about Yahoo Finance or SEC EDGAR](#an-error-starts-with-a-line-about-yahoo-finance-or-sec-edgar)). | `true` |
 | `IAN_PROVIDER_CHECK_TIMEOUT_SECONDS` | The time limit of that test request, in seconds, from more than 0 to 60. | 10 |
+| `IAN_BACKUP_CHECK_ENABLED` | Whether the engine service checks its own backups in the background (see [Back up and restore](DATABASE.md#back-up-and-restore)). | `true` |
+| `IAN_BACKUP_CHECK_INTERVAL_DAYS` | The days between two checks of one backup, from 1 to 3650. | 7 |
+| `IAN_BACKUP_CHECKS_PER_RUN` | The most backups that one pass of the check examines, from 1 to 100; the newest first. | 3 |
 | `IAN_LOG_LEVEL` | The lowest level of the records the log keeps: `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. | `INFO` |
 | `IAN_WORKSPACE` | The workspace a command works in, as `--workspace` sets it (see [Usage](USAGE.md)). | `default` |
 

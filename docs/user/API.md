@@ -1055,7 +1055,12 @@ data provider that failed. A request that the caller got wrong (a status below 5
 `price_lookups` counts how the engine process served [prices](#prices): `provider_calls` (prices asked of a data source,
 failed requests included), `provider_requests` (requests sent to a data source for prices; a price as of a date can
 need two), `cache_hits` (prices reused from the cache) and `shared_requests` (requests that shared a lookup already
-running). The status resets when the engine process restarts. `ian service status` shows it for a running service.
+running). `backup_checks` reports the engine's [automatic checks of its own backups](DATABASE.md#back-up-and-restore): `enabled` (false for
+`ian serve` and when `IAN_BACKUP_CHECK_ENABLED` is false), `newest_backup_at` (when the newest backup was made, else `null`),
+`last_success_at` (when the latest check that passed ended, else `null`) and `failed`, a list, newest check first, of the backups that
+still exist and whose latest check failed. Each entry holds `backup_id`, `checked_at` and `reason`: `integrity_failed` (SQLite's
+integrity check did not pass), `unreadable` (the file could not be read) or `schema_incompatible` (the file is not a database this
+engine understands: a newer engine made it, or its structure is damaged). The status resets when the engine process restarts. `ian service status` shows it for a running service.
 
 **The diagnostic report.** `GET /v1/service/diagnostics` (scope `engine_admin`) and `ian service diagnostics` make the
 [diagnostic report](../../schemas/diagnostic-report.schema.json), which a person attaches to a problem report by hand.
