@@ -264,14 +264,14 @@ Every response that is not 2xx has a [failure document](../../schemas/failure.sc
 on `reason_code`; the HTTP status is coarse and `reason` is a message for people. `parameters` names the offending query
 or path parameter, or the body field by its path (see [Request bodies](#request-bodies)). The codes only the API and `ian serve` use are `not_authenticated`, `host_not_allowed`,
 `origin_not_allowed`, `endpoint_not_found`, `refresh_job_not_found`, `refresh_job_running`, `portfolio_job_not_found`, `portfolio_job_running`, `portfolio_analysis_not_found`, `help_term_not_found`,
-`help_document_not_found`, `port_unavailable`, `service_already_running`, `service_start_failed`, `login_start_unavailable`, `sample_unavailable`, `workspace_switch_refused`, `backup_not_found`, `backup_incompatible`, `database_backup_failed`, `operation_in_progress`, `scope_not_granted`, `client_not_found`, `workspace_not_found`, `workspace_name_conflict`, `user_limit_reached` and `schedule_not_found`.
+`help_document_not_found`, `port_unavailable`, `service_already_running`, `service_start_failed`, `login_start_unavailable`, `sample_unavailable`, `workspace_switch_refused`, `backup_not_found`, `backup_incompatible`, `database_backup_failed`, `operation_in_progress`, `scope_not_granted`, `group_not_found`, `pairing_failed`, `client_not_found`, `workspace_not_found`, `workspace_name_conflict`, `user_limit_reached` and `schedule_not_found`.
 
 | HTTP status | `reason_code` |
 | :--- | :--- |
 | 400 | `invalid_parameter`, `host_not_allowed`, `origin_not_allowed` |
 | 401 | `not_authenticated` |
-| 403 | `scope_not_granted` |
-| 404 | `analysis_run_not_found`, `watchlist_not_found`, `watchlist_entry_not_found`, `refresh_job_not_found`, `portfolio_job_not_found`, `portfolio_analysis_not_found`, `help_term_not_found`, `help_document_not_found`, `instrument_profile_not_found`, `company_about_not_found`, `provider_no_data`, `backup_not_found`, `client_not_found`, `workspace_not_found`, `schedule_not_found`, `endpoint_not_found` |
+| 403 | `scope_not_granted`, `pairing_failed` |
+| 404 | `group_not_found`, `analysis_run_not_found`, `watchlist_not_found`, `watchlist_entry_not_found`, `refresh_job_not_found`, `portfolio_job_not_found`, `portfolio_analysis_not_found`, `help_term_not_found`, `help_document_not_found`, `instrument_profile_not_found`, `company_about_not_found`, `provider_no_data`, `backup_not_found`, `client_not_found`, `workspace_not_found`, `schedule_not_found`, `endpoint_not_found` |
 | 409 | `watchlist_name_conflict`, `stored_selection_unreadable` (an add or a refresh that an unreadable entry of the watchlist refuses), `watchlist_empty` (a watchlist to refresh has no entries), `refresh_job_running`, `portfolio_job_running`, `sample_unavailable`, `workspace_name_conflict`, `workspace_switch_refused`, `backup_incompatible`, `operation_in_progress`, `user_limit_reached`, `configuration_error` |
 | 429 | `provider_rate_limited` |
 | 405 | `endpoint_not_found` (a method the endpoint does not declare, `HEAD` included), with an `Allow` header naming the declared method |
@@ -1108,7 +1108,7 @@ list`, `ian client scopes` and `ian client remove` do the rest.
 | `analyze` | `POST /v1/analyses`, the two lookups, `POST /v1/refreshes` and the stop of a refresh job |
 | `edit` | the watchlist changes, `PUT /v1/users/me`, `POST /v1/workspaces` and `DELETE /v1/workspaces/{name}` |
 | `admin` | the database care actions and the client changes |
-| `engine_admin` | `GET /v1/service/diagnostics` and `POST /v1/service/stop` |
+| `engine_admin` | `GET /v1/service/diagnostics`, `POST /v1/service/stop` and the group changes (see [The group and the local network](#the-group-and-the-local-network)) |
 
 The token of `ian serve` holds every scope. The service's administrator credential holds every scope too, but opens
 only `POST /v1/clients`, `GET /v1/info`, `GET /v1/service` and `POST /v1/service/stop`; any other endpoint answers it with
@@ -1155,6 +1155,38 @@ address and every user's name (matched whole, without regard to case) is replace
 the user's home folder is written with `~`. The command writes the report to a new file in the log folder and prints
 its path; `--output FILE` names the file and `--json` writes the report to standard output instead. It makes the report
 without a running service, in which case `service` is `null`, so it also helps when the service does not start.
+
+### The group and the local network
+
+A group joins Engines on one local network, so that one Engine can later serve the other computers (see the
+[Engine host plan](../project/milestones/engine-host/ENGINE_HOST_CONTRACT_AND_SLICE_PLAN.md)). A computer that makes no
+group sees no change: the engine still listens on `127.0.0.1` only.
+
+| Operation | Scope | What it does |
+| :--- | :--- | :--- |
+| `GET /v1/group` | `read` | the [group document](../../schemas/group.schema.json): the group ID, this Engine's name, the certificate fingerprint, the members, the Engine this one joined, whether a pairing code is open, and the listening state. With no group, `in_group` is false and only the listening state is set |
+| `POST /v1/group` | `engine_admin` | makes the group, with a new certificate, and answers 201 with the group document. The body is optional and may hold `name` |
+| `POST /v1/group/pairing-codes` | `engine_admin` | opens a pairing code and answers 201 with the [pairing code document](../../schemas/pairing-code.schema.json). The code has 16 characters, works once and ends after 10 minutes or after 5 wrong tries. A new code replaces the open one. The answer is the only place that shows it |
+| `POST /v1/group/join` | `engine_admin` | joins the group of another Engine. The body holds `address`, `code`, `port` and `name`. The Engine checks the host's certificate against the code before it sends anything secret |
+| `DELETE /v1/group/members/{member_id}` | `engine_admin` | removes a member, so that its credential stops working at once |
+| `POST /v1/group/leave` | `engine_admin` | leaves the group; refused while the group still has members |
+| `PUT /v1/group/listening` | `engine_admin` | sets the private address and the port to listen on, or turns listening off. The service reads the setting at its next start |
+
+Two more operations, `POST /v1/group/pairing/hello` and `POST /v1/group/pairing/join`, are the two steps of pairing. A
+joining Engine calls them. They need no token, but each answers only while a pairing code is open, and each refuses a
+request whose proof does not match the code with 403 `pairing_failed`.
+
+**The local network port.** After `ian host listen`, the service also listens on one private IPv4 address (10.x.x.x,
+172.16 to 172.31, 192.168.x.x or 169.254.x.x), by default on port 49327, over TLS. It never listens on `0.0.0.0`, on
+loopback or on a public address. The certificate belongs to the group, and a joining Engine pins its fingerprint. The
+loopback port is unchanged. The local network port:
+
+- accepts the `Host` header `<address>:<port>` only, and refuses any request that has an `Origin` header;
+- accepts a paired Engine's credential, which opens `GET /v1/group` only, and the two pairing steps;
+- refuses the administrator credential and every client token, and answers any other endpoint with 404 `endpoint_not_found`.
+
+If the address is not on the computer when the service starts, the service logs one warning, keeps serving on loopback
+and reports the listening state `unavailable`.
 
 ### Database care
 

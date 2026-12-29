@@ -29,8 +29,8 @@ This plan replaces the deferred slice [SVC.9, Remote access](../v0.2/service/SVC
 | :--- | :--- | :--- | :--- |
 | 1 | [Plan record](#plan-record) | Complete | 2026-12-29 |
 | 2 | [HOST.1 A headless host and automatic backup checks](#host1--a-headless-host-and-automatic-backup-checks) | Complete | 2026-12-29 |
-| 3 | [HOST.2 The group, pairing and LAN listening](#host2--the-group-pairing-and-lan-listening) | Next | |
-| 4 | [HOST.3 Backup download and backup pull](#host3--backup-download-and-backup-pull) | Planned | |
+| 3 | [HOST.2 The group, pairing and LAN listening](#host2--the-group-pairing-and-lan-listening) | Complete | 2026-12-29 |
+| 4 | [HOST.3 Backup download and backup pull](#host3--backup-download-and-backup-pull) | Next | |
 | 5 | [HOST.4 The connection target and forwarding](#host4--the-connection-target-and-forwarding) | Planned | |
 | 6 | [HOST.5 Designation, promotion and leaving](#host5--designation-promotion-and-leaving) | Planned | |
 | 7 | [HOST.6 Discovery on the network](#host6--discovery-on-the-network) | Planned | |
@@ -69,7 +69,7 @@ host (PI39).
 - **Scope:** the group, its random ID, the pairing code, the certificate, the listening address setting and the paired
   credential. Discovery is HOST.6.
 - **Branch:** `feat/host-2-group-pairing`.
-- **Detail:** ⚠ no slice plan yet.
+- **Detail:** the [spec](specs/host-2.md).
 
 ### HOST.3 — Backup download and backup pull
 
@@ -410,3 +410,27 @@ The earlier revisions cover a failover. They do not fully cover the first design
 - **PI16** is replaced by PI42 for apps. The group list (paired PCs and their credentials) travels with the backups, not the apps' tokens.
 - **PI31** is settled by PI42.
 - **PI20** stage 1 now includes the guided first designation (PI40) and the join with a pairing code (PI41), using a typed address in place of discovery.
+
+### Revision 8: group, pairing and LAN listening (H1 to H6)
+
+The project owner approved H1 to H6 on 2026-12-29. They fill the gaps that PI17 and PI39 to PI42 leave. They change no approved decision.
+
+#### What the code shows
+
+- The Engine API listens only on `127.0.0.1`, over plain HTTP, and its Host check accepts only `127.0.0.1` and `localhost`.
+- Python's standard library cannot make a certificate. `openssl` is missing on most Windows computers. The only complete route is the `cryptography` package. It is not a dependency of the Engine today (it appears in `uv.lock` only through a development tool).
+- A web server (uvicorn) takes one certificate for all its sockets. The loopback port must stay plain HTTP, because every app uses it. A second server object, on its own thread, therefore serves the LAN with TLS.
+
+#### Decisions
+
+**H1. Add the `cryptography` package as a dependency.** It makes the group's self-signed certificate (an ECDSA P-256 key, valid 10 years). It is Apache-2.0 or BSD licensed, free, and has ready-made wheels for Windows, macOS, Linux x86_64 and Linux ARM64 (the Pi 4). Changing `pyproject.toml` and `uv.lock` needs the project owner's approval (AGENTS.md section 3). Alternatives: call the `openssl` program (breaks on Windows), or write our own signing code (unsafe). No alternative is as small and safe.
+
+**H2. One certificate for the whole group, shared with every paired Engine.** The group has one key pair. The founding Engine makes it, and each Engine that joins receives it over the paired connection. Reason: after a failover (PI11, PI13) the new host must answer under the same fingerprint, or every PC must pair again; and PI38 lets any paired Engine offer backups. Cost: a stolen paired PC holds the group key. Removing that member (a command in this unit) stops its credential at once. Changing the group key is a later unit and means pairing again. Alternative: one certificate for each Engine, pinned one by one. It needs more pairing steps and a fingerprint list that travels with the backups.
+
+**H3. The pairing code has 16 characters, lasts 10 minutes, and works once.** It is shown as `XXXX-XXXX-XXXX-XXXX` (letters and digits with no look-alikes, 80 bits). The joining Engine checks a proof that only a holder of the code can make, and that names the certificate. A fake host on the network therefore fails, and the joiner sends nothing secret to it. The host stops the code after 5 wrong tries. The joining Engine makes its own paired credential and sends it only after the host has proved itself, so the host never sends a credential to an unproven peer. A shorter code (6 digits) would let an attacker on the network guess it offline in seconds.
+
+**H4. The Engine listens on the LAN only when told to, on one private address.** Nothing changes until a group exists and the user runs `ian host listen` (PI39). The address must be a private IPv4 address (10.x.x.x, 172.16 to 172.31, 192.168.x.x or 169.254.x.x). The Engine refuses `0.0.0.0`, loopback, public and IPv6 addresses, so it never listens beyond the LAN (PI17). `ian host listen` with no address picks the address the computer uses to reach its network, and the user can give another one. The fixed port is 49327 by default. The choice is stored in a `group.json` file in the settings folder, as the allowed origins are, and not in `.env`, because a command changes it. If the address is not on the computer after a restart (a changed DHCP lease), the Engine logs one warning, keeps serving on loopback, and shows `lan_listening: false` in its status. The guide tells the user to reserve the Engine host's address in the router. IPv6 and listening on every address are out of scope.
+
+**H5. What a paired credential may do in this unit: read the group's status.** The LAN port accepts only paired credentials and the two pairing calls. It refuses the administrator credential, client tokens and any browser origin. The paired credential opens one operation, `GET /v1/group`. HOST.3 (backup download) and HOST.4 (forwarding) add what else it may do.
+
+**H6. Scope of the unit.** The unit adds these commands and API calls, all additive: `ian host group` (create the group), `ian host status`, `ian host pairing-code`, `ian host join ADDRESS`, `ian host members` and `ian host remove MEMBER`, `ian host leave`, `ian host listen`. The same actions are API operations (`/v1/group...`) so that the apps can call them later. The guided first designation, the failover counter, the role and discovery stay in HOST.5 and HOST.6. A user who never makes a group sees no change.

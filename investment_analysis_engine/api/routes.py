@@ -31,7 +31,12 @@ from investment_analysis_engine.api.request_bodies import (
     AnalysisRequest,
     ClientRegistrationRequest,
     ClientScopesRequest,
+    CreateGroupRequest,
     EraseRequest,
+    GroupListeningRequest,
+    JoinGroupRequest,
+    PairingHelloRequest,
+    PairingJoinRequest,
     PortfolioAnalysisRequest,
     RefreshRequest,
     RemoveMethodRequest,
@@ -60,6 +65,13 @@ from investment_analysis_engine.workspace_documents.database_care import (
     BackupListDocument,
     DatabaseStatusDocument,
     DatabaseUpgradeDocument,
+)
+from investment_analysis_engine.workspace_documents.group import (
+    GroupDocument,
+    GroupMemberDocument,
+    PairingCodeDocument,
+    PairingHelloDocument,
+    PairingJoinedDocument,
 )
 from investment_analysis_engine.workspace_documents.portfolio_analyses import (
     PortfolioAnalysesListDocument,
@@ -987,6 +999,103 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         (_uuid_path("client_id", "The client's ID."),),
         _responses((ClientDocument,), database=False),
         scope=Scope.ADMIN,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/group",
+        "get_group",
+        "Report this Engine's group: whether it has one, its members, the Engine it joined, whether a pairing code is "
+        "open and whether it listens on the local network. No key, credential or code is in the answer. A computer "
+        "that is a member of the group may call it on the local network with its paired credential.",
+        (),
+        _responses((GroupDocument,), database=False),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/group",
+        "create_group",
+        "Create this Engine's group, with a new certificate that every member pins by its fingerprint. Refused when "
+        "the Engine already has a group.",
+        (),
+        _responses((GroupDocument,), database=False, status=201, conflict=True),
+        CreateGroupRequest,
+        request_optional=True,
+        scope=Scope.ENGINE_ADMIN,
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/group/join",
+        "join_group",
+        "Join the group of another Engine on the local network with its pairing code. This Engine then holds the "
+        "group's certificate and key and a credential for the other Engine. Refused when the Engine already has a "
+        "group; answers pairing_failed when the other Engine does not answer or refuses the code.",
+        (),
+        _responses((GroupDocument,), database=False, status=201, conflict=True),
+        JoinGroupRequest,
+        scope=Scope.ENGINE_ADMIN,
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/group/leave",
+        "leave_group",
+        "Remove this Engine's group state, certificate and key, and keep its data. Refused while other computers "
+        "have joined this Engine.",
+        (),
+        _responses((GroupDocument,), database=False, conflict=True),
+        scope=Scope.ENGINE_ADMIN,
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/group/pairing-codes",
+        "create_pairing_code",
+        "Open a pairing code and show it once. It works once, for ten minutes, and the fifth wrong attempt cancels "
+        "it. A code that was open is replaced.",
+        (),
+        _responses((PairingCodeDocument,), database=False, status=201),
+        scope=Scope.ENGINE_ADMIN,
+    ),
+    RouteSpec(
+        "DELETE",
+        "/v1/group/members/{member_id}",
+        "remove_group_member",
+        "Remove one member of the group, so its credential stops working at once, and answer the member removed.",
+        (_uuid_path("member_id", "The member's ID."),),
+        _responses((GroupMemberDocument,), database=False),
+        scope=Scope.ENGINE_ADMIN,
+    ),
+    RouteSpec(
+        "PUT",
+        "/v1/group/listening",
+        "set_group_listening",
+        "Set the private address and port this Engine listens on, on the local network, or turn listening off. The "
+        "running service uses the setting at its next start. Any address that is not private is refused.",
+        (),
+        _responses((GroupDocument,), database=False),
+        GroupListeningRequest,
+        scope=Scope.ENGINE_ADMIN,
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/group/pairing/hello",
+        "pairing_hello",
+        "The first step of a pairing, served on the local network port without a token while a pairing code is "
+        "open: the Engine answers with its nonce, its certificate's fingerprint and a proof that it knows the code.",
+        (),
+        _responses((PairingHelloDocument,), database=False),
+        PairingHelloRequest,
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/group/pairing/join",
+        "pairing_join",
+        "The second step of a pairing, served on the local network port without a token: when the joining Engine's "
+        "proof is right, the Engine adds the member and answers with the group's certificate and key.",
+        (),
+        _responses((PairingJoinedDocument,), database=False),
+        PairingJoinRequest,
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",

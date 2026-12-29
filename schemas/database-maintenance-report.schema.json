@@ -60,7 +60,9 @@
         "workspace_not_found",
         "workspace_name_conflict",
         "user_limit_reached",
-        "schedule_not_found"
+        "schedule_not_found",
+        "group_not_found",
+        "pairing_failed"
       ],
       "title": "FailureReasonCode",
       "type": "string"

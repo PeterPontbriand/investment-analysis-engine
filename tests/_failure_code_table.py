@@ -18,6 +18,12 @@ from investment_analysis_engine.application.clients import ClientNotFoundError, 
 from investment_analysis_engine.application.company_about import CompanyAboutNotFoundError
 from investment_analysis_engine.application.database_care import OperationInProgressError
 from investment_analysis_engine.application.failures import InternalDefectError
+from investment_analysis_engine.application.group import (
+    GroupConflictError,
+    GroupNotFoundError,
+    GroupUnreadableError,
+    PairingFailedError,
+)
 from investment_analysis_engine.application.instrument_profiles import InstrumentProfileNotFoundError
 from investment_analysis_engine.application.login_start import LoginStartUnavailableError
 from investment_analysis_engine.application.portfolio_jobs import PortfolioJobNotFoundError, PortfolioJobRunningError
@@ -180,6 +186,10 @@ PINNED_CLASSIFICATIONS: tuple[PinnedClassification, ...] = (
     _row(WorkspaceNameConflictError, "workspace_name_conflict", "error"),
     _row(UserLimitReachedError, "user_limit_reached", "error"),
     _row(ServiceStoreUnreadableError, "configuration_error", "error"),
+    _row(GroupNotFoundError, "group_not_found", "error"),
+    _row(GroupConflictError, "configuration_error", "error"),
+    _row(GroupUnreadableError, "configuration_error", "error"),
+    _row(PairingFailedError, "pairing_failed", "error"),
     _row(HelpTermNotFoundError, "help_term_not_found", "error"),
     _row(HelpDocumentNotFoundError, "help_document_not_found", "error"),
     _row(InstrumentProfileNotFoundError, "instrument_profile_not_found", "error"),

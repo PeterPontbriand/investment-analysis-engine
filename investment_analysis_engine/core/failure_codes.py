@@ -79,6 +79,8 @@ class FailureReasonCode(StrEnum):
     WORKSPACE_NAME_CONFLICT = "workspace_name_conflict"
     USER_LIMIT_REACHED = "user_limit_reached"
     SCHEDULE_NOT_FOUND = "schedule_not_found"
+    GROUP_NOT_FOUND = "group_not_found"
+    PAIRING_FAILED = "pairing_failed"
 
 
 type FailureStatus = Literal["error", "input_unavailable"]
@@ -182,6 +184,8 @@ FAILURE_REASON_CODE_TERMS: Final[Mapping[str, str]] = MappingProxyType(
         FailureReasonCode.WORKSPACE_NAME_CONFLICT.value: "failure-name-conflict",
         FailureReasonCode.USER_LIMIT_REACHED.value: "failure-user-limit-reached",
         FailureReasonCode.SCHEDULE_NOT_FOUND.value: "failure-not-found",
+        FailureReasonCode.GROUP_NOT_FOUND.value: "failure-not-found",
+        FailureReasonCode.PAIRING_FAILED.value: "failure-request-refused",
     }
 )
 """The glossary term that explains each failure code; codes that differ only in detail share one term."""

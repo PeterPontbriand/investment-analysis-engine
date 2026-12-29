@@ -3,6 +3,7 @@
 import threading
 from collections.abc import Callable, Collection
 from dataclasses import replace
+from typing import Any
 from uuid import UUID
 
 from starlette.applications import Starlette
@@ -22,6 +23,7 @@ from investment_analysis_engine.api.handlers import (
     error_response,
     operations,
 )
+from investment_analysis_engine.api.lan import LAN_OPERATIONS, LanBinding, LanChecks, LanStatusHolder
 from investment_analysis_engine.api.locale_negotiation import LocaleNegotiation, add_locale_headers, locale_of
 from investment_analysis_engine.api.portfolio_documents import event_recorder as portfolio_event_recorder
 from investment_analysis_engine.api.refresh_documents import event_recorder
@@ -127,6 +129,7 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
     stop_server: Callable[[], None],
     allowed_origins: Collection[str] | Callable[[], Collection[str]] = (),
     clients: bool = False,
+    lan: LanBinding | None = None,
 ) -> Starlette:
     """Build the API application.
 
@@ -142,6 +145,8 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
             whose browsers may call the API, or a function that returns them for each request that names an origin;
             empty by default.
         clients: Whether registered clients' tokens are accepted, as the engine service accepts them.
+        lan: The private address and port of the local network server, or ``None`` for a server with none. With it,
+            the application also holds a second application for that server (see :func:`lan_app_of`).
 
     Returns:
         The ASGI application. It serves exactly the routes of the route table, and keeps one latest refresh job. With
@@ -151,6 +156,7 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
     context = replace(context, environment_sec_identity=False)
     folder = context.settings.config_dir
     authenticate = service_authenticator(token, folder) if clients else launch_token_authenticator(token, folder)
+    lan_status = LanStatusHolder()
     lane = JobLane(MAX_QUEUED_REFRESHES)  # one lane: a refresh and a portfolio analysis never run together
     refresh_jobs: RefreshJobsOfServer = RefreshJobs(event_recorder(), lane)
     portfolio_jobs: PortfolioJobsOfServer = PortfolioJobs(portfolio_event_recorder(), lane)
@@ -166,7 +172,12 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
         (lambda: None) if scheduler is None else scheduler.next_run,
         portfolio_jobs=portfolio_jobs,
         backup_checks=(lambda: NO_BACKUP_CHECKS) if backup_checker is None else backup_checker.report,
+        lan_status=lan_status.get,
     )
+    exception_handlers: dict[Any, Callable[[Request, Exception], Response]] = {
+        HTTPException: _not_found,
+        Exception: _unexpected_of(),
+    }
     app = Starlette(
         routes=[_route(route, endpoint_for(route, handlers[route.operation_id], context)) for route in ROUTES],
         middleware=[
@@ -177,13 +188,46 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
                 RequestChecks, authenticate=authenticate, port=port, allowed_origins=_origin_source(allowed_origins)
             ),
         ],
-        exception_handlers={HTTPException: _not_found, Exception: _unexpected_of()},
+        exception_handlers=exception_handlers,
     )
     app.router.redirect_slashes = False
+    app.state.lan_status = lan_status
+    app.state.lan_app = None
+    if lan is not None:
+        lan_app = Starlette(
+            routes=[
+                _route(route, endpoint_for(route, handlers[route.operation_id], context))
+                for route in ROUTES
+                if route.operation_id in LAN_OPERATIONS
+            ],
+            middleware=[
+                Middleware(RequestLog, activity=activity),
+                Middleware(WorkspaceHeader),
+                Middleware(LocaleNegotiation),
+                Middleware(LanChecks, host=lan.host, folder=folder),
+            ],
+            exception_handlers=exception_handlers,
+        )
+        lan_app.router.redirect_slashes = False
+        app.state.lan_app = lan_app
     app.state.refresh_jobs = refresh_jobs
     app.state.scheduler = scheduler
     app.state.backup_checker = backup_checker
     return app
+
+
+def lan_app_of(app: Starlette) -> Starlette | None:
+    """Return the application of the local network server of a server built with ``lan``, or ``None``."""
+    lan_app = app.state.lan_app
+    assert lan_app is None or isinstance(lan_app, Starlette)  # create_app sets it
+    return lan_app
+
+
+def lan_status_of(app: Starlette) -> LanStatusHolder:
+    """Return the holder of what the local network server reports of itself."""
+    holder = app.state.lan_status
+    assert isinstance(holder, LanStatusHolder)  # create_app sets it
+    return holder
 
 
 def refresh_jobs_of(app: Starlette) -> RefreshJobsOfServer:

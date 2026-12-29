@@ -113,6 +113,31 @@ What an always-on computer needs:
 A Raspberry Pi 4 with 64-bit Debian and a solid-state drive, in a case with a power button that shuts it down cleanly, is the first computer in
 use as an Engine host. That is one example, not a requirement, and it is not yet tested by the Engine's automated checks.
 
+### Pair computers on your network
+
+An Engine can form a group with other Engines on your home or office network. The group lets other computers pair with it, as the first step towards using one Engine from several computers. Nothing listens on the network until you ask it to.
+
+On the computer that will act as host:
+
+```bash
+ian host group
+ian host listen
+ian service stop
+ian service start
+ian host pairing-code
+```
+
+`ian host group` makes the group and its certificate. `ian host listen` picks the private address that the computer uses on your network, or takes one you give it (`ian host listen 192.168.1.20`); `--port` changes the port (49327 by default) and `--off` stops listening. The service reads the setting when it starts, so stop and start it. `ian host pairing-code` shows a code such as `ABCD-EFGH-JKMN-PQRS`. The code works once and ends after 10 minutes.
+
+On the computer that joins, run `ian host join 192.168.1.20`. The command asks for the code without showing it. The Engine checks that the host knows the code before it sends anything secret, so a fake host on your network fails.
+
+Good to know:
+
+- Reserve the host's address in your router, so that it does not change. When the address is not on the computer after a restart, the Engine keeps working on this computer only and `ian host status` says `unavailable`.
+- Your computer may ask once whether to allow the Engine to accept network connections. Allow it for private networks only.
+- All Engines in a group share one certificate key. `ian host members` lists the paired computers, and `ian host remove` stops one at once. `ian host leave` leaves a group that has no members.
+- In this version, a paired computer can read the group's status only. Other uses arrive in later versions.
+
 ### Updating an existing installation
 
 If you installed with the Suite installer, open it to update. If you installed with the install script, run `sh install.sh update`, or on Windows PowerShell `powershell -ExecutionPolicy Bypass -File .\install.ps1 update`.
