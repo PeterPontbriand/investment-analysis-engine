@@ -132,6 +132,7 @@
           "type": "string"
         },
         "currency": {
+          "description": "The currency of the cash, USD or CAD.",
           "title": "Currency",
           "type": "string"
         }
@@ -689,6 +690,7 @@
       "type": "boolean"
     },
     "cash": {
+      "description": "The cash of the portfolio, one entry for each currency, with its converted amount.",
       "items": {
         "$ref": "#/$defs/PortfolioBetaCashPart"
       },

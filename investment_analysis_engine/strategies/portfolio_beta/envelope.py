@@ -128,7 +128,7 @@ class PortfolioBetaLeftOutPart(DocumentPart):
 class PortfolioBetaCashPart(DocumentPart):
     """Cash in one currency."""
 
-    currency: str
+    currency: str = Field(description="The currency of the cash, USD or CAD.")
     amount: Decimal = Field(description="The cash in its own currency, as decimal text.")
     converted_amount: Decimal = Field(description=_AMOUNT_TEXT)
 
@@ -191,7 +191,9 @@ class PortfolioBetaDocument(DocumentPart):
     left_out: tuple[PortfolioBetaLeftOutPart, ...] = Field(
         description="The holdings left out of the beta, in the order of the request."
     )
-    cash: tuple[PortfolioBetaCashPart, ...]
+    cash: tuple[PortfolioBetaCashPart, ...] = Field(
+        description="The cash of the portfolio, one entry for each currency, with its converted amount."
+    )
     limiting_holdings: tuple[PortfolioBetaLimitingPart, ...] = Field(
         description="The holdings that shorten the window, the most blocking first."
     )

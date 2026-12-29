@@ -62,7 +62,8 @@ def _request(tmp_path: Path, body: dict[str, Any] | str | None = None) -> str:
             or {
                 "return_currency": "USD",
                 "lines": [{"reference": "a", "ticker": "aaa", "currency": "USD", "value": "100"}],
-            }
+            },
+            ensure_ascii=False,
         )
     )
     path.write_text(text, encoding="utf-8")
