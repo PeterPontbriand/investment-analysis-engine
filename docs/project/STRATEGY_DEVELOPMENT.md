@@ -647,6 +647,22 @@ The policy remains strategy-owned. `FCFGrowthSelection` is the validated, persis
 
 Start from the strategy's financial question and required evidence. Read the relevant financial conventions, identify the narrow provider and provenance needs, define strategy-owned policy and result semantics, then integrate through the existing composition and execution boundaries. Use the FCF example to trace those responsibilities in code for the configured form and the Piotroski example for the form with no configuration.
 
+## Portfolio strategies
+
+A portfolio strategy computes one result for a whole portfolio. It is a second family beside the instrument strategies this guide describes, and [`AGENTS.md` §9](../../AGENTS.md#9-heterogeneous-strategy-independence) and [Architecture §6](ARCHITECTURE.md#portfolio-strategies) set its rules. No generator writes one yet, so add one by hand and copy the structure of `investment_analysis_engine/strategies/portfolio_beta/`, not its rules.
+
+| What | Where |
+| :--- | :--- |
+| The analyzer | A subclass of `BasePortfolioAnalyzer[ResultT, ConfigT]` in the strategy's `analyzer.py`. It receives its dependencies at construction and is invoked as `run_analysis(portfolio, context, config)`. |
+| The input | `PortfolioInput` in `investment_analysis_engine/analysis/portfolio_input.py`: lines of ticker, currency and value, plus cash per currency. A strategy does not define its own portfolio type. |
+| Per-holding work | `HoldingRunner` in `investment_analysis_engine/analysis/shared/holding_runner.py`, which runs a function for each holding on a bounded number of workers, reports progress and stops when asked. |
+| The result, document and codec | Strategy-owned: `analyzer.py`, `envelope.py`, `presenter.py` and `codec.py`. The document marks the whole document for license classes. |
+| Settings and selection | `settings.py`, `settings.toml` and `selection.py`, as for an instrument strategy. The selection holds the settings fields and the point in time, never the portfolio. |
+| The descriptor | One `PortfolioStrategyDescriptor` in `investment_analysis_engine/strategy_wiring.py`, listed in the closed tuple `PORTFOLIO_STRATEGIES`. |
+| The command | `investment_analysis_engine/cli_portfolio.py` registers one command for each descriptor. |
+
+A portfolio strategy may compose an instrument strategy once for each holding, through that strategy's analyzer and application files only. The layering test lists each such dependency in `_FAMILY_DEPENDENCIES`. A portfolio strategy is not part of the instrument workspace's closed selection union, and it has no instrument evaluation file.
+
 ## Changing what every strategy provides
 
 > **Not part of adding a strategy.** This is the checklist for a platform change, which changes what every strategy must provide. If you are adding one strategy, you are done with this guide.

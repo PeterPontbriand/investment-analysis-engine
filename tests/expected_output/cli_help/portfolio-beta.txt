@@ -1,0 +1,24 @@
+Usage: root portfolio-beta [OPTIONS]
+Measure how strongly a whole portfolio's monthly returns move with a
+benchmark's (Portfolio beta).
+Options
+* --request <path> JSON file with the portfolio: return
+currency, lines and cash
+[required]
+--periods <int> Calendar months of returns, ending with
+the last complete month
+[default: (from settings: 60)]
+--minimum-periods <int> Fewest months with a return for every
+included holding and the benchmark
+[default: (from settings: 36)]
+--benchmark <str> Benchmark ticker
+[default: (the default of the return
+currency)]
+--as-of <str> Point-in-time boundary as YYYY-MM-DD or
+timezone-aware ISO-8601 timestamp
+--no-cache Bypass historical price cache reads and
+writes
+--details Show the inputs
+--diagnostics Show how the result was assembled
+--json Emit stable machine-readable JSON
+--help Show this message and exit.

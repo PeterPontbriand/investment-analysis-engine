@@ -1,0 +1,974 @@
+{
+  "$defs": {
+    "CalculationStatus": {
+      "description": "Machine-readable outcome of a calculation attempt.\n\nPure calculators (Slice B) may return:\n\n- ``OK`` — required inputs resolved and calculation completed.\n- ``NOT_APPLICABLE`` — inputs are valid but the selected method is\n  inapplicable (e.g. non-positive EPS or BVPS for the Graham Number).\n- ``INVALID_INPUT`` — supplied value, unit, basis, or method/flag\n  combination is invalid.\n\nResolver/provider layers (Slice C and later) will additionally return:\n\n- ``INPUT_UNAVAILABLE`` — a required input could not be resolved under\n  the requested time boundary.\n- ``PROVIDER_ERROR`` — the configured provider failed in a way that\n  should be distinguished from an absent fact.",
+      "enum": [
+        "ok",
+        "not_applicable",
+        "invalid_input",
+        "input_unavailable",
+        "provider_error"
+      ],
+      "title": "CalculationStatus",
+      "type": "string"
+    },
+    "LicenseClass": {
+      "description": "What a provider's terms allow.",
+      "enum": [
+        "open",
+        "attribution_required",
+        "personal_use_only",
+        "user_supplied"
+      ],
+      "title": "LicenseClass",
+      "type": "string"
+    },
+    "LicenseClassesPart": {
+      "additionalProperties": false,
+      "description": "The license classes of the provider data a document holds, for the whole document and for each part.",
+      "properties": {
+        "document": {
+          "description": "Every license class of the provider data anywhere in the document, in a fixed order; empty when the document holds no provider data. `personal_use_only` means that the provider's terms allow the data only for the person who fetched it, on that person's own devices.",
+          "items": {
+            "$ref": "#/$defs/LicenseClass"
+          },
+          "title": "Document",
+          "type": "array"
+        },
+        "parts": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/LicenseClass"
+            },
+            "type": "array"
+          },
+          "description": "The license classes of each part that holds provider data, keyed by the part's top-level key, or by `key.field` for a part whose fields are marked one by one. A part that holds no provider data is not listed. Empty when the document is marked only as a whole: then `document` covers all of it.",
+          "title": "Parts",
+          "type": "object"
+        }
+      },
+      "required": [
+        "document",
+        "parts"
+      ],
+      "title": "LicenseClassesPart",
+      "type": "object"
+    },
+    "MetricResultPart": {
+      "additionalProperties": false,
+      "description": "One metric: its status, its value when the status is ok, and the reason it has none otherwise.",
+      "properties": {
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the metric has no value, in words for an investor; null when it has a value.",
+          "title": "Reason"
+        },
+        "reason_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReasonCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/MetricStatus"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The value of the metric; null when it has none.",
+          "title": "Value"
+        }
+      },
+      "required": [
+        "status",
+        "value",
+        "reason_code",
+        "reason"
+      ],
+      "title": "MetricResultPart",
+      "type": "object"
+    },
+    "MetricStatus": {
+      "description": "Outcome of one calculated metric.",
+      "enum": [
+        "ok",
+        "unavailable",
+        "not_applicable"
+      ],
+      "title": "MetricStatus",
+      "type": "string"
+    },
+    "PortfolioBetaCashPart": {
+      "additionalProperties": false,
+      "description": "Cash in one currency.",
+      "properties": {
+        "amount": {
+          "description": "The cash in its own currency, as decimal text.",
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Amount",
+          "type": "string"
+        },
+        "converted_amount": {
+          "description": "An amount as decimal text, in the return currency, to the cent.",
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Converted Amount",
+          "type": "string"
+        },
+        "currency": {
+          "title": "Currency",
+          "type": "string"
+        }
+      },
+      "required": [
+        "currency",
+        "amount",
+        "converted_amount"
+      ],
+      "title": "PortfolioBetaCashPart",
+      "type": "object"
+    },
+    "PortfolioBetaConversionPart": {
+      "additionalProperties": false,
+      "description": "The Bank of Canada rate that converted the amounts in the other currency.",
+      "properties": {
+        "fetched_at": {
+          "description": "When the engine read the rate.",
+          "format": "date-time",
+          "title": "Fetched At",
+          "type": "string"
+        },
+        "rate": {
+          "description": "The rate used.",
+          "title": "Rate",
+          "type": "number"
+        },
+        "rate_date": {
+          "description": "The date the rate describes.",
+          "format": "date",
+          "title": "Rate Date",
+          "type": "string"
+        },
+        "series": {
+          "description": "The rate's series: Canadian dollars per one US dollar.",
+          "title": "Series",
+          "type": "string"
+        },
+        "source": {
+          "description": "The provider of the rate: `bank_of_canada`.",
+          "title": "Source",
+          "type": "string"
+        },
+        "usable_from": {
+          "description": "The first day an amount may use the rate: the day after its date.",
+          "format": "date",
+          "title": "Usable From",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "series",
+        "rate",
+        "rate_date",
+        "usable_from",
+        "fetched_at"
+      ],
+      "title": "PortfolioBetaConversionPart",
+      "type": "object"
+    },
+    "PortfolioBetaHoldingPair": {
+      "additionalProperties": false,
+      "description": "The returns of one holding and of the benchmark in one month the holding has.",
+      "properties": {
+        "benchmark": {
+          "description": "The benchmark's simple return for the month.",
+          "title": "Benchmark",
+          "type": "number"
+        },
+        "holding": {
+          "description": "The holding's simple return for the month, in the return currency.",
+          "title": "Holding",
+          "type": "number"
+        },
+        "month": {
+          "description": "A calendar month, written `YYYY-MM`.",
+          "title": "Month",
+          "type": "string"
+        }
+      },
+      "required": [
+        "month",
+        "holding",
+        "benchmark"
+      ],
+      "title": "PortfolioBetaHoldingPair",
+      "type": "object"
+    },
+    "PortfolioBetaHoldingPart": {
+      "additionalProperties": false,
+      "description": "One holding the beta includes.",
+      "properties": {
+        "beta": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The holding's raw beta on the common months; null when it has none.",
+          "title": "Beta"
+        },
+        "contribution": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The weight times the beta; null when the holding has no beta.",
+          "title": "Contribution"
+        },
+        "converted": {
+          "description": "Whether the holding's closes were converted into the return currency.",
+          "title": "Converted",
+          "type": "boolean"
+        },
+        "converted_value": {
+          "description": "An amount as decimal text, in the return currency, to the cent.",
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Converted Value",
+          "type": "string"
+        },
+        "currency": {
+          "description": "The currency of `value`.",
+          "title": "Currency",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The line's label; text from outside the engine, null when none was given.",
+          "title": "Label"
+        },
+        "own_pair_count": {
+          "description": "The holding's own month pairs in the window.",
+          "title": "Own Pair Count",
+          "type": "integer"
+        },
+        "pairs": {
+          "description": "The holding's month pairs in the window, in month order.",
+          "items": {
+            "$ref": "#/$defs/PortfolioBetaHoldingPair"
+          },
+          "title": "Pairs",
+          "type": "array"
+        },
+        "price_adjustment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the provider adjusted the closes, such as `adjusted`.",
+          "title": "Price Adjustment"
+        },
+        "price_currency": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The currency the provider quotes the holding in.",
+          "title": "Price Currency"
+        },
+        "provider_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The provider of the holding's prices.",
+          "title": "Provider Id"
+        },
+        "reference": {
+          "description": "The client's key for the line.",
+          "title": "Reference",
+          "type": "string"
+        },
+        "ticker": {
+          "description": "The holding's ticker.",
+          "title": "Ticker",
+          "type": "string"
+        },
+        "value": {
+          "description": "The line's value in its own currency, as decimal text.",
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Value",
+          "type": "string"
+        },
+        "weight": {
+          "description": "The share of the invested value, 0 to 1.",
+          "title": "Weight",
+          "type": "number"
+        },
+        "weight_with_cash": {
+          "description": "The share of the invested value plus cash, 0 to 1.",
+          "title": "Weight With Cash",
+          "type": "number"
+        }
+      },
+      "required": [
+        "reference",
+        "label",
+        "ticker",
+        "currency",
+        "value",
+        "converted_value",
+        "weight",
+        "weight_with_cash",
+        "own_pair_count",
+        "beta",
+        "contribution",
+        "provider_id",
+        "price_currency",
+        "price_adjustment",
+        "converted",
+        "pairs"
+      ],
+      "title": "PortfolioBetaHoldingPart",
+      "type": "object"
+    },
+    "PortfolioBetaLeftOutPart": {
+      "additionalProperties": false,
+      "description": "One holding the beta leaves out, and why.",
+      "properties": {
+        "converted_value": {
+          "anyOf": [
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The value in the return currency; null when it has none.",
+          "title": "Converted Value"
+        },
+        "currency": {
+          "description": "The currency of `value`.",
+          "title": "Currency",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The line's label; text from outside the engine, null when none was given.",
+          "title": "Label"
+        },
+        "reason": {
+          "description": "Why the holding is left out, in words for an investor.",
+          "title": "Reason",
+          "type": "string"
+        },
+        "reason_code": {
+          "$ref": "#/$defs/PortfolioBetaReason"
+        },
+        "reference": {
+          "description": "The client's key for the line.",
+          "title": "Reference",
+          "type": "string"
+        },
+        "share_of_invested": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The converted value as a share of the invested value; null when either is unknown.",
+          "title": "Share Of Invested"
+        },
+        "ticker": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The holding's ticker; null for a holding with none.",
+          "title": "Ticker"
+        },
+        "value": {
+          "description": "The line's value in its own currency, as decimal text.",
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reference",
+        "label",
+        "ticker",
+        "currency",
+        "value",
+        "converted_value",
+        "share_of_invested",
+        "reason_code",
+        "reason"
+      ],
+      "title": "PortfolioBetaLeftOutPart",
+      "type": "object"
+    },
+    "PortfolioBetaLimitingPart": {
+      "additionalProperties": false,
+      "description": "An included holding that lacks a month all the other included holdings share.",
+      "properties": {
+        "blocking_months": {
+          "description": "How many of the other holdings' common months the holding lacks.",
+          "title": "Blocking Months",
+          "type": "integer"
+        },
+        "common_pair_count_without": {
+          "description": "The common months if only this holding were left out.",
+          "title": "Common Pair Count Without",
+          "type": "integer"
+        },
+        "first_month": {
+          "description": "The holding's first month with a pair, written `YYYY-MM`.",
+          "title": "First Month",
+          "type": "string"
+        },
+        "last_month": {
+          "description": "The holding's last month with a pair, written `YYYY-MM`.",
+          "title": "Last Month",
+          "type": "string"
+        },
+        "own_pair_count": {
+          "description": "The holding's own month pairs in the window.",
+          "title": "Own Pair Count",
+          "type": "integer"
+        },
+        "reference": {
+          "description": "The client's key for the line.",
+          "title": "Reference",
+          "type": "string"
+        },
+        "ticker": {
+          "description": "The holding's ticker.",
+          "title": "Ticker",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reference",
+        "ticker",
+        "own_pair_count",
+        "first_month",
+        "last_month",
+        "blocking_months",
+        "common_pair_count_without"
+      ],
+      "title": "PortfolioBetaLimitingPart",
+      "type": "object"
+    },
+    "PortfolioBetaPairPart": {
+      "additionalProperties": false,
+      "description": "The returns of the portfolio and of the benchmark in one common month.",
+      "properties": {
+        "benchmark": {
+          "description": "The benchmark's simple return for the month.",
+          "title": "Benchmark",
+          "type": "number"
+        },
+        "month": {
+          "description": "A calendar month, written `YYYY-MM`.",
+          "title": "Month",
+          "type": "string"
+        },
+        "portfolio": {
+          "description": "The portfolio's simple return for the month (0.05 is 5 percent).",
+          "title": "Portfolio",
+          "type": "number"
+        }
+      },
+      "required": [
+        "month",
+        "portfolio",
+        "benchmark"
+      ],
+      "title": "PortfolioBetaPairPart",
+      "type": "object"
+    },
+    "PortfolioBetaReason": {
+      "description": "Why a run has no beta, and why a holding is left out.",
+      "enum": [
+        "no_ticker",
+        "left_out_by_request",
+        "incompatible_currency",
+        "exchange_rate_unavailable",
+        "insufficient_history",
+        "nonpositive_denominator",
+        "provider_no_data",
+        "provider_error",
+        "insufficient_common_months",
+        "no_included_holdings",
+        "invalid_request"
+      ],
+      "title": "PortfolioBetaReason",
+      "type": "string"
+    },
+    "PortfolioBetaStatisticsPart": {
+      "additionalProperties": false,
+      "description": "The statistics of the regression of the invested part's monthly returns on the benchmark's.",
+      "properties": {
+        "adjusted_beta": {
+          "$ref": "#/$defs/MetricResultPart"
+        },
+        "beta": {
+          "$ref": "#/$defs/MetricResultPart"
+        },
+        "correlation": {
+          "$ref": "#/$defs/MetricResultPart"
+        },
+        "pair_count": {
+          "description": "The number of common months the statistics use.",
+          "title": "Pair Count",
+          "type": "integer"
+        },
+        "r_squared": {
+          "$ref": "#/$defs/MetricResultPart"
+        },
+        "standard_error": {
+          "$ref": "#/$defs/MetricResultPart"
+        }
+      },
+      "required": [
+        "beta",
+        "adjusted_beta",
+        "correlation",
+        "r_squared",
+        "standard_error",
+        "pair_count"
+      ],
+      "title": "PortfolioBetaStatisticsPart",
+      "type": "object"
+    },
+    "PortfolioBetaWholePart": {
+      "additionalProperties": false,
+      "description": "The beta of the whole portfolio: the invested part's statistics scaled by the invested share; cash has beta 0.",
+      "properties": {
+        "adjusted_beta": {
+          "$ref": "#/$defs/MetricResultPart"
+        },
+        "beta": {
+          "$ref": "#/$defs/MetricResultPart"
+        },
+        "cash_share": {
+          "description": "The share of the invested value plus cash that is cash, 0 to 1.",
+          "title": "Cash Share",
+          "type": "number"
+        },
+        "standard_error": {
+          "$ref": "#/$defs/MetricResultPart"
+        }
+      },
+      "required": [
+        "cash_share",
+        "beta",
+        "adjusted_beta",
+        "standard_error"
+      ],
+      "title": "PortfolioBetaWholePart",
+      "type": "object"
+    },
+    "ReasonCode": {
+      "description": "Machine-readable reasons shared by deterministic metric results.",
+      "enum": [
+        "insufficient_history",
+        "non_contiguous_history",
+        "missing_fact",
+        "incompatible_period",
+        "incompatible_units",
+        "incompatible_currency",
+        "incompatible_scope",
+        "ambiguous_fact",
+        "not_available_as_of",
+        "quote_timing_unusable",
+        "stale_anchor",
+        "earlier_basis",
+        "nonpositive_beginning",
+        "nonpositive_ending",
+        "sign_change",
+        "fcf_not_growing",
+        "eps_not_growing",
+        "fcf_and_eps_not_growing",
+        "forward_growth_not_confirmed",
+        "consensus_unavailable",
+        "market_cap_unavailable",
+        "provider_error",
+        "provider_no_data",
+        "invalid_request",
+        "instrument_kind_not_applicable",
+        "industry_class_not_applicable",
+        "industry_class_unknown",
+        "unsupported_mapping",
+        "debt_not_visible",
+        "nonpositive_denominator",
+        "insufficient_tests",
+        "nonpositive_input",
+        "override_only"
+      ],
+      "title": "ReasonCode",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The Portfolio beta document.\n\n``portfolio-beta --json``, the job document and a saved portfolio analysis write it.",
+  "properties": {
+    "analysis": {
+      "const": "portfolio_beta",
+      "description": "The identifier of the analysis (the strategy) that produced the result.",
+      "title": "Analysis",
+      "type": "string"
+    },
+    "benchmark": {
+      "description": "The benchmark ticker.",
+      "title": "Benchmark",
+      "type": "string"
+    },
+    "benchmark_is_default": {
+      "description": "Whether the benchmark is the default for the return currency.",
+      "title": "Benchmark Is Default",
+      "type": "boolean"
+    },
+    "cash": {
+      "items": {
+        "$ref": "#/$defs/PortfolioBetaCashPart"
+      },
+      "title": "Cash",
+      "type": "array"
+    },
+    "cash_value": {
+      "description": "An amount as decimal text, in the return currency, to the cent.",
+      "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+      "title": "Cash Value",
+      "type": "string"
+    },
+    "common_pair_count": {
+      "description": "The months in which every included holding has a return.",
+      "title": "Common Pair Count",
+      "type": "integer"
+    },
+    "conversion": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PortfolioBetaConversionPart"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "coverage": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The invested value as a share of the invested plus left-out value, 0 to 1; null without holdings.",
+      "title": "Coverage"
+    },
+    "effective_as_of": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "format": "date-time",
+          "type": "string"
+        }
+      ],
+      "description": "A date (YYYY-MM-DD) when the boundary was given as a date, else an ISO 8601 instant with its UTC offset.",
+      "title": "Effective As Of"
+    },
+    "first_month": {
+      "description": "The first month of the window, written `YYYY-MM`.",
+      "title": "First Month",
+      "type": "string"
+    },
+    "holdings": {
+      "description": "The included holdings, the largest absolute contribution first.",
+      "items": {
+        "$ref": "#/$defs/PortfolioBetaHoldingPart"
+      },
+      "title": "Holdings",
+      "type": "array"
+    },
+    "invested": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PortfolioBetaStatisticsPart"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "invested_value": {
+      "description": "An amount as decimal text, in the return currency, to the cent.",
+      "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+      "title": "Invested Value",
+      "type": "string"
+    },
+    "last_month": {
+      "description": "The last month of the window, the last complete month before the boundary, written `YYYY-MM`.",
+      "title": "Last Month",
+      "type": "string"
+    },
+    "left_out": {
+      "description": "The holdings left out of the beta, in the order of the request.",
+      "items": {
+        "$ref": "#/$defs/PortfolioBetaLeftOutPart"
+      },
+      "title": "Left Out",
+      "type": "array"
+    },
+    "left_out_value": {
+      "description": "An amount as decimal text, in the return currency, to the cent.",
+      "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+      "title": "Left Out Value",
+      "type": "string"
+    },
+    "license_classes": {
+      "$ref": "#/$defs/LicenseClassesPart",
+      "description": "The license classes of the provider data in the document. The document is marked as a whole: its parts are not marked one by one.",
+      "readOnly": true
+    },
+    "limitations": {
+      "description": "Limits of the method that apply to this result, in words for an investor.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "limiting_holdings": {
+      "description": "The holdings that shorten the window, the most blocking first.",
+      "items": {
+        "$ref": "#/$defs/PortfolioBetaLimitingPart"
+      },
+      "title": "Limiting Holdings",
+      "type": "array"
+    },
+    "method": {
+      "const": "portfolio_monthly_ols_beta",
+      "description": "The identifier of the method that produced the result, such as `momentum-sma-crossover`.",
+      "title": "Method",
+      "type": "string"
+    },
+    "method_version": {
+      "description": "The version of the method's calculation rules.",
+      "title": "Method Version",
+      "type": "integer"
+    },
+    "minimum_periods": {
+      "description": "The fewest common months the run required for a beta.",
+      "title": "Minimum Periods",
+      "type": "integer"
+    },
+    "pairs": {
+      "description": "The portfolio's and the benchmark's returns in the common months, in month order.",
+      "items": {
+        "$ref": "#/$defs/PortfolioBetaPairPart"
+      },
+      "title": "Pairs",
+      "type": "array"
+    },
+    "periods": {
+      "description": "The calendar months of the window.",
+      "title": "Periods",
+      "type": "integer"
+    },
+    "portfolio_analysis_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The identifier of the analysis, the job's and the saved run's; null for a run no job made.",
+      "title": "Portfolio Analysis Id"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Why the run has no beta, in words for an investor; null when it has one.",
+      "title": "Reason"
+    },
+    "reason_code": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PortfolioBetaReason"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "requested_as_of": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "format": "date-time",
+              "type": "string"
+            }
+          ],
+          "description": "A date (YYYY-MM-DD) when the boundary was given as a date, else an ISO 8601 instant with its UTC offset."
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The point-in-time boundary the caller asked for; null when the run used the current time.",
+      "title": "Requested As Of"
+    },
+    "result_schema_version": {
+      "description": "The version of the stored result shape this document was made from.",
+      "title": "Result Schema Version",
+      "type": "integer"
+    },
+    "return_currency": {
+      "description": "The currency the amounts and returns are measured in.",
+      "title": "Return Currency",
+      "type": "string"
+    },
+    "schema_version": {
+      "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "status": {
+      "$ref": "#/$defs/CalculationStatus"
+    },
+    "warnings": {
+      "description": "Warnings about the run, in words for an investor.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "whole": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PortfolioBetaWholePart"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "analysis",
+    "method",
+    "result_schema_version",
+    "method_version",
+    "portfolio_analysis_id",
+    "status",
+    "reason_code",
+    "reason",
+    "requested_as_of",
+    "effective_as_of",
+    "return_currency",
+    "benchmark",
+    "benchmark_is_default",
+    "periods",
+    "minimum_periods",
+    "first_month",
+    "last_month",
+    "common_pair_count",
+    "invested_value",
+    "left_out_value",
+    "cash_value",
+    "coverage",
+    "conversion",
+    "invested",
+    "whole",
+    "holdings",
+    "left_out",
+    "cash",
+    "limiting_holdings",
+    "pairs",
+    "warnings",
+    "limitations",
+    "license_classes"
+  ],
+  "title": "PortfolioBetaDocument",
+  "type": "object"
+}

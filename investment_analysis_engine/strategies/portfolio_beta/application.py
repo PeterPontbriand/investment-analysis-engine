@@ -65,9 +65,6 @@ def outcome_of(ticker: str, result: MarketBetaResult) -> HoldingOutcome:
     """
     leg = result.instrument
     data = None if leg is None else leg.market_data
-    provider_id = None if data is None else data.provider_id
-    price_currency = None if data is None else data.currency
-    price_adjustment = None if data is None else data.price_adjustment
     converted = leg is not None and leg.converted
     flat_benchmark = result.reason_code is ReasonCode.NONPOSITIVE_DENOMINATOR
     usable = result.execution_status is CalculationStatus.OK or flat_benchmark
@@ -75,9 +72,7 @@ def outcome_of(ticker: str, result: MarketBetaResult) -> HoldingOutcome:
         return HoldingOutcome(
             ticker=ticker,
             pairs=result.pairs,
-            provider_id=provider_id,
-            price_currency=price_currency,
-            price_adjustment=price_adjustment,
+            market_data=data,
             converted=converted,
         )
     assert result.reason_code is not None  # a run that is not ok has a reason
@@ -89,9 +84,7 @@ def outcome_of(ticker: str, result: MarketBetaResult) -> HoldingOutcome:
         message=result.reason or f"The beta of {ticker} could not be calculated.",
         benchmark_failed=failure is not None and failure.input_name == BENCHMARK_PRICES,
         status=result.execution_status,
-        provider_id=provider_id,
-        price_currency=price_currency,
-        price_adjustment=price_adjustment,
+        market_data=data,
         converted=converted,
     )
 

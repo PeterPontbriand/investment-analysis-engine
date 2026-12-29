@@ -46,9 +46,10 @@ def test_a_holding_with_a_beta_gives_its_pairs_and_the_provider_evidence() -> No
     assert outcome.reason is None
     assert outcome.pairs == result.pairs
     assert len(outcome.pairs) == 24
-    assert outcome.provider_id == "fixture_market"
-    assert outcome.price_currency == "USD"
-    assert outcome.price_adjustment == "adjusted"
+    assert outcome.market_data is not None
+    assert outcome.market_data.provider_id == "fixture_market"
+    assert outcome.market_data.currency == "USD"
+    assert outcome.market_data.price_adjustment == "adjusted"
     assert outcome.converted is False
 
 

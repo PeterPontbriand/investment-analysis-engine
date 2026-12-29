@@ -38,7 +38,7 @@ from investment_analysis_engine.help.bundle import (
     help_bundle_file_name,
 )
 from investment_analysis_engine.help.locales import DEFAULT_LOCALE
-from investment_analysis_engine.strategy_wiring import STRATEGIES
+from investment_analysis_engine.strategy_wiring import PORTFOLIO_STRATEGIES, STRATEGIES
 from scripts.check_help_content import (
     CODE_SPAN_RE,
     FENCE_RE,
@@ -52,7 +52,6 @@ from scripts.check_help_content import (
     check_served_content,
     served_documents,
 )
-from scripts.generate_strategy_docs import guide_name
 from scripts.repository_root import REPOSITORY_ROOT
 
 HELP_BUNDLE_FILE = REPOSITORY_ROOT / "investment_analysis_engine" / "help" / help_bundle_file_name(DEFAULT_LOCALE)
@@ -235,7 +234,10 @@ def _document(served: ServedDocument, context: LinkContext) -> HelpDocument:
 
 def document_ids(documents: Sequence[ServedDocument]) -> dict[str, str]:
     """Return the bundle document id of each served guide: the fixed ids, and each strategy guide's alias."""
-    strategy_ids = {f"{STRATEGY_GUIDE_DIRECTORY}/{guide_name(item)}.md": item.alias for item in STRATEGIES}
+    strategy_ids = {
+        f"{STRATEGY_GUIDE_DIRECTORY}/{item.alias.upper().replace('-', '_')}.md": item.alias
+        for item in (*STRATEGIES, *PORTFOLIO_STRATEGIES)
+    }
     ids: dict[str, str] = {}
     for served in documents:
         if served.path == USER_GLOSSARY:

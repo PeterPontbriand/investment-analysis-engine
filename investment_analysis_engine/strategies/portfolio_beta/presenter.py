@@ -135,9 +135,9 @@ def build_portfolio_beta_document(
                 own_pair_count=holding.own_pair_count,
                 beta=holding.common_beta,
                 contribution=holding.contribution,
-                provider_id=holding.provider_id,
-                price_currency=holding.price_currency,
-                price_adjustment=holding.price_adjustment,
+                provider_id=None if holding.market_data is None else holding.market_data.provider_id,
+                price_currency=None if holding.market_data is None else holding.market_data.currency,
+                price_adjustment=None if holding.market_data is None else holding.market_data.price_adjustment,
                 converted=holding.converted,
                 pairs=tuple(
                     PortfolioBetaHoldingPair(

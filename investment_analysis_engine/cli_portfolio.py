@@ -34,10 +34,9 @@ from investment_analysis_engine.core.operator_errors import InvalidParameterErro
 from investment_analysis_engine.strategies.portfolio_beta.application import run as run_portfolio_beta
 from investment_analysis_engine.strategies.portfolio_beta.selection import PortfolioBetaSelection
 from investment_analysis_engine.strategies.portfolio_beta.settings import PortfolioBetaSettings
-from investment_analysis_engine.strategies.portfolio_beta.vocabulary import METHOD_ID, SETTINGS_ALIAS
 from investment_analysis_engine.strategy_wiring import PORTFOLIO_BETA
 
-_CONFIGURED = load_component_settings(SETTINGS_ALIAS, PortfolioBetaSettings, settings.config_dir)
+_CONFIGURED = load_component_settings(PORTFOLIO_BETA.alias, PortfolioBetaSettings, settings.config_dir)
 """The settings in effect, which the help shows."""
 
 
@@ -125,7 +124,7 @@ def portfolio_beta(  # noqa: PLR0913
             "use_cache": "--no-cache",
         }
         try:
-            selection = build_portfolio_selection(application_context(), METHOD_ID, fields)
+            selection = build_portfolio_selection(application_context(), PORTFOLIO_BETA.method_id, fields)
         except ActionParameterError as error:
             raise error.named(options) from None
         executed_at: datetime = utc_now()

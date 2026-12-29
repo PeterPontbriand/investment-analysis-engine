@@ -12,6 +12,7 @@ from investment_analysis_engine.analysis.shared.beta_regression import BetaRetur
 from investment_analysis_engine.analysis.shared.monthly_returns import CalendarMonth
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.data.exchange_rate import ExchangeRates
+from investment_analysis_engine.data.market_data import MarketDataContext
 from investment_analysis_engine.strategies.portfolio_beta.analyzer import (
     CollectedReturns,
     DefaultBenchmarks,
@@ -79,7 +80,9 @@ def outcome(
         for month in chosen
     )
     return HoldingOutcome(
-        ticker=ticker, pairs=pairs, provider_id="fixture", price_currency="USD", price_adjustment="adjusted"
+        ticker=ticker,
+        pairs=pairs,
+        market_data=MarketDataContext(provider_id="fixture", currency="USD", price_adjustment="adjusted"),
     )
 
 

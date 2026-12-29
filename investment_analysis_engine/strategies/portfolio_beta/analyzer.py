@@ -27,6 +27,7 @@ from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import MetricResult, MetricStatus
 from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.data.exchange_rate import ExchangeRate, ExchangeRates, RateFailure
+from investment_analysis_engine.data.market_data import MarketDataContext
 from investment_analysis_engine.strategies.portfolio_beta.calculation import (
     HoldingReturns,
     HoldingShare,
@@ -132,9 +133,8 @@ class HoldingOutcome:
         benchmark_failed: Whether the failure is the benchmark's, so it would fail every holding.
         status: The status the failure stops a run with, ``input_unavailable`` or ``provider_error``; ``None`` when the
             holding has pairs.
-        provider_id: The provider of the holding's prices, when it said.
-        price_currency: The currency the provider quotes the holding in, when it said.
-        price_adjustment: How the provider adjusted the closes, when it said.
+        market_data: What the provider said of the holding's prices (its identifier, quote currency and adjustment);
+            ``None`` when the run did not reach the provider.
         converted: Whether the holding's closes were converted into the return currency.
     """
 
@@ -144,9 +144,7 @@ class HoldingOutcome:
     message: str | None = None
     benchmark_failed: bool = False
     status: CalculationStatus | None = None
-    provider_id: str | None = None
-    price_currency: str | None = None
-    price_adjustment: str | None = None
+    market_data: MarketDataContext | None = None
     converted: bool = False
 
     def __post_init__(self) -> None:
@@ -196,9 +194,8 @@ class IncludedHolding:
         common_beta: The holding's raw beta on the common months; ``None`` when none exists.
         contribution: ``weight * common_beta``; ``None`` when ``common_beta`` is ``None``.
         pairs: The holding's month pairs in the window, in month order.
-        provider_id: The provider of the holding's prices, when it said.
-        price_currency: The currency the provider quotes the holding in, when it said.
-        price_adjustment: How the provider adjusted the closes, when it said.
+        market_data: What the provider said of the holding's prices (its identifier, quote currency and adjustment);
+            ``None`` when the run did not reach the provider.
         converted: Whether the holding's closes were converted into the return currency.
     """
 
@@ -214,9 +211,7 @@ class IncludedHolding:
     common_beta: float | None
     contribution: float | None
     pairs: tuple[BetaReturnPair, ...]
-    provider_id: str | None
-    price_currency: str | None
-    price_adjustment: str | None
+    market_data: MarketDataContext | None
     converted: bool
 
 
@@ -668,9 +663,7 @@ class _Build:
                     common_beta=share.beta,
                     contribution=share.contribution,
                     pairs=outcome.pairs,
-                    provider_id=outcome.provider_id,
-                    price_currency=outcome.price_currency,
-                    price_adjustment=outcome.price_adjustment,
+                    market_data=outcome.market_data,
                     converted=outcome.converted,
                 )
             )
