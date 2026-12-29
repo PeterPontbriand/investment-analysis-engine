@@ -1,6 +1,6 @@
 # Quick Start for Experienced Developers
 
-This is the terse installation/configuration version. If any step is unfamiliar, use the full [Installation & Configuration Guide](INSTALLATION.md).
+This is the terse installation/configuration version for the command line. The quickest start is the [Suite installer](INSTALLATION.md#install-with-the-suite-installer), which installs the Engine and the Desktop app and opens a sample workspace with no command line. If any step is unfamiliar, use the full [Installation & Configuration Guide](INSTALLATION.md).
 
 ## Prerequisites
 

@@ -4,6 +4,7 @@ This section is for people **using Investment Analysis Engine**.
 
 ## Get the application running
 
+- [Install with the Suite installer](INSTALLATION.md#install-with-the-suite-installer) — the quickest start: one download installs the Engine and the Desktop app, and the Desktop app opens a sample workspace with results.
 - [Installation & Configuration](INSTALLATION.md) — patient, beginner-friendly setup instructions with explanations of Git, the installation folder, SEC EDGAR identification, and troubleshooting.
 - [Local Database Operations](DATABASE.md) — schema preparation, cache settings, backup, and recovery.
 - [Quick Start](QUICKSTART.md) — terse setup for experienced developers and technically comfortable users.

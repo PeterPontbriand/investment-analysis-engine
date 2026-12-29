@@ -12,7 +12,7 @@ Provider data changes over time, so exact values are not prescribed. For each co
 
 S1. Get a current installation.
 
-- No copy yet: follow [Installation, section 1](INSTALLATION.md#1-installation), which ends with making the `ian` command available, then [section 2](INSTALLATION.md#2-configuration) to configure it.
+- No copy yet: follow [Install from the source code with Git](INSTALLATION.md#install-from-the-source-code-with-git), which ends with making the `ian` command available, then [section 2](INSTALLATION.md#2-configuration) to configure it.
 - A copy already exists: follow [Updating an existing installation](INSTALLATION.md#updating-an-existing-installation), which first has you make the `ian` command available if it is not yet. It never changes your settings, your database or your logs.
 
 Then run `ian about`. Expect the installation folder to be the folder your terminal is in, and the commit line to show no uncommitted changes; if it shows `(with uncommitted changes)`, note that in the record.
