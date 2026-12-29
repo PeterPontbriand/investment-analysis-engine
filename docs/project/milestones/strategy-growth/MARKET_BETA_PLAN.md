@@ -343,7 +343,7 @@ Approved by the project owner on 2026-12-17. The list is kept word for word, wit
 ### Not decided here
 
 - The portfolio operation's endpoint, request shape, treatment of cash and holdings without a beta, and whether its
-  saved run keeps the holdings: decided in the portfolio plan (open question in the suite's portfolio checklist).
+  saved run keeps the holdings: decided in the [Portfolio beta plan](PORTFOLIO_BETA_PLAN.md) (decisions PB1 to PB14, approved 2026-12-29).
 - Volatility, maximum drawdown and other Step 4.3 measures: separate lists.
 - Weekly returns and blended benchmarks: later additive changes (BT5, BT19).
 - How the desktop shows beta: a desktop unit.

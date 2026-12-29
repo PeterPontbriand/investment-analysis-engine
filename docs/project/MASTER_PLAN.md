@@ -295,6 +295,7 @@ Momentum, Graham, Free Cash Flow & Earnings Growth, the Piotroski F-Score and th
 Work after release 1.0.0. It adds strategies one at a time, and the use of the Investment Analysis Assistant sets their order. The project owner decided on 2026-12-12 that Step 3.5 ends with release 1.0.0 ([Step 3.5 plan A.28](milestones/v0.2/step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#a28-step-35-ends-at-release-100-2026-12-12)). The candidates are:
 
 - Market beta, the first Step 4.3 risk measure and the first strategy after release 1.0.0. The future portfolio application needs it for portfolio beta. The project owner approved its plan on 2026-12-17: the [Market beta plan](milestones/strategy-growth/MARKET_BETA_PLAN.md);
+- Portfolio beta, the engine's first operation that takes holdings in a request, after release 1.1.0 and shipping in release 1.2.0. The project owner approved its plan on 2026-12-29: the [Portfolio beta plan](milestones/strategy-growth/PORTFOLIO_BETA_PLAN.md);
 - the Step 3.5 rows not built before 1.0.0: valuation multiples, Interest Coverage and ROIC (3.5.5), the accrual ratio (3.5.4b) and Shareholder Yield (3.5.6), with their Golden Suite cases (3.5.7). Their specifications stay in the [Step 3.5 plan](milestones/v0.2/step-3.5/STEP_3_5_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status);
 - ETF aggregation ([P2-ETF](milestones/v0.2/IMPLEMENTATION_PLAN.md#47a-p2--durable-instrument-profiles--etf-aggregate-fcf-growth)), which still needs its own provider-evidence and product-policy decision;
 - the candidates of Step 4.1 below.
