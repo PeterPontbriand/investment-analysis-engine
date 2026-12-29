@@ -8,6 +8,7 @@ document model writes it.
 
 from collections.abc import Iterator
 
+from investment_analysis_engine.analysis.shared.beta_regression import BLUME_PRIOR, BLUME_WEIGHT
 from investment_analysis_engine.analysis.shared.monthly_returns import CalendarMonth
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.failure_classification import provider_failure_of
@@ -36,7 +37,6 @@ from investment_analysis_engine.reporting.explanations import (
 )
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.strategies.market_beta.analyzer import LegEvidence, MarketBetaResult
-from investment_analysis_engine.strategies.market_beta.calculation import BLUME_PRIOR, BLUME_WEIGHT
 from investment_analysis_engine.strategies.market_beta.envelope import (
     DOCUMENT_SCHEMA_VERSION,
     MarketBetaConversionPart,
