@@ -247,13 +247,13 @@ shape or a document lists the change for the release notes of SVC.8.
 ### SVC.9 — Remote access
 
 - **Problem:** an application on another computer of the same user cannot reach the engine.
-- **Decision:** not yet made. Decisions SS20 to SS22 (listening address, encryption without a paid certificate and
-  pairing) are decided before this slice starts. The MCP adapter (SS23) no longer waits for them
+- **Decision:** replaced by the [Engine host plan](../../engine-host/ENGINE_HOST_CONTRACT_AND_SLICE_PLAN.md), approved
+  2026-12-29. Its decisions PI17 and PI42 settle SS20 to SS22 (listening address, encryption without a paid certificate
+  and pairing) for the local network. This slice stays deferred and is not built separately. The MCP adapter (SS23) no longer waits for them
   ([Appendix J](#appendix-j-release-100-and-the-mcp-adapter)).
-- **Reconsider at:** the first planning of the Investment Analysis Assistant after release 1.0.0, which decides whether it needs the engine from another computer.
-- **Scope:** to be set by those decisions.
-- **Branch:** to be set.
-- **Detail:** ⚠ no slice plan yet.
+- **Scope:** none here. The Engine host plan owns the work.
+- **Branch:** none.
+- **Detail:** the [Engine host plan](../../engine-host/ENGINE_HOST_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status).
 
 ### SVC.10 — Several workspaces for one user
 
