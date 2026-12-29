@@ -1,6 +1,6 @@
 # Installation & Configuration
 
-This guide covers the current pre-v1.0 installation and configuration process for Investment Analysis Engine.
+This guide covers the installation and configuration of Investment Analysis Engine.
 
 Installing the application currently involves **three main things**:
 
@@ -82,7 +82,7 @@ copy of the application points `ian` at that copy instead. To remove the command
 
 A *release* is a ready-made copy of one version of the application, published on the project's
 [releases page](https://github.com/PeterPontbriand/investment-analysis-engine/releases). A version such as
-`1.1.0rc1` is a pre-release, which is for testing. Installing one needs no Git, no copy of the project's files and no Python of your own. The suite installer will run the same
+`1.1.0rc1` is a pre-release, which is for testing. Installing one needs no Git, no copy of the project's files and no Python of your own. The [suite installer](https://github.com/PeterPontbriand/investment-analysis-suite) runs the same
 install script that this section describes. The Git route above stays the route for developers and for anyone who wants to read or change the code.
 
 The script puts the engine in the [runtime folder](#the-runtime-folder), starts the engine service, makes it start at login, and puts the
@@ -319,7 +319,7 @@ IAN_DATA_DIR="E:/FinancialData"
 
 The values `IAN_DATA_DIR`, `IAN_LOG_DIR` and the file path in `IAN_DATABASE_URL` must be absolute paths.
 
-These are all the variables the engine reads. From release 1.0.0 the engine keeps them; a variable that is not in this
+These are all the variables the engine reads, except one that only tests use ([Developer setup](../project/DEVELOPER_SETUP.md) describes it). From release 1.0.0 the engine keeps them; a variable that is not in this
 table can change in any release.
 
 | Variable | What it sets | Default |
@@ -360,7 +360,7 @@ The application name, version and text encoding are fixed and cannot be overridd
 
 ### Strategy settings files
 
-Some analysis methods have tunable values: Momentum (the two moving-average windows, the RSI period and the first day of the price history), Graham Growth (its constants) and Market beta (the window, the minimum number of months and the two default benchmarks). Their defaults ship inside the application and are not edited. To use other values, create a file named after the method in the `strategies` folder of your settings folder: `strategies/momentum.toml`, `strategies/graham-growth.toml` or `strategies/beta.toml`. The file may hold only the keys you want to change; every other key keeps its shipped default. For example, a `strategies/momentum.toml` holding only `rsi_period = 21` changes the RSI period and nothing else. The keys are listed in each method's guide ([Momentum](strategies/MOMENTUM.md), [Graham Growth](strategies/GRAHAM_GROWTH.md), [Market beta](strategies/BETA.md#settings)).
+Some analysis methods have tunable values: Momentum (the two moving-average windows, the RSI period and the first day of the price history), Graham Growth (its constants), Market beta (the window, the minimum number of months and the two default benchmarks) and Portfolio beta (the window and the minimum number of months). Their defaults ship inside the application and are not edited. To use other values, create a file named after the method in the `strategies` folder of your settings folder: `strategies/momentum.toml`, `strategies/graham-growth.toml`, `strategies/beta.toml` or `strategies/portfolio-beta.toml`. The file may hold only the keys you want to change; every other key keeps its shipped default. For example, a `strategies/momentum.toml` holding only `rsi_period = 21` changes the RSI period and nothing else. The keys are listed in each method's guide ([Momentum](strategies/MOMENTUM.md), [Graham Growth](strategies/GRAHAM_GROWTH.md), [Market beta](strategies/BETA.md#settings), [Portfolio beta](strategies/PORTFOLIO_BETA.md)).
 
 Changes take effect at the next command you run. A watchlist selection keeps the windows and RSI period that it was created with. Editing those values therefore changes only selections that you create afterwards. The first day of the price history applies whenever an analysis or refresh runs. A Market beta selection keeps its window and minimum, and a selection that names no benchmark takes the default benchmark when it runs. Graham Growth's constants apply when an analysis runs, and each saved run records the constants it used.
 
