@@ -6,20 +6,28 @@ from uuid import UUID
 
 from investment_analysis_engine.api.documents import installed_engine_version
 from investment_analysis_engine.api.request_log import ServiceActivity
+from investment_analysis_engine.application.backup_checks import BackupChecksReport
 from investment_analysis_engine.data.price_lookup import PRICE_LOOKUP_COUNTS
 from investment_analysis_engine.workspace_documents.service import (
+    BackupChecksDocument,
     EngineStatusDocument,
+    FailedBackupCheckDocument,
     LatestErrorDocument,
     PriceLookupCountsDocument,
 )
 
 
 def build_engine_status(
-    running: UUID | None, queued: Sequence[UUID], activity: ServiceActivity, next_scheduled_run: datetime | None
+    running: UUID | None,
+    queued: Sequence[UUID],
+    activity: ServiceActivity,
+    next_scheduled_run: datetime | None,
+    backup_checks: BackupChecksReport,
 ) -> EngineStatusDocument:
     """Build the engine's status from its refresh queue, the requests it has served and its next scheduled run.
 
     ``next_scheduled_run`` is ``None`` when the engine runs no scheduler (``ian serve``) or no schedule is set.
+    ``backup_checks`` is what the engine's checker of its own backups reports.
     """
     error = activity.latest_error
     counts = PRICE_LOOKUP_COUNTS.snapshot()
@@ -41,6 +49,19 @@ def build_engine_status(
             provider_requests=counts.provider_requests,
             cache_hits=counts.cache_hits,
             shared_requests=counts.shared_requests,
+        ),
+        backup_checks=BackupChecksDocument(
+            enabled=backup_checks.enabled,
+            newest_backup_at=backup_checks.newest_backup_at,
+            last_success_at=backup_checks.last_success_at,
+            failed=tuple(
+                FailedBackupCheckDocument(
+                    backup_id=item.backup_id,
+                    checked_at=item.checked_at,
+                    reason=item.reason,
+                )
+                for item in backup_checks.failed
+            ),
         ),
     )
 

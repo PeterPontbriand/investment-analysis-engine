@@ -24,7 +24,7 @@ from typing import Annotated, NoReturn, Protocol
 import typer
 import uvicorn
 
-from investment_analysis_engine.api.app import create_app, refresh_jobs_of, scheduler_of
+from investment_analysis_engine.api.app import backup_checker_of, create_app, refresh_jobs_of, scheduler_of
 from investment_analysis_engine.api.origins import normalize_origin
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.database import open_database
@@ -290,6 +290,7 @@ def run_server(  # noqa: PLR0913 - each argument is one independent part of a la
     )
     jobs = refresh_jobs_of(app)
     scheduler = scheduler_of(app)
+    backup_checker = backup_checker_of(app)
     shutdown = _ShutdownClock(jobs)
     server = _AnnouncingServer(config, on_started=on_started, on_stopping=shutdown.begin)
     shutdown_holder.append(shutdown)
@@ -300,11 +301,15 @@ def run_server(  # noqa: PLR0913 - each argument is one independent part of a la
         ).start()
     if scheduler is not None:
         scheduler.start()
+    if backup_checker is not None:
+        backup_checker.start()
     try:
         server.run(sockets=[listener])
     except KeyboardInterrupt:
         logger.info("Interrupted; the server has stopped.")
     finally:
+        if backup_checker is not None:
+            backup_checker.stop()
         if scheduler is not None:
             scheduler.stop()
         listener.close()

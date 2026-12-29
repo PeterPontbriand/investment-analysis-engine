@@ -305,3 +305,44 @@ def test_the_test_only_refresh_delay_is_read_from_its_environment_variable(
     monkeypatch.setenv("IAN_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("IAN_TEST_ONLY_REFRESH_ENTRY_DELAY_SECONDS", "2")
     assert ProjectSettings().test_only_refresh_entry_delay_seconds == 2
+
+
+def test_backup_check_settings_default_to_on_weekly_and_three_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("IAN_BACKUP_CHECK_ENABLED", "IAN_BACKUP_CHECK_INTERVAL_DAYS", "IAN_BACKUP_CHECKS_PER_RUN"):
+        monkeypatch.delenv(name, raising=False)
+
+    configured = ProjectSettings()
+
+    assert configured.backup_check_enabled is True
+    assert configured.backup_check_interval_days == 7
+    assert configured.backup_checks_per_run == 3
+
+
+def test_backup_check_settings_are_read_from_ian_prefixed_variables(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("IAN_BACKUP_CHECK_ENABLED", "false")
+    monkeypatch.setenv("IAN_BACKUP_CHECK_INTERVAL_DAYS", "1")
+    monkeypatch.setenv("IAN_BACKUP_CHECKS_PER_RUN", "10")
+
+    configured = ProjectSettings()
+
+    assert configured.backup_check_enabled is False
+    assert configured.backup_check_interval_days == 1
+    assert configured.backup_checks_per_run == 10
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("IAN_BACKUP_CHECK_INTERVAL_DAYS", "0"),
+        ("IAN_BACKUP_CHECK_INTERVAL_DAYS", "weekly"),
+        ("IAN_BACKUP_CHECKS_PER_RUN", "0"),
+        ("IAN_BACKUP_CHECKS_PER_RUN", "-2"),
+    ],
+)
+def test_backup_check_settings_reject_a_value_that_is_not_a_positive_whole_number(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
+
+    with pytest.raises(ValidationError):
+        ProjectSettings()

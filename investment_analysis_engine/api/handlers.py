@@ -82,6 +82,7 @@ from investment_analysis_engine.api.selection_forms import build_selection_form_
 from investment_analysis_engine.api.service_documents import build_engine_status
 from investment_analysis_engine.api.workspace_header import WORKSPACE_HEADER, record_workspace
 from investment_analysis_engine.application.analysis import analyze
+from investment_analysis_engine.application.backup_checks import BackupChecksReport
 from investment_analysis_engine.application.clients import (
     Caller,
     ScopeNotGrantedError,
@@ -988,22 +989,43 @@ type NextRun = Callable[[], datetime | None]
 """Returns the instant of the next scheduled refresh, or ``None`` when the engine has none."""
 
 
-def _engine_status(jobs: RefreshJobsOfServer, activity: ServiceActivity, next_run: NextRun) -> EngineStatusDocument:
+type BackupChecksSource = Callable[[], BackupChecksReport]
+"""Returns what the engine reports about the automatic checks of its own backups."""
+
+
+@dataclass(frozen=True)
+class StatusSources:
+    """Where the engine's status gets what only the running service knows.
+
+    Attributes:
+        jobs: The server's latest refresh job holder, which says what runs and what waits.
+        activity: What the request log learned.
+        next_run: The next scheduled refresh.
+        backup_checks: The report of the automatic backup checks.
+    """
+
+    jobs: RefreshJobsOfServer
+    activity: ServiceActivity
+    next_run: NextRun
+    backup_checks: BackupChecksSource
+
+
+def _engine_status(sources: StatusSources) -> EngineStatusDocument:
     """Return what this engine reports about itself."""
-    running, queued = jobs.queue()
-    return build_engine_status(running, queued, activity, next_run())
+    running, queued = sources.jobs.queue()
+    return build_engine_status(running, queued, sources.activity, sources.next_run(), sources.backup_checks())
 
 
-def _get_service_status(jobs: RefreshJobsOfServer, activity: ServiceActivity, next_run: NextRun) -> Operation:
+def _get_service_status(sources: StatusSources) -> Operation:
     def operation(_context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
-        return _engine_status(jobs, activity, next_run)
+        return _engine_status(sources)
 
     return operation
 
 
-def _get_diagnostics(jobs: RefreshJobsOfServer, activity: ServiceActivity, next_run: NextRun) -> Operation:
+def _get_diagnostics(sources: StatusSources) -> Operation:
     def operation(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
-        return build_diagnostic_report(context, _caller(parameters).user_id, _engine_status(jobs, activity, next_run))
+        return build_diagnostic_report(context, _caller(parameters).user_id, _engine_status(sources))
 
     return operation
 
@@ -1014,15 +1036,19 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
     activity: ServiceActivity,
     gate: threading.Lock,
     next_run: NextRun,
+    *,
+    backup_checks: BackupChecksSource,
 ) -> Mapping[str, Operation]:
     """Return the operation of each route in the table, keyed by the route's operation ID.
 
     ``refresh_jobs`` is the server's one latest refresh job, which the four refresh routes share. ``gate`` is one lock
     that makes the check of a running refresh and the start of a refresh or a workspace switch one step, so they never
-    overlap; the scheduler holds it to start a refresh too. ``next_run`` gives the next scheduled run for the status.
+    overlap; the scheduler holds it to start a refresh too. ``next_run`` gives the next scheduled run for the status,
+    and ``backup_checks`` the report of the automatic backup checks.
     ``stop_server`` asks the server to stop; the server finishes the requests in flight, so the stop request still
     gets its answer. ``activity`` is what the request log learned, which the status and the diagnostic report state.
     """
+    sources = StatusSources(refresh_jobs, activity, next_run, backup_checks)
     return {
         "get_info": _info(),
         "get_openapi": _get_openapi,
@@ -1081,8 +1107,8 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
         "list_clients": _list_clients,
         "change_client_scopes": _change_client_scopes,
         "remove_client": _remove_client,
-        "get_service_status": _get_service_status(refresh_jobs, activity, next_run),
-        "get_diagnostics": _get_diagnostics(refresh_jobs, activity, next_run),
+        "get_service_status": _get_service_status(sources),
+        "get_diagnostics": _get_diagnostics(sources),
         "stop_service": _stop_service(refresh_jobs, gate, stop_server),
     }
 

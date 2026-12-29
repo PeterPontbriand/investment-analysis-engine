@@ -28,6 +28,7 @@ from investment_analysis_engine.api.request_log import RequestLog, ServiceActivi
 from investment_analysis_engine.api.responses import failure_of
 from investment_analysis_engine.api.routes import ROUTES, RouteSpec
 from investment_analysis_engine.api.workspace_header import WorkspaceHeader, add_workspace_headers
+from investment_analysis_engine.application.backup_checks import NO_BACKUP_CHECKS, BackupChecker
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.refresh import prepare_refresh
 from investment_analysis_engine.application.refresh_jobs import RefreshJobs
@@ -140,7 +141,8 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
 
     Returns:
         The ASGI application. It serves exactly the routes of the route table, and keeps one latest refresh job. With
-        ``clients`` it also holds a scheduler, which the caller starts and stops (see :func:`scheduler_of`).
+        ``clients`` it also holds a scheduler and a backup checker, which the caller starts and stops (see
+        :func:`scheduler_of` and :func:`backup_checker_of`).
     """
     context = replace(context, environment_sec_identity=False)
     folder = context.settings.config_dir
@@ -149,8 +151,14 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
     activity = ServiceActivity()
     gate = threading.Lock()
     scheduler = Scheduler(context, _scheduled_start(refresh_jobs, gate)) if clients else None
+    backup_checker = BackupChecker(context.settings) if clients else None
     handlers = operations(
-        refresh_jobs, stop_server, activity, gate, (lambda: None) if scheduler is None else scheduler.next_run
+        refresh_jobs,
+        stop_server,
+        activity,
+        gate,
+        (lambda: None) if scheduler is None else scheduler.next_run,
+        backup_checks=(lambda: NO_BACKUP_CHECKS) if backup_checker is None else backup_checker.report,
     )
     app = Starlette(
         routes=[_route(route, endpoint_for(route, handlers[route.operation_id], context)) for route in ROUTES],
@@ -167,6 +175,7 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
     app.router.redirect_slashes = False
     app.state.refresh_jobs = refresh_jobs
     app.state.scheduler = scheduler
+    app.state.backup_checker = backup_checker
     return app
 
 
@@ -177,6 +186,13 @@ def refresh_jobs_of(app: Starlette) -> RefreshJobsOfServer:
     return jobs
 
 
+def backup_checker_of(app: Starlette) -> BackupChecker | None:
+    """Return the backup checker of a server built with ``clients``, or ``None`` when the server has none."""
+    checker = app.state.backup_checker
+    assert checker is None or isinstance(checker, BackupChecker)  # create_app sets it
+    return checker
+
+
 def scheduler_of(app: Starlette) -> Scheduler | None:
     """Return the scheduler of a server built by :func:`create_app` with ``clients``, or ``None`` when it has none."""
     scheduler = app.state.scheduler
@@ -184,4 +200,4 @@ def scheduler_of(app: Starlette) -> Scheduler | None:
     return scheduler
 
 
-__all__ = ["ENDPOINT_NOT_FOUND_MESSAGE", "create_app", "refresh_jobs_of", "scheduler_of"]
+__all__ = ["ENDPOINT_NOT_FOUND_MESSAGE", "backup_checker_of", "create_app", "refresh_jobs_of", "scheduler_of"]
