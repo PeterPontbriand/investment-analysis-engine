@@ -4,6 +4,7 @@ Every return and rate here is a synthetic number made by this file. The expected
 ``docs/user/FINANCE_MATH.md``, not copied from a run.
 """
 
+import json
 import threading
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
@@ -18,6 +19,8 @@ from investment_analysis_engine.analysis.shared.monthly_returns import CalendarM
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import MetricStatus
 from investment_analysis_engine.data.exchange_rate import ExchangeRates
+from investment_analysis_engine.reporting.documents.strategy_document import strategy_document_json
+from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.strategies.portfolio_beta.analyzer import (
     CollectedReturns,
     DefaultBenchmarks,
@@ -28,6 +31,11 @@ from investment_analysis_engine.strategies.portfolio_beta.analyzer import (
     PortfolioBetaResult,
     ReturnsRequest,
     window_months,
+)
+from investment_analysis_engine.strategies.portfolio_beta.codec import decode_portfolio_beta, encode_portfolio_beta
+from investment_analysis_engine.strategies.portfolio_beta.presenter import (
+    build_portfolio_beta_document,
+    render_portfolio_beta,
 )
 from investment_analysis_engine.strategies.portfolio_beta.vocabulary import PortfolioBetaReason
 
@@ -385,3 +393,77 @@ def test_the_holding_runner_raises_a_defect_after_the_started_holdings_finish() 
         HoldingRunner(analyze, workers=2).run(["A", "B", "C", "D"])
     with pytest.raises(ValueError, match="workers"):
         HoldingRunner(analyze, workers=0)
+
+
+def test_the_evidence_round_trips_through_the_codec_without_recalculation() -> None:
+    portfolio = _portfolio(
+        [_line("a", "AAA", "1000"), _line("c", "BBB.TO", "1250", "CAD"), _line("g", None, "3")],
+        cash=[{"currency": "CAD", "amount": "12.5"}],
+    )
+    result = _run(portfolio, {"AAA": _outcome("AAA", 1.0), "BBB.TO": _outcome("BBB.TO", 0.7)})
+    stored = encode_portfolio_beta(result)
+    assert decode_portfolio_beta(stored) == result
+    stopped = _run(_portfolio([_line("gic", None, "500")]), {})
+    assert decode_portfolio_beta(encode_portfolio_beta(stopped)) == stopped
+
+
+def test_the_codec_refuses_evidence_of_another_method_or_version() -> None:
+    result = _run(_portfolio([_line("a", "AAA", "5")]), {"AAA": _outcome("AAA", 1.0)})
+    stored = encode_portfolio_beta(result)
+    inner = stored["result"]
+    assert isinstance(inner, dict)
+    for key, value in (("method_id", "other"), ("method_version", 2), ("schema_version", 9)):
+        with pytest.raises(ValueError, match="do not match"):
+            decode_portfolio_beta({**stored, "result": {**inner, key: value}})
+
+
+def _sample_result() -> PortfolioBetaResult:
+    portfolio = _portfolio(
+        [_line("a", "AAA", "1000", label="First"), _line("n", "NEW", "500"), _line("g", None, "3")],
+        cash=[{"currency": "CAD", "amount": "125"}],
+    )
+    return _run(portfolio, {"AAA": _outcome("AAA", 1.0), "NEW": _outcome("NEW", 0.5, months=MONTHS[4:])})
+
+
+def test_the_document_carries_every_part_and_marks_the_license_as_a_whole() -> None:
+    result = _sample_result()
+    document = build_portfolio_beta_document(result, "job-1")
+    text = json.loads(strategy_document_json(document))
+    assert text["portfolio_analysis_id"] == "job-1"
+    assert text["status"] == "ok"
+    assert text["return_currency"] == "USD"
+    assert text["first_month"] == "2024-12"
+    assert text["invested_value"] == "1500.00"
+    assert text["left_out"][0]["reason_code"] == "no_ticker"
+    assert text["left_out"][0]["share_of_invested"] == pytest.approx(3 / 1500)
+    assert text["conversion"]["source"] == "bank_of_canada"
+    assert [item["reference"] for item in text["limiting_holdings"]] == ["n"]
+    assert text["limiting_holdings"][0]["ticker"] == "NEW"
+    assert {len(item["pairs"]) for item in text["holdings"]} == {24, 20}
+    assert text["license_classes"]["parts"] == {}
+    assert text["license_classes"]["document"]
+
+
+def test_the_text_modes_show_the_headline_the_coverage_and_what_is_left_out() -> None:
+    result = _sample_result()
+    concise = render_portfolio_beta(result, PresentationMode.CONCISE)
+    assert "Beta of the whole portfolio, cash included" in concise
+    assert "Coverage:" in concise
+    assert "Left out: g (no_ticker)" in concise
+    assert "Shortens the window: n" in concise
+    details = render_portfolio_beta(result, PresentationMode.DETAILS)
+    assert "Holdings in the beta" in details
+    assert "Exchange rate: 1.25" in details
+    assert "fixed weights" in details
+    diagnostics = render_portfolio_beta(result, PresentationMode.DIAGNOSTICS)
+    assert "Common months" in diagnostics
+    assert json.loads(render_portfolio_beta(result, PresentationMode.JSON))["analysis"] == "portfolio_beta"
+
+
+def test_a_run_without_a_beta_says_why() -> None:
+    stopped = _run(_portfolio([_line("gic", None, "500")]), {})
+    assert "No beta: No holding of the portfolio can be included" in render_portfolio_beta(stopped)
+    document = build_portfolio_beta_document(stopped)
+    assert document.invested is None
+    assert document.whole is None
+    assert document.reason_code is PortfolioBetaReason.NO_INCLUDED_HOLDINGS
