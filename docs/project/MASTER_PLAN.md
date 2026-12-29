@@ -221,6 +221,10 @@ System settings are managed through the project's centralized `ProjectSettings` 
 
 **Release 1.0.0.** Milestone v0.2 ends with engine release 1.0.0, the first release that is not a pre-release. The project owner decided this on 2026-12-12; the decisions are in the [v0.2 plan](milestones/v0.2/IMPLEMENTATION_PLAN.md#appendix-a-path-to-release-100-decisions). The work after 1.0.0 has no milestone numbers: the packages above are released as `1.x` versions, and the use of the Investment Analysis Assistant sets their order. The headings v0.3 and v0.4 below keep their names so that links to them still work. The milestone "v1.0 — continuous verification" is retired, because its only step is already met.
 
+**Carry into the next release (after 1.2.0).** The change that prepares the next engine release reads this list. The change that completes an item removes it.
+
+- **The website's installation page.** The [published page](https://peterpontbriand.github.io/investment-analysis-suite/docs/installation.html) comes from release 1.2.0. Its section "A computer that stays on" still ends with a paragraph about one example device. The paragraph left [the guide](../user/INSTALLATION.md#a-computer-that-stays-on) on 2026-12-29, because the documents name no hardware brand or model. The page changes when the Suite catalogue lists the next engine release. After that, open the page and check that the paragraph is gone.
+
 **Work-package identifiers.** Within an active milestone's own implementation plan, most
 work-package rows follow the roadmap's own decimal Step/Slice numbering (`2.3`, `3.3A`, ...).
 A smaller number of rows instead use a short, milestone-scoped letter code, reserved for work
@@ -300,7 +304,7 @@ Work after release 1.0.0. It adds strategies one at a time, and the use of the I
 - ETF aggregation ([P2-ETF](milestones/v0.2/IMPLEMENTATION_PLAN.md#47a-p2--durable-instrument-profiles--etf-aggregate-fcf-growth)), which still needs its own provider-evidence and product-policy decision;
 - the candidates of Step 4.1 below.
 
-A new strategy is an additive change, so it ships in a `1.x` release. Release 1.1.0 holds Market beta, the exchange-rate endpoint that Investment Analysis Portfolio needs, agent skills for contributors and explanations of unavailable tests and metrics: the [release 1.1.0 plan](milestones/release-1.1/RELEASE_1_1_CONTRACT_AND_SLICE_PLAN.md). A strategy that a [simulated contributor run](SIMULATED_CONTRIBUTOR_RUN.md) adds ships in 1.0.0 only if it merges before the first release candidate.
+A new strategy is an additive change, so it ships in a `1.x` release. Release 1.1.0 holds Market beta, the exchange-rate endpoint that Investment Analysis Portfolio needs, agent skills for contributors and explanations of unavailable tests and metrics: the [release 1.1.0 plan](milestones/release-1.1/RELEASE_1_1_CONTRACT_AND_SLICE_PLAN.md). The [simulated contributor run](SIMULATED_CONTRIBUTOR_RUN.md) is deferred to a future milestone (project owner, 2026-12-29).
 
 ### **Milestone v1.0: Continuous Verification**
 **Retired on 2026-12-12.** Its only step, 6.3, is met: the canonical Golden Suite runs inside pytest on every pull request and every push to `main`. The text below is kept as history.
