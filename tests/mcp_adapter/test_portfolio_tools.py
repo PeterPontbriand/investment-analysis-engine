@@ -66,4 +66,4 @@ def test_a_portfolio_document_with_personal_use_data_is_withheld_as_a_whole() ->
     assert withheld.document["analysis"]["document"] is None
     assert withheld.document["analysis"]["text"] is None
     assert "$.analysis.document" in withheld.withheld
-    assert "AAA" not in json.dumps(withheld.document)
+    assert "AAA" not in json.dumps(withheld.document, ensure_ascii=False)
