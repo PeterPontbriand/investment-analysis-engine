@@ -10,7 +10,7 @@ the API, and it answers the engine's JSON document. The engine gives evidence, n
 
 ## Connect an AI app with the suite installer
 
-The [suite installer](https://github.com/PeterPontbriand/investment-analysis-suite) is the way to connect an AI app
+The [suite installer](https://peterpontbriand.github.io/investment-analysis-suite/) is the way to connect an AI app
 without a terminal. Its **MCP Adapter** part installs the adapter and sets it up. It runs `ian-mcp setup --json` itself,
 and shows "Ready for AI apps" when the adapter reaches the engine service. Then it offers:
 
@@ -29,15 +29,14 @@ Each engine release has the adapter's wheel, `investment_analysis_mcp-<version>-
 Its version is always the engine's version. The adapter refuses an engine that does not serve API `v1` or does not
 mark the [license classes](GLOSSARY.md#license-class) of its data.
 
-- **From a release:** run `install.sh` or `install.ps1` of the release with `install --adapter`, as [Install the engine
-  alone](INSTALLATION.md#install-the-engine-alone) describes. When the engine is installed already, run `adapter add` instead. The script
-  keeps the adapter in its own environment beside the engine's. It puts `ian-mcp` on your `PATH`, beside `ian`, and `adapter remove` takes
-  it away. On Windows PowerShell:
+Run `install.sh` or `install.ps1` of the release with `install --adapter`, as [Install the engine
+alone](INSTALLATION.md#install-the-engine-alone) describes. When the engine is installed already, run `adapter add` instead. The script
+keeps the adapter in its own environment beside the engine's. It puts `ian-mcp` on your `PATH`, beside `ian`, and `adapter remove` takes
+it away. On Windows PowerShell:
 
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File .\install.ps1 adapter add
-  ```
-
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 adapter add
+```
 
 ## Set it up
 
@@ -59,7 +58,7 @@ mark the [license classes](GLOSSARY.md#license-class) of its data.
 3. Add the lines that `ian-mcp setup` shows to your MCP host's configuration, then restart the host. The lines name
    the command `ian-mcp` in the `bin` folder of the engine's runtime folder, and the argument `serve`. An engine
    update keeps that command in place, so the lines stay valid. On Windows the lines start the command through
-   `cmd.exe`. A Git copy has no runtime folder, so its lines name the full path of `ian-mcp`.
+   `cmd.exe`.
 
 4. Check the connection at any time:
 

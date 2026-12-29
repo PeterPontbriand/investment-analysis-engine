@@ -229,8 +229,8 @@ def restore_backup(
         known = {record.id: record for record in backups(context)}
         when = f" from {known[backup_id].created_at.strftime('%Y-%m-%d %H:%M')} UTC" if backup_id in known else ""
         confirm_action(
-            f"Restore backup {backup_id}{when}? All your data changes back to how it was then, including the SEC "
-            "identity; changes made since are lost. A backup of the current data is made first.",
+            f"Restore backup {backup_id}{when}? All your data changes back to how it was then, and "
+            "changes made since are lost. A backup of the current data is made first.",
             yes=yes,
         )
         status = restore(context, backup_id)
@@ -278,10 +278,10 @@ def erase_all_data(
     context = _context(database_url, json_output=json_output)
     with workspace_failures("db erase", json_output=json_output):
         confirm_action(
-            "Delete ALL your data: watchlists, saved runs, refreshed data and the stored SEC identity, with the "
-            "sample workspace's files? This cannot be undone. Your backups are "
+            "Delete ALL your data: watchlists, saved runs and refreshed data, with the sample workspaces' "
+            "files? This cannot be undone. Your backups are "
             + ("deleted as well, which you confirm next" if delete_backups else "kept")
-            + ". Your settings folder is not touched.",
+            + ". Your settings folder, with your name and email, is not touched.",
             yes=yes,
         )
         if delete_backups:

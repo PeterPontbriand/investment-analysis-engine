@@ -34,6 +34,7 @@ ian fcf-growth MSFT --json
 | `--details` | Explain annual inputs, calculation formulas and selected classification basis. |
 | `--diagnostics` | Show the resolver execution trace. |
 | `--json` | Emit the complete versioned typed result. |
+| `--save-run` | Persist this attempt as a durable Analysis Run. |
 
 Run `ian fcf-growth --help` for the command's current option help. The three presentation switches are mutually exclusive.
 
@@ -288,7 +289,7 @@ FCF yield may appear as optional context when market capitalization at the bound
 ## Watchlist options
 <!-- help:exclude -->
 
-`watchlist add-selection fcf-growth` accepts `--growth-years`, `--forward-policy`, `--classification-basis` and `--currency`. It always uses SEC EDGAR data, matching the direct `fcf-growth` command. See [Local Research Workspace](../WORKSPACE.md#strategies-and-their-watchlist-options) for the command that takes them.
+`watchlist add-selection fcf-growth` accepts `--growth-years`, `--forward-policy`, `--classification-basis`, `--currency`, `--as-of` and `--no-cache`. It always uses SEC EDGAR data, matching the direct `fcf-growth` command. See [Local Research Workspace](../WORKSPACE.md#strategies-and-their-watchlist-options) for the command that takes them.
 
 ## Related documentation
 <!-- help:exclude -->

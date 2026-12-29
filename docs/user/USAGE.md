@@ -211,9 +211,7 @@ The `result` of the body is `null` when no calculation ran, and `reason` and `re
 
 A Graham document's `quote` part carries `provider_failure` (`input` `current_price`, `provider_id`, `kind`) when the optional quote failed with a classified provider failure, otherwise `null`; it does not change `status`. A Graham document's body begins with `price_comparison` (`status`, `reason`, `percent`, `security_unit_evidence`, `provenance`, `quote_freshness`); its `percent` matches `result.margin_of_safety_percent`, and a comparison that was not made is `null`. A Graham document's `reason_code` sits immediately before `reason`: it is `null` exactly when `status` is `ok`, and otherwise names the cause, as each Graham guide's reason codes list.
 
-Presentation versions: Momentum **15**, Graham Number **16**, Graham Growth **16**, FCF Growth **16**, Piotroski **7**. FCF's canonical result schema is **5** and its method version **2**.
-
-Each strategy's document is described by a published schema: `schemas/momentum.schema.json`, `schemas/graham-number.schema.json`, `schemas/graham-growth.schema.json` and `schemas/fcf-growth.schema.json`. `runs show --json` writes the saved run's own strategy document, described by the same schema as the direct command's. Every key is always present: a value that is absent is `null`, not an omitted key. The document's `schema_version` is independent of the method version and of the stored result's schema version, which FCF Growth also writes (`method_version`, `result_schema_version`, directly after the header).
+Each strategy's document is described by a published schema in `schemas/`, named after its command (for example `schemas/momentum.schema.json`). The schema states the document's current `schema_version`. `runs show --json` writes the saved run's own strategy document, described by the same schema as the direct command's. Every key is always present: a value that is absent is `null`, not an omitted key. The document's `schema_version` is independent of the method version and of the stored result's schema version, which FCF Growth also writes (`method_version`, `result_schema_version`, directly after the header).
 
 Quote timing distinguishes original retrieval from market observation. Filing venue evidence is separate from current identity. Momentum retains cache/provider resolution evidence and a typed crossover result. Missing numeric values remain `null`, never zero or non-standard `NaN`.
 
@@ -279,7 +277,7 @@ Overrides are recorded as overrides rather than being presented as provider-veri
 
 ## Data sources
 
-The Graham commands and `fcf-growth` read company facts from SEC EDGAR, and the Graham commands read the optional current quote from yfinance. No option selects another source, so a result never silently substitutes a different source or financial basis.
+Company facts come from SEC EDGAR, and share prices and price histories come from Yahoo Finance. Each [strategy guide](strategies/README.md) describes the inputs its command reads. No option selects another source, so a result never silently substitutes a different source or financial basis.
 
 ## When a command cannot produce a result
 
@@ -345,8 +343,8 @@ present, with `not_checked`. Branch on `verdict`; the lines are messages for peo
 
 In `--json` mode a failed call can therefore take up to 12 seconds longer for each provider it names (the time limit
 plus a short grace period, 24 seconds when a `refresh` implicates both providers), because the test request runs before
-the document is written. Use `--no-provider-check`, or set `IAN_PROVIDER_CHECK=false`, to avoid the wait. The option
-`--no-provider-check` is on exactly these five commands. Two engine settings, read as environment variables in the
+the document is written. Use `--no-provider-check`, or set `IAN_PROVIDER_CHECK=false`, to avoid the wait. Every direct
+instrument analysis command and `refresh` have the option. Two engine settings, read as environment variables in the
 same way as the others, control the check everywhere:
 
 | Setting | Default | Meaning |
@@ -493,7 +491,7 @@ so and exits 1.
 
 `--lookup` looks the instrument up as an analysis does: the stored details are used while they are fresh, and otherwise the
 data providers are asked and the result is stored. Without an SEC identity set up, a lookup asks Yahoo alone; its answer has no issuer identifier and is shown but not stored, and an already stored profile is shown as before. `--json` prints the
-instrument profile document, `schemas/instrument-profile.schema.json`, whose `schema_version` is 2; a failure is the usual
+instrument profile document, `schemas/instrument-profile.schema.json`, whose `schema_version` is 3; a failure is the usual
 failure document. Details stored by an earlier version of the engine are looked up again the next time the ticker is
 analyzed or looked up.
 

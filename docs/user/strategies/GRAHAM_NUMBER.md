@@ -177,10 +177,11 @@ This application currently uses eligible SEC filing facts for:
 
 - completed annual diluted EPS from reviewed `10-K`/`20-F`/`40-F` forms and
   exact [US GAAP](../GLOSSARY.md#us-gaap) or [IFRS](../GLOSSARY.md#ifrs) concepts; and
-- US GAAP fiscal-year-end accounting components used to derive BVPS
-  conservatively.
+- fiscal-year-end accounting components used to derive BVPS conservatively.
 
-IFRS BVPS, preferred-zero inference for IFRS, custom-extension fallbacks, and
+For a company that reports under IFRS, BVPS is available only when the filing
+states its share capital by class and its amounts reconcile exactly ([the rules](../FINANCE_MATH.md#book-value-per-common-share)).
+Preferred-zero inference for IFRS, custom-extension fallbacks, and
 broader-concept substitution are not supported. A filing per-share value is
 compared with a current quote only when affirmative evidence establishes a
 matching-currency ordinary-share 1:1 relationship. A quote in Canadian or US dollars is first
