@@ -5,9 +5,9 @@ carries no weights: a strategy derives them. Amounts are exact decimals, never f
 """
 
 from decimal import Decimal, InvalidOperation
-from typing import Final, Self
+from typing import Annotated, Final, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, field_validator, model_validator
 
 from investment_analysis_engine.core.tickers import normalize_ticker
 
@@ -24,6 +24,9 @@ RETURN_CURRENCIES: Final = ("USD", "CAD")
 """The currencies a portfolio's amounts are measured in: those the Bank of Canada rate converts between."""
 
 _CURRENCY_LENGTH: Final = 3
+
+type DecimalText = Annotated[Decimal, WithJsonSchema({"type": "string", "examples": ["1250.50"]})]
+"""An amount, written in JSON as decimal text such as ``"1250.50"``, never as a number, so no digit is lost."""
 
 
 def _decimal_of(value: object) -> Decimal:
@@ -63,12 +66,22 @@ class PortfolioLine(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    reference: str = Field(min_length=1, max_length=MAX_REFERENCE_LENGTH)
-    label: str | None = Field(default=None, max_length=MAX_LABEL_LENGTH)
-    ticker: str | None = None
-    left_out: bool = False
-    currency: str
-    value: Decimal
+    reference: str = Field(
+        min_length=1,
+        max_length=MAX_REFERENCE_LENGTH,
+        description="The client's key for the line, unique in the portfolio and echoed back in every result.",
+    )
+    label: str | None = Field(
+        default=None, max_length=MAX_LABEL_LENGTH, description="A name for the line, or null; it is text from outside."
+    )
+    ticker: str | None = Field(
+        default=None, description="The ticker, or null for a holding with no ticker, such as a bond or a GIC."
+    )
+    left_out: bool = Field(
+        default=False, description="Whether to leave the line out of the calculation; it is still reported."
+    )
+    currency: str = Field(description="The currency of the value, a three-letter ISO 4217 code such as USD or CAD.")
+    value: DecimalText = Field(description="The market value of the line in its currency, as decimal text above zero.")
 
     @field_validator("currency", mode="before")
     @classmethod
@@ -110,8 +123,8 @@ class CashAmount(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    currency: str
-    amount: Decimal
+    currency: str = Field(description="The currency of the cash, USD or CAD.")
+    amount: DecimalText = Field(description="The cash in that currency, as decimal text, zero or more.")
 
     @field_validator("currency", mode="before")
     @classmethod
@@ -141,9 +154,15 @@ class PortfolioInput(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    return_currency: str
-    lines: tuple[PortfolioLine, ...] = Field(min_length=1, max_length=MAX_LINES)
-    cash: tuple[CashAmount, ...] = ()
+    return_currency: str = Field(
+        description="The currency every result amount is measured in, USD or CAD; each line is converted to it."
+    )
+    lines: tuple[PortfolioLine, ...] = Field(
+        min_length=1,
+        max_length=MAX_LINES,
+        description=f"One to {MAX_LINES} lines, each with its own reference and no ticker twice.",
+    )
+    cash: tuple[CashAmount, ...] = Field(default=(), description="The cash held, at most one amount for each currency.")
 
     @field_validator("return_currency", mode="before")
     @classmethod

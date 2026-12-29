@@ -15,13 +15,16 @@ from typer.testing import CliRunner
 
 from investment_analysis_engine.analysis.portfolio_input import PortfolioInput
 from investment_analysis_engine.analysis.shared.holding_runner import HoldingProgress
+from investment_analysis_engine.application import portfolio_analyses
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.portfolio_analyses import list_portfolio_analyses
 from investment_analysis_engine.cli import app
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.strategies.portfolio_beta.analyzer import PortfolioBetaResult
 from investment_analysis_engine.strategies.portfolio_beta.selection import PortfolioBetaSelection
 from investment_analysis_engine.strategies.portfolio_beta.vocabulary import PortfolioBetaReason
+from investment_analysis_engine.strategy_wiring import PORTFOLIO_BETA
 from tests._portfolio_beta import failed, line, outcome, portfolio_of, run_portfolio
 
 runner = CliRunner()
@@ -49,7 +52,7 @@ def fake_run(isolated_cli_settings: ProjectSettings, monkeypatch: pytest.MonkeyP
             on_progress(HoldingProgress(0, "AAA", 1, 1))
         return run_portfolio(portfolio_of([line("a", "AAA", "100")]), {"AAA": outcome("AAA", 1.0)})
 
-    monkeypatch.setattr("investment_analysis_engine.cli_portfolio.run_portfolio_beta", run)
+    monkeypatch.setattr(portfolio_analyses, "_RUNNERS", {PORTFOLIO_BETA.method_id: run})
 
 
 def _request(tmp_path: Path, body: dict[str, Any] | str | None = None) -> str:
@@ -182,8 +185,28 @@ def test_a_run_without_a_beta_exits_with_one(tmp_path: Path, monkeypatch: pytest
             {"AAA": failed("AAA", PortfolioBetaReason.INSUFFICIENT_HISTORY, CalculationStatus.INPUT_UNAVAILABLE)},
         )
 
-    monkeypatch.setattr("investment_analysis_engine.cli_portfolio.run_portfolio_beta", run)
+    monkeypatch.setattr(portfolio_analyses, "_RUNNERS", {PORTFOLIO_BETA.method_id: run})
     result = runner.invoke(app, ["portfolio-beta", "--request", _request(tmp_path)])
 
     assert result.exit_code == 1
     assert "No beta:" in result.stderr
+
+
+def test_save_keeps_the_analysis_and_names_its_id(tmp_path: Path, isolated_cli_settings: ProjectSettings) -> None:
+    result = runner.invoke(app, ["portfolio-beta", "--request", _request(tmp_path), "--save", "--json"])
+    saved = list_portfolio_analyses(ApplicationContext(settings=isolated_cli_settings), 10, 0).summaries
+
+    assert result.exit_code == 0
+    assert len(saved) == 1
+    assert f"Saved portfolio analysis {saved[0].portfolio_analysis_id}" in result.stderr
+    assert json.loads(result.stdout)["portfolio_analysis_id"] == str(saved[0].portfolio_analysis_id)
+
+
+def test_without_save_nothing_is_kept_and_the_document_names_no_id(
+    tmp_path: Path, isolated_cli_settings: ProjectSettings
+) -> None:
+    result = runner.invoke(app, ["portfolio-beta", "--request", _request(tmp_path), "--json"])
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["portfolio_analysis_id"] is None
+    assert list_portfolio_analyses(ApplicationContext(settings=isolated_cli_settings), 10, 0).summaries == ()

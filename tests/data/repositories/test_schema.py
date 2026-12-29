@@ -55,6 +55,10 @@ EXPECTED_COLUMNS = {
         "watchlist_id days local_time time_zone last_handled_at schema_version "
         "last_due_at last_due_result last_refresh_id"
     ),
+    "portfolio_analysis_runs": (
+        "portfolio_analysis_id analysis_id method_id outcome completed_at return_currency run_schema_version "
+        "config_schema_version method_version result_schema_version evidence_codec_version envelope_json"
+    ),
 }
 
 

@@ -9,6 +9,7 @@ import threading
 
 import pytest
 
+from investment_analysis_engine.analysis.base_portfolio_analyzer import PortfolioAnalysisStopped
 from investment_analysis_engine.analysis.shared.beta_regression import BLUME_PRIOR, BLUME_WEIGHT, BetaReturnPair
 from investment_analysis_engine.analysis.shared.holding_runner import HoldingProgress, HoldingRunner
 from investment_analysis_engine.analysis.shared.monthly_returns import CalendarMonth
@@ -18,7 +19,6 @@ from investment_analysis_engine.reporting.documents.strategy_document import str
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.strategies.portfolio_beta.analyzer import (
     HoldingOutcome,
-    PortfolioAnalysisStopped,
     PortfolioBetaConfig,
     PortfolioBetaResult,
     ReturnsRequest,

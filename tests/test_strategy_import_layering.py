@@ -52,6 +52,8 @@ _ROOT_IMPORTERS = frozenset(
         "investment_analysis_engine.api.routes",
         "investment_analysis_engine.api.selection_forms",
         "investment_analysis_engine.application.portfolio_selections",
+        "investment_analysis_engine.application.portfolio_analyses",
+        "investment_analysis_engine.api.portfolio_documents",
         "investment_analysis_engine.cli_portfolio",
     }
 )
@@ -61,8 +63,9 @@ _ROOT_IMPORTERS = frozenset(
 _PORTFOLIO_PACKAGES = frozenset({"portfolio_beta"})
 _FAMILY_DEPENDENCIES = MappingProxyType({"portfolio_beta": frozenset({"market_beta"})})
 _FAMILY_DEPENDENCY_ROLES = ANALYZER_ROLES | {"application"}
-# The only module outside the strategies that runs a portfolio strategy: the CLI command of the family.
-_PORTFOLIO_RUNNERS = frozenset({"investment_analysis_engine.cli_portfolio"})
+# The only module outside the strategies that runs a portfolio strategy: the portfolio analysis operations, which the
+# command line and the API both call.
+_PORTFOLIO_RUNNERS = frozenset({"investment_analysis_engine.application.portfolio_analyses"})
 # The evaluation tier pairs each strategy's fixture composition with its core bundle. It may import the root
 # and the ``evaluation`` file of each strategy package, and only the generic evaluation modules listed here
 # import it. As for the root, an entry must exist and import the tier.

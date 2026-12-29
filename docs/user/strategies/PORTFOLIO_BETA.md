@@ -48,11 +48,12 @@ The command reads one price history for each holding, so it takes longer than a 
 | `--benchmark TICKER` | The benchmark ticker. Left out, it follows the return currency. |
 | `--as-of DATE_OR_TIMESTAMP` | Set a point-in-time information boundary. Only months that ended before it are used. |
 | `--no-cache` | Bypass the historical price cache for this run. |
+| `--save` | Keep the completed analysis as a saved portfolio analysis, and print its ID on the error stream. The saved analysis keeps your portfolio as you wrote it. |
 | `--details` | Show each holding's weight, beta and contribution, and the month pairs of the portfolio. |
 | `--diagnostics` | Show how the result was assembled. |
 | `--json` | Emit the complete versioned typed result. |
 
-Run `ian portfolio-beta --help` for the command's current option help. The three presentation switches are mutually exclusive.
+A saved analysis stays in the active workspace's database. The [local HTTP API](../API.md#portfolio-analyses) lists and reads saved portfolio analyses, and the same API runs an analysis for an app, as a background job. Run `ian portfolio-beta --help` for the command's current option help. The three presentation switches are mutually exclusive.
 
 ## What the strategy calculates
 

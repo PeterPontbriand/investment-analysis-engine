@@ -6,19 +6,21 @@ holding on standard error, and writes the text or, with ``--json``, the document
 
 import json
 import threading
-from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 
 import typer
-from pydantic import ValidationError
+from pydantic import JsonValue, ValidationError
 
 from investment_analysis_engine.analysis.portfolio_input import PortfolioInput
 from investment_analysis_engine.analysis.run_models import RunOutcome
 from investment_analysis_engine.analysis.shared.holding_runner import HoldingProgress
 from investment_analysis_engine.application.analysis import exit_code_of
 from investment_analysis_engine.application.parameters import ActionParameterError
-from investment_analysis_engine.application.portfolio_selections import build_portfolio_selection
+from investment_analysis_engine.application.portfolio_analyses import (
+    execute_portfolio_analysis,
+    prepare_portfolio_analysis,
+)
 from investment_analysis_engine.cli_support import (
     AS_OF_OPTION,
     application_context,
@@ -29,12 +31,11 @@ from investment_analysis_engine.cli_support import (
 )
 from investment_analysis_engine.config import settings
 from investment_analysis_engine.config.component_settings import load_component_settings
-from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
-from investment_analysis_engine.strategies.portfolio_beta.application import run as run_portfolio_beta
 from investment_analysis_engine.strategies.portfolio_beta.selection import PortfolioBetaSelection
 from investment_analysis_engine.strategies.portfolio_beta.settings import PortfolioBetaSettings
 from investment_analysis_engine.strategy_wiring import PORTFOLIO_BETA
+from investment_analysis_engine.workspace.refresh_records import ORIGIN_COMMAND_LINE
 
 _CONFIGURED = load_component_settings(PORTFOLIO_BETA.alias, PortfolioBetaSettings, settings.config_dir)
 """The settings in effect, which the help shows."""
@@ -99,6 +100,9 @@ def portfolio_beta(  # noqa: PLR0913
     no_cache: Annotated[
         bool, typer.Option("--no-cache", help="Bypass historical price cache reads and writes")
     ] = False,
+    save: Annotated[
+        bool, typer.Option("--save", help="Keep the completed analysis as a saved portfolio analysis")
+    ] = False,
     details: Annotated[bool, typer.Option("--details", help="Show the inputs")] = False,
     diagnostics: Annotated[bool, typer.Option("--diagnostics", help="Show how the result was assembled")] = False,
     json_output: Annotated[bool, typer.Option("--json", help="Emit stable machine-readable JSON")] = False,
@@ -108,7 +112,7 @@ def portfolio_beta(  # noqa: PLR0913
         mode = presentation_mode(details=details, diagnostics=diagnostics, json_output=json_output)
         scope.mode = mode
         portfolio = _read_portfolio(request)
-        fields: dict[str, object] = {}
+        fields: dict[str, JsonValue] = {}
         for name, value in (("periods", periods), ("minimum_periods", minimum_periods), ("benchmark", benchmark)):
             if value is not None:
                 fields[name] = value
@@ -123,21 +127,21 @@ def portfolio_beta(  # noqa: PLR0913
             "as_of": "--as-of",
             "use_cache": "--no-cache",
         }
+        context = application_context()
         try:
-            selection = build_portfolio_selection(application_context(), PORTFOLIO_BETA.method_id, fields)
+            prepared = prepare_portfolio_analysis(
+                context, PORTFOLIO_BETA.method_id, fields, portfolio, save=save, origin=ORIGIN_COMMAND_LINE
+            )
         except ActionParameterError as error:
             raise error.named(options) from None
-        executed_at: datetime = utc_now()
-        result = run_portfolio_beta(
-            application_context(),
-            portfolio,
-            selection,
-            executed_at=executed_at,
-            cancellation=threading.Event(),
-            on_progress=_progress,
-        )
-        output = PORTFOLIO_BETA.behavior.render_of(result, mode, None)
+        finished = execute_portfolio_analysis(context, prepared, threading.Event(), _progress)
+        result = finished.result
+        assert result is not None  # nothing sets the cancellation of a command
+        identifier = str(prepared.portfolio_analysis_id) if finished.saved else None
+        output = PORTFOLIO_BETA.behavior.render_of(result, mode, identifier)
         status = PORTFOLIO_BETA.behavior.native_status_of(result)
+        if finished.saved:
+            typer.echo(f"Saved portfolio analysis {prepared.portfolio_analysis_id}", err=True)
     emit_output(output, exit_code_of(RunOutcome.from_status(status)), mode)
 
 

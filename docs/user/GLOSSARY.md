@@ -1833,6 +1833,12 @@ A refresh is already running, and only one runs at a time.
 
 Wait for it to finish or stop it, then start the next one. See [refresh](#refresh).
 
+<a id="failure-portfolio-job-running"></a>
+### Portfolio Analysis Already Running
+A portfolio analysis is already running, and only one background job runs at a time, whether it is a refresh or a portfolio analysis.
+
+Wait for it to finish or stop it, then start the next one. See [portfolio analysis](#portfolio-beta-strategy).
+
 <a id="failure-sample-workspace"></a>
 ### Sample Workspace Unavailable
 A sample workspace could not be created or deleted. The sample that comes with the application is missing or damaged, or a refresh is still running.
