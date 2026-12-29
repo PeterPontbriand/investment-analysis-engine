@@ -12,7 +12,7 @@ own, without blocking a user, and reports a failed check in its status.
 
 ## Decisions
 
-- **PI32.** The Engine host needs a disk that survives frequent writes, a clean shutdown and a supported system. The documentation says so, with a Raspberry Pi 4 in a case with a power button as one example.
+- **PI32.** The Engine host needs a disk that survives frequent writes, a clean shutdown and a supported system. The documentation says so and names no brand or model.
 - **PI33, points 1, 3, 4 and 5, for the Engine's own backups.** A background thread checks each backup that is due, with the inspection code behind `ian db status` and SQLite's integrity check, with typed settings. A failed check never interrupts a user. The fetch of a remote host's backups is HOST.3.
 - **PI34, the Engine's part.** The engine status gains a `backup_checks` field. The sidebar marker is HOST.7.
 - **PI35.** A check starts after a fixed delay, handles one backup at a time and never stops the service on its own failure.
@@ -53,7 +53,7 @@ A change to any other file is an escalation.
 4. **Wiring.** In `api/app.py` and `cli_serve.py`, create the checker only where the scheduler is created (the service, not `ian serve`), start it after the scheduler and stop it first. Check: slice check.
 5. **The status field.** `EngineStatusDocument` gains `backup_checks`: `newest_backup_at` (UTC, or null), `last_success_at` (the most recent passed check, or null), `failed` (a list, newest first, of `backup_id`, `checked_at` and `reason`, only for backups that still exist and whose latest check failed) and `enabled`. A status without a checker (`ian serve`) shows `enabled` false and no checks. The change is additive. Update the schema files with the repository's generator, `docs/user/API.md` and the API tests. Check: slice check, and `scripts/check_api_additive.py` reports no breaking change.
 6. **Start without a login.** In `login_start.py`, add a Linux-only helper that runs `loginctl enable-linger <user>` through the same injectable command runner as `systemctl`, and reports whether lingering is on (`loginctl show-user <user> --property=Linger`). In `cli_service.py`, add `--start-without-login` to the command that enables the start at login: on Linux it enables lingering after the unit is enabled and, when `loginctl` fails or is missing, prints the exact command for the user to run with administrator rights and exits with the usual failure for a login start that is unavailable; on Windows and macOS it is refused with a clear message. The status line on Linux says "It also starts when no one is logged in." when lingering is on. Uninstall keeps the lingering as it finds it, and says so in one sentence. `install.sh` and `install_engine.py` accept the option and pass it on. Test with the fake runner only; no test runs `loginctl`. Check: slice check.
-7. **Documentation.** Write the sections named in Allowed files. State plainly: the Engine host needs storage that survives frequent writes (an SSD, not a bare SD card), a way to shut down cleanly, and a supported system; the Engine has not been tested by its automated checks on ARM Linux, and a 64-bit Debian on a Raspberry Pi 4 is the first host in use. Use the writing style in `AGENTS.md` section 2 and the interface-text rule for any text that the Engine prints. Check: documentation checks (`python scripts/check_doc_links.py`, `python scripts/check_sequence_tables.py`, `python scripts/check_package_dependencies.py`, both Ruff checks).
+7. **Documentation.** Write the sections named in Allowed files. State plainly: the Engine host needs storage that survives frequent writes (an SSD, not a bare memory card), a way to shut down cleanly, and a supported system; the Engine has not been tested by its automated checks on ARM Linux. Use the writing style in `AGENTS.md` section 2 and the interface-text rule for any text that the Engine prints. Check: documentation checks (`python scripts/check_doc_links.py`, `python scripts/check_sequence_tables.py`, `python scripts/check_package_dependencies.py`, both Ruff checks).
 8. **Plan row.** Set this unit's row in the plan's sequence table to `Complete` with the completion date, and set HOST.2 to `Next`. Check: documentation checks.
 9. **Finish.** Run the fast check (`bash "$(git rev-parse --show-toplevel)/scripts/run-quality-gates.sh" --fast`). Commit each step as the work goes, with the identity in the norms below. Push the branch and report.
 
@@ -80,7 +80,7 @@ At least the commit hash, the diff stat against `origin/main`, the last fast-che
 
 ## Handoff
 
-HOST.2 (the group, pairing and LAN listening) starts from a `main` that holds this unit. HOST.3 reuses `check_backup` for the backups it fetches, and the `backup_checks` field gains the fetched backups with no shape change. The first trial install on the owner's Raspberry Pi 4 is a manual check outside this unit: `sh install.sh --start-without-login`, then `ian service status`.
+HOST.2 (the group, pairing and LAN listening) starts from a `main` that holds this unit. HOST.3 reuses `check_backup` for the backups it fetches, and the `backup_checks` field gains the fetched backups with no shape change. The first trial install on the owner's own host is a manual check outside this unit: `sh install.sh --start-without-login`, then `ian service status`.
 
 ## PR text
 
@@ -98,7 +98,7 @@ User-visible changes:
 
 Not in this change: fetching backups from another computer, pairing, discovery and any app change. They follow in HOST.2 to HOST.7 of the Engine host plan.
 
-No new dependency. The Engine has not run on ARM Linux in automated checks; the first trial is on the project owner's Raspberry Pi 4.
+No new dependency. The Engine has not run on ARM Linux in automated checks; the first trial is on the project owner's own ARM Linux computer.
 
 ## Change log
 

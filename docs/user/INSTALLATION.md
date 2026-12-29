@@ -110,9 +110,6 @@ What an always-on computer needs:
 - **A supported system.** The Engine is supported on Windows and Linux. macOS is a preview: an advisory check runs on a Mac runner, and no person has tested each release on a Mac. The automated checks run on x86-64 Linux, not on ARM Linux.
 - **The network.** The computer must be on, and able to reach SEC and Yahoo Finance, at each scheduled refresh.
 
-A Raspberry Pi 4 with 64-bit Debian and a solid-state drive, in a case with a power button that shuts it down cleanly, is the first computer in
-use as an Engine host. That is one example, not a requirement, and it is not yet tested by the Engine's automated checks.
-
 ### Pair computers on your network
 
 An Engine can form a group with other Engines on your home or office network. The group lets other computers pair with it, as the first step towards using one Engine from several computers. Nothing listens on the network until you ask it to.

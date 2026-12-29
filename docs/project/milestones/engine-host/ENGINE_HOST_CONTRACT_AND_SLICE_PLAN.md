@@ -57,7 +57,7 @@ host (PI39).
   replacement. The start without a login uses systemd lingering.
 - **Scope:** the Linux start at login keeps working with no login (the install script and its documentation, with the
   limit stated); a background check of the Engine's own backups, with typed settings; the `backup_checks` field of the
-  Engine status; the documentation of what an Engine host needs, with the Raspberry Pi 4 as one example.
+  Engine status; the documentation of what an Engine host needs.
 - **Branch:** `feat/host-1-headless-host`.
 - **Detail:** the [spec](specs/host-1.md).
 
@@ -127,7 +127,7 @@ host (PI39).
 ## 5. Acceptance criteria
 
 - A user who never designates an Engine host sees no change in behavior, no banner and no new setting to set.
-- A Raspberry Pi 4 with a 64-bit Debian installs the Engine, starts it with no login and checks its own backups.
+- A low-power computer with 64-bit Linux installs the Engine, starts it with no login and checks its own backups.
 - A computer that has the Engine installed becomes the Engine host with one explicit action and restores the newest
   backup that any paired computer holds.
 - Every app on a PC follows that PC's connection target, and never uses the local data when the target is a host that
@@ -136,8 +136,8 @@ host (PI39).
 
 ## 6. Background
 
-On 2026-12-28 the project owner decided to leave a low-power computer running for scheduled refreshes (a
-Raspberry Pi 4, which the owner owns, is one candidate). The owner then asked how the Engine's data reaches the apps on
+On 2026-12-28 the project owner decided to leave a low-power computer running for scheduled refreshes.
+The owner then asked how the Engine's data reaches the apps on
 several PCs, how the data survives a sudden failure, and how another computer takes over without halting the Suite.
 Appendix A records the decisions that answer these questions.
 
@@ -147,7 +147,7 @@ The text below is the approved decision list, as it stood on 2026-12-29, with it
 Revision 7 closes the list. The project owner approved it as a whole on 2026-12-29. Revisions 2 to 7 amend earlier
 decisions in their own "Amendments" sections.
 
-The **Engine host** is the always-on computer that runs the Engine service. A Raspberry Pi 4 is one example host.
+The **Engine host** is the always-on computer that runs the Engine service.
 
 Status: draft for approval. Revision 7 (2026-12-29) covers first-time setup of an Engine host (PI39 to PI44). Revision 6 (2026-12-29) applies the owner's adjusted failover requirements (PI36 to PI38). Revision 5 (2026-12-29) settles PI28 and replaces PI8 and PI9 with PI32 to PI35. Revision 4 (2026-12-29) replaces PI5 and PI6 with PI26 to PI31. Revision 2 (2026-12-29) adds failover decisions PI11 to PI20 and amends PI1, PI2, PI4, PI5, PI6 and PI7; see "Revision 2" below. No code is written. Facts come from the Engine repository on 2026-12-29.
 
@@ -173,9 +173,9 @@ Status: draft for approval. Revision 7 (2026-12-29) covers first-time setup of a
 
 **PI6. Offline use is a separate local workspace.** When the Engine host or the network is down, a PC can use its own local Engine with its own database. That data stays separate and is never merged into the Engine host's data. *Recommended.* The Engine host's data is read again when the connection returns.
 
-**PI7. Off-device backups, free and not in public cloud.** A scheduled job on the Engine host runs `ian db backup` daily. A second computer that is on regularly (a PC or the other Pi) pulls the new backups over SSH with `rsync`. Retention: keep 14 daily and 8 weekly backups, and delete the rest with `ian db backup-delete`. A copy goes on a USB drive monthly. *Recommended.* Reason: the data holds personal-use Yahoo Finance data and your SEC name and email, so it must not go to a public service unencrypted. First step is a documented systemd timer and script with no Engine code change. Later option: build scheduled backups and retention into the Engine (a new unit).
+**PI7. Off-device backups, free and not in public cloud.** A scheduled job on the Engine host runs `ian db backup` daily. A second computer that is on regularly (a PC or another host) pulls the new backups over SSH with `rsync`. Retention: keep 14 daily and 8 weekly backups, and delete the rest with `ian db backup-delete`. A copy goes on a USB drive monthly. *Recommended.* Reason: the data holds personal-use Yahoo Finance data and your SEC name and email, so it must not go to a public service unencrypted. First step is a documented systemd timer and script with no Engine code change. Later option: build scheduled backups and retention into the Engine (a new unit).
 
-**PI8. Reduce the chance of failure on the Engine host.** On a Raspberry Pi (the example host), boot and store the data on a USB SSD, not the SD card. Use the official power supply. On any host, use a disk that survives frequent writes. Shut the host down with `sudo shutdown`, not by pulling power. SQLite WAL survives a sudden power loss, but SD cards often do not. A UPS is not needed at this stage. *Recommended.*
+**PI8. Reduce the chance of failure on the Engine host.** Boot from, and store the data on, a disk that survives frequent writes (an SSD, not a memory card). Use a power supply that meets the computer's rated needs. Shut the host down with `sudo shutdown`, not by pulling power. SQLite WAL survives a sudden power loss, but memory cards often do not. A UPS is not needed at this stage. *Recommended.*
 
 **PI9. Check backups, not only make them.** Monthly, a PC restores the newest pulled backup into a scratch workspace and runs `ian db status`. A short guide records the steps. The spec confirms whether a command already re-checks an old backup. If none does, the Engine gets a verify command in a later unit. *Recommended.*
 
@@ -321,14 +321,14 @@ Requirements (project owner, 2026-12-29):
 
 Requirements (project owner, 2026-12-29):
 - PI28: the connection target applies to the one Engine on the PC and so to every Suite app on that PC.
-- PI8: the first Engine host's hardware is immaterial to these decisions. The owner's Raspberry Pi 4 in an Argon One case with an SSD may be used once checked.
+- PI8: the first Engine host's hardware is immaterial to these decisions. The owner may use any computer that meets the needs in PI32, once checked.
 - PI9: backup checks run by themselves, with as little user effort as possible.
 
 #### Decisions
 
 **PI28 (settled).** The connection target is a setting of the PC user's one Engine. Every Suite app on that PC follows it, with no per-app target. The question in Revision 4 is closed.
 
-**PI32. Hardware requirements, not a hardware choice (replaces PI8).** An Engine host needs: storage that survives frequent writes (an SSD, not a bare SD card); a way to shut down cleanly when headless; the Engine's supported operating system. The Argon One case with its power-button script meets the second need, since it shuts the Pi down cleanly with no keyboard. Whether this Pi works is checked by the owner later and does not affect any other decision. The guide for a host names these needs and gives the Pi with an Argon case only as one example. *Recommended.*
+**PI32. Hardware requirements, not a hardware choice (replaces PI8).** An Engine host needs: storage that survives frequent writes (an SSD, not a bare memory card); a way to shut down cleanly when headless; the Engine's supported operating system. A power button that starts a clean shutdown meets the second need, since it needs no keyboard. Whether the owner's own computer works is checked by the owner later and does not affect any other decision. The guide for a host names these needs and no brand or model. *Recommended.*
 
 **PI33. Automatic backup checks in the Engine (replaces PI9).** The Engine service does the checking itself, in a background thread that never blocks an app. It works as follows. *Recommended.*
 1. **When it runs.** When the Engine service starts (a PC's login start is the "power up"), and then while it runs, it looks at each backup it holds. A backup is *due* when it has never been checked or its last check is older than a setting. The Engine records the time and the result of each check, per backup file, in its own state.
@@ -423,7 +423,7 @@ The project owner approved H1 to H6 on 2026-12-29. They fill the gaps that PI17 
 
 #### Decisions
 
-**H1. Add the `cryptography` package as a dependency.** It makes the group's self-signed certificate (an ECDSA P-256 key, valid 10 years). It is Apache-2.0 or BSD licensed, free, and has ready-made wheels for Windows, macOS, Linux x86_64 and Linux ARM64 (the Pi 4). Changing `pyproject.toml` and `uv.lock` needs the project owner's approval (AGENTS.md section 3). Alternatives: call the `openssl` program (breaks on Windows), or write our own signing code (unsafe). No alternative is as small and safe.
+**H1. Add the `cryptography` package as a dependency.** It makes the group's self-signed certificate (an ECDSA P-256 key, valid 10 years). It is Apache-2.0 or BSD licensed, free, and has ready-made wheels for Windows, macOS, Linux x86_64 and Linux ARM64. Changing `pyproject.toml` and `uv.lock` needs the project owner's approval (AGENTS.md section 3). Alternatives: call the `openssl` program (breaks on Windows), or write our own signing code (unsafe). No alternative is as small and safe.
 
 **H2. One certificate for the whole group, shared with every paired Engine.** The group has one key pair. The founding Engine makes it, and each Engine that joins receives it over the paired connection. Reason: after a failover (PI11, PI13) the new host must answer under the same fingerprint, or every PC must pair again; and PI38 lets any paired Engine offer backups. Cost: a stolen paired PC holds the group key. Removing that member (a command in this unit) stops its credential at once. Changing the group key is a later unit and means pairing again. Alternative: one certificate for each Engine, pinned one by one. It needs more pairing steps and a fingerprint list that travels with the backups.
 
