@@ -10,7 +10,7 @@ The [Analysis Strategy Guides](docs/user/strategies/README.md) describe availabl
 
 **Status:** Active development — pre-v1.0.
 
-**Platforms:** Windows, macOS, and Linux. Efforts have been made to keep the engine usable on all three, and the automated test suite runs on each. The project is developed mainly on Windows, so platform-specific problems on macOS or Linux are possible; please report them.
+**Platforms:** Windows and Linux are supported, and the automated test suite runs on both after every merge. macOS is a preview: an advisory check runs the test suite on a Mac runner, no merge or release waits for it, and no person has tested each release on a Mac. The project is developed mainly on Windows, so platform-specific problems on macOS or Linux are possible; please report them.
 
 > Investment Analysis Engine is research/educational software, not investment advice. See [Limitations & disclaimer](#limitations--disclaimer).
 
@@ -82,7 +82,7 @@ Choose the guide that matches what you need:
 - **Already comfortable with Python development?** Use the [Quick Start](docs/user/QUICKSTART.md).
 - **Already installed?** Go directly to the [Usage Guide](docs/user/USAGE.md).
 
-The guides cover Windows, macOS, and Linux. The engine needs no GPU and no AI model.
+The guides cover Windows, Linux, and macOS (a preview). The engine needs no GPU and no AI model.
 
 ---
 

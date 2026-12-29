@@ -10,7 +10,7 @@ Installing the application currently involves **three main things**:
 
 You do **not** need a GPU or a local AI model to run direct deterministic analysis.
 
-The steps are intended to work the same way on Windows, macOS, and Linux, and efforts have been made to keep them so. Unless the guide labels a command for particular terminals, the commands in `bash` blocks run in any of the terminals listed in [Choose an installation folder](#choose-an-installation-folder). Where a step differs by system, the guide says so.
+The steps are intended to work the same way on Windows, Linux, and macOS, and efforts have been made to keep them so. Windows and Linux are supported. macOS is a preview: no person has tested each release on a Mac. Unless the guide labels a command for particular terminals, the commands in `bash` blocks run in any of the terminals listed in [Choose an installation folder](#choose-an-installation-folder). Where a step differs by system, the guide says so.
 
 If Git, Python virtual environments, and environment variables are already familiar to you, the [Quick Start](QUICKSTART.md) is much shorter.
 
@@ -165,7 +165,7 @@ What an always-on computer needs:
 
 - **Storage that survives frequent writes.** The database and its backups are written often. Use a solid-state drive, not a bare memory card.
 - **A way to shut down cleanly.** Shut the computer down with the system's own command or a power button that does it. Pulling the power is the main way to lose data.
-- **A supported system.** The Engine runs on Windows, macOS and Linux. Its automated checks run on x86-64 Linux, not on ARM Linux.
+- **A supported system.** The Engine is supported on Windows and Linux. macOS is a preview: an advisory check runs on a Mac runner, and no person has tested each release on a Mac. The automated checks run on x86-64 Linux, not on ARM Linux.
 - **The network.** The computer must be on, and able to reach SEC and Yahoo Finance, at each scheduled refresh.
 
 A Raspberry Pi 4 with 64-bit Debian and a solid-state drive, in a case with a power button that shuts it down cleanly, is the first computer in
