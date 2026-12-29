@@ -19,6 +19,7 @@ from investment_analysis_engine.cli_database import app as database_app
 from investment_analysis_engine.cli_exchange_rates import register as register_exchange_rates_command
 from investment_analysis_engine.cli_health import register as register_health_command
 from investment_analysis_engine.cli_instrument import register as register_instrument_commands
+from investment_analysis_engine.cli_portfolio import register as register_portfolio_commands
 from investment_analysis_engine.cli_prices import register as register_prices_command
 from investment_analysis_engine.cli_sample_workspace import print_sample_notice
 from investment_analysis_engine.cli_sample_workspace import register as register_sample_workspace_commands
@@ -60,6 +61,7 @@ register_serve_command(app)
 register_service_commands(app)
 register_client_commands(app)
 add_strategy_commands(app)
+register_portfolio_commands(app)
 
 
 SAMPLE_WORKSPACE_GROUPS = frozenset({"workspace", "db"})

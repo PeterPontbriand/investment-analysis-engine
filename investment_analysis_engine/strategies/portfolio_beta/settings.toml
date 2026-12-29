@@ -1,0 +1,4 @@
+# Calendar months the window spans, ending with the last complete month (24 to 120).
+periods = 60
+# Fewest common months a portfolio beta is calculated from (12 up to periods).
+minimum_periods = 36

@@ -13,7 +13,7 @@ import typer
 from typer.core import TyperGroup
 
 from investment_analysis_engine.cli import app
-from investment_analysis_engine.strategy_wiring import STRATEGIES
+from investment_analysis_engine.strategy_wiring import PORTFOLIO_STRATEGIES, STRATEGIES
 from scripts.check_help_content import (
     STRATEGY_GUIDE_DIRECTORY,
     ServedDocument,
@@ -83,9 +83,11 @@ class TestCommandNames:
 
 class TestStrategyGuides:
     def test_one_guide_is_served_for_each_strategy_and_no_other_file_of_the_folder(self) -> None:
-        expected = {f"{STRATEGY_GUIDE_DIRECTORY}/{guide_name(item)}.md" for item in STRATEGIES}
+        expected = {f"{STRATEGY_GUIDE_DIRECTORY}/{guide_name(item)}.md" for item in STRATEGIES} | {
+            f"{STRATEGY_GUIDE_DIRECTORY}/{item.alias.upper().replace('-', '_')}.md" for item in PORTFOLIO_STRATEGIES
+        }
         assert set(strategy_guide_paths(REPOSITORY_ROOT)) == expected
-        assert len(strategy_guide_paths(REPOSITORY_ROOT)) == len(STRATEGIES)
+        assert len(strategy_guide_paths(REPOSITORY_ROOT)) == len(STRATEGIES) + len(PORTFOLIO_STRATEGIES)
 
     def test_every_strategy_guide_exists_and_is_served(self) -> None:
         served = {document.path for document in served_documents(REPOSITORY_ROOT)}

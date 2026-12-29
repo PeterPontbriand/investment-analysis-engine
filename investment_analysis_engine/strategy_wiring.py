@@ -21,6 +21,7 @@ from investment_analysis_engine.analysis.selection_base import FrozenSelection
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.strategy_errors import require, undeclared
 from investment_analysis_engine.reporting.headline import Headline
+from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import (
     ReplayDocumentProjector,
     ReplayInputs,
@@ -225,6 +226,35 @@ from investment_analysis_engine.strategies.piotroski.vocabulary import (
 )
 from investment_analysis_engine.strategies.piotroski.vocabulary import HEADLINE_TERMS as PIOTROSKI_HEADLINE_TERMS
 from investment_analysis_engine.strategies.piotroski.vocabulary import METHOD_ID as PIOTROSKI_METHOD_ID
+from investment_analysis_engine.strategies.portfolio_beta.analyzer import PortfolioBetaResult
+from investment_analysis_engine.strategies.portfolio_beta.codec import (
+    decode_portfolio_beta,
+    encode_portfolio_beta,
+    portfolio_beta_native_status,
+)
+from investment_analysis_engine.strategies.portfolio_beta.envelope import PortfolioBetaDocument
+from investment_analysis_engine.strategies.portfolio_beta.presenter import (
+    build_portfolio_beta_document,
+    render_portfolio_beta,
+)
+from investment_analysis_engine.strategies.portfolio_beta.selection import PortfolioBetaSelection
+from investment_analysis_engine.strategies.portfolio_beta.settings import PortfolioBetaSettings
+from investment_analysis_engine.strategies.portfolio_beta.vocabulary import ANALYSIS_ID as PORTFOLIO_BETA_ANALYSIS_ID
+from investment_analysis_engine.strategies.portfolio_beta.vocabulary import CODE_TERMS as PORTFOLIO_BETA_CODE_TERMS
+from investment_analysis_engine.strategies.portfolio_beta.vocabulary import (
+    CONFIG_SCHEMA_VERSION as PORTFOLIO_BETA_CONFIG_SCHEMA_VERSION,
+)
+from investment_analysis_engine.strategies.portfolio_beta.vocabulary import (
+    HEADLINE_TERMS as PORTFOLIO_BETA_HEADLINE_TERMS,
+)
+from investment_analysis_engine.strategies.portfolio_beta.vocabulary import METHOD_ID as PORTFOLIO_BETA_METHOD_ID
+from investment_analysis_engine.strategies.portfolio_beta.vocabulary import (
+    METHOD_VERSION as PORTFOLIO_BETA_METHOD_VERSION,
+)
+from investment_analysis_engine.strategies.portfolio_beta.vocabulary import (
+    RESULT_SCHEMA_VERSION as PORTFOLIO_BETA_RESULT_SCHEMA_VERSION,
+)
+from investment_analysis_engine.strategies.portfolio_beta.vocabulary import SETTINGS_ALIAS as PORTFOLIO_BETA_ALIAS
 from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
 from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 from investment_analysis_engine.tool_dispatch.tool_runtime import AnalysisToolHandler, ToolHandlerBinder, ToolRuntime
@@ -631,6 +661,113 @@ MARKET_BETA: Final = StrategyDescriptor(
 )
 
 STRATEGIES: Final = (MOMENTUM, GRAHAM_NUMBER, GRAHAM_GROWTH, FCF_GROWTH, PIOTROSKI, ALTMAN, MARKET_BETA)
+
+
+@dataclass(frozen=True)
+class PortfolioStrategyBehavior[SelT: FrozenSelection, ResultT]:
+    """The strategy-owned functions of one portfolio strategy, paired with the types they mention.
+
+    A portfolio strategy shares one invocation envelope, ``BasePortfolioAnalyzer``, and nothing else by contract: its
+    result type, its metrics and its presentation are its own. This bundle holds only wiring.
+
+    Attributes:
+        selection_type: The strategy's selection class.
+        result_type: The strategy's native result type.
+        encode: Encodes a result as strict JSON.
+        decode: Decodes stored evidence without calculation.
+        native_status: Returns the status the result reports.
+        document: Builds the strategy's typed document from a result and the identifier of the analysis, or ``None``.
+        render: Renders a result as text in a presentation mode.
+    """
+
+    selection_type: type[SelT]
+    result_type: type[ResultT]
+    encode: Callable[[ResultT], StrictJsonMapping]
+    decode: Callable[[StrictJsonMapping], ResultT]
+    native_status: Callable[[ResultT], CalculationStatus]
+    document: Callable[[ResultT, str | None], BaseModel]
+    render: Callable[[ResultT, PresentationMode, str | None], str]
+
+    def encode_object(self, evidence: object, /) -> StrictJsonMapping:
+        """Encode ``evidence``, which must be exactly this strategy's result type."""
+        if not isinstance(evidence, self.result_type) or type(evidence) is not self.result_type:
+            raise undeclared("result type", type(evidence))
+        return self.encode(evidence)
+
+    def native_status_of(self, result: object, /) -> CalculationStatus:
+        """Return the status of ``result``, which must be exactly this strategy's result type."""
+        if not isinstance(result, self.result_type) or type(result) is not self.result_type:
+            raise undeclared("result type", type(result))
+        return self.native_status(result)
+
+    def document_of(self, result: object, analysis_id: str | None, /) -> BaseModel:
+        """Return the document of ``result``, which must be exactly this strategy's result type."""
+        if not isinstance(result, self.result_type) or type(result) is not self.result_type:
+            raise undeclared("result type", type(result))
+        return self.document(result, analysis_id)
+
+    def render_of(self, result: object, mode: PresentationMode, analysis_id: str | None, /) -> str:
+        """Render ``result``, which must be exactly this strategy's result type, in ``mode``."""
+        if not isinstance(result, self.result_type) or type(result) is not self.result_type:
+            raise undeclared("result type", type(result))
+        return self.render(result, mode, analysis_id)
+
+
+@dataclass(frozen=True)
+class PortfolioStrategyDescriptor:
+    """One portfolio strategy's identity, versions and behavior.
+
+    A descriptor declares wiring only: identifiers, versions, types and references to the strategy's own functions.
+    ``term`` is the glossary id of the strategy's own entry; ``headline_terms`` and ``code_terms`` are declared beside
+    the strategy's vocabulary, as for an instrument strategy.
+    """
+
+    analysis_id: str
+    method_id: str
+    alias: str
+    label: str
+    term: str
+    behavior: PortfolioStrategyBehavior[PortfolioBetaSelection, PortfolioBetaResult]
+    config_schema_version: int
+    method_version: int
+    result_schema_version: int
+    evidence_codec_version: int
+    json_envelope: type[BaseModel]
+    settings_type: type[BaseModel]
+    selection_settings_fields: tuple[str, ...]
+    headline_terms: Mapping[str, str] = field(hash=False)
+    code_terms: Mapping[str, Mapping[str, str]] = field(hash=False)
+
+
+PORTFOLIO_BETA_BEHAVIOR: Final = PortfolioStrategyBehavior[PortfolioBetaSelection, PortfolioBetaResult](
+    selection_type=PortfolioBetaSelection,
+    result_type=PortfolioBetaResult,
+    encode=encode_portfolio_beta,
+    decode=decode_portfolio_beta,
+    native_status=portfolio_beta_native_status,
+    document=build_portfolio_beta_document,
+    render=render_portfolio_beta,
+)
+PORTFOLIO_BETA: Final = PortfolioStrategyDescriptor(
+    analysis_id=PORTFOLIO_BETA_ANALYSIS_ID,
+    method_id=PORTFOLIO_BETA_METHOD_ID,
+    alias=PORTFOLIO_BETA_ALIAS,
+    label="Portfolio beta",
+    term="portfolio-beta-strategy",
+    behavior=PORTFOLIO_BETA_BEHAVIOR,
+    config_schema_version=PORTFOLIO_BETA_CONFIG_SCHEMA_VERSION,
+    method_version=PORTFOLIO_BETA_METHOD_VERSION,
+    result_schema_version=PORTFOLIO_BETA_RESULT_SCHEMA_VERSION,
+    evidence_codec_version=1,
+    json_envelope=PortfolioBetaDocument,
+    settings_type=PortfolioBetaSettings,
+    selection_settings_fields=("periods", "minimum_periods"),
+    headline_terms=PORTFOLIO_BETA_HEADLINE_TERMS,
+    code_terms=PORTFOLIO_BETA_CODE_TERMS,
+)
+
+PORTFOLIO_STRATEGIES: Final = (PORTFOLIO_BETA,)
+"""The closed, statically declared tuple of portfolio strategies, beside ``STRATEGIES``; nothing registers into it."""
 
 
 @dataclass(frozen=True)

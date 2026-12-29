@@ -10,15 +10,15 @@ from fractions import Fraction
 
 import pytest
 
-from investment_analysis_engine.analysis.shared.monthly_returns import CalendarMonth
-from investment_analysis_engine.core.metric_result import MetricResult, MetricStatus, ReasonCode
-from investment_analysis_engine.evaluation.fixtures.market_beta import BENCHMARK_RETURNS, NOISY_RETURNS
-from investment_analysis_engine.strategies.market_beta.calculation import (
+from investment_analysis_engine.analysis.shared.beta_regression import (
     BLUME_PRIOR,
     BLUME_WEIGHT,
     BetaReturnPair,
     beta_statistics,
 )
+from investment_analysis_engine.analysis.shared.monthly_returns import CalendarMonth
+from investment_analysis_engine.core.metric_result import MetricResult, MetricStatus, ReasonCode
+from investment_analysis_engine.evaluation.fixtures.market_beta import BENCHMARK_RETURNS, NOISY_RETURNS
 
 
 def _pairs(

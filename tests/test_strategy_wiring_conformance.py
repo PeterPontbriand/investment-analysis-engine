@@ -34,6 +34,7 @@ from investment_analysis_engine.strategy_wiring import (
     GRAHAM_GROWTH,
     GRAHAM_NUMBER,
     MOMENTUM,
+    PORTFOLIO_STRATEGIES,
     STRATEGIES,
     StrategyDescriptor,
     build_indexes,
@@ -293,7 +294,9 @@ def test_t14_wiring_files_declare_no_discovery_or_registration() -> None:
     strategy_packages = {
         path.name for path in (PACKAGE_ROOT / "strategies").iterdir() if path.is_dir() and path.name[0] != "_"
     }
-    assert strategy_packages <= {path.parent.name for path in evaluation_files}
+    # A portfolio strategy has no instrument evaluation file: it is evaluated by its own cases, not by this tier.
+    portfolio_packages = {item.alias.replace("-", "_") for item in PORTFOLIO_STRATEGIES}
+    assert strategy_packages - portfolio_packages <= {path.parent.name for path in evaluation_files}
     assert len(files) > 30
     assert conformance.discovery_gaps(files) == []
     assert conformance.closed_tuple_gaps(_WIRING, ["STRATEGIES"]) == []
@@ -719,7 +722,13 @@ def test_t21_every_json_command_has_a_typed_document_and_a_current_schema() -> N
     add_selection = [f"watchlist add-selection {item.alias}" for item in STRATEGIES]
     documents = [path for path in JSON_DOCUMENTS if path != "watchlist add-selection"]
     assert sorted(paths) == sorted(
-        [*documents, *add_selection, *STRATEGY_REPLAY_COMMANDS, *(item.alias for item in STRATEGIES)]
+        [
+            *documents,
+            *add_selection,
+            *STRATEGY_REPLAY_COMMANDS,
+            *(item.alias for item in STRATEGIES),
+            *(item.alias for item in PORTFOLIO_STRATEGIES),
+        ]
     )
     assert conformance.json_command_gaps(STRATEGIES, app) == []
 

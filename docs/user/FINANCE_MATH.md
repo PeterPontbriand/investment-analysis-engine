@@ -559,6 +559,58 @@ The Golden Suite holds a series built so that the beta is exactly 1.5 with an R-
 
 See the [Market Beta Strategy Guide](strategies/BETA.md).
 
+## Portfolio Beta Strategy
+
+The strategy calculates the market beta of a whole portfolio against one benchmark. It values each holding in one return currency, weights the holdings by that value, builds the portfolio's monthly returns from the holdings' returns, and fits them with the same ordinary least-squares regression and the same Blume adjustment as the [Market Beta Strategy](#market-beta-strategy). The monthly returns, the window, the point-in-time rule and the currency conversion of each holding's prices are those of the Market Beta Strategy.
+
+### Values and weights
+
+Each line of the portfolio has a ticker, a currency and a value. Each cash amount has a currency. The return currency is US or Canadian dollars. An amount in the other currency is converted with the Bank of Canada FXUSDCAD daily average rate: the latest rate dated strictly before the boundary's calendar day in Eastern Time, at most 7 days older. A day's rate is published after 16:30 Eastern Time, so it is not used on its own day.
+
+```text
+V = Σ converted value of the holdings included in the beta
+W = Σ converted value of the holdings left out
+C = Σ converted cash
+
+weight(i)            = value(i) / V                  (invested weight)
+weight_with_cash(i)  = value(i) / (V + C)
+coverage             = V / (V + W)
+```
+
+Cash is not a holding of the regression. A holding or cash amount that cannot be converted into the return currency is handled by its kind: a holding is left out with `exchange_rate_unavailable`, and cash that cannot be converted stops the run with that reason, because the invested share would be wrong.
+
+### Left-out holdings
+
+A holding is left out, with its reason and its converted value counted in `W`, when it has no ticker (`no_ticker`), when the request asks for it to be left out (`left_out_by_request`), or when its own market beta has no month pairs: `insufficient_history`, `incompatible_currency`, `exchange_rate_unavailable`, `provider_no_data`, `provider_error` or `invalid_request`. A holding whose own beta is unavailable only because the benchmark's returns never varied is not left out for that reason: the benchmark's flat returns fail the whole portfolio with `nonpositive_denominator`. With no included holding the run is unavailable with `no_included_holdings`.
+
+### The portfolio's returns
+
+```text
+common months = months with a return for the benchmark and for every included holding
+R_p(m)        = Σ weight(i) × r_i(m)            for each common month m
+```
+
+The weights are fixed: they are the weights at the time of the run, applied to every common month, not the weights each month would have had. The common months are at least `minimum_periods`, 36 by default, or the result is unavailable with `insufficient_common_months`. The result then names the holdings whose own missing months cost the most common months (`limiting_holdings`, at most 10): for each, the months only that holding lacks and the number of common months without it.
+
+### The statistics
+
+With the n common months, the regression of `R_p` on the benchmark's returns gives the beta, the adjusted beta, the correlation, the R-squared and the standard error exactly as the [Market Beta Strategy](#the-statistics) defines them. These values describe the invested holdings. The whole-portfolio block scales three of them by the invested share of the whole value:
+
+```text
+s                           = V / (V + C)
+whole-portfolio beta        = s × beta
+whole-portfolio adjusted    = s × adjusted beta
+whole-portfolio std. error  = s × standard error
+```
+
+Cash is treated as a position with a zero return in every month and a zero beta. The correlation and the R-squared are not scaled: a scaled fit would be a different fit.
+
+### Independent check
+
+The tests build portfolios from synthetic holdings whose betas are known, and compare the weights, the coverage, the whole-portfolio scaling and the common months with values worked out by hand.
+
+See the [Portfolio Beta Strategy Guide](strategies/PORTFOLIO_BETA.md).
+
 ## Shared metrics
 
 These metrics are defined once and used by every strategy that needs them. Each is a pure calculation over resolved inputs; every result is a typed outcome that is either `ok` with a finite number or `unavailable` with a reason code and a reason. Nothing missing becomes zero, neutral or `NaN`, except the absent components named below. Balance-sheet values are instants at the anchor fiscal year-end *t*; annual values are those of the fiscal year ending at *t*. Free cash flow and the FCF yield keep their entries under [Free Cash Flow & Earnings Growth Strategy](#free-cash-flow--earnings-growth-strategy).

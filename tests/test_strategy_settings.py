@@ -23,7 +23,14 @@ from investment_analysis_engine.core.settings_error import ComponentSettingsErro
 from investment_analysis_engine.strategies.graham_growth.calculation import GrahamGrowthCalculationPolicy
 from investment_analysis_engine.strategies.graham_growth.settings import GrahamGrowthSettings
 from investment_analysis_engine.strategies.momentum.settings import MomentumSettings
-from investment_analysis_engine.strategy_wiring import GRAHAM_GROWTH, MOMENTUM, STRATEGIES, StrategyDescriptor
+from investment_analysis_engine.strategy_wiring import (
+    GRAHAM_GROWTH,
+    MOMENTUM,
+    PORTFOLIO_STRATEGIES,
+    STRATEGIES,
+    PortfolioStrategyDescriptor,
+    StrategyDescriptor,
+)
 
 STRATEGY_PACKAGES = PACKAGE_ROOT / "strategies"
 
@@ -37,7 +44,9 @@ def _isolated_cache() -> Iterator[None]:
 
 
 def settings_gaps(
-    descriptors: tuple[StrategyDescriptor, ...], settings_folder: Path, strategy_packages: Path = STRATEGY_PACKAGES
+    descriptors: tuple[StrategyDescriptor | PortfolioStrategyDescriptor, ...],
+    settings_folder: Path,
+    strategy_packages: Path = STRATEGY_PACKAGES,
 ) -> list[str]:
     """List every way the descriptors and the shipped files disagree with the settings convention.
 
@@ -71,7 +80,7 @@ def settings_gaps(
 
 
 def test_the_shipped_files_and_the_declared_models_agree(tmp_path: Path) -> None:
-    assert settings_gaps(STRATEGIES, tmp_path) == []
+    assert settings_gaps((*STRATEGIES, *PORTFOLIO_STRATEGIES), tmp_path) == []
 
 
 def test_the_two_configurable_strategies_declare_their_models() -> None:
