@@ -127,7 +127,8 @@ jobs:
         run: uv run pytest -rs -n auto -m "not slow"
 
   # Pull requests, and a manual run without "full", run Ubuntu with the oldest and newest supported Python. The full matrix
-  # (Ubuntu, Windows and macOS, three Python versions) runs on a push to main and on a manual run with "full".
+  # (Ubuntu and Windows, three Python versions) runs on a push to main and on a manual run with "full". macOS is advisory and
+  # runs in its own workflow (macos.yaml), so a missing macOS runner never holds this one.
   pr-test:
     name: Validate on ubuntu-latest (Python ${{ matrix.python-version }})
     needs: changes
@@ -192,7 +193,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.12", "3.13", "3.14"]
 
     runs-on: ${{ matrix.os }}

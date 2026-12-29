@@ -1,0 +1,63 @@
+name: macOS watchdog
+
+# The macOS jobs are advisory: nothing waits for them (see the macOS preview rule in the contributor documentation).
+# GitHub sometimes gives no macOS runner for hours, and timeout-minutes does not count the time a job waits in the queue.
+# A workflow that has macOS jobs calls this one. It cancels the whole run when a macOS job is still queued after the
+# limit, so the run does not stay "in progress" for a day. A macOS job that has started is left alone until it ends.
+# Call it from a job that needs the same jobs as the macOS jobs, with `actions: write` permission:
+#
+#   macos-watchdog:
+#     needs: changes
+#     permissions: { actions: write, contents: read }
+#     uses: ./.github/workflows/macos-watchdog.yaml
+
+on:
+  workflow_call:
+    inputs:
+      limit-minutes:
+        description: Minutes a macOS job may wait for a runner before the run is cancelled
+        type: number
+        default: 20
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    name: Cancel the run when macOS gets no runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: write
+      contents: read
+
+    steps:
+      - name: Wait for the macOS jobs to start, or cancel the run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          LIMIT_MINUTES: ${{ inputs.limit-minutes }}
+        shell: bash
+        run: |
+          deadline=$(( $(date +%s) + LIMIT_MINUTES * 60 ))
+          while true; do
+            counts="$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" \
+              --jq '[.jobs[] | select(any(.labels[]; startswith("macos")))] | "\(length) \([.[] | select(.status == "queued")] | length)"')"
+            total="${counts% *}"
+            queued="${counts#* }"
+            echo "macOS jobs: $total, still waiting for a runner: $queued"
+            if [ "$total" -gt 0 ] && [ "$queued" -eq 0 ]; then
+              echo "Every macOS job has a runner."
+              exit 0
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              if [ "$queued" -gt 0 ]; then
+                echo "macOS got no runner within $LIMIT_MINUTES minutes. Cancelling the run; macOS is advisory."
+                gh run cancel "$RUN_ID" --repo "$REPOSITORY"
+                sleep 60
+              fi
+              exit 0
+            fi
+            sleep 30
+          done
