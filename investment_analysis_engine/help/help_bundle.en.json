@@ -1045,7 +1045,7 @@
           "heading": "When backups are made",
           "id": "when-backups-are-made",
           "level": 2,
-          "markdown": "You can ask for a backup at any time. A backup that you ask for stays until you delete it.\n\nThe application also makes a backup by itself before two risky actions: an [upgrade](help:terms/database-upgrade) of your saved data, and a restore. The application keeps only the newest five of these automatic backups and deletes older ones. A backup that you asked for is never deleted this way.\n\nIf the application cannot make the backup before an upgrade, it does not start the upgrade, and your saved data stays as it was."
+          "markdown": "You can ask for a backup at any time. A backup that you ask for stays until you delete it.\n\nThe application also makes a backup by itself before two risky actions: an [upgrade](help:terms/database-upgrade) of your saved data, and a restore. The application keeps only the newest five of these automatic backups and deletes older ones. A backup that you asked for is never deleted this way.\n\nIf the application cannot make the backup before an upgrade, it does not start the upgrade, and your saved data stays as it was.\n\nWhile the application's background service runs, it also checks your backups by itself, about once a week for each backup. A check never changes a backup, and it never stops you from working. If a backup fails its check, the application reports it, so that you can make a new backup before you need one."
         },
         {
           "heading": "Restoring a backup",

@@ -28,8 +28,8 @@ This plan replaces the deferred slice [SVC.9, Remote access](../v0.2/service/SVC
 | Order | Unit | Status | Completed |
 | :--- | :--- | :--- | :--- |
 | 1 | [Plan record](#plan-record) | Complete | 2026-12-29 |
-| 2 | [HOST.1 A headless host and automatic backup checks](#host1--a-headless-host-and-automatic-backup-checks) | Next | |
-| 3 | [HOST.2 The group, pairing and LAN listening](#host2--the-group-pairing-and-lan-listening) | Planned | |
+| 2 | [HOST.1 A headless host and automatic backup checks](#host1--a-headless-host-and-automatic-backup-checks) | Complete | 2026-12-29 |
+| 3 | [HOST.2 The group, pairing and LAN listening](#host2--the-group-pairing-and-lan-listening) | Next | |
 | 4 | [HOST.3 Backup download and backup pull](#host3--backup-download-and-backup-pull) | Planned | |
 | 5 | [HOST.4 The connection target and forwarding](#host4--the-connection-target-and-forwarding) | Planned | |
 | 6 | [HOST.5 Designation, promotion and leaving](#host5--designation-promotion-and-leaving) | Planned | |
@@ -59,7 +59,7 @@ host (PI39).
   limit stated); a background check of the Engine's own backups, with typed settings; the `backup_checks` field of the
   Engine status; the documentation of what an Engine host needs, with the Raspberry Pi 4 as one example.
 - **Branch:** `feat/host-1-headless-host`.
-- **Detail:** ⚠ no slice plan yet. The unit's spec is written on the unit's branch, as the spec workflow says.
+- **Detail:** the [spec](specs/host-1.md).
 
 ### HOST.2 — The group, pairing and LAN listening
 

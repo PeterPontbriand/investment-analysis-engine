@@ -26,6 +26,8 @@ The application also makes a backup by itself before two risky actions: an [upgr
 
 If the application cannot make the backup before an upgrade, it does not start the upgrade, and your saved data stays as it was.
 
+While the application's background service runs, it also checks your backups by itself, about once a week for each backup. A check never changes a backup, and it never stops you from working. If a backup fails its check, the application reports it, so that you can make a new backup before you need one.
+
 ## Restoring a backup
 
 Restoring a backup replaces your saved data with the data in that backup. Everything you saved after that backup was made is removed.

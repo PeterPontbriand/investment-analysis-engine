@@ -12,6 +12,7 @@ from investment_analysis_engine.application.login_start import (
     LAUNCH_AGENT_LABEL,
     RUN_VALUE_NAME,
     SYSTEMD_UNIT_NAME,
+    LingerControl,
     LinuxLoginStart,
     LoginCommand,
     LoginStartUnavailableError,
@@ -164,3 +165,48 @@ def test_linux_without_a_working_systemctl_is_login_start_unavailable(
 
 def test_systemd_quoting_escapes_quotes_backslashes_and_percent_signs() -> None:
     assert systemd_quote('a "b" \\c 5%') == '"a \\"b\\" \\\\c 5%%"'
+
+
+class _FakeLoginctl:
+    """Plays ``loginctl``: records each command and, when it succeeds, records the user as lingering."""
+
+    def __init__(self, folder: Path, *, code: int = 0, missing: bool = False) -> None:
+        self.folder = folder
+        self.code = code
+        self.missing = missing
+        self.calls: list[list[str]] = []
+
+    def __call__(self, arguments: Sequence[str]) -> int:
+        self.calls.append(list(arguments))
+        if self.missing:
+            raise FileNotFoundError("loginctl")
+        if self.code == 0:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            (self.folder / arguments[-1]).write_text("", encoding="utf-8")
+        return self.code
+
+
+def test_lingering_is_off_until_the_user_turns_it_on_and_then_it_is_not_asked_for_twice(tmp_path: Path) -> None:
+    loginctl = _FakeLoginctl(tmp_path)
+    control = LingerControl("sam", loginctl, tmp_path)
+    assert control.enabled() is False
+
+    control.enable()
+    control.enable()
+
+    assert control.enabled() is True
+    assert loginctl.calls == [["loginctl", "enable-linger", "sam"]]
+
+
+@pytest.mark.parametrize("failure", [{"code": 1}, {"missing": True}])
+def test_lingering_that_cannot_be_turned_on_names_the_command_to_run_with_administrator_rights(
+    tmp_path: Path, failure: dict[str, object]
+) -> None:
+    control = LingerControl("sam", _FakeLoginctl(tmp_path, **failure), tmp_path)  # type: ignore[arg-type]
+
+    with pytest.raises(LoginStartUnavailableError, match="sudo loginctl enable-linger sam") as caught:
+        control.enable()
+
+    assert caught.value.reason_code is FailureReasonCode.LOGIN_START_UNAVAILABLE
+    assert control.enabled() is False
+    assert control.user == "sam"

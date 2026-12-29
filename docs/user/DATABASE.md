@@ -243,6 +243,15 @@ it. The same operations are available through the [local HTTP API](API.md#databa
 application offers them. Restoring a backup made before an upgrade leaves the database needing that upgrade, which
 `ian db upgrade` then does again. A backup made by a newer version than the one running is refused.
 
+The engine service also checks its own backups by itself, in the background, so that a damaged backup is found before you need it.
+A pass starts a minute after the service starts, and then every hour while it runs. It checks the newest backups that are due: a backup
+is due when it has never been checked, or when its last check is older than `IAN_BACKUP_CHECK_INTERVAL_DAYS` (7 by default). One pass
+checks at most `IAN_BACKUP_CHECKS_PER_RUN` backups (3 by default). A check copies the backup to a temporary file, runs the same inspection
+that `ian db status` runs and SQLite's integrity check on the copy, and deletes the copy. It never changes the backup. A backup made
+before an upgrade passes, because the usual upgrade brings it up to date. `IAN_BACKUP_CHECK_ENABLED=false` turns the checks off. The
+check never interrupts a command or a request. The latest results are in the `check-results.json` file in the backups folder, and the
+[engine status](API.md#the-engine-service) shows a failed check.
+
 Backups are on the same disk as the database, so they guard against a bad upgrade or a mistake, not against losing the
 disk. To keep a copy elsewhere, stop everything that uses the database and copy the data folder, the `backups` folder
 included.

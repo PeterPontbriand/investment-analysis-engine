@@ -113,6 +113,16 @@ def _folder(path: Path) -> Path:
     return path.parent / BACKUPS_FOLDER / path.stem
 
 
+def backup_folder(settings: ProjectSettings) -> Path | None:
+    """Return the folder that holds the backups of the user's database, or ``None`` for a private memory database.
+
+    The folder may not exist yet. It is for the other modules of this package, which keep their own files beside the
+    backups; nothing outside the package gets a path.
+    """
+    path = database_file(settings)
+    return None if path is None else _folder(path)
+
+
 def _remove_side_files(path: Path) -> None:
     """Remove the files SQLite keeps beside ``path``; one that is absent is skipped."""
     for suffix in _SIDE_FILES:
@@ -381,6 +391,7 @@ __all__ = [
     "BackupKind",
     "BackupNotFoundError",
     "BackupRecord",
+    "backup_folder",
     "create_backup",
     "delete_backup",
     "erase_all",

@@ -672,8 +672,25 @@ def _stop_old_service(ctx: Context, ian: Path, *, wait: bool) -> bool:
         ctx.sleep(WAIT_SECONDS)
 
 
+def _enable_login_start(ctx: Context, ian: Path, *, without_login: bool) -> None:
+    """Run ``ian service enable``, with ``--start-without-login`` when asked, and raise if it fails."""
+    command: list[str | Path] = [ian, "service", "enable", "--json"]
+    if without_login:
+        command.append("--start-without-login")
+    outcome = ctx.run(command, ctx.engine_environment())
+    if outcome.code != 0:
+        raise InstallError(f"ian service enable failed: {(outcome.stderr or outcome.stdout).strip()[-200:]}")
+
+
 def install(  # noqa: PLR0913
-    ctx: Context, files: ReleaseFiles, *, adapter: bool, login_start: bool, wait: bool, update: bool
+    ctx: Context,
+    files: ReleaseFiles,
+    *,
+    adapter: bool,
+    login_start: bool,
+    wait: bool,
+    update: bool,
+    start_without_login: bool = False,
 ) -> dict[str, Any]:
     """Install the release beside the live version, switch to it and start its service.
 
@@ -724,9 +741,7 @@ def install(  # noqa: PLR0913
         raise InstallError(f"ian service start failed: {(start.stderr or start.stdout).strip()[-200:]}")
     enable = login_was_on if old_ian is not None else login_start
     if enable:
-        outcome = ctx.run([ian, "service", "enable", "--json"], ctx.engine_environment())
-        if outcome.code != 0:
-            raise InstallError(f"ian service enable failed: {(outcome.stderr or outcome.stdout).strip()[-200:]}")
+        _enable_login_start(ctx, ian, without_login=start_without_login)
     status = service_status(ctx, ian)
     running_version = (status.get("service") or {}).get("engine_version") if status.get("running") else None
     if running_version != files.version:
@@ -862,6 +877,11 @@ def build_parser() -> argparse.ArgumentParser:
         sub.add_argument(
             "--no-login-start", action="store_true", help="do not start the service at login (first install)"
         )
+        sub.add_argument(
+            "--start-without-login",
+            action="store_true",
+            help="Linux only: also start the service when the computer starts, with no one logged in",
+        )
         sub.add_argument("--wait", action="store_true", help="wait for a running refresh instead of exiting with 3")
     removal = commands.add_parser("remove", help="remove the engine program and keep the data")
     removal.add_argument("--force", action="store_true", help="stop the service at once, even while a refresh runs")
@@ -895,6 +915,7 @@ def execute(ctx: Context, args: argparse.Namespace) -> dict[str, Any]:
                 login_start=not args.no_login_start,
                 wait=args.wait,
                 update=args.command == "update",
+                start_without_login=args.start_without_login,
             )
     if args.command == "remove":
         return remove(ctx, force=args.force)

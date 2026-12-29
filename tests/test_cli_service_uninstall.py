@@ -254,3 +254,23 @@ def test_the_windows_path_value_is_rewritten_only_when_it_holds_the_entry(tmp_pa
     assert remove_path_entry(runtime, home=tmp_path, windows=True, user_path=lambda: missing) is False
     assert other.writes == []
     assert missing.writes == []
+
+
+def test_the_uninstall_text_says_that_lingering_stays_on_and_how_to_turn_it_off(
+    setup: _Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Lingering:
+        user = "sam"
+
+        def enabled(self) -> bool:
+            return True
+
+    _install(setup)
+    monkeypatch.setattr("investment_analysis_engine.cli_service.LingerControl", Lingering)
+    monkeypatch.setattr("investment_analysis_engine.cli_service.sys.platform", "linux")
+
+    result = runner.invoke(cli_service.service_app, ["uninstall"])
+
+    assert result.exit_code == 0, result.output
+    assert "Systemd lingering for your user stays on" in result.stdout
+    assert "sudo loginctl disable-linger sam" in result.stdout

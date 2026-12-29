@@ -30,6 +30,8 @@ from investment_analysis_engine.application.engine_uninstall import (
 )
 from investment_analysis_engine.application.login_start import (
     ENTRY_MODULE,
+    LingerControl,
+    LoginStartUnavailableError,
     login_command,
     login_start_for_this_computer,
     windowless_interpreter,
@@ -103,8 +105,15 @@ def _status(service: ServiceFileDocument | None) -> ServiceStatusDocument:
     )
 
 
+def _lingering() -> bool:
+    """Return whether this Linux user's services start with no login; false on any other system."""
+    return sys.platform.startswith("linux") and LingerControl().enabled()
+
+
 def _text(status: ServiceStatusDocument) -> str:
     login = "It starts at login." if status.login_start else "It does not start at login."
+    if status.login_start and _lingering():
+        login += " It also starts when no one is logged in."
     if status.service is None:
         return f"The engine service is not running. {login}"
     service = status.service
@@ -357,6 +366,11 @@ def _uninstall_text(document: ServiceUninstallDocument) -> str:
             f"The runtime folder {document.runtime_folder} could not be deleted completely, because a program uses a "
             "file in it. Delete the folder when this command has ended."
         )
+    if _lingering():
+        lines.append(
+            "Systemd lingering for your user stays on, because other programs may use it. "
+            f"To turn it off, run: sudo loginctl disable-linger {LingerControl().user}"
+        )
     kept = document.kept
     lines.append(
         f"Your data stays: settings in {kept.settings_folder}, databases and backups in {kept.data_folder}, and "
@@ -418,8 +432,22 @@ def service_status(*, json_output: Annotated[bool, _JSON_OPTION] = False) -> Non
     _report(status, json_output=json_output)
 
 
+_WITHOUT_LOGIN_OPTION: Final = typer.Option(
+    "--start-without-login",
+    help=(
+        "Linux only: also start the service when the computer starts, with no one logged in, by turning on systemd "
+        "lingering for your user. This needs `loginctl`; when it needs administrator rights, the command says what to "
+        "run."
+    ),
+)
+
+
 @service_app.command("enable")
-def service_enable(*, json_output: Annotated[bool, _JSON_OPTION] = False) -> None:
+def service_enable(
+    *,
+    start_without_login: Annotated[bool, _WITHOUT_LOGIN_OPTION] = False,
+    json_output: Annotated[bool, _JSON_OPTION] = False,
+) -> None:
     """Start the engine service at login, through the operating system's own per-user mechanism.
 
     It needs no administrator rights and replaces an earlier start at login. It does not start the service now; run
@@ -427,8 +455,12 @@ def service_enable(*, json_output: Annotated[bool, _JSON_OPTION] = False) -> Non
     """
     folder = _settings_folder()
     with workspace_failures("service enable", json_output=json_output):
+        if start_without_login and not sys.platform.startswith("linux"):
+            raise LoginStartUnavailableError("--start-without-login works only on Linux.")
         command = login_command(Path(sys.executable), environ=os.environ, windows=sys.platform == "win32")
         login_start_for_this_computer().enable(command)
+        if start_without_login:
+            LingerControl().enable()
         status = _status(running_service(folder))
     _report(status, json_output=json_output)
 

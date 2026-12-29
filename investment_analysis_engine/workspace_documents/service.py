@@ -68,6 +68,47 @@ class PriceLookupCountsDocument(BaseModel):
     )
 
 
+class FailedBackupCheckDocument(BaseModel):
+    """A backup whose latest automatic check failed."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    backup_id: str = Field(description="The identifier of the backup, as the list of backups gives it.")
+    checked_at: DocumentTimestamp = Field(description="When the check ended, in UTC.")
+    reason: str = Field(
+        description=(
+            "Why the backup failed: `integrity_failed` (SQLite's integrity check did not pass), `unreadable` (the "
+            "file could not be read) or `schema_incompatible` (the file is not a database this engine understands: "
+            "it was made by a newer engine, or its structure is damaged)."
+        )
+    )
+
+
+class BackupChecksDocument(BaseModel):
+    """What the engine reports about the automatic checks of its own backups."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    enabled: bool = Field(
+        description=(
+            "Whether this engine runs the automatic checks. False for `ian serve` and when the setting "
+            "`IAN_BACKUP_CHECK_ENABLED` is false."
+        )
+    )
+    newest_backup_at: DocumentTimestamp | None = Field(
+        description="When the newest backup of the user's database was made, in UTC; null when there is none."
+    )
+    last_success_at: DocumentTimestamp | None = Field(
+        description="When the most recent check that passed ended, in UTC; null when none has passed yet."
+    )
+    failed: tuple[FailedBackupCheckDocument, ...] = Field(
+        description=(
+            "The backups that still exist and whose latest check failed, the newest check first; empty when none "
+            "failed."
+        )
+    )
+
+
 class EngineStatusDocument(BaseModel):
     """What a running engine reports about itself: ``GET /v1/service``.
 
@@ -93,6 +134,9 @@ class EngineStatusDocument(BaseModel):
     )
     price_lookups: PriceLookupCountsDocument = Field(
         description="How the price lookups of this engine process were served: from a data source or from the cache."
+    )
+    backup_checks: BackupChecksDocument = Field(
+        description="The automatic checks of the engine's own backups, and which backups failed their latest check."
     )
 
 

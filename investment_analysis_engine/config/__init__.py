@@ -246,6 +246,33 @@ class ProjectSettings(BaseSettings):
         ),
     )
 
+    # Automatic checks of the engine's own backups, run by the engine service in the background
+    backup_check_enabled: bool = Field(
+        default=True,
+        description=(
+            "Whether the engine service checks its own backups in the background; false turns the checks off. "
+            "Read as IAN_BACKUP_CHECK_ENABLED."
+        ),
+    )
+    backup_check_interval_days: int = Field(
+        default=7,
+        ge=1,
+        le=3_650,
+        description=(
+            "Days between two checks of one backup; a backup that has never been checked, or was last checked longer "
+            "ago, is due. Seven by default. Read as IAN_BACKUP_CHECK_INTERVAL_DAYS."
+        ),
+    )
+    backup_checks_per_run: int = Field(
+        default=3,
+        ge=1,
+        le=100,
+        description=(
+            "The most backups that one pass of the automatic check examines, newest first; three by default. "
+            "Read as IAN_BACKUP_CHECKS_PER_RUN."
+        ),
+    )
+
     # Test-only slowing of a refresh, so another application's tests can act on a refresh while it runs.
     test_only_refresh_entry_delay_seconds: float = Field(
         default=0.0,
