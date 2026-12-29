@@ -131,9 +131,9 @@ This application does not provide personalized investment advice, guarantee sour
 ### First steps after this guide
 <!-- help:exclude -->
 
-Want to try the software? If you are new to Git or Python, follow the [Installation & Configuration Guide](INSTALLATION.md). If you are already comfortable with Python development, use the shorter [Quick Start](QUICKSTART.md).
+Want to try the software? Follow the [Installation & Configuration Guide](INSTALLATION.md).
 
-After installation, run this from the project folder to try the same KO Graham Number example shown in the [root README](../../README.md#see-what-it-does-first):
+After installation, run this in a terminal to try the same KO Graham Number example shown in the [root README](../../README.md#see-what-it-does-first):
 
 ```bash
 ian graham-number KO

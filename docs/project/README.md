@@ -47,6 +47,7 @@ history. Update the owner instead of copying status into indexes or other guides
 - [Decision List Template](DECISION_LIST_TEMPLATE.md) — the shape and depth of a decision list, with an annotated example; an outside contributor writes this document first.
 - [Data-Provider Terms](PROVIDER_TERMS.md) — what each data provider's terms allow, the four kinds of use, and the request limits.
 - [Yahoo Finance fallback record](YAHOO_FALLBACK_RECORD.md) — what stops if Yahoo stops, and the test a replacement must pass.
+- [Smoke Testing Commands](SMOKE_TESTING.md) — commands to run by hand from a checkout, and how to record the result.
 - [Provider Debugging Runbook](PROVIDER_DEBUGGING.md) — running live provider checks, reading results, and interpreting failures.
 - [Discovery Workbook](DISCOVERY_WORKBOOK.md) — rationale, alternatives, decisions, and product/engineering context.
 - [Evaluations & Golden Suite](../EVALUATIONS.md) — benchmark purpose, execution modes, scoring boundaries, fixtures, and maintenance rules.
@@ -174,7 +175,7 @@ The first two repair commands intentionally mutate files. Review their diff befo
 
 The integrated persistence test creates and migrates a temporary database, writes a resolved financial input and historical observations, closes and reopens storage, checks exact readback and database integrity, and verifies downgrade and re-upgrade. It blocks socket connections and uses synthetic data. It never targets the configured operational database or contacts a data source.
 
-The complete managed gate above includes this test and the migration lifecycle, rollback, cache and CLI composition suites. The live-provider checks in [Smoke Testing Commands](../user/SMOKE_TESTING.md) are separate user-run checks and are not part of this offline verification.
+The complete managed gate above includes this test and the migration lifecycle, rollback, cache and CLI composition suites. The live-provider checks in [Smoke Testing Commands](SMOKE_TESTING.md) are separate user-run checks and are not part of this offline verification.
 
 ## Documentation conventions
 

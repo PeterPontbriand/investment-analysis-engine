@@ -1,7 +1,7 @@
 """Run the command-line workflow on a clean clone with real provider requests: release check 4.
 
 The workflow "Clean clone check" (``.github/workflows/clean-clone-check.yaml``) clones the repository, follows the
-installation guide's commands (``uv sync`` and ``uv run python -m scripts.install_command``), and then runs this
+developer setup guide's commands (``uv sync`` and ``uv run python -m scripts.install_command``), and then runs this
 script from the clone with system Python, as ``python -m scripts.clean_clone_check --work-dir <folder>``. Standard
 library only.
 

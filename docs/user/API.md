@@ -221,8 +221,8 @@ what to rely on.
 - A field or an endpoint that is to go away is marked `deprecated` in `GET /v1/openapi.json` for the same period.
 - `features` in `GET /v1/info` lists the named capabilities of the engine, sorted. An application checks for the feature
   it needs, not for an exact engine version. A later version only adds names. The names today are `client_tokens`,
-  `diagnostics`, `durable_runs`, `idle_stop`, `license_classes`, `openapi`, `refresh_queue`, `refresh_records`,
-  `request_ids`, `run_record`, `schedules`, `service`, `service_status`, `users` and `workspaces`. `license_classes` means that each
+  `diagnostics`, `durable_runs`, `exchange_rates`, `idle_stop`, `license_classes`, `openapi`, `portfolio_analyses`, `prices`,
+  `refresh_queue`, `refresh_records`, `request_ids`, `run_record`, `schedules`, `service`, `service_status`, `users` and `workspaces`. `license_classes` means that each
   document carries its [license marks](#license-marks), that each operation names its scope, and that an unknown `IAN_`
   variable gives a warning instead of stopping the engine.
 - `GET /v1/openapi.json` (scope `read`) is the description of the API of this engine version, in OpenAPI 3.1. It is the
@@ -389,7 +389,10 @@ These rules are for a program that keeps a reference to a saved run, such as an 
 ### Run overview
 
 `GET /v1/runs/{analysis_run_id}/overview` gives one saved run's headline for a client that lays out its own display. The
-document is `{schema_version, analysis_run_id, ticker, security_identity, outcome, completed_at, refresh_id, requested_as_of, strategy, headline, headline_unavailable}`.
+document is `{schema_version, analysis_run_id, ticker, security_identity, outcome, completed_at, refresh_id, requested_as_of, effective_as_of, providers, strategy, headline, headline_unavailable, license_classes}`
+(`schema_version` 6). `effective_as_of` is the instant the run answers for: the point in time it asked for, or the moment it ran.
+`providers` lists the IDs of the data providers whose data the run used. `effective_as_of` is null and `providers` is empty when
+the run has no stored result to read them from.
 `strategy` and `headline` have the shapes the compare document uses, and the headline is built the same way, so a run reads the
 same in both. Exactly one of `headline` and `headline_unavailable` is set. A run of a strategy this version no longer declares
 is shown by what its stored row records: `strategy.declared` is false, `strategy.label` is its stored method identifier,
@@ -426,11 +429,11 @@ client reads it once and can offer a lookup when there is nothing to show.
 The ticker in the path is trimmed and upper-cased; a blank one is `invalid_parameter`. There is one ticker per request.
 
 The document is `{schema_version, ticker, refreshed_at, instrument_name, listing_venue, issuer_identifier,
-instrument_identifier, kind, quote_currency, provider_id}` (`schema_version` 2):
+instrument_identifier, kind, quote_currency, provider_id, license_classes}` (`schema_version` 3):
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "ticker": "KO",
   "refreshed_at": "2026-11-20T14:02:12+00:00",
   "instrument_name": "Coca-Cola Co",
@@ -439,7 +442,8 @@ instrument_identifier, kind, quote_currency, provider_id}` (`schema_version` 2):
   "instrument_identifier": null,
   "kind": "equity",
   "quote_currency": "USD",
-  "provider_id": "sec_edgar"
+  "provider_id": "sec_edgar",
+  "license_classes": {"document": ["open"], "parts": {}}
 }
 ```
 
@@ -467,11 +471,11 @@ serve them, and both answer the same document.
 The ticker in the path is trimmed and upper-cased; a blank one is `invalid_parameter`.
 
 The document is `{schema_version, ticker, refreshed_at, provider_id, description, website, country, employees,
-chief_executive, industry}` (`schema_version` 1), published as `schemas/company-about.schema.json`:
+chief_executive, industry, license_classes}` (`schema_version` 2), published as `schemas/company-about.schema.json`:
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "ticker": "KO",
   "refreshed_at": "2026-11-29T14:02:12+00:00",
   "provider_id": "yfinance",
@@ -480,7 +484,8 @@ chief_executive, industry}` (`schema_version` 1), published as `schemas/company-
   "country": "United States",
   "employees": 79100,
   "chief_executive": {"name": "James Quincey", "title": "Chairman & CEO"},
-  "industry": "Beverages - Non-Alcoholic"
+  "industry": "Beverages - Non-Alcoholic",
+  "license_classes": {"document": ["personal_use_only"], "parts": {}}
 }
 ```
 
@@ -686,14 +691,15 @@ null `unit` and a null `currency`.
 `GET /v1/refreshes` lists past refreshes, newest activity first (ties by refresh ID, descending). A refresh's latest
 activity is its end, else its latest saved run, else its start, else the time it was queued. A refresh is listed when it has
 saved runs, a stored record, or both. A refresh that saves its runs leaves a record, whatever happens to it; a refresh run
-with saving off leaves none and does not appear. The document is `{schema_version (2), has_more, items}`, paged like
+with saving off leaves none and does not appear. The document is `{schema_version (3), has_more, items}`, paged like
 `/v1/runs` (`limit` 1 to 100, default 20, `offset` default 0, no total). Each item has `refresh_id`, `watchlist_id`,
 `watchlist_name`, `first_completed_at`, `last_completed_at`, `run_count` and `outcome_counts`, which holds one integer for
 each run outcome (`completed`, `unavailable`, `not_applicable` and `failed`). These are counted from saved runs only: a
 refresh that was stopped shows fewer runs, and a refresh with a record and no saved run has `run_count` 0 and null
 completion times.
 
-An item also carries the facts of the refresh's record: `origin` (`command_line`, `api` or the name a client gave),
+An item also carries the facts of the refresh's record: `origin` (`command_line`, `api`, `schedule` or the name of the client that started it),
+`origin_kind` (`schedule`, `client`, `api` or `command_line`; read it to tell a scheduled refresh from one a client started),
 `started_at`, `ended_at`, `end_state`, `entry_count`, `unexpected_problem_count` and `not_started_count`. `end_state` is
 `queued`, `completed`, `stopped`, `failed` or `interrupted`, and `null` while the refresh runs; the vocabulary is open, so
 treat a value you do not know as unfinished. `queued` is not an end: the refresh waits for the one before it. `interrupted`
@@ -701,7 +707,7 @@ means the engine stopped while the refresh was queued or running, which the next
 are `null`, because the engine cannot know them. `unexpected_problem_count` is how many entries stopped because of an
 unexpected problem, before they produced an outcome; `not_started_count` is how many entries a stop left not started.
 Every one of these fields is `null` for a refresh without a record: a refresh from before the engine stored records, which
-is listed from its saved runs as before. `GET /v1/refreshes/{refresh_id}` returns one refresh as `{schema_version (1),
+is listed from its saved runs as before. `GET /v1/refreshes/{refresh_id}` returns one refresh as `{schema_version (2),
 refresh}`, where `refresh` is the same item; an ID with no saved run and no record is 404 `analysis_run_not_found`. The
 `end_state` values name glossary terms, which `GET /v1/help/references` lists.
 
@@ -715,7 +721,7 @@ watchlist's refreshes keep appearing, with their recorded name. The command line
 ### Runs comparison
 
 `GET /v1/refreshes/{refresh_id}/compare` gives one refresh's saved runs as a table, and the document says which refresh it is.
-Besides `schema_version` (8), `refresh_id`, `strategies` and `rows`, it carries the refresh's summary exactly as the
+Besides `schema_version` (10), `refresh_id`, `strategies` and `rows`, it carries the refresh's summary exactly as the
 refreshes list gives it: `watchlist_id`, `watchlist_name`, `first_completed_at`, `last_completed_at`, `run_count`,
 `outcome_counts` and the facts of the refresh's record, with the same meaning (see [Refreshes list](#refreshes-list)). The summary and the rows are read together,
 so the counts always agree with the rows, and the watchlist is the one recorded when the refresh ran, whether or not any
@@ -749,6 +755,11 @@ ID, and a refresh from before records that ran with saving off, are 404 `analysi
 | `POST /v1/company-about/{ticker}/lookup` | none | 200, the company details document (see [Company details](#company-details)) |
 | `POST /v1/refreshes` | `watchlist_id` or `entries`, `workers`, `save`, `provider_check` | 202, the refresh job document (state `queued` when a refresh runs), with a `Location` header |
 | `POST /v1/refreshes/{refresh_id}/job/stop` | none (query: `after`) | 200, the refresh job document |
+| `POST /v1/portfolio-analyses` | `method_id`, `selection`, `portfolio`, `save` | 202, the portfolio analysis job document (see [Portfolio analyses](#portfolio-analyses)) |
+| `POST /v1/portfolio-analyses/{portfolio_analysis_id}/job/stop` | none (query: `after`) | 200, the portfolio analysis job document |
+| `POST /v1/workspaces` | `name`, `kind` | 201, the workspace document (see [Workspaces](#workspaces)) |
+| `DELETE /v1/workspaces/{name}` | none | 200, the workspace document |
+| `POST /v1/service/stop` | none | 202, the state `stopping` (see [The engine service](#the-engine-service)) |
 
 `entry_id` is the `entry_id` of an item of the watchlist entries document. An ID that is not a UUID is
 `invalid_parameter`, and an ID that the watchlist does not hold is 404 `watchlist_entry_not_found`. Every write answers
@@ -867,11 +878,11 @@ or 404 `refresh_job_not_found` when it has started none. The server keeps the jo
 latest job that ended: when a newer job ends, the ID of the one before it is 404. The latest job is the one started or
 queued last. `GET /v1/refreshes/{refresh_id}` still reads any refresh that left a record.
 
-The job document is `{schema_version (4), refresh_id, watchlist_id, origin, state, totals, events, next_after, has_more,
+The job document is `{schema_version (5), refresh_id, watchlist_id, origin, origin_kind, state, totals, events, next_after, has_more,
 summary, failure}`:
 
-- `origin` is what started the refresh: `command_line`, `api` or the name a client gave. A refresh started through this
-  endpoint has `api`.
+- `origin` is what started the refresh: `command_line`, `api`, `schedule` or the name of the client that started it. A refresh started through this
+  endpoint has `api`. `origin_kind` is the kind of starter: `schedule`, `client`, `api` or `command_line`.
 - `state` is one of `queued`, `running`, `stopping`, `completed`, `stopped` and `failed`; the vocabulary is open, so treat
   a value you do not know as unfinished. `queued` is the state of a job that waits for the job before it: it has no events,
   and `totals` shows every entry as `remaining`. `stopping` lasts from a stop request until the job ends. `completed` means every entry

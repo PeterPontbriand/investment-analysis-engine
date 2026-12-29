@@ -28,7 +28,7 @@ and it serves Investment Analysis Portfolio ([Portfolio plan](https://github.com
 | 2 | [Job core (BT.3a)](#bt3a-job-core) | Complete | 2026-12-29 |
 | 3 | [Portfolio strategy family and Portfolio beta (BT.3b)](#bt3b-portfolio-strategy-family-and-portfolio-beta) | Complete | 2026-12-29 |
 | 4 | [API, saved runs and MCP (BT.3c)](#bt3c-api-saved-runs-and-mcp) | Complete | 2026-12-29 |
-| 5 | [Release 1.2.0 (BT.3d)](#bt3d-release-120) | Next | |
+| 5 | [Release 1.2.0 (BT.3d)](#bt3d-release-120) | Complete | 2026-12-29 |
 
 ## Work units
 

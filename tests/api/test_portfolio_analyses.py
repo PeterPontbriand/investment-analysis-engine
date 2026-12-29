@@ -302,7 +302,10 @@ def test_a_full_queue_refuses_the_start_and_an_unknown_job_is_not_found(
             refused = _start(client)
         finally:
             release.set()
-        assert [_ended(client, item)["state"] for item in ids] == ["completed"] * 11  # no job outlives the fake
+        # The lane keeps the ten latest ended jobs, so the first of the eleven may be gone by the time it is read.
+        assert [_ended(client, item)["state"] for item in ids[1:]] == ["completed"] * 10  # no job outlives the fake
+        first = _job(client, ids[0])
+        assert first.status_code in {200, 404}
         unknown = _job(client, "00000000-0000-4000-8000-000000000999")
         unknown_stop = client.post("/v1/portfolio-analyses/00000000-0000-4000-8000-000000000999/job/stop", headers=AUTH)
         bad_id = _job(client, "not-a-uuid")

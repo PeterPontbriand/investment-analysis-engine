@@ -4,7 +4,7 @@ For the maintainer. It covers how to tell whether Yahoo (through yfinance) and S
 the adapters read, how to read the kept results of the scheduled run, and what to look at when a check fails.
 Setup problems on a new machine are covered by the
 [installation troubleshooting section](../user/INSTALLATION.md); the manual command walk-through is
-[Smoke Testing](../user/SMOKE_TESTING.md).
+[Smoke Testing](SMOKE_TESTING.md).
 
 The checks assert response *shape* (the fields and columns an adapter reads), never a value. They make real
 requests, at most three per check, and never run in the default test run, the managed quality gate or the normal
@@ -298,7 +298,7 @@ The Bank of Canada's Valet service gives the daily rate that converts a quote in
 
 Every command writes its log records to one file and prints none of them. A record from one of the project's modules
 or from a library such as `yfinance` or `alembic` at the configured level (`IAN_LOG_LEVEL`, `INFO` by default) or above
-goes to `logs/app.log` under the project folder. Set `IAN_LOG_DIR` to move it, and `IAN_LOG_FILE_NAME` to rename it. The
+goes to `app.log` in the log folder. Set `IAN_LOG_DIR` to move the folder. The
 file rotates daily or at 1 MB, keeps five backups and compresses older ones to `.zip`.
 
 Standard output and standard error carry only the command's own result and messages, so `--json` output is unaffected.

@@ -46,7 +46,7 @@ and a database at any earlier one upgrades in place. The fifth rebuilds the
 run table without the `cancelled` outcome that no run ever had; it stops and changes
 nothing if a stored run somehow holds that outcome. The sixth adds the watchlist's ID
 and name to the run table, copied from each stored run's record, so that refreshes can
-be listed; a run that names no watchlist keeps them empty. The last adds a table of
+be listed; a run that names no watchlist keeps them empty. The seventh adds a table of
 company details, one row per ticker, which a lookup replaces whole; it holds no data
 an earlier revision needs, so a downgrade drops it. The eighth adds the record of the active workspace, and the
 ninth the SEC identity that earlier versions stored, each at most one row in your own database and
@@ -222,8 +222,9 @@ network filesystems, hard-link aliases or external file replacement.
 ## Back up and restore
 
 The engine makes consistent backups of your own database itself, while it runs, and keeps them in a `backups` folder
-beside the database file. A backup holds your watchlists, saved runs, refreshed data and stored SEC
-identity; a sample workspace is not backed up, because creating a sample workspace makes it again. Each backup is named by an
+beside the database file. A backup holds your watchlists, saved runs and refreshed data. It does not
+hold your name and email, which are in the settings folder; a backup made by an engine version before 1.0.0 can hold them.
+A sample workspace is not backed up, because creating a sample workspace makes it again. Each backup is named by an
 identifier made from the time it was taken (`bk-20261201T120000Z`) and checked when it is made. These commands work with
 the engine stopped or running:
 
@@ -233,8 +234,8 @@ the engine stopped or running:
 | `ian db backups` | lists the backups, newest first, with their kind, schema revision and size |
 | `ian db restore <id>` | replaces your database with that backup, after making a backup of the data it replaces. Asks first; `--yes` skips the question and is required without a terminal |
 | `ian db backup-delete <id>` | deletes one backup. Asks first, as above |
-| `ian db erase` | deletes all your data and every sample workspace, and keeps your backups so you can restore one afterwards. It cannot be undone. Asks first, as above. Your settings folder is not touched |
-| `ian db erase --delete-backups` | also deletes every backup, after a second question that names how many backups will be lost. Needs `--yes` without a terminal. A backup holds everything your data held, including the stored SEC identity, so delete the backups too when you want nothing kept |
+| `ian db erase` | deletes all your data and every sample workspace, and keeps your backups so you can restore one afterwards. It cannot be undone. Asks first, as above. Your settings folder, which holds your name and email, is not touched |
+| `ian db erase --delete-backups` | also deletes every backup, after a second question that names how many backups will be lost. Needs `--yes` without a terminal. A backup holds everything your data held, so delete the backups too when you want nothing kept |
 
 `ian db upgrade` makes a backup first when the database needs its upgrade; `--no-backup` skips it, for scripts. If the
 backup cannot be made, the upgrade is not attempted and nothing changes. The application's own backups, before an
@@ -275,35 +276,3 @@ cause and rerun `ian db upgrade`. Never edit the revision table by hand or mark 
 failed database as current. If the database's integrity is in
 doubt, retain it for diagnosis and restore a consistent backup into a separate
 location before retrying. Use `ian db status` to inspect readiness after an update.
-
-## For developers: Alembic from a checkout
-
-The migration scripts are in `investment_analysis_engine/data/repositories/migration_scripts/`, and the `alembic.ini` at the
-repository root points at them. Run these commands from a repository checkout, in the synchronized project
-environment, after stopping application processes and backing up an existing database:
-
-```powershell
-uv sync --locked
-uv run --no-sync alembic upgrade head
-uv run --no-sync alembic current
-uv run --no-sync alembic history
-```
-
-They use the same database as the application: `IAN_DATABASE_URL`, else the default file in `IAN_DATA_DIR`. A one-command
-override affects only Alembic and does not redirect later analysis commands. The path in it must be absolute:
-
-```powershell
-uv run --no-sync alembic -x "database_url=sqlite:///E:/FinancialData/trial.sqlite3" upgrade head
-```
-
-Migration URL precedence is `-x database_url`, an explicit Alembic `sqlalchemy.url`, then application settings.
-
-Downgrading to `base` removes the persistence tables and their data. Use the following only for an explicitly
-disposable database or after approving data loss and retaining a verified backup:
-
-```powershell
-uv run --no-sync alembic -x "database_url=sqlite:///E:/FinancialData/disposable.sqlite3" downgrade base
-uv run --no-sync alembic -x "database_url=sqlite:///E:/FinancialData/disposable.sqlite3" upgrade head
-```
-
-Do not use `alembic stamp head` to conceal a failure.

@@ -10,8 +10,9 @@ It is not a catalogue of every financial indicator this application may someday 
 
 This application uses different sources for different kinds of information:
 
-- **SEC EDGAR** — completed annual company financial facts used by Graham and FCF/Earnings Growth. Reviewed [US GAAP](GLOSSARY.md#us-gaap) duration concepts accept `10-K`/`20-F`/`40-F` annual forms. Reviewed [IFRS](GLOSSARY.md#ifrs) support covers only these concepts: exact diluted EPS, diluted weighted-average shares, operating cash flow, physical-PP&E CapEx, and book value per share. Book value per share is supported only for the filers that [state their share capital by class](#book-value-per-common-share).
-- **Yahoo Finance data via [`yfinance`](https://ranaroussi.github.io/yfinance/)** — historical market prices for Momentum and current quote comparison for Graham where applicable. `yfinance` is an independent open-source library and is not affiliated with, endorsed by, or vetted by Yahoo.
+- **SEC EDGAR** — completed annual company financial facts, for every strategy that reads company statements. Reviewed [US GAAP](GLOSSARY.md#us-gaap) duration concepts accept `10-K`/`20-F`/`40-F` annual forms. An [IFRS](GLOSSARY.md#ifrs) figure is read only where its concept is reviewed; any other is unavailable with `unsupported_mapping`. An IFRS filer's book value per share is supported only when the filing [states its share capital by class](#book-value-per-common-share).
+- **Yahoo Finance data via [`yfinance`](https://ranaroussi.github.io/yfinance/)** — historical market prices and current quotes. `yfinance` is an independent open-source library and is not affiliated with, endorsed by, or vetted by Yahoo.
+- **Bank of Canada** — the daily average rate that converts between Canadian and US dollars.
 - **AAA corporate-bond yield** — currently supplied explicitly by the user for Graham Growth Value; no automatic live series is integrated.
 
 A source is used only for financial values whose meaning and time behavior are understood well enough for the selected calculation.
@@ -183,7 +184,7 @@ Tangible BVPS is a different measure and is not silently substituted.
 
 ### Fiscal year of the inputs
 
-Both inputs are taken at the fiscal year-end *t* of the [anchor filing](#the-anchor-filing). The newest of the three EPS years and the balance sheet behind BVPS must each end on *t*, exactly. There is no tolerance, An input whose newest year ends on another day is `input_unavailable`, and the method never uses an older year. The three EPS years must be *t*, *t−1* and *t−2*: each period starts the day after the previous one ends, and a missing year makes the input unavailable. A cached input for another fiscal year is set aside and the data source asked once. An overridden input has no year and is exempt, and when both inputs are overridden no filing is read. A stale anchor filing leaves the status unchanged and is reported with a warning.
+Both inputs are taken at the fiscal year-end *t* of the [anchor filing](#the-anchor-filing). The newest of the three EPS years and the balance sheet behind BVPS must each end on *t*, exactly. There is no tolerance. An input whose newest year ends on another day is `input_unavailable`, and the method never uses an older year. The three EPS years must be *t*, *t−1* and *t−2*: each period starts the day after the previous one ends, and a missing year makes the input unavailable. A cached input for another fiscal year is set aside and the data source asked once. An overridden input has no year and is exempt, and when both inputs are overridden no filing is read. A stale anchor filing leaves the status unchanged and is reported with a warning.
 
 ### Applicability
 
