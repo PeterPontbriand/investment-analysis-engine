@@ -165,7 +165,8 @@ def test_an_entry_with_a_wrong_shape_is_ignored(tmp_path: Path) -> None:
     folder = backup_folder(settings)
     assert folder is not None
     (folder / RESULTS_FILE).write_text(
-        json.dumps({record.id: {"checked_at": "yesterday", "reason": None}, "bk-x": 1}), encoding="utf-8"
+        json.dumps({record.id: {"checked_at": "yesterday", "reason": None}, "bk-x": 1}, ensure_ascii=False),
+        encoding="utf-8",
     )
 
     assert read_check_results(settings) == {}

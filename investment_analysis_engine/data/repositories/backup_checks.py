@@ -153,7 +153,7 @@ def _write_results(folder: Path, results: dict[str, BackupCheckResult]) -> None:
         for backup_id, result in sorted(results.items())
     }
     pending = folder / f"{RESULTS_FILE}{_PARTIAL_SUFFIX}"
-    pending.write_text(json.dumps(data, sort_keys=True), encoding="utf-8")
+    pending.write_text(json.dumps(data, sort_keys=True, ensure_ascii=False), encoding="utf-8")
     os.replace(pending, folder / RESULTS_FILE)
 
 

@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from investment_analysis_engine import cli_service
 from investment_analysis_engine.application.login_start import (
     LAUNCH_AGENT_LABEL,
     LoginStartUnavailableError,
@@ -216,6 +217,7 @@ def service_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(
         "investment_analysis_engine.cli_service.login_start_for_this_computer", lambda: MacLoginStart(agents)
     )
+    monkeypatch.setattr("investment_analysis_engine.cli_service._lingering", lambda: False)
     return config
 
 
@@ -345,6 +347,9 @@ def test_a_stop_without_the_option_asks_the_service_to_stop_at_once(monkeypatch:
     assert asked == [False]
 
 
+_REAL_LINGERING = cli_service._lingering
+
+
 class _FakeLinger:
     """Stands in for :class:`LingerControl`: lingering is off until ``enable`` runs, or refuses when told to."""
 
@@ -365,13 +370,15 @@ class _FakeLinger:
 
 
 @pytest.fixture
-def fake_linger(monkeypatch: pytest.MonkeyPatch) -> type[_FakeLinger]:
+def fake_linger(monkeypatch: pytest.MonkeyPatch, service_settings: Path) -> type[_FakeLinger]:
     """Replace the lingering control with a fake that changes nothing on this computer, on a Linux system."""
+    assert service_settings.name == "config"  # this fixture runs after service_settings, so the real check below wins
     _FakeLinger.refuse = False
     _FakeLinger.on = False
     _FakeLinger.enabled_calls = 0
     monkeypatch.setattr("investment_analysis_engine.cli_service.LingerControl", _FakeLinger)
     monkeypatch.setattr("investment_analysis_engine.cli_service.sys.platform", "linux")
+    monkeypatch.setattr("investment_analysis_engine.cli_service._lingering", _REAL_LINGERING)
     return _FakeLinger
 
 
