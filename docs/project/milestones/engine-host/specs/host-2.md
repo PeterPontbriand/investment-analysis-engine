@@ -200,4 +200,4 @@ app change. They follow in HOST.3 to HOST.7.
 
 ## Change log
 
-None.
+- 2026-12-29: the implementer added these files to the allowed files, because the work needs them: `investment_analysis_engine/api/lan.py`, `investment_analysis_engine/application/group_documents.py`, `investment_analysis_engine/cli_lan_server.py`, `investment_analysis_engine/workspace_documents/json_documents.py` (registers the group documents), `tests/application/_lan_server.py`, `tests/test_cli_lan_server.py`, `tests/api/test_outside_text.py` (the group names are text that another computer writes, so they join its marked set) and `tests/api/test_errors.py` (the two new failure codes). The listening state and the membership fields are plain text with their values in the description, because a coded enumeration needs a glossary term for each value.

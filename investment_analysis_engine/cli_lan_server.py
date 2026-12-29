@@ -8,6 +8,7 @@ group document.
 
 import logging
 import socket
+import sys
 import threading
 from pathlib import Path
 from typing import Final
@@ -61,6 +62,10 @@ class LanServer:
             )
             return
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        if sys.platform != "win32":
+            # A restart soon after a stop must bind again while closed connections wait out their time. On Windows the
+            # option would let another program take the port, so it is not set there.
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             listener.bind((self._binding.address, self._binding.port))
             listener.listen()

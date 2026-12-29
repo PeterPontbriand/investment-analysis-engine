@@ -1,0 +1,30 @@
+{
+  "additionalProperties": false,
+  "description": "A new pairing code, which the Engine shows this once.",
+  "properties": {
+    "code": {
+      "description": "The pairing code: sixteen letters and digits in four groups. It works once, until expires_at, and a fifth wrong attempt cancels it. Only a person at the Engine that joins should receive it.",
+      "title": "Code",
+      "type": "string"
+    },
+    "expires_at": {
+      "description": "When the code ends, in UTC.",
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "code",
+    "expires_at"
+  ],
+  "title": "PairingCodeDocument",
+  "type": "object"
+}

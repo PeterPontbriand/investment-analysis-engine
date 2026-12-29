@@ -29,7 +29,6 @@ from investment_analysis_engine.application.group import (
     default_engine_name,
     listen_port,
     new_member_credential,
-    normalized_code,
     read_group,
     store_joined_group,
 )
@@ -210,4 +209,4 @@ def join_group(  # noqa: PLR0913 - each argument is one part of the request a pe
     return state
 
 
-__all__ = ["CONNECT_TIMEOUT_SECONDS", "join_group", "normalized_code"]
+__all__ = ["CONNECT_TIMEOUT_SECONDS", "join_group"]

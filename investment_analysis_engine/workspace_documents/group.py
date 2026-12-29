@@ -47,11 +47,11 @@ class GroupListeningDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    state: Literal["off", "configured", "listening", "unavailable"] = Field(
+    state: str = Field(
         description=(
-            "off: no address is set. configured: an address is set and the answer comes from a command that cannot "
-            "see the running service. listening: the running service listens there. unavailable: an address is set "
-            "and the running service could not listen there."
+            "One of off, configured, listening or unavailable. off: no address is set. configured: an address is "
+            "set and the answer comes from a command that cannot see the running service. listening: the running "
+            "service listens there. unavailable: an address is set and the running service could not listen there."
         )
     )
     address: str | None = Field(description="The private address the Engine listens on; null when none is set.")
@@ -67,8 +67,8 @@ class GroupDocument(BaseModel):
     schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
     in_group: bool = Field(description="Whether this Engine has a group. When false, only listening is set.")
     group_id: UUID | None = Field(description="The group's ID; null when this Engine has no group.")
-    membership: Literal["created", "joined"] | None = Field(
-        description="Whether this Engine made the group (created) or joined one (joined); null with no group."
+    membership: str | None = Field(
+        description="Either created (this Engine made the group) or joined (it joined one); null with no group."
     )
     engine_name: str | None = outside_text("The name of this Engine in the group; null with no group.")
     certificate_fingerprint: str | None = Field(
