@@ -7,15 +7,16 @@ The strategy takes the [market beta](BETA.md) of each holding, weights the holdi
 ## Quick start
 <!-- help:exclude -->
 
-Write the portfolio in a JSON file. Each line has your own reference, a ticker (or `null` for a holding with no ticker), the currency of its value, and its value in that currency. Cash is listed by currency.
+A real portfolio has many holdings, and nobody should type it by hand. An app that already holds your holdings sends the portfolio to the engine through the [local HTTP API](../API.md#portfolio-analyses), as a background job. Investment Analysis Portfolio is that app for the Investment Analysis Suite. The command described here is for trying the strategy on a small sample of two or three holdings, and for scripts that already produce the portfolio file.
+
+For a sample, write the portfolio in a JSON file. Each line has your own reference, a ticker (or `null` for a holding with no ticker), the currency of its value, and its value in that currency. Cash is listed by currency.
 
 ```json
 {
   "return_currency": "CAD",
   "lines": [
     { "reference": "a1", "label": "Core fund", "ticker": "XIC.TO", "currency": "CAD", "value": "6000.00" },
-    { "reference": "a2", "ticker": "AAPL", "currency": "USD", "value": "3000.00" },
-    { "reference": "a3", "label": "GIC", "ticker": null, "currency": "CAD", "value": "1000.00" }
+    { "reference": "a2", "ticker": "AAPL", "currency": "USD", "value": "3000.00" }
   ],
   "cash": [{ "currency": "CAD", "amount": "500.00" }]
 }
