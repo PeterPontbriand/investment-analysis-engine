@@ -1,7 +1,7 @@
 name: Release
 
 # A pushed tag v<version> builds the engine's wheel, the MCP adapter's wheel and two hashed dependency lists, copies the
-# install script and its two launchers, builds the documentation website's pages into one zip, runs the script on clean Windows, macOS and Linux runners and then publishes a
+# install script and its two launchers, builds the documentation website's pages into one zip, runs the script on clean Windows and Linux runners (and on macOS, which does not hold up the release) and then publishes a
 # GitHub release. On the same runners it upgrades a database written by the last published release and opens its saved
 # runs. Before a release that is not a pre-release, the latest Provider Health run on main must have passed. A manual
 # run builds and checks but never publishes.
@@ -117,7 +117,53 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest]
+
+    steps:
+      - name: Check out Repository Code
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Download the release files
+        uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Install, start and remove the release files with the install script
+        run: python -m scripts.release_assets install-check --dir release-assets
+
+      - name: Download the last published release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          tag="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq "[.[] | select(.draft | not) | select(.tag_name | startswith(\"v\")) | select(.tag_name != \"$CURRENT_TAG\")][0].tag_name // \"\"")"
+          if [ -z "$tag" ]; then
+            echo "release: there is no published release to upgrade from" >&2
+            exit 1
+          fi
+          echo "The upgrade check starts from $tag"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir previous-release
+
+      - name: Upgrade a database written by the last published release
+        run: python -m scripts.release_upgrade_check --dir release-assets --previous-dir previous-release
+
+  # macOS is a preview platform: this check reports, but the release does not wait for it. The publish job does not need it.
+  verify-macos:
+    name: Install check on macos-latest (advisory)
+    needs: build
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 45
 
     steps:
       - name: Check out Repository Code

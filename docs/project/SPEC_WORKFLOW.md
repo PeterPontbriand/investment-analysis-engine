@@ -107,8 +107,9 @@ Three tiers, each owning one question:
 - **Pull-request CI: the full check.** Ubuntu, Python 3.12 and 3.14, with coverage and the `slow` tests. No full gate
   runs locally before the push; the wrapper with no mode option is for reproducing a CI failure, or when the project
   owner or a spec asks for it.
-- **After merge: every version and operating system.** Python 3.12 to 3.14 on Windows, macOS and Linux. A failure opens
-  or updates the `main-red` issue and is fixed first, in the fast lane. The extra-interpreter pass is used only to
+- **After merge: every version and operating system.** Python 3.12 to 3.14 on Windows and Linux. A failure opens
+  or updates the `main-red` issue and is fixed first, in the fast lane. macOS is a preview platform: its checks run in a
+  separate advisory workflow, are not required, and never hold a merge or a release. The extra-interpreter pass is used only to
   reproduce a version-specific CI failure.
 
 <a id="7-pilot"></a>
