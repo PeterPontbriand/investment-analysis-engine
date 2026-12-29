@@ -50,7 +50,12 @@ from investment_analysis_engine.api.request_bodies import (
     AnalysisRequest,
     ClientRegistrationRequest,
     ClientScopesRequest,
+    CreateGroupRequest,
     EraseRequest,
+    GroupListeningRequest,
+    JoinGroupRequest,
+    PairingHelloRequest,
+    PairingJoinRequest,
     RefreshRequest,
     RemoveMethodRequest,
     RemoveTickersRequest,
@@ -116,6 +121,24 @@ from investment_analysis_engine.application.diagnostics import build_diagnostic_
 from investment_analysis_engine.application.entry_check import add_watchlist_entries_checked
 from investment_analysis_engine.application.exchange_rates import look_up_exchange_rates
 from investment_analysis_engine.application.failures import SavingFailureError, describe_failure
+from investment_analysis_engine.application.group import (
+    DEFAULT_LISTEN_PORT,
+    certificate_fingerprint,
+    create_group,
+    display_code,
+    leave_group,
+    open_pairing,
+    read_group,
+    remove_member,
+    set_listening,
+)
+from investment_analysis_engine.application.group_documents import (
+    LanStatus,
+    build_group_document,
+    build_member_document,
+)
+from investment_analysis_engine.application.group_join import join_group
+from investment_analysis_engine.application.group_pairing import accept_join, answer_hello, parse_hex
 from investment_analysis_engine.application.instrument_profiles import (
     get_instrument_profile,
     lookup_instrument_profile,
@@ -200,6 +223,7 @@ from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
 from investment_analysis_engine.workspace.strategy_types import SelectionMember
 from investment_analysis_engine.workspace.watchlists import WATCHLIST_PAGE_DEFAULT_LIMIT, WatchlistId
+from investment_analysis_engine.workspace_documents.group import PairingCodeDocument
 from investment_analysis_engine.workspace_documents.refreshes import (
     build_refreshes_list_document,
     build_stored_refresh_document,
@@ -969,6 +993,99 @@ def _erase_database(context: ApplicationContext, parameters: RequestParameters) 
     )
 
 
+type LanStatusSource = Callable[[], LanStatus | None]
+"""Returns what the running service knows about its listening on the local network, or ``None`` when it has none."""
+
+_NONCE_BYTES = 16
+"""The bytes of a pairing nonce, which the first step of a pairing checks."""
+
+_CREDENTIAL_HASH_BYTES = 32
+"""The bytes of the SHA-256 of a paired credential."""
+
+_PROOF_BYTES = 32
+"""The bytes of a pairing proof."""
+
+
+def _group_document(context: ApplicationContext, lan: LanStatusSource) -> BaseModel:
+    folder = context.settings.config_dir
+    return build_group_document(
+        read_group(folder), fingerprint=certificate_fingerprint(folder), lan=lan(), now=utc_now()
+    )
+
+
+def _get_group(lan: LanStatusSource) -> Operation:
+    def operation(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+        return _group_document(context, lan)
+
+    return operation
+
+
+def _create_group(lan: LanStatusSource) -> Operation:
+    def operation(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+        create_group(context.settings.config_dir, name=_body(parameters, CreateGroupRequest).name)
+        return _group_document(context, lan)
+
+    return operation
+
+
+def _join_group(lan: LanStatusSource) -> Operation:
+    def operation(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+        body = _body(parameters, JoinGroupRequest)
+        join_group(
+            context.settings.config_dir,
+            address=body.address,
+            code=body.code,
+            port=DEFAULT_LISTEN_PORT if body.port is None else body.port,
+            name=body.name,
+        )
+        return _group_document(context, lan)
+
+    return operation
+
+
+def _leave_group(lan: LanStatusSource) -> Operation:
+    def operation(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+        leave_group(context.settings.config_dir)
+        return _group_document(context, lan)
+
+    return operation
+
+
+def _create_pairing_code(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+    opened = open_pairing(context.settings.config_dir)
+    return PairingCodeDocument(code=display_code(opened.code), expires_at=opened.expires_at)
+
+
+def _remove_group_member(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    return build_member_document(remove_member(context.settings.config_dir, _uuid(parameters, "member_id", "member")))
+
+
+def _set_group_listening(lan: LanStatusSource) -> Operation:
+    def operation(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+        body = _body(parameters, GroupListeningRequest)
+        set_listening(context.settings.config_dir, body.address, body.port)
+        return _group_document(context, lan)
+
+    return operation
+
+
+def _pairing_hello(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    nonce = parse_hex(_body(parameters, PairingHelloRequest).nonce_joiner, _NONCE_BYTES)
+    return answer_hello(context.settings.config_dir, nonce)
+
+
+def _pairing_join(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    body = _body(parameters, PairingJoinRequest)
+    return accept_join(
+        context.settings.config_dir,
+        name=body.name,
+        credential_hash=parse_hex(body.credential_hash, _CREDENTIAL_HASH_BYTES),
+        nonce_joiner=parse_hex(body.nonce_joiner, _NONCE_BYTES),
+        nonce_host=parse_hex(body.nonce_host, _NONCE_BYTES),
+        proof=parse_hex(body.proof, _PROOF_BYTES),
+    )
+
+
 def _stop_service(jobs: RefreshJobsOfServer, gate: threading.Lock, stop_server: Callable[[], None]) -> Operation:
     """Return the stop; with ``when_idle`` it checks for a refresh and asks the server to stop under the one gate."""
 
@@ -1038,6 +1155,7 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
     next_run: NextRun,
     *,
     backup_checks: BackupChecksSource,
+    lan_status: LanStatusSource = lambda: None,
 ) -> Mapping[str, Operation]:
     """Return the operation of each route in the table, keyed by the route's operation ID.
 
@@ -1045,6 +1163,7 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
     that makes the check of a running refresh and the start of a refresh or a workspace switch one step, so they never
     overlap; the scheduler holds it to start a refresh too. ``next_run`` gives the next scheduled run for the status,
     and ``backup_checks`` the report of the automatic backup checks.
+    ``lan_status`` says whether the running service listens on the local network, for the group document.
     ``stop_server`` asks the server to stop; the server finishes the requests in flight, so the stop request still
     gets its answer. ``activity`` is what the request log learned, which the status and the diagnostic report state.
     """
@@ -1107,6 +1226,15 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
         "list_clients": _list_clients,
         "change_client_scopes": _change_client_scopes,
         "remove_client": _remove_client,
+        "get_group": _get_group(lan_status),
+        "create_group": _create_group(lan_status),
+        "join_group": _join_group(lan_status),
+        "leave_group": _leave_group(lan_status),
+        "create_pairing_code": _create_pairing_code,
+        "remove_group_member": _remove_group_member,
+        "set_group_listening": _set_group_listening(lan_status),
+        "pairing_hello": _pairing_hello,
+        "pairing_join": _pairing_join,
         "get_service_status": _get_service_status(sources),
         "get_diagnostics": _get_diagnostics(sources),
         "stop_service": _stop_service(refresh_jobs, gate, stop_server),

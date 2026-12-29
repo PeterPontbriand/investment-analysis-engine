@@ -168,13 +168,6 @@ class GroupState(BaseModel):
                 found = entry
         return found
 
-    def holds_credential(self, credential: str) -> bool:
-        """Return whether ``credential`` is a member's credential, or this Engine's own when it joined."""
-        if self.member_of_credential(credential) is not None:
-            return True
-        own = self.host.credential if self.host is not None else None
-        return own is not None and hmac.compare_digest(own.encode("utf-8"), credential.encode("utf-8"))
-
 
 def default_engine_name() -> str:
     """Return the name of this computer, which names the Engine in the group until the user gives another."""
