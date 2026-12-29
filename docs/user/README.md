@@ -4,9 +4,8 @@ This section is for people **using Investment Analysis Engine**.
 
 ## Get the application running
 
-- [Installation & Configuration](INSTALLATION.md) — patient, beginner-friendly setup instructions with explanations of Git, the installation folder, SEC EDGAR identification, and troubleshooting.
+- [Installation & Configuration](INSTALLATION.md) — the Suite installer, installation from a terminal, SEC EDGAR identification, settings, and troubleshooting.
 - [Local Database Operations](DATABASE.md) — schema preparation, cache settings, backup, and recovery.
-- [Quick Start](QUICKSTART.md) — terse setup for experienced developers and technically comfortable users.
 - [Hardware](HARDWARE.md) — what the engine needs. A GPU and an AI model are not required.
 
 ## Use the application
@@ -15,7 +14,6 @@ This section is for people **using Investment Analysis Engine**.
 - [Local Research Workspace](WORKSPACE.md) — saving a result, named watchlists, refreshing many tickers at once, and browsing saved Analysis Runs.
 - [Local HTTP API](API.md) — `ian serve`, the engine service (`ian service`) and their authentication, for writing a program on the same computer that reads and changes watchlists, analyzes a ticker, and reads saved runs and run comparisons.
 - [MCP Adapter](MCP_ADAPTER.md) — `ian-mcp`, which lets an AI assistant use the engine through the Model Context Protocol: setup, scopes, confirmation of changes and the data-use mode.
-- [Smoke Testing Commands](SMOKE_TESTING.md) — representative commands to run after an installation or update, covering direct analysis and the watchlist workflow, and how to record the result.
 - [Analysis Strategy Guides](strategies/README.md) — method-specific use, interpretation, assumptions, data sources, comparison points, and limitations.
 
 ## Understand the terminology and calculations

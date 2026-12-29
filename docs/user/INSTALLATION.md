@@ -1,89 +1,31 @@
 # Installation & Configuration
 
-This guide covers the current pre-v1.0 installation and configuration process for Investment Analysis Engine.
-
-Installing the application currently involves **three main things**:
-
-1. install the small set of required software tools;
-2. copy Investment Analysis Engine to an installation folder and let `uv` set up the supporting software it needs; and
-3. provide the identification or credentials required by any data sources you want to use.
+This guide covers the installation and configuration of Investment Analysis Engine.
 
 You do **not** need a GPU or a local AI model to run direct deterministic analysis.
 
-The steps are intended to work the same way on Windows, Linux, and macOS, and efforts have been made to keep them so. Windows and Linux are supported. macOS is a preview: no person has tested each release on a Mac. Unless the guide labels a command for particular terminals, the commands in `bash` blocks run in any of the terminals listed in [Choose an installation folder](#choose-an-installation-folder). Where a step differs by system, the guide says so.
+Windows and Linux are supported. macOS is a preview: no person has tested each release on a Mac. Unless the guide labels a command for particular terminals, the commands in `bash` blocks run in PowerShell, Windows Terminal, Git Bash, macOS Terminal, or a Linux shell. Where a step differs by system, the guide says so.
 
-If Git, Python virtual environments, and environment variables are already familiar to you, the [Quick Start](QUICKSTART.md) is much shorter.
+To read, change or run the source code, see [Developer Setup](../project/DEVELOPER_SETUP.md) instead.
 
 ---
 
 ## 1. Installation
 
-### Install the required tools
+### Install with the Suite installer
 
-Git is a widely used program for copying software projects from services such as GitHub and, later, getting updates to those projects. You do not need to learn Git's developer features to follow this guide.
+The Suite installer is the recommended way to install the Engine. Get it from the [download page](https://peterpontbriand.github.io/investment-analysis-suite/), which has all the instructions.
 
-You need:
+To see results quickly, install the Desktop app as well and open its sample workspace. [The sample and Try it](https://github.com/PeterPontbriand/investment-analysis-desktop/blob/main/docs/user/USING_THE_DESKTOP_APP.md#the-sample-and-try-it) explains how.
 
-- [Git](https://git-scm.com/downloads/) — used here to download Investment Analysis Engine and later obtain updates.
-- [Python 3.12 or newer](https://www.python.org/downloads/) — the programming language Investment Analysis Engine uses.
-- [`uv`](https://docs.astral.sh/uv/getting-started/installation/) — sets up the supporting Python software Investment Analysis Engine needs and runs its commands.
-- Internet access when you want live market or filing data.
-
-**One more Git term you will see:** a Git *repository* is simply the project's collection of files plus a record of how those files have changed over time. You do not need to understand Git internals to install the application.
-
-### Choose an installation folder
-
-Open a terminal (PowerShell, Windows Terminal, Git Bash, macOS Terminal, or a Linux shell), change to the folder where you want Investment Analysis Engine to live, and run:
-
-```bash
-git clone https://github.com/PeterPontbriand/investment-analysis-engine.git
-cd investment-analysis-engine
-```
-
-The new `investment-analysis-engine` folder is referred to throughout the user documentation as the **installation folder**.
-
-### Set up the application
-
-From inside the installation folder, run:
-
-```bash
-uv sync
-```
-
-This lets `uv` download and set up the supporting Python software that Investment Analysis Engine needs.
-
-The first analysis that needs local storage initializes a missing or verified
-empty database automatically. Existing databases require explicit upgrades.
-
-For database location overrides, upgrades, backups, and recovery, see
-[Local Database Operations](DATABASE.md). Set any database override before the first analysis.
-
-### Make the `ian` command available
-
-From the installation folder, run once:
-
-```bash
-uv run python -m scripts.install_command
-```
-
-It prints where it put the `ian` command and which installation that command runs. Open a new terminal, then check:
-
-```bash
-ian --help
-```
-
-If you see the Investment Analysis Engine help text, the command is available. Help does not open or verify the
-database. `ian about` shows which installation the `ian` command runs: its version, its folder and its Git commit.
-
-From then on, `ian` works in any folder and always runs this installation. Running the same command from another
-copy of the application points `ian` at that copy instead. To remove the command, run `uv tool uninstall ian-launcher`.
+The rest of this section is for people who want to install the Engine from a terminal, without the Suite installer.
 
 ### Install the engine alone
 
 A *release* is a ready-made copy of one version of the application, published on the project's
 [releases page](https://github.com/PeterPontbriand/investment-analysis-engine/releases). A version such as
-`1.1.0rc1` is a pre-release, which is for testing. Installing one needs no Git, no copy of the project's files and no Python of your own. The suite installer will run the same
-install script that this section describes. The Git route above stays the route for developers and for anyone who wants to read or change the code.
+`1.1.0rc1` is a pre-release, which is for testing. Installing one needs no Git, no copy of the project's files and no Python of your own. The Suite installer runs the same
+install script that this section describes.
 
 The script puts the engine in the [runtime folder](#the-runtime-folder), starts the engine service, makes it start at login, and puts the
 `ian` command on your `PATH`. It never creates, upgrades or erases a database.
@@ -111,7 +53,7 @@ The script puts the engine in the [runtime folder](#the-runtime-folder), starts 
    ```
 
    It reports the version you installed and no installation folder. Your settings, database and logs are kept where
-   [Where the application keeps its files](#where-the-application-keeps-its-files) describes, exactly as for the Git route.
+   [Where the application keeps its files](#where-the-application-keeps-its-files) describes.
 
 The script checks every file of the release against `SHA256SUMS` before it installs anything. It refuses a file that does not match. It then
 builds the engine in a new folder `installs/<version>-<n>` in the runtime folder, with `uv pip install --require-hashes` for the supporting
@@ -173,14 +115,15 @@ use as an Engine host. That is one example, not a requirement, and it is not yet
 
 ### Updating an existing installation
 
-If `ian` is not available yet, do [Make the `ian` command available](#make-the-ian-command-available) first. Then, from the installation folder, run these two commands in order:
+If you installed with the Suite installer, open it to update. If you installed with the install script, run `sh install.sh update`, or on Windows PowerShell `powershell -ExecutionPolicy Bypass -File .\install.ps1 update`.
+
+Then check the database:
 
 ```bash
-git pull
 ian db status
 ```
 
-`git pull` downloads the latest version of the application. The first `ian` command after an update may take a moment while it brings the installation's supporting software up to date. Updating never touches your settings, your database or your logs, which are kept outside the installation folder (see [Where the application keeps its files](#where-the-application-keeps-its-files)).
+Updating never touches your settings, your database or your logs, which are kept apart from the program (see [Where the application keeps its files](#where-the-application-keeps-its-files)).
 
 Read the `State:` line of the status:
 
@@ -235,7 +178,7 @@ SEC_USER_AGENT="Your Name your-email@example.com"
 
 Replace `Your Name` and `your-email@example.com` with your actual name and a real email address that you can receive mail at. Do **not** leave the example identity unchanged.
 
-Investment Analysis Engine loads this file automatically, and only from the settings folder: a `.env` file in the folder you run it from, or in the folder you cloned, is not read. A value set in the terminal wins over the same value in the file. The file lives outside any project folder, so it cannot be committed by accident.
+Investment Analysis Engine loads this file automatically, and only from the settings folder: a `.env` file in the folder you run it from is not read. A value set in the terminal wins over the same value in the file. The file lives outside any project folder, so it cannot be committed by accident.
 
 #### Temporary alternative: set it only for the current terminal
 
@@ -319,7 +262,7 @@ IAN_DATA_DIR="E:/FinancialData"
 
 The values `IAN_DATA_DIR`, `IAN_LOG_DIR` and the file path in `IAN_DATABASE_URL` must be absolute paths.
 
-These are all the variables the engine reads. From release 1.0.0 the engine keeps them; a variable that is not in this
+These are all the variables the engine reads, except one that only tests use ([Developer setup](../project/DEVELOPER_SETUP.md) describes it). From release 1.0.0 the engine keeps them; a variable that is not in this
 table can change in any release.
 
 | Variable | What it sets | Default |
@@ -360,7 +303,7 @@ The application name, version and text encoding are fixed and cannot be overridd
 
 ### Strategy settings files
 
-Some analysis methods have tunable values: Momentum (the two moving-average windows, the RSI period and the first day of the price history), Graham Growth (its constants) and Market beta (the window, the minimum number of months and the two default benchmarks). Their defaults ship inside the application and are not edited. To use other values, create a file named after the method in the `strategies` folder of your settings folder: `strategies/momentum.toml`, `strategies/graham-growth.toml` or `strategies/beta.toml`. The file may hold only the keys you want to change; every other key keeps its shipped default. For example, a `strategies/momentum.toml` holding only `rsi_period = 21` changes the RSI period and nothing else. The keys are listed in each method's guide ([Momentum](strategies/MOMENTUM.md), [Graham Growth](strategies/GRAHAM_GROWTH.md), [Market beta](strategies/BETA.md#settings)).
+Some analysis methods have tunable values: Momentum (the two moving-average windows, the RSI period and the first day of the price history), Graham Growth (its constants), Market beta (the window, the minimum number of months and the two default benchmarks) and Portfolio beta (the window and the minimum number of months). Their defaults ship inside the application and are not edited. To use other values, create a file named after the method in the `strategies` folder of your settings folder: `strategies/momentum.toml`, `strategies/graham-growth.toml`, `strategies/beta.toml` or `strategies/portfolio-beta.toml`. The file may hold only the keys you want to change; every other key keeps its shipped default. For example, a `strategies/momentum.toml` holding only `rsi_period = 21` changes the RSI period and nothing else. The keys are listed in each method's guide ([Momentum](strategies/MOMENTUM.md), [Graham Growth](strategies/GRAHAM_GROWTH.md), [Market beta](strategies/BETA.md#settings), [Portfolio beta](strategies/PORTFOLIO_BETA.md)).
 
 Changes take effect at the next command you run. A watchlist selection keeps the windows and RSI period that it was created with. Editing those values therefore changes only selections that you create afterwards. The first day of the price history applies whenever an analysis or refresh runs. A Market beta selection keeps its window and minimum, and a selection that names no benchmark takes the default benchmark when it runs. Graham Growth's constants apply when an analysis runs, and each saved run records the constants it used.
 
@@ -387,7 +330,22 @@ First check the application itself:
 ian --help
 ```
 
-If you configured `SEC_USER_AGENT`, a simple Graham analysis is a useful live-data check:
+To see a result without any further setup, look at the sample workspace. It comes with the Engine, needs no internet connection and needs no name and email:
+
+```bash
+ian workspace create demo
+ian --workspace demo watchlist list
+```
+
+[Sample workspaces](WORKSPACE.md#sample-workspaces) explains what the sample holds and how to delete it. The Desktop app shows the same sample on screens.
+
+To check live data, run a Momentum analysis. It reads prices from Yahoo Finance only, so it needs no name and email:
+
+```bash
+ian momentum AAPL
+```
+
+Once you have [set your name and email](#set-your-name-and-email-with-the-application) (or `SEC_USER_AGENT`), a simple Graham analysis checks the data from the SEC as well:
 
 ```bash
 ian graham-number KO
@@ -399,7 +357,7 @@ You can also verify the annual-fundamentals growth strategy:
 ian fcf-growth MSFT
 ```
 
-Once installation is working, continue with the [Usage Guide](USAGE.md). The [Smoke Testing Commands](SMOKE_TESTING.md) provide a broader human-executed check.
+Once installation is working, continue with the [Usage Guide](USAGE.md).
 
 ---
 
@@ -417,27 +375,11 @@ target overrides, locking and recovery.
 
 ### "SEC EDGAR access is not configured"
 
-Check that `SEC_USER_AGENT` is present in the `.env` file in your settings folder, or set it in the current terminal as shown above.
-
-### `git`, `python`, or `uv` is "not recognized" / "command not found"
-
-The corresponding prerequisite is either not installed or its executable is not available to the terminal. Revisit the official installation link for that tool, then open a new terminal and try again.
+Set your name and email with `ian user set` as [shown above](#set-your-name-and-email-with-the-application). On the command line, `SEC_USER_AGENT` in the `.env` file in your settings folder, or set in the current terminal, also works.
 
 ### `ian` is "not recognized" / "command not found"
 
-Do [Make the `ian` command available](#make-the-ian-command-available), then open a new terminal. If `ian` is still not recognized, the command folder the installer printed is not on the path: run `uv tool update-shell` and open a new terminal.
-
-### `ModuleNotFoundError: No module named 'ian_launcher'`
-
-The copy of the application that `ian` was installed from has been moved or deleted. Run `uv run python -m scripts.install_command` from the current copy to point `ian` at it, or run `uv tool uninstall ian-launcher` to remove the command.
-
-### `uv sync` fails
-
-Confirm that:
-
-- you are inside the `investment-analysis-engine` installation folder;
-- your Python version satisfies the project requirement; and
-- your Internet connection can reach the package sources used by `uv`.
+Open a new terminal and try again, because a terminal that was open during the installation does not find the new command. If `ian` is still not recognized, the `bin` folder of [the runtime folder](#the-runtime-folder) is not on your `PATH`. Run the [install script](#install-the-engine-alone) again, which adds the folder, then open a new terminal.
 
 ### An error starts with a line about Yahoo Finance or SEC EDGAR
 

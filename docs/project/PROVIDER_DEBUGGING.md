@@ -4,7 +4,7 @@ For the maintainer. It covers how to tell whether Yahoo (through yfinance) and S
 the adapters read, how to read the kept results of the scheduled run, and what to look at when a check fails.
 Setup problems on a new machine are covered by the
 [installation troubleshooting section](../user/INSTALLATION.md); the manual command walk-through is
-[Smoke Testing](../user/SMOKE_TESTING.md).
+[Smoke Testing](SMOKE_TESTING.md).
 
 The checks assert response *shape* (the fields and columns an adapter reads), never a value. They make real
 requests, at most three per check, and never run in the default test run, the managed quality gate or the normal

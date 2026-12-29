@@ -38,7 +38,6 @@ mark the [license classes](GLOSSARY.md#license-class) of its data.
   powershell -ExecutionPolicy Bypass -File .\install.ps1 adapter add
   ```
 
-- **From the Git copy:** `uv sync` installs the adapter with the engine. Run it as `uv run ian-mcp`.
 
 ## Set it up
 

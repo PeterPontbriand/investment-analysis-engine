@@ -231,7 +231,7 @@ A data file that the evaluation tier reads must be listed, as an explicit path, 
 - `direct-output`: a strategy that builds its own provider reaches Yahoo (identity and instrument kind) unless the harness replaces the provider's Yahoo adapter. Patch the strategy's names in `enter_fixture_providers` of `tests/_direct_command_output.py`, as it does for Piotroski (its `ProductionFinancialFactsProvider`, given `_FixtureYahoo`) and for the others (their `YFinanceClient`). Otherwise regeneration calls the live service and stores its answer.
 - `catalog`: the patches in `tests/scripts/generator_fills/patches.toml` anchor on structural text (the end of a tuple and the definition after it), never on a strategy, a case id, a version or a count, and the generator's end-to-end test bumps the suite version and the case counts itself from the files as they stand. Adding a strategy or a Golden case therefore needs no `patches.toml` edit. A Golden case still moves the suite and fixture-set versions in `evaluation/catalog.py`, [`EVALUATIONS.md`](../EVALUATIONS.md) and the case counts in `tests/evaluation/test_catalog.py` together; edit them by hand.
 - A new failure: a class that declares a `reason_code` must be pinned in `tests/_failure_code_table.py`, which is written by hand and is not derived from the code.
-- The smoke test: a new strategy adds its own direct command to [`docs/user/SMOKE_TESTING.md`](../user/SMOKE_TESTING.md), with that command's expectations, in the same pull request. No test checks it; the reviewer does.
+- The smoke test: a new strategy adds its own direct command to [`docs/project/SMOKE_TESTING.md`](SMOKE_TESTING.md), with that command's expectations, in the same pull request. No test checks it; the reviewer does.
 
 **Regeneration commands**
 
@@ -292,7 +292,7 @@ A strategy is ready for review when the tooling and a reader both agree.
 - [ ] The strategy guide explains what the method shows and where it stops, with no command lines in its served sections ([the minimum bar](#4-write-the-reviewed-sites)).
 - [ ] Every reason message names its operands in plain words ([step 3](#3-fill-the-stubs)).
 - [ ] The `explanations` catalogue says, in investor words, what each input is, what the analysis needs, why giving no result is right and what the investor can do, for every case the strategy declares.
-- [ ] [`SMOKE_TESTING.md`](../user/SMOKE_TESTING.md) has the strategy's direct command and its expectations.
+- [ ] [`SMOKE_TESTING.md`](SMOKE_TESTING.md) has the strategy's direct command and its expectations.
 - [ ] No shared capability was rebuilt inside the strategy: every provider request, metric and input assembly goes through `analysis/shared/` or a provider contract, or is evidence specific to this method.
 - [ ] The prebuilt sample was reviewed (`investment_analysis_engine/application/sample_definition.py`). If the strategy needs no market data, consider whether it should replace a sample entry that stores market data (the sample ships as little market data as possible) or be added alongside. When the sample's entries change, raise `SAMPLE_DEFINITION_VERSION`, run `uv run python -m scripts.build_sample`, read the audit it prints and commit the new sample files ([Contributing](../../CONTRIBUTING.md#refreshing-the-sample)).
 - [ ] The completion report and the pull request description list the shared modules the strategy uses (`analysis/shared/` functions, provider contracts, shared helpers), and any shared gap found with how it was resolved.

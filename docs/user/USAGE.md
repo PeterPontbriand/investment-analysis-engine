@@ -4,7 +4,7 @@ This guide covers the common ways to use Investment Analysis Engine after instal
 
 ## The basic command shape
 
-Commands are run from the Investment Analysis Engine installation folder:
+Run commands in a terminal, from any folder:
 
 ```text
 ian ANALYSIS [arguments] [options]

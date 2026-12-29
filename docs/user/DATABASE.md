@@ -275,35 +275,3 @@ cause and rerun `ian db upgrade`. Never edit the revision table by hand or mark 
 failed database as current. If the database's integrity is in
 doubt, retain it for diagnosis and restore a consistent backup into a separate
 location before retrying. Use `ian db status` to inspect readiness after an update.
-
-## For developers: Alembic from a checkout
-
-The migration scripts are in `investment_analysis_engine/data/repositories/migration_scripts/`, and the `alembic.ini` at the
-repository root points at them. Run these commands from a repository checkout, in the synchronized project
-environment, after stopping application processes and backing up an existing database:
-
-```powershell
-uv sync --locked
-uv run --no-sync alembic upgrade head
-uv run --no-sync alembic current
-uv run --no-sync alembic history
-```
-
-They use the same database as the application: `IAN_DATABASE_URL`, else the default file in `IAN_DATA_DIR`. A one-command
-override affects only Alembic and does not redirect later analysis commands. The path in it must be absolute:
-
-```powershell
-uv run --no-sync alembic -x "database_url=sqlite:///E:/FinancialData/trial.sqlite3" upgrade head
-```
-
-Migration URL precedence is `-x database_url`, an explicit Alembic `sqlalchemy.url`, then application settings.
-
-Downgrading to `base` removes the persistence tables and their data. Use the following only for an explicitly
-disposable database or after approving data loss and retaining a verified backup:
-
-```powershell
-uv run --no-sync alembic -x "database_url=sqlite:///E:/FinancialData/disposable.sqlite3" downgrade base
-uv run --no-sync alembic -x "database_url=sqlite:///E:/FinancialData/disposable.sqlite3" upgrade head
-```
-
-Do not use `alembic stamp head` to conceal a failure.
