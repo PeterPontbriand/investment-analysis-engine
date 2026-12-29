@@ -1995,7 +1995,7 @@ An absent debt component counts as zero only when nothing related to it is tagge
 ### Not Supported for This Filing Basis
 This application cannot yet read the value from filings prepared under the company's reporting standard, such as IFRS. The figure is in the filing but is not read.
 
-Many companies outside the United States report under [IFRS](#ifrs), whose statements are labelled differently from US filings. A value is read only when the application has established which IFRS line corresponds to the figure it needs, so book value per share and long-term debt are not yet read from IFRS filings. Where the analysis accepts an override, you can enter the value yourself. See [why a result can be unavailable](#unavailable-by-design).
+Many companies outside the United States report under [IFRS](#ifrs), whose statements are labelled differently from US filings. A value is read only when the application has established which IFRS line corresponds to the figure it needs. Long-term debt is not yet read from IFRS filings, and book value per share is read only when the filing states its share capital by class and its amounts add up exactly. Where the analysis accepts an override, you can enter the value yourself. See [why a result can be unavailable](#unavailable-by-design).
 
 <a id="quote-recent"></a>
 ### Fresh Quote
