@@ -64,7 +64,7 @@ For ordinary usage, see the [Usage Guide](docs/user/USAGE.md). For the formula, 
 Investment Analysis Engine is being built for several overlapping audiences, with investors first:
 
 - **Experienced investors who already maintain spreadsheets, databases, screens, or scripts** and want calculations whose data and assumptions they can challenge, compare, override, and audit.
-- **Experienced investors who are not software specialists** and want a low-friction way to go from a [ticker symbol](docs/user/GLOSSARY.md#ticker) to a useful, intelligible result. The [Suite installer](https://peterpontbriand.github.io/investment-analysis-suite/) installs the Engine and the Desktop app in a few selections, and the installation guide deliberately assumes very little prior software-development knowledge.
+- **Experienced investors who are not software specialists** and want a low-friction way to go from a [ticker symbol](docs/user/GLOSSARY.md#ticker) to a useful, intelligible result. The [Suite installer](https://peterpontbriand.github.io/investment-analysis-suite/) installs the Engine and the Desktop app without a terminal.
 - **New to investing or financial analysis** and looking for an approachable explanation before trying the software? Start with the [Beginner’s Guide](docs/user/BEGINNER_GUIDE.md); no prior financial-analysis background is assumed.
 - **Technically comfortable people learning investing** who want the running software and its documentation to reinforce one another.
 - **AI agents and other programs** that consume typed, provenance-aware results rather than free-form text.
@@ -76,12 +76,10 @@ When terms such as [TTM](docs/user/GLOSSARY.md#ttm), [SMA](docs/user/GLOSSARY.md
 
 ## Getting started
 
-The fastest way to see results is the [Suite installer](https://peterpontbriand.github.io/investment-analysis-suite/). Download it, install the Engine and the Desktop app, then open the sample workspace in the Desktop app. You need no command line, Git or Python, and the sample needs no internet connection. [Install with the Suite installer](docs/user/INSTALLATION.md#install-with-the-suite-installer) describes each step.
+The fastest way to see results is the Suite installer. Get it from the [download page](https://peterpontbriand.github.io/investment-analysis-suite/), install the Engine and the Desktop app, and open the sample workspace in the Desktop app.
 
-If you prefer the command line, choose the guide that matches what you need:
-
-- **New to Git or Python?** Follow the [Installation & Configuration Guide](docs/user/INSTALLATION.md).
-- **Already comfortable with Python development?** Use the [Quick Start](docs/user/QUICKSTART.md).
+- **Want to install from a terminal, or change the settings?** Follow the [Installation & Configuration Guide](docs/user/INSTALLATION.md).
+- **Want to read or change the code?** Follow [Developer Setup](docs/project/DEVELOPER_SETUP.md).
 - **Already installed?** Go directly to the [Usage Guide](docs/user/USAGE.md).
 
 The guides cover Windows, Linux, and macOS (a preview). The engine needs no GPU and no AI model.

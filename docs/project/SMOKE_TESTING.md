@@ -1,8 +1,8 @@
 # Smoke Testing Commands
 
-Run this short set of commands by hand after installing or updating Investment Analysis Engine. It is for a person checking the command line from a terminal they opened themselves, and judging the output as a user would see it. On Windows, a terminal started by another application, such as an AI assistant's desktop app, may see different settings and data folders, and so a different database. An agent or script may rehearse these steps, but its run is not a formal smoke test.
+Run this short set of commands by hand from a checkout of Investment Analysis Engine, after you prepare or update it. It is for a person checking the command line from a terminal they opened themselves, and judging the output as a user would see it. On Windows, a terminal started by another application, such as an AI assistant's desktop app, may see different settings and data folders, and so a different database. An agent or script may rehearse these steps, but its run is not a formal smoke test.
 
-Run every command in one terminal, from the installation folder (the folder `git clone` created). Every command uses the `ian` command from [Make the `ian` command available](INSTALLATION.md#make-the-ian-command-available).
+Run every command in one terminal, from the installation folder (the folder `git clone` created). Every command uses the `ian` command from [Make the `ian` command available](DEVELOPER_SETUP.md#make-the-ian-command-available).
 
 The test needs live provider access. It checks that the command line starts, that the data providers answer, that each analysis command produces a well-formed result, and that the watchlist workflow saves, lists and replays results. It does not try to cover every option.
 
@@ -12,15 +12,15 @@ Provider data changes over time, so exact values are not prescribed. For each co
 
 S1. Get a current installation.
 
-- No copy yet: follow [Install from the source code with Git](INSTALLATION.md#install-from-the-source-code-with-git), which ends with making the `ian` command available, then [section 2](INSTALLATION.md#2-configuration) to configure it.
-- A copy already exists: follow [Updating an existing installation](INSTALLATION.md#updating-an-existing-installation), which first has you make the `ian` command available if it is not yet. It never changes your settings, your database or your logs.
+- No copy yet: follow [Prepare a checkout](DEVELOPER_SETUP.md#prepare-a-checkout) and [Make the `ian` command available](DEVELOPER_SETUP.md#make-the-ian-command-available), then [Configuration](../user/INSTALLATION.md#2-configuration) to configure it.
+- A copy already exists: follow [Update a checkout](DEVELOPER_SETUP.md#update-a-checkout), and make the `ian` command available if it is not yet. Updating never changes your settings, your database or your logs.
 
 Then run `ian about`. Expect the installation folder to be the folder your terminal is in, and the commit line to show no uncommitted changes; if it shows `(with uncommitted changes)`, note that in the record.
 
 Also check two prerequisites:
 
-- Outbound access to Yahoo Finance and SEC EDGAR must be allowed. If a provider does not answer later, see [Installation, troubleshooting](INSTALLATION.md#4-troubleshooting).
-- The SEC EDGAR application identity must be configured, as [Installation, SEC EDGAR identification](INSTALLATION.md#sec-edgar-identification) explains.
+- Outbound access to Yahoo Finance and SEC EDGAR must be allowed. If a provider does not answer later, see [Installation, troubleshooting](../user/INSTALLATION.md#4-troubleshooting).
+- The SEC EDGAR application identity must be configured, as [Installation, SEC EDGAR identification](../user/INSTALLATION.md#sec-edgar-identification) explains.
 
 ### Use a throwaway database
 
@@ -32,7 +32,7 @@ S2. Open a new terminal, change to the installation folder, and check your real 
 ian db status
 ```
 
-Expect `State: ready`, or `State: missing` with `Database is not initialized yet.` if you have never run an analysis (there is no database yet, which is correct, although the command then exits with status 1). If it reports `upgrade_required`, follow [First use and explicit upgrades](DATABASE.md#first-use-and-explicit-upgrades) before going on. For any other state, stop and use [Local Database Operations](DATABASE.md).
+Expect `State: ready`, or `State: missing` with `Database is not initialized yet.` if you have never run an analysis (there is no database yet, which is correct, although the command then exits with status 1). If it reports `upgrade_required`, follow [First use and explicit upgrades](../user/DATABASE.md#first-use-and-explicit-upgrades) before going on. For any other state, stop and use [Local Database Operations](../user/DATABASE.md).
 
 S3. In that same terminal, point the session at a new throwaway file. This creates a new timestamped folder under the repository's ignored `.tmp/smoke/` and sets an absolute URL from it, so there is no folder to prepare. PowerShell:
 
@@ -50,7 +50,7 @@ mkdir -p "$smoke"
 export IAN_DATABASE_URL="sqlite:///$smoke/smoke-test.sqlite3"
 ```
 
-Each run gets its own folder, so a repeated smoke test also starts with an empty database. The setting lasts until the terminal closes. [Local Database Operations](DATABASE.md) explains the URL forms.
+Each run gets its own folder, so a repeated smoke test also starts with an empty database. The setting lasts until the terminal closes. [Local Database Operations](../user/DATABASE.md) explains the URL forms.
 
 S4. Create the file's schema and confirm it is ready:
 
@@ -70,7 +70,7 @@ ian health
 ian health --json
 ```
 
-Expect every provider to be reported as answering (`ok`), and the JSON to parse and carry an integer `schema_version`. If a provider is not answering, stop here and use the troubleshooting section of [Installation](INSTALLATION.md#4-troubleshooting): the later steps would only repeat that provider's failure.
+Expect every provider to be reported as answering (`ok`), and the JSON to parse and carry an integer `schema_version`. If a provider is not answering, stop here and use the troubleshooting section of [Installation](../user/INSTALLATION.md#4-troubleshooting): the later steps would only repeat that provider's failure.
 
 ## A. Direct analysis
 
@@ -188,7 +188,7 @@ Expect a heading with the ticker, the beta, the adjusted beta and the benchmark.
 
 ## B. Workspace
 
-These steps save results to the throwaway database. They use a watchlist named `Smoke Test`; [Local Research Workspace](WORKSPACE.md) explains each command in detail.
+These steps save results to the throwaway database. They use a watchlist named `Smoke Test`; [Local Research Workspace](../user/WORKSPACE.md) explains each command in detail.
 
 B1. Create a watchlist:
 
@@ -290,7 +290,7 @@ When the test is finished, close the terminal you used for it, which discards th
 - JSON output parses as JSON and uses `null`, never non-standard numeric sentinels. Every JSON document carries an integer `schema_version`. If a runtime failure occurs during any command run with `--json` (S5, A5, A7, B9 and B10), stdout must still contain a versioned failure document with `result: null` and a reason; `$LASTEXITCODE` must be nonzero. Historical numeric-quality failures should identify affected fields/dates without dumping raw payloads or secrets. Do not manufacture a live provider failure merely to complete this smoke test.
 - Historical requests do not use information published after the requested boundary.
 - Optional quote failure does not discard an otherwise valid Graham calculation.
-- If a text run does fail on a data source (do not manufacture one), its first line says what a test request to that data source found, or that it was not checked. [Installation, troubleshooting](INSTALLATION.md#4-troubleshooting) explains the seven wordings. `--json` output carries no such line.
+- If a text run does fail on a data source (do not manufacture one), its first line says what a test request to that data source found, or that it was not checked. [Installation, troubleshooting](../user/INSTALLATION.md#4-troubleshooting) explains the seven wordings. `--json` output carries no such line.
 - Any unavailable result gives a classified reason rather than silently substituting zero.
 - The workspace steps leave the database consistent: every run the refresh reported can be listed and replayed, and deleting the watchlist removes no run.
 

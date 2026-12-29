@@ -2,15 +2,11 @@
 
 This guide covers the installation and configuration of Investment Analysis Engine.
 
-The quickest way to start is the Suite installer. It is one download that installs the Engine and the Desktop app. You then open the sample workspace in the Desktop app and see results at once. This route needs no command line, no Git and no Python. [Install with the Suite installer](#install-with-the-suite-installer) describes it.
-
-If you prefer the command line, or need more control, the guide then describes two manual routes: an install script for the Engine alone, and the source code with Git. After either route you provide the identification that some data sources require.
-
 You do **not** need a GPU or a local AI model to run direct deterministic analysis.
 
-The steps are intended to work the same way on Windows, Linux, and macOS, and efforts have been made to keep them so. Windows and Linux are supported. macOS is a preview: no person has tested each release on a Mac. Unless the guide labels a command for particular terminals, the commands in `bash` blocks run in any of the terminals listed in [Choose an installation folder](#choose-an-installation-folder). Where a step differs by system, the guide says so.
+Windows and Linux are supported. macOS is a preview: no person has tested each release on a Mac. Unless the guide labels a command for particular terminals, the commands in `bash` blocks run in PowerShell, Windows Terminal, Git Bash, macOS Terminal, or a Linux shell. Where a step differs by system, the guide says so.
 
-If Git, Python virtual environments, and environment variables are already familiar to you, the [Quick Start](QUICKSTART.md) is much shorter.
+To read, change or run the source code, see [Developer Setup](../project/DEVELOPER_SETUP.md) instead.
 
 ---
 
@@ -18,26 +14,18 @@ If Git, Python virtual environments, and environment variables are already famil
 
 ### Install with the Suite installer
 
-The [Suite installer](https://peterpontbriand.github.io/investment-analysis-suite/) is the recommended way to install. It is one program that installs, updates and removes the Engine and the Desktop app, and keeps itself up to date. It needs Windows 10 or later, 64-bit Linux, or (as a preview) macOS 13.5 or later on a Mac with Apple silicon.
+The Suite installer is the recommended way to install the Engine. Get it from the [download page](https://peterpontbriand.github.io/investment-analysis-suite/), which has all the instructions.
 
-1. Open the [download page](https://peterpontbriand.github.io/investment-analysis-suite/) and download the installer for your computer.
-2. Open the installer. It is not signed yet, so your system may warn you the first time. The download page says what to select on Windows, macOS and Linux.
-3. Under **Investment Analysis Engine**, select **Install**. The Engine does the analysis for the other apps, so install it first.
-4. Under **Investment Analysis Desktop**, select **Install**.
-5. Open the Desktop app. The first time, it asks for your name and email address. The SEC requires every program that reads its company filings to say who is asking, and [SEC EDGAR identification](#sec-edgar-identification) explains this. Then select **Open sample workspace** on **Getting started**.
+To see results quickly, install the Desktop app as well and open its sample workspace. [The sample and Try it](https://github.com/PeterPontbriand/investment-analysis-desktop/blob/main/docs/user/USING_THE_DESKTOP_APP.md#the-sample-and-try-it) explains how.
 
-The sample workspace holds example watchlists and saved analyses of well-known companies. Opening it needs no internet connection. Its figures are a snapshot, so they are not today's. The Desktop app's guide, [Using the Desktop app](https://github.com/PeterPontbriand/investment-analysis-desktop/blob/main/docs/user/USING_THE_DESKTOP_APP.md), explains each screen.
-
-The Suite installer also updates the Engine and the Desktop app, removes them, and sets up the [MCP adapter](MCP_ADAPTER.md) for an AI app. Removing the Engine keeps your databases, backups, settings and logs.
-
-The rest of this section is for people who prefer the command line or who need more control. The command line uses the same Engine, and the Suite installer and the install script keep it in the same place.
+The rest of this section is for people who want to install the Engine from a terminal, without the Suite installer.
 
 ### Install the engine alone
 
 A *release* is a ready-made copy of one version of the application, published on the project's
 [releases page](https://github.com/PeterPontbriand/investment-analysis-engine/releases). A version such as
-`1.1.0rc1` is a pre-release, which is for testing. Installing one needs no Git, no copy of the project's files and no Python of your own. The [suite installer](https://github.com/PeterPontbriand/investment-analysis-suite) runs the same
-install script that this section describes. The [Git route](#install-from-the-source-code-with-git) stays the route for developers and for anyone who wants to read or change the code.
+`1.1.0rc1` is a pre-release, which is for testing. Installing one needs no Git, no copy of the project's files and no Python of your own. The Suite installer runs the same
+install script that this section describes.
 
 The script puts the engine in the [runtime folder](#the-runtime-folder), starts the engine service, makes it start at login, and puts the
 `ian` command on your `PATH`. It never creates, upgrades or erases a database.
@@ -65,7 +53,7 @@ The script puts the engine in the [runtime folder](#the-runtime-folder), starts 
    ```
 
    It reports the version you installed and no installation folder. Your settings, database and logs are kept where
-   [Where the application keeps its files](#where-the-application-keeps-its-files) describes, exactly as for the Git route.
+   [Where the application keeps its files](#where-the-application-keeps-its-files) describes.
 
 The script checks every file of the release against `SHA256SUMS` before it installs anything. It refuses a file that does not match. It then
 builds the engine in a new folder `installs/<version>-<n>` in the runtime folder, with `uv pip install --require-hashes` for the supporting
@@ -125,82 +113,17 @@ What an always-on computer needs:
 A Raspberry Pi 4 with 64-bit Debian and a solid-state drive, in a case with a power button that shuts it down cleanly, is the first computer in
 use as an Engine host. That is one example, not a requirement, and it is not yet tested by the Engine's automated checks.
 
-### Install from the source code with Git
+### Updating an existing installation
 
-This route is for people who want to read or change the code, and for anyone who prefers it. It needs more software than the routes above: Git, `uv` and an internet connection. `uv` downloads a suitable Python by itself when your computer has none.
+If you installed with the Suite installer, open it to update. If you installed with the install script, run `sh install.sh update`, or on Windows PowerShell `powershell -ExecutionPolicy Bypass -File .\install.ps1 update`.
 
-#### Install the required tools
-
-Git is a widely used program for copying software projects from services such as GitHub and, later, getting updates to those projects. You do not need to learn Git's developer features to follow this guide.
-
-You need:
-
-- [Git](https://git-scm.com/downloads/) — used here to download Investment Analysis Engine and later obtain updates.
-- [Python 3.12 or newer](https://www.python.org/downloads/) — the programming language Investment Analysis Engine uses. You can skip this when you let `uv` download Python for you, which it does when it finds none.
-- [`uv`](https://docs.astral.sh/uv/getting-started/installation/) — sets up the supporting Python software Investment Analysis Engine needs and runs its commands.
-- Internet access when you want live market or filing data.
-
-**One more Git term you will see:** a Git *repository* is simply the project's collection of files plus a record of how those files have changed over time. You do not need to understand Git internals to install the application.
-
-#### Choose an installation folder
-
-Open a terminal (PowerShell, Windows Terminal, Git Bash, macOS Terminal, or a Linux shell), change to the folder where you want Investment Analysis Engine to live, and run:
+Then check the database:
 
 ```bash
-git clone https://github.com/PeterPontbriand/investment-analysis-engine.git
-cd investment-analysis-engine
-```
-
-The new `investment-analysis-engine` folder is referred to throughout the user documentation as the **installation folder**.
-
-#### Set up the application
-
-From inside the installation folder, run:
-
-```bash
-uv sync
-```
-
-This lets `uv` download and set up the supporting Python software that Investment Analysis Engine needs.
-
-The first analysis that needs local storage initializes a missing or verified
-empty database automatically. Existing databases require explicit upgrades.
-
-For database location overrides, upgrades, backups, and recovery, see
-[Local Database Operations](DATABASE.md). Set any database override before the first analysis.
-
-#### Make the `ian` command available
-
-From the installation folder, run once:
-
-```bash
-uv run python -m scripts.install_command
-```
-
-It prints where it put the `ian` command and which installation that command runs. Open a new terminal, then check:
-
-```bash
-ian --help
-```
-
-If you see the Investment Analysis Engine help text, the command is available. Help does not open or verify the
-database. `ian about` shows which installation the `ian` command runs: its version, its folder and its Git commit.
-
-From then on, `ian` works in any folder and always runs this installation. Running the same command from another
-copy of the application points `ian` at that copy instead. To remove the command, run `uv tool uninstall ian-launcher`.
-
-#### Updating an existing installation
-
-This section is for an installation made with Git. The Suite installer updates the Engine and the Desktop app, and `install.sh update` or `install.ps1 update` updates an installation made with the install script.
-
-If `ian` is not available yet, do [Make the `ian` command available](#make-the-ian-command-available) first. Then, from the installation folder, run these two commands in order:
-
-```bash
-git pull
 ian db status
 ```
 
-`git pull` downloads the latest version of the application. The first `ian` command after an update may take a moment while it brings the installation's supporting software up to date. Updating never touches your settings, your database or your logs, which are kept outside the installation folder (see [Where the application keeps its files](#where-the-application-keeps-its-files)).
+Updating never touches your settings, your database or your logs, which are kept apart from the program (see [Where the application keeps its files](#where-the-application-keeps-its-files)).
 
 Read the `State:` line of the status:
 
@@ -255,7 +178,7 @@ SEC_USER_AGENT="Your Name your-email@example.com"
 
 Replace `Your Name` and `your-email@example.com` with your actual name and a real email address that you can receive mail at. Do **not** leave the example identity unchanged.
 
-Investment Analysis Engine loads this file automatically, and only from the settings folder: a `.env` file in the folder you run it from, or in the folder you cloned, is not read. A value set in the terminal wins over the same value in the file. The file lives outside any project folder, so it cannot be committed by accident.
+Investment Analysis Engine loads this file automatically, and only from the settings folder: a `.env` file in the folder you run it from is not read. A value set in the terminal wins over the same value in the file. The file lives outside any project folder, so it cannot be committed by accident.
 
 #### Temporary alternative: set it only for the current terminal
 
@@ -434,7 +357,7 @@ You can also verify the annual-fundamentals growth strategy:
 ian fcf-growth MSFT
 ```
 
-Once installation is working, continue with the [Usage Guide](USAGE.md). The [Smoke Testing Commands](SMOKE_TESTING.md) provide a broader human-executed check.
+Once installation is working, continue with the [Usage Guide](USAGE.md).
 
 ---
 
@@ -454,25 +377,9 @@ target overrides, locking and recovery.
 
 Set your name and email with `ian user set` as [shown above](#set-your-name-and-email-with-the-application). On the command line, `SEC_USER_AGENT` in the `.env` file in your settings folder, or set in the current terminal, also works.
 
-### `git`, `python`, or `uv` is "not recognized" / "command not found"
-
-The corresponding prerequisite is either not installed or its executable is not available to the terminal. Revisit the official installation link for that tool, then open a new terminal and try again.
-
 ### `ian` is "not recognized" / "command not found"
 
-Do [Make the `ian` command available](#make-the-ian-command-available), then open a new terminal. If `ian` is still not recognized, the command folder the installer printed is not on the path: run `uv tool update-shell` and open a new terminal.
-
-### `ModuleNotFoundError: No module named 'ian_launcher'`
-
-The copy of the application that `ian` was installed from has been moved or deleted. Run `uv run python -m scripts.install_command` from the current copy to point `ian` at it, or run `uv tool uninstall ian-launcher` to remove the command.
-
-### `uv sync` fails
-
-Confirm that:
-
-- you are inside the `investment-analysis-engine` installation folder;
-- your Python version satisfies the project requirement; and
-- your Internet connection can reach the package sources used by `uv`.
+Open a new terminal and try again, because a terminal that was open during the installation does not find the new command. If `ian` is still not recognized, the `bin` folder of [the runtime folder](#the-runtime-folder) is not on your `PATH`. Run the [install script](#install-the-engine-alone) again, which adds the folder, then open a new terminal.
 
 ### An error starts with a line about Yahoo Finance or SEC EDGAR
 

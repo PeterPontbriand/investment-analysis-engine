@@ -1,6 +1,6 @@
 # Developer Setup
 
-This guide prepares a local checkout for development. For installing IAN for ordinary use, see the [Installation & Configuration Guide](../user/INSTALLATION.md) or the shorter [Quick Start](../user/QUICKSTART.md).
+This guide prepares a local checkout for development. To install IAN for ordinary use, see the [Installation & Configuration Guide](../user/INSTALLATION.md).
 
 ## Prepare a checkout
 
@@ -14,7 +14,7 @@ cd investment-analysis-engine
 uv sync --frozen
 ```
 
-`uv sync --frozen` creates or updates the checkout's `.venv` from `uv.lock`, including the development tools in the `dev` dependency group. CI uses the same frozen sync command. `uv run` below runs commands in that environment; there is no need to install the `ian` launcher globally for development.
+`uv sync --frozen` creates or updates the checkout's `.venv` from `uv.lock`, including the development tools in the `dev` dependency group. CI uses the same frozen sync command. `uv run` below runs commands in that environment; development does not need the [`ian` command](#make-the-ian-command-available). The checkout also holds the MCP adapter, which runs as `uv run ian-mcp`.
 
 ## Configuration
 
@@ -32,6 +32,67 @@ uv run python -m investment_analysis_engine.main about
 ```
 
 These smoke checks confirm that the project environment can start the application and load its command-line interface; `about` also reports the active checkout. They do not contact a market-data or SEC service. A live analysis is a separate provider check: it needs network access, and any analysis that reads SEC data also needs `SEC_USER_AGENT`. Live market data can change and is not suitable for deterministic tests.
+
+## Make the `ian` command available
+
+This step is optional. It lets you type `ian` in any folder and run this checkout, as [Smoke Testing Commands](SMOKE_TESTING.md) needs. From the checkout, run once:
+
+```bash
+uv run python -m scripts.install_command
+```
+
+It prints where it put the `ian` command and which checkout that command runs. Open a new terminal, then check:
+
+```bash
+ian about
+```
+
+`ian about` shows the version, the folder and the Git commit. Running the script from another checkout points `ian` at that one instead. To remove the command, run `uv tool uninstall ian-launcher`.
+
+- **`ian` is not recognized:** the command folder that the script printed is not on the path. Run `uv tool update-shell` and open a new terminal.
+- **`ModuleNotFoundError: No module named 'ian_launcher'`:** the checkout that `ian` was installed from has been moved or deleted. Run the script again from the current checkout, or remove the command.
+
+## Update a checkout
+
+```bash
+git pull
+uv sync --frozen
+uv run python -m investment_analysis_engine.main db status
+```
+
+Updating never touches your settings, your database or your logs, which are outside the checkout. [Updating an existing installation](../user/INSTALLATION.md#updating-an-existing-installation) explains the `State:` line that the last command prints.
+
+## Run Alembic from the checkout
+
+The migration scripts are in `investment_analysis_engine/data/repositories/migration_scripts/`, and the `alembic.ini` at the
+repository root points at them. Run these commands from a repository checkout, in the synchronized project
+environment, after stopping application processes and backing up an existing database:
+
+```powershell
+uv sync --locked
+uv run --no-sync alembic upgrade head
+uv run --no-sync alembic current
+uv run --no-sync alembic history
+```
+
+They use the same database as the application: `IAN_DATABASE_URL`, else the default file in `IAN_DATA_DIR`. A one-command
+override affects only Alembic and does not redirect later analysis commands. The path in it must be absolute:
+
+```powershell
+uv run --no-sync alembic -x "database_url=sqlite:///E:/FinancialData/trial.sqlite3" upgrade head
+```
+
+Migration URL precedence is `-x database_url`, an explicit Alembic `sqlalchemy.url`, then application settings.
+
+Downgrading to `base` removes the persistence tables and their data. Use the following only for an explicitly
+disposable database or after approving data loss and retaining a verified backup:
+
+```powershell
+uv run --no-sync alembic -x "database_url=sqlite:///E:/FinancialData/disposable.sqlite3" downgrade base
+uv run --no-sync alembic -x "database_url=sqlite:///E:/FinancialData/disposable.sqlite3" upgrade head
+```
+
+Do not use `alembic stamp head` to conceal a failure.
 
 ## Run tests
 

@@ -41,8 +41,8 @@ STRATEGY_FOLDER = "strategies"
 REPOSITORY_URL = "https://github.com/PeterPontbriand/investment-analysis-engine"
 SUITE_DOWNLOAD_NOTE = "Download the suite"
 EXPLICIT_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("Get the application running", ("INSTALLATION.md", "DATABASE.md", "QUICKSTART.md", "HARDWARE.md")),
-    ("Use the application", ("USAGE.md", "WORKSPACE.md", "API.md", "MCP_ADAPTER.md", "SMOKE_TESTING.md")),
+    ("Get the application running", ("INSTALLATION.md", "DATABASE.md", "HARDWARE.md")),
+    ("Use the application", ("USAGE.md", "WORKSPACE.md", "API.md", "MCP_ADAPTER.md")),
     (
         "Understand the terms and the calculations",
         (
