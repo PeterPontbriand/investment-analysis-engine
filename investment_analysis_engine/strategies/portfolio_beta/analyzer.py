@@ -107,11 +107,13 @@ class ReturnsRequest:
 
     Attributes:
         periods: The calendar months of the window.
+        minimum_periods: The fewest month pairs a holding needs to be included.
         benchmark: The benchmark ticker.
         return_currency: The currency the returns are measured in.
     """
 
     periods: int
+    minimum_periods: int
     benchmark: str
     return_currency: str
 
@@ -466,7 +468,7 @@ class PortfolioBetaAnalyzer(BasePortfolioAnalyzer[PortfolioBetaResult, Portfolio
                 PortfolioBetaReason.NO_INCLUDED_HOLDINGS,
                 "No holding of the portfolio can be included in the beta.",
             )
-        request = ReturnsRequest(config.periods, benchmark, currency)
+        request = ReturnsRequest(config.periods, config.minimum_periods, benchmark, currency)
         collected = self._returns.collect([line.ticker for line, _ in wanted], request, context)
         if collected.stopped_early:
             raise PortfolioAnalysisStopped

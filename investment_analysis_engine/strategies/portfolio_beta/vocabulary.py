@@ -58,9 +58,21 @@ class PortfolioBetaReason(StrEnum):
 
 
 REASON_TERMS: Final[Mapping[str, str]] = MappingProxyType(
-    {reason.value: f"portfolio-beta-reason-{reason.value.replace('_', '-')}" for reason in PortfolioBetaReason}
+    {
+        PortfolioBetaReason.NO_TICKER.value: "portfolio-left-out-holding",
+        PortfolioBetaReason.LEFT_OUT_BY_REQUEST.value: "portfolio-left-out-holding",
+        PortfolioBetaReason.INCOMPATIBLE_CURRENCY.value: "reason-incompatible-inputs",
+        PortfolioBetaReason.EXCHANGE_RATE_UNAVAILABLE.value: "currency-conversion",
+        PortfolioBetaReason.INSUFFICIENT_HISTORY.value: "reason-insufficient-history",
+        PortfolioBetaReason.NONPOSITIVE_DENOMINATOR.value: "reason-growth-not-meaningful",
+        PortfolioBetaReason.PROVIDER_NO_DATA.value: "provider-no-data",
+        PortfolioBetaReason.PROVIDER_ERROR.value: "status-provider-error",
+        PortfolioBetaReason.INSUFFICIENT_COMMON_MONTHS.value: "portfolio-common-months",
+        PortfolioBetaReason.NO_INCLUDED_HOLDINGS.value: "portfolio-left-out-holding",
+        PortfolioBetaReason.INVALID_REQUEST.value: "reason-invalid-request",
+    }
 )
-"""The glossary term that explains each reason."""
+"""The glossary term that explains each reason; reasons that differ only in detail share a term."""
 
 HEADLINE_TERMS: Final[Mapping[str, str]] = MappingProxyType(
     {

@@ -331,7 +331,7 @@ def test_the_chosen_benchmark_is_passed_on_and_marked_not_default() -> None:
     result = _run(_portfolio([_line("a", "AAA", "5")]), {}, config=config, source=source)
     assert result.benchmark == "QQQ"
     assert result.benchmark_is_default is False
-    assert source.asked[0][1] == ReturnsRequest(24, "QQQ", "USD")
+    assert source.asked[0][1] == ReturnsRequest(24, 12, "QQQ", "USD")
 
 
 def test_a_stopped_read_raises_the_stop_signal() -> None:
