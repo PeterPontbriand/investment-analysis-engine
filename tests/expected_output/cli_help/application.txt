@@ -47,5 +47,3 @@ service Run the engine as one service that every application on this
 computer uses, and start it at login.
 client List, add, change or remove the applications that may use
 the engine service.
-host Make a group of computers that share one Engine host, and
-pair them with a code.

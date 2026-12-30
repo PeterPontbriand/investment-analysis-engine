@@ -107,40 +107,8 @@ What an always-on computer needs:
 
 - **Storage that survives frequent writes.** The database and its backups are written often. Use a solid-state drive, not a bare memory card.
 - **A way to shut down cleanly.** Shut the computer down with the system's own command or a power button that does it. Pulling the power is the main way to lose data.
-- **A supported system.** The Engine is supported on Windows and Linux. macOS is a preview: an advisory check runs on a Mac runner, and no person has tested each release on a Mac. The automated checks run on x86-64 Linux, not on ARM Linux.
+- **A supported system.** The Engine is supported on Windows and Linux. macOS is a preview: an advisory check runs on a Mac runner, and no person has tested each release on a Mac. The automated checks run on x86-64 and ARM64 Linux.
 - **The network.** The computer must be on, and able to reach SEC and Yahoo Finance, at each scheduled refresh.
-
-### Pair computers on your network
-
-An Engine can form a group with other Engines on your home or office network. The group lets other computers pair with it, as the first step towards using one Engine from several computers. Nothing listens on the network until you ask it to.
-
-On the computer that will act as host:
-
-```bash
-ian host group
-ian host listen
-ian service stop
-ian service start
-ian host pairing-code
-```
-
-`ian host group` makes the group and its certificate. `ian host listen` picks the private address that the computer uses on your network, or takes one you give it (`ian host listen 192.168.1.20`); `--port` changes the port (49327 by default) and `--off` stops listening. The service reads the setting when it starts, so stop and start it. `ian host pairing-code` shows a code such as `ABCD-EFGH-JKMN-PQRS`. The code works once and ends after 10 minutes.
-
-On the computer that joins, run `ian host join 192.168.1.20`. The command asks for the code without showing it. The Engine checks that the host knows the code before it sends anything secret, so a fake host on your network fails.
-
-Good to know:
-
-- Reserve the host's address in your router, so that it does not change. When the address is not on the computer after a restart, the Engine keeps working on this computer only and `ian host status` says `unavailable`.
-- Your computer may ask once whether to allow the Engine to accept network connections. Allow it for private networks only.
-- All Engines in a group share one certificate key. `ian host members` lists the paired computers, and `ian host remove` stops one at once. `ian host leave` leaves a group that has no members.
-- In this version, a paired computer can read the group's status and copy the host's backups. It only reads. Other uses arrive in later versions.
-
-A computer that joined a group copies the host's backups by itself:
-
-- While computers are paired, the host makes a backup after its data changes, at most every 10 minutes, and keeps the newest 24 of these.
-- Each joined computer asks for the list every 10 minutes and copies what it lacks. It keeps the newest backup of each of the last 7 days and of each of the last 4 weeks, at most 11 files, and checks every copy.
-- `ian host pull` copies at once. The copies are kept apart from the joined computer's own backups, in `backups/<database name>/fetched/`. In this version you cannot restore a copy with a command.
-- The copies are not sent to computers that the host did not pair with. Removing a member stops its copying.
 
 ### Updating an existing installation
 
@@ -313,10 +281,6 @@ table can change in any release.
 | `IAN_BACKUP_CHECK_ENABLED` | Whether the engine service checks its own backups in the background (see [Back up and restore](DATABASE.md#back-up-and-restore)). | `true` |
 | `IAN_BACKUP_CHECK_INTERVAL_DAYS` | The days between two checks of one backup, from 1 to 3650. | 7 |
 | `IAN_BACKUP_CHECKS_PER_RUN` | The most backups that one pass of the check examines, from 1 to 100; the newest first. | 3 |
-| `IAN_HOST_BACKUP_ENABLED` | Whether a host with paired computers makes a backup after its data changes (see [Pair computers on your network](#pair-computers-on-your-network)). | `true` |
-| `IAN_BACKUP_PULL_ENABLED` | Whether a computer that joined a group copies the host's backups. | `true` |
-| `IAN_BACKUP_PULL_INTERVAL_MINUTES` | The minutes between two passes that make and copy backups, from 1 to 1440. | 10 |
-| `IAN_BACKUP_PULL_KEEP` | The most copied backups a joined computer keeps from its host, from 1 to 100. | 11 |
 | `IAN_LOG_LEVEL` | The lowest level of the records the log keeps: `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. | `INFO` |
 | `IAN_WORKSPACE` | The workspace a command works in, as `--workspace` sets it (see [Usage](USAGE.md)). | `default` |
 

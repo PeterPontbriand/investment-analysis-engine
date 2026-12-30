@@ -104,66 +104,6 @@ class StopRequest(RequestBody):
     )
 
 
-class CreateGroupRequest(RequestBody):
-    """The optional body of the request that creates this Engine's group."""
-
-    name: str | None = Field(
-        default=None,
-        description="The name of this Engine in the group. Left out, the name of the computer is used.",
-    )
-
-
-class JoinGroupRequest(RequestBody):
-    """The body that makes this Engine join the group of another Engine with its pairing code."""
-
-    address: str = Field(description="The address the other Engine listens on, as its pairing screen shows it.")
-    code: str = Field(description="The pairing code the other Engine shows, with or without its dashes.")
-    port: int | None = Field(
-        default=None, description="The port the other Engine listens on. Left out, the default port is used."
-    )
-    name: str | None = Field(
-        default=None,
-        description="The name of this Engine in the group. Left out, the name of the computer is used.",
-    )
-
-
-class GroupListeningRequest(RequestBody):
-    """The body that sets the private address this Engine listens on, or turns listening off."""
-
-    address: str | None = Field(
-        description=(
-            "A private IPv4 address of this computer (10.x.x.x, 172.16.x.x to 172.31.x.x, 192.168.x.x or "
-            "169.254.x.x), or null to stop listening on the network. The running service uses it at its next start."
-        )
-    )
-    port: int | None = Field(
-        default=None, description="The port to listen on. Left out, the port stays as it is (49327 at first)."
-    )
-
-
-class PairingHelloRequest(RequestBody):
-    """The first step of a pairing, sent by the Engine that joins."""
-
-    nonce_joiner: str = Field(description="A random 16-byte value as 32 lower-case hexadecimal characters.")
-
-
-class PairingJoinRequest(RequestBody):
-    """The second step of a pairing, sent by the Engine that joins once the host has proved it knows the code."""
-
-    name: str = Field(description="The name of the joining Engine in the group.")
-    credential_hash: str = Field(
-        description="The SHA-256 of the credential the joining Engine made, as 64 hexadecimal characters."
-    )
-    nonce_joiner: str = Field(description="The value sent in the first step.")
-    nonce_host: str = Field(description="The value the host answered in the first step.")
-    proof: str = Field(
-        description=(
-            "HMAC-SHA256, keyed by the pairing code, over the label ian-pairing-join, the certificate fingerprint, "
-            "both values, the credential's hash and the name."
-        )
-    )
-
-
 class UserRequest(RequestBody):
     """The body that sets the user's name and email, which are the SEC identity of the user's databases."""
 
@@ -432,11 +372,6 @@ __all__ = [
     "AnalysisRequest",
     "ClientRegistrationRequest",
     "ClientScopesRequest",
-    "CreateGroupRequest",
-    "GroupListeningRequest",
-    "JoinGroupRequest",
-    "PairingHelloRequest",
-    "PairingJoinRequest",
     "PortfolioAnalysisRequest",
     "RefreshEntryRequest",
     "RefreshRequest",

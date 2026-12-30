@@ -59,7 +59,6 @@ def build_engine_status(
                     backup_id=item.backup_id,
                     checked_at=item.checked_at,
                     reason=item.reason,
-                    source=item.source,
                 )
                 for item in backup_checks.failed
             ),

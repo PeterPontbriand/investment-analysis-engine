@@ -22,8 +22,6 @@ STATUS_BY_CODE: Mapping[FailureReasonCode, int] = MappingProxyType(
         FailureReasonCode.ORIGIN_NOT_ALLOWED: 400,
         FailureReasonCode.NOT_AUTHENTICATED: 401,
         FailureReasonCode.SCOPE_NOT_GRANTED: 403,
-        FailureReasonCode.PAIRING_FAILED: 403,
-        FailureReasonCode.GROUP_NOT_FOUND: 404,
         FailureReasonCode.CLIENT_NOT_FOUND: 404,
         FailureReasonCode.WORKSPACE_NOT_FOUND: 404,
         FailureReasonCode.WORKSPACE_NAME_CONFLICT: 409,

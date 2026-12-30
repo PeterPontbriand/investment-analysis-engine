@@ -59,8 +59,6 @@ _STATUS = {
     "client_not_found": 404,
     "workspace_not_found": 404,
     "schedule_not_found": 404,
-    "group_not_found": 404,
-    "pairing_failed": 403,
     "workspace_name_conflict": 409,
     "user_limit_reached": 409,
 }

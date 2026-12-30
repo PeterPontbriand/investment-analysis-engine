@@ -26,14 +26,6 @@ from investment_analysis_engine.workspace_documents.database_care import (
     BackupListDocument,
     DatabaseStatusDocument,
 )
-from investment_analysis_engine.workspace_documents.group import (
-    GroupDocument,
-    GroupMemberDocument,
-    PairingCodeDocument,
-    PairingHelloDocument,
-    PairingJoinedDocument,
-)
-from investment_analysis_engine.workspace_documents.group_backups import GroupPullDocument
 from investment_analysis_engine.workspace_documents.refresh import RefreshSummaryDocument
 from investment_analysis_engine.workspace_documents.refreshes import RefreshesListDocument
 from investment_analysis_engine.workspace_documents.run_overview import RunOverviewDocument
@@ -113,16 +105,6 @@ DOCUMENTS: Final = (
     JsonDocument("client.schema.json", ClientDocument, ("client scopes", "client remove")),
     JsonDocument("client-list.schema.json", ClientListDocument, ("client list",)),
     JsonDocument("client-registered.schema.json", ClientRegisteredDocument, ("client add",)),
-    JsonDocument(
-        "group.schema.json",
-        GroupDocument,
-        ("host group", "host status", "host join", "host members", "host leave", "host listen"),
-    ),
-    JsonDocument("group-member.schema.json", GroupMemberDocument, ("host remove",)),
-    JsonDocument("pairing-code.schema.json", PairingCodeDocument, ("host pairing-code",)),
-    JsonDocument("group-pull.schema.json", GroupPullDocument, ("host pull",)),
-    JsonDocument("pairing-hello.schema.json", PairingHelloDocument, ()),
-    JsonDocument("pairing-joined.schema.json", PairingJoinedDocument, ()),
     JsonDocument("database-status.schema.json", DatabaseStatusDocument, ("db restore", "db erase")),
     JsonDocument("backup.schema.json", BackupDocument, ("db backup",)),
     JsonDocument("backup-list.schema.json", BackupListDocument, ("db backups", "db backup-delete")),
