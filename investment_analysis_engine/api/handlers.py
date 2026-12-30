@@ -11,12 +11,13 @@ from collections.abc import Awaitable, Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
+from pathlib import Path
 from uuid import UUID
 
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel, ConfigDict, JsonValue
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import FileResponse, Response
 
 from investment_analysis_engine.api.checks import CALLER_STATE_KEY
 from investment_analysis_engine.api.client_header import record_client
@@ -142,8 +143,10 @@ from investment_analysis_engine.application.group import (
     open_pairing,
     read_group,
     remove_member,
+    require_group,
     set_listening,
 )
+from investment_analysis_engine.application.group_backups import build_group_backup_list, build_group_state
 from investment_analysis_engine.application.group_documents import (
     LanStatus,
     build_group_document,
@@ -232,6 +235,7 @@ from investment_analysis_engine.core.operator_errors import InvalidParameterErro
 from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.data.repositories.database_errors import DatabaseError
 from investment_analysis_engine.data.repositories.database_identity import read_database_facts
+from investment_analysis_engine.data.repositories.fetched_backups import offered_file
 from investment_analysis_engine.data.repositories.workspaces import WorkspaceKind
 from investment_analysis_engine.help.bundle import load_help_bundle
 from investment_analysis_engine.help.locales import DEFAULT_LOCALE
@@ -414,6 +418,14 @@ def _caller(parameters: RequestParameters) -> Caller:
     return caller
 
 
+class FileDownload(BaseModel):
+    """The answer of a download route: the file whose bytes are sent."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    path: Path
+
+
 def _serve(
     route: RouteSpec,
     operation: Operation,
@@ -435,6 +447,10 @@ def _serve(
             caller=caller,
         )
         result = operation(context, parameters)
+        if isinstance(result, FileDownload):
+            return FileResponse(
+                result.path, media_type="application/octet-stream", headers={"Cache-Control": "no-store"}
+            )
         location = route.location_of(result)
         return document_response(
             result,
@@ -1231,6 +1247,21 @@ def _pairing_join(context: ApplicationContext, parameters: RequestParameters) ->
     )
 
 
+def _list_group_backups(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+    return build_group_backup_list(context.settings)
+
+
+def _get_group_backup(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    require_group(context.settings.config_dir)
+    return FileDownload(
+        path=offered_file(context.settings, parameters.path["backup_id"], parameters.query.get("source"))
+    )
+
+
+def _get_group_state(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+    return build_group_state(context.settings)
+
+
 def _stop_service(jobs: RefreshJobsOfServer, gate: threading.Lock, stop_server: Callable[[], None]) -> Operation:
     """Return the stop; with ``when_idle`` it checks for a refresh and asks the server to stop under the one gate."""
 
@@ -1383,6 +1414,9 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
         "change_client_scopes": _change_client_scopes,
         "remove_client": _remove_client,
         "get_group": _get_group(lan_status),
+        "list_group_backups": _list_group_backups,
+        "get_group_backup": _get_group_backup,
+        "get_group_state": _get_group_state,
         "create_group": _create_group(lan_status),
         "join_group": _join_group(lan_status),
         "leave_group": _leave_group(lan_status),

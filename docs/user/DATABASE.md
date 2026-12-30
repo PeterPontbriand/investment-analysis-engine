@@ -240,7 +240,7 @@ the engine stopped or running:
 `ian db upgrade` makes a backup first when the database needs its upgrade; `--no-backup` skips it, for scripts. If the
 backup cannot be made, the upgrade is not attempted and nothing changes. The application's own backups, before an
 upgrade or a restore, are pruned to the newest five of them; one you make with `ian db backup` stays until you delete
-it. The same operations are available through the [local HTTP API](API.md#database-care), which is how the desktop
+it. An Engine host with [paired computers](INSTALLATION.md#pair-computers-on-your-network) also makes a backup after its data changes and keeps the newest 24 of these. The same operations are available through the [local HTTP API](API.md#database-care), which is how the desktop
 application offers them. Restoring a backup made before an upgrade leaves the database needing that upgrade, which
 `ian db upgrade` then does again. A backup made by a newer version than the one running is refused.
 
@@ -254,7 +254,7 @@ check never interrupts a command or a request. The latest results are in the `ch
 [engine status](API.md#the-engine-service) shows a failed check.
 
 Backups are on the same disk as the database, so they guard against a bad upgrade or a mistake, not against losing the
-disk. To keep a copy elsewhere, stop everything that uses the database and copy the data folder, the `backups` folder
+disk. A computer that joined an Engine host's group copies the host's backups to its own disk. To keep a copy elsewhere, stop everything that uses the database and copy the data folder, the `backups` folder
 included.
 
 To copy the database file by hand instead, stop all processes using the database first.

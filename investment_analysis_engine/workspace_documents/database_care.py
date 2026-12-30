@@ -17,7 +17,7 @@ from investment_analysis_engine.reporting.documents.timestamp import DocumentTim
 type DatabaseStateName = Literal["ready", "missing", "fresh", "upgrade_required", "incompatible"]
 """The state of the user's database; a client treats a value it does not know as not ready."""
 
-type BackupKindName = Literal["manual", "before_upgrade", "before_restore"]
+type BackupKindName = Literal["manual", "before_upgrade", "before_restore", "automatic"]
 """Why a backup was made."""
 
 type UpgradeOutcomeName = Literal["upgraded", "initialized", "ready"]
@@ -35,7 +35,7 @@ DATABASE_STATE_TERMS: Final[Mapping[str, str]] = MappingProxyType(
 """The glossary term that explains each state of the database; the states share one entry."""
 
 BACKUP_KIND_TERMS: Final[Mapping[str, str]] = MappingProxyType(
-    {"manual": "backup", "before_upgrade": "backup", "before_restore": "backup"}
+    {"manual": "backup", "before_upgrade": "backup", "before_restore": "backup", "automatic": "backup"}
 )
 """The glossary term that explains each kind of backup; the kinds share one entry."""
 
@@ -97,7 +97,8 @@ class BackupDocument(BaseModel):
     kind: BackupKindName = Field(
         description=(
             "manual: asked for, kept until deleted. before_upgrade and before_restore: made automatically, and only "
-            "the newest few of those are kept."
+            "the newest few of those are kept. automatic: made by an Engine host after its data changed, and only the "
+            "newest 24 are kept."
         )
     )
     engine_version: str = Field(description="The version of the engine that made the backup.")

@@ -42,7 +42,11 @@ BACKUPS_FOLDER: Final = "backups"
 """The folder, beside the user's database file, that holds one subfolder of backups per database file."""
 
 KEEP_AUTOMATIC: Final = 5
-"""How many of the backups the engine makes by itself are kept; older ones are deleted after a new one succeeds."""
+"""How many of the backups made before an upgrade or a restore are kept; older ones are deleted after a new one
+succeeds."""
+
+KEEP_SCHEDULED: Final = 24
+"""How many of the backups an Engine host makes after its data changes are kept."""
 
 _ID_PATTERN: Final = re.compile(r"bk-\d{8}T\d{6}Z(?:-[1-9]\d*)?")
 _DATABASE_SUFFIX: Final = ".sqlite3"
@@ -58,6 +62,7 @@ class BackupKind(StrEnum):
     MANUAL = "manual"
     BEFORE_UPGRADE = "before_upgrade"
     BEFORE_RESTORE = "before_restore"
+    AUTOMATIC = "automatic"
 
 
 _AUTOMATIC_KINDS: Final = frozenset({BackupKind.BEFORE_UPGRADE, BackupKind.BEFORE_RESTORE})
@@ -196,6 +201,9 @@ def _prune_automatic(folder: Path, settings: ProjectSettings) -> None:
     automatic = [item for item in list_backups(settings) if item.kind in _AUTOMATIC_KINDS]
     for old in automatic[KEEP_AUTOMATIC:]:
         _delete_files(folder, old.id)
+    scheduled = [item for item in list_backups(settings) if item.kind is BackupKind.AUTOMATIC]
+    for old in scheduled[KEEP_SCHEDULED:]:
+        _delete_files(folder, old.id)
 
 
 def _delete_files(folder: Path, backup_id: str) -> None:
@@ -262,7 +270,7 @@ def create_backup(settings: ProjectSettings, kind: BackupKind, engine_version: s
     except (sqlite3.Error, OSError) as exc:
         _discard(partial, final, description)
         raise BackupFailedError("The backup could not be made. Check the available storage and try again.") from exc
-    if kind in _AUTOMATIC_KINDS:
+    if kind in _AUTOMATIC_KINDS or kind is BackupKind.AUTOMATIC:
         _prune_automatic(folder, settings)
     return record
 
@@ -274,6 +282,17 @@ def _discard(*files: Path | None) -> None:
                 file.unlink()
             with contextlib.suppress(OSError):
                 file.with_name(file.name + _PARTIAL_SUFFIX).unlink()
+
+
+def backup_file(settings: ProjectSettings, backup_id: str) -> Path:
+    """Return the database file of one of the user's backups, for a caller of this package that sends it.
+
+    Raises:
+        BackupNotFoundError: If no backup has that identifier.
+    """
+    folder = _folder(_database_path(settings))
+    _read_record(folder, backup_id)
+    return folder / f"{backup_id}{_DATABASE_SUFFIX}"
 
 
 def delete_backup(settings: ProjectSettings, backup_id: str) -> None:
@@ -386,11 +405,13 @@ def erase_all(settings: ProjectSettings, *, delete_backups: bool = False) -> Non
 __all__ = [
     "BACKUPS_FOLDER",
     "KEEP_AUTOMATIC",
+    "KEEP_SCHEDULED",
     "BackupFailedError",
     "BackupIncompatibleError",
     "BackupKind",
     "BackupNotFoundError",
     "BackupRecord",
+    "backup_file",
     "backup_folder",
     "create_backup",
     "delete_backup",

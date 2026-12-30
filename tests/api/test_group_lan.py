@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from investment_analysis_engine.application.group import PairingFailedError, open_pairing
-from investment_analysis_engine.application.group_join import _PinnedConnection, join_group
+from investment_analysis_engine.application.group_join import PinnedConnection, join_group
 from investment_analysis_engine.application.service import administrator_credential
 from investment_analysis_engine.config import ProjectSettings
 from tests.application._lan_server import RunningLan, running_lan
@@ -157,7 +157,22 @@ def test_a_wrong_proof_is_refused(lan: _Lan) -> None:
 
 def test_a_connection_pinned_to_another_fingerprint_is_closed_before_a_request(lan: _Lan) -> None:
     running, _auth = lan
-    connection = _PinnedConnection(running.address, running.port, pinned=b"\x00" * 32)
+    connection = PinnedConnection(running.address, running.port, pinned=b"\x00" * 32)
 
     with pytest.raises(PairingFailedError, match="certificate is different"):
         connection.connect()
+
+
+def test_a_paired_credential_reads_the_backups_and_the_state_and_no_workspace_header_counts(lan: _Lan) -> None:
+    running, auth = lan
+
+    status, body = _request(running, "GET", "/v1/group/backups", headers={**auth, "IAN-Workspace": "sample"})
+
+    assert status == 200
+    assert body["engine_name"] == "pi"
+    status, body = _request(running, "GET", "/v1/group/state", headers=auth)
+    assert status == 200
+    assert [member["name"] for member in body["members"]] == ["laptop"]
+    for path in ("/v1/group/backups/bk-20261229T120000Z", "/v1/group/backups/bk-20261229T120000Z?source=nowhere"):
+        status, body = _request(running, "GET", path, headers=auth)
+        assert (status, body["reason_code"]) == (404, "backup_not_found"), path

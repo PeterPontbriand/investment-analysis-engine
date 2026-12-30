@@ -1,11 +1,12 @@
-"""The application served on the local network: three routes, a certificate and its own request checks.
+"""The application served on the local network: the group's routes, a certificate and its own request checks.
 
-The loopback server serves every route to the applications on this computer over plain HTTP. When the Engine has a group
-and a private address to listen on, a second server serves this application on that address over TLS. It serves only the
-group's status and the two steps of a pairing. Its checks differ from the loopback server's in four ways: the ``Host``
-header must be the address and port the Engine listens on, no request may name an ``Origin``, only a paired computer's
-credential opens a route that needs one, and the two pairing routes open without a token (a pairing code, which only a
-person at the Engine can open, authenticates them).
+The loopback server serves every route to the applications on this computer over plain HTTP. When the Engine has a
+group and a private address to listen on, a second server serves this application on that address over TLS. It
+serves only the group's status, the backups and state a paired computer copies, and the two steps of a pairing. Its
+checks differ from the loopback server's in four ways: the ``Host`` header must be the address and port the Engine
+listens on, no request may name an ``Origin``, only a paired computer's credential opens a route that needs one,
+and the two pairing routes open without a token (a pairing code, which only a person at the Engine can open,
+authenticates them).
 """
 
 import threading
@@ -19,6 +20,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from investment_analysis_engine.api.checks import CALLER_STATE_KEY
 from investment_analysis_engine.api.responses import failure_of
 from investment_analysis_engine.api.routes import ROUTES
+from investment_analysis_engine.api.workspace_header import WORKSPACE_HEADER
 from investment_analysis_engine.application.clients import Caller
 from investment_analysis_engine.application.group import GroupCache
 from investment_analysis_engine.application.group_documents import LanStatus
@@ -27,18 +29,24 @@ from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.scopes import Scope as ClientScope
 
 GROUP_STATUS_OPERATION: Final = "get_group"
-"""The one operation a paired computer's credential opens."""
+"""The operation that reports the group."""
+
+MEMBER_OPERATIONS: Final = frozenset(
+    {GROUP_STATUS_OPERATION, "list_group_backups", "get_group_backup", "get_group_state"}
+)
+"""Every operation a paired computer's credential opens; all of them only read."""
 
 PUBLIC_OPERATIONS: Final = frozenset({"pairing_hello", "pairing_join"})
 """The operations the local network port opens without a token."""
 
-LAN_OPERATIONS: Final = frozenset({GROUP_STATUS_OPERATION, *PUBLIC_OPERATIONS})
+LAN_OPERATIONS: Final = frozenset({*MEMBER_OPERATIONS, *PUBLIC_OPERATIONS})
 """Every operation the local network port serves."""
 
 PAIRING_CALLER_NAME: Final = "pairing"
 """The name of the caller of a pairing step."""
 
 _BEARER_PREFIX = "bearer "
+_WORKSPACE_HEADER_BYTES: Final = WORKSPACE_HEADER.lower().encode("ascii")
 
 
 @dataclass(frozen=True)
@@ -111,6 +119,8 @@ class LanChecks:
             )(scope, receive, send)
             return
         scope.setdefault("state", {})[CALLER_STATE_KEY] = caller
+        # A paired computer reads the default user's database only, so a workspace header names nothing here.
+        scope["headers"] = [item for item in scope["headers"] if item[0] != _WORKSPACE_HEADER_BYTES]
         await self._app(scope, receive, send)
 
     def _caller(self, scope: Scope, headers: Headers) -> Caller | None:
@@ -134,7 +144,7 @@ class LanChecks:
             user_id=user_id,
             scopes=frozenset({ClientScope.READ}),
             name=member.name,
-            operations=frozenset({GROUP_STATUS_OPERATION}),
+            operations=MEMBER_OPERATIONS,
         )
 
 
@@ -145,6 +155,7 @@ _PUBLIC_PATHS: Final = {route.path: route.operation_id for route in ROUTES if ro
 __all__ = [
     "GROUP_STATUS_OPERATION",
     "LAN_OPERATIONS",
+    "MEMBER_OPERATIONS",
     "PAIRING_CALLER_NAME",
     "PUBLIC_OPERATIONS",
     "LanBinding",

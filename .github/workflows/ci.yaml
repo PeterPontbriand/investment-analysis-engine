@@ -244,9 +244,46 @@ jobs:
       - name: Prove the installed package runs outside the repository
         run: uv run python -m scripts.check_installed_package --real-user-folders
 
+  # A Linux ARM64 computer can be an Engine host, so every change that is not documentation only is tested there too.
+  arm64-test:
+    name: Validate on Linux ARM64 (Python 3.12)
+    needs: changes
+    if: needs.changes.outputs.docs_only == 'false'
+    runs-on: ubuntu-24.04-arm
+
+    env:
+      UV_PYTHON: "3.12"
+
+    steps:
+      - name: Check out Repository Code
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: "pyproject.toml"
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Project and Dependencies
+        run: uv sync --frozen
+
+      - name: Verify the computer is ARM64
+        run: test "$(uname -m)" = aarch64
+
+      - name: Execute Fast Test Suite
+        run: uv run pytest -rs -n auto -m "not slow"
+
+      - name: Prove the installed package runs outside the repository
+        run: uv run python -m scripts.check_installed_package --real-user-folders
+
   quality:
     name: quality
-    needs: [changes, markdown-checks, docs, pr-test, quality-and-test]
+    needs: [changes, markdown-checks, docs, pr-test, quality-and-test, arm64-test]
     if: always()
     runs-on: ubuntu-latest
 
@@ -261,9 +298,10 @@ jobs:
           DOCS: ${{ needs.docs.result }}
           PR_TEST: ${{ needs.pr-test.result }}
           FULL: ${{ needs.quality-and-test.result }}
+          ARM64: ${{ needs.arm64-test.result }}
         run: |
           echo "event=$EVENT_NAME docs_only=$DOCS_ONLY"
-          echo "changes=$CHANGES markdown-checks=$MARKDOWN docs=$DOCS pr-test=$PR_TEST quality-and-test=$FULL"
+          echo "changes=$CHANGES markdown-checks=$MARKDOWN docs=$DOCS pr-test=$PR_TEST quality-and-test=$FULL arm64-test=$ARM64"
           if [ "$CHANGES" != "success" ] || [ "$MARKDOWN" != "success" ]; then
             echo "changes and markdown-checks must succeed"; exit 1
           fi
@@ -277,10 +315,14 @@ jobs:
           if [ "$DOCS" != "$want_docs" ] || [ "$PR_TEST" != "$want_pr" ] || [ "$FULL" != "$want_full" ]; then
             echo "expected docs=$want_docs pr-test=$want_pr quality-and-test=$want_full"; exit 1
           fi
+          if [ "$DOCS_ONLY" = "true" ]; then want_arm=skipped; else want_arm=success; fi
+          if [ "$ARM64" != "$want_arm" ]; then
+            echo "expected arm64-test=$want_arm"; exit 1
+          fi
 
   main-status:
     name: Report a failure on main
-    needs: [changes, markdown-checks, docs, pr-test, quality-and-test]
+    needs: [changes, markdown-checks, docs, pr-test, quality-and-test, arm64-test]
     if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

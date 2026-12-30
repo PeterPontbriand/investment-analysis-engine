@@ -30,8 +30,8 @@ This plan replaces the deferred slice [SVC.9, Remote access](../v0.2/service/SVC
 | 1 | [Plan record](#plan-record) | Complete | 2026-12-29 |
 | 2 | [HOST.1 A headless host and automatic backup checks](#host1--a-headless-host-and-automatic-backup-checks) | Complete | 2026-12-29 |
 | 3 | [HOST.2 The group, pairing and LAN listening](#host2--the-group-pairing-and-lan-listening) | Complete | 2026-12-29 |
-| 4 | [HOST.3 Backup download and backup pull](#host3--backup-download-and-backup-pull) | Next | |
-| 5 | [HOST.4 The connection target and forwarding](#host4--the-connection-target-and-forwarding) | Planned | |
+| 4 | [HOST.3 Backup download and backup pull](#host3--backup-download-and-backup-pull) | Complete | 2026-12-29 |
+| 5 | [HOST.4 The connection target and forwarding](#host4--the-connection-target-and-forwarding) | Next | |
 | 6 | [HOST.5 Designation, promotion and leaving](#host5--designation-promotion-and-leaving) | Planned | |
 | 7 | [HOST.6 Discovery on the network](#host6--discovery-on-the-network) | Planned | |
 | 8 | [HOST.7 The Suite and the apps](#host7--the-suite-and-the-apps) | Planned | |
@@ -78,7 +78,7 @@ host (PI39).
 - **Scope:** a read-only call that sends a backup to a paired Engine; the pull job; retention; the check of each fetched
   backup; the group list and the Engine's settings that travel with the backups.
 - **Branch:** `feat/host-3-backup-pull`.
-- **Detail:** ⚠ no slice plan yet.
+- **Detail:** the [spec](specs/host-3.md); H7 to H15 in [Appendix A, Revision 9](#revision-9-backup-download-and-pull-h7-to-h15).
 
 ### HOST.4 — The connection target and forwarding
 
@@ -434,3 +434,26 @@ The project owner approved H1 to H6 on 2026-12-29. They fill the gaps that PI17 
 **H5. What a paired credential may do in this unit: read the group's status.** The LAN port accepts only paired credentials and the two pairing calls. It refuses the administrator credential, client tokens and any browser origin. The paired credential opens one operation, `GET /v1/group`. HOST.3 (backup download) and HOST.4 (forwarding) add what else it may do.
 
 **H6. Scope of the unit.** The unit adds these commands and API calls, all additive: `ian host group` (create the group), `ian host status`, `ian host pairing-code`, `ian host join ADDRESS`, `ian host members` and `ian host remove MEMBER`, `ian host leave`, `ian host listen`. The same actions are API operations (`/v1/group...`) so that the apps can call them later. The guided first designation, the failover counter, the role and discovery stay in HOST.5 and HOST.6. A user who never makes a group sees no change.
+
+### Revision 9: backup download and pull (H7 to H15)
+
+The project owner approved H7 to H14 on 2026-12-29, and H15 the same day. They fill the gaps that PI12, PI33 and PI38 leave.
+
+**H7. Read-only calls for paired Engines.** `GET /v1/group/backups` lists the backups the Engine holds, with size and SHA-256. `GET /v1/group/backups/{backup_id}` streams one database file. The paired credential gets these, `GET /v1/group` and the state call of H9.
+
+**H8. Which backups an Engine offers.** Every backup of the default user database it holds, its own and copied ones, each copied one marked with the Engine that made it.
+
+**H9. What travels with the backups.** The service store and the member list, in `GET /v1/group/state`. Settings files do not travel in this unit.
+
+**H10. Where a copied backup goes.** `backups/<database name>/fetched/<source>/`, apart from the Engine's own backups. The joiner knows one other Engine, the one it joined, so the source folder is `host`; the host's name is kept beside it.
+
+**H11. When the pull runs.** A background thread, every 10 minutes (a setting), and `ian host pull` once. Only an Engine that joined pulls, because an Engine that founded a group has no address for its members; discovery (HOST.6) changes this.
+
+**H12. Retention.** The newest backup of each of the last 7 days and of each of the last 4 weeks that have one, at most 11 files (a setting). Older ones are deleted only when every wanted backup is there.
+
+**H13. The check of each copied backup.** Size and SHA-256, then the PI33 check. A failed one is deleted and shows in `backup_checks` with the source's name.
+
+**H14. ARM64.** A CI job on a Linux ARM64 runner runs the fast tests and the installed-package check.
+
+**H15. The host makes backups after changes.** The pull is only useful when the host has a fresh backup. An Engine with paired computers makes one (kind `automatic`) after its database file changed, at most every pass, and keeps the newest 24.
+

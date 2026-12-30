@@ -34,6 +34,7 @@ from investment_analysis_engine.workspace_documents.group import (
     PairingHelloDocument,
     PairingJoinedDocument,
 )
+from investment_analysis_engine.workspace_documents.group_backups import GroupPullDocument
 from investment_analysis_engine.workspace_documents.refresh import RefreshSummaryDocument
 from investment_analysis_engine.workspace_documents.refreshes import RefreshesListDocument
 from investment_analysis_engine.workspace_documents.run_overview import RunOverviewDocument
@@ -121,6 +122,7 @@ DOCUMENTS: Final = (
     ),
     JsonDocument("group-member.schema.json", GroupMemberDocument, ("host remove",)),
     JsonDocument("pairing-code.schema.json", PairingCodeDocument, ("host pairing-code",)),
+    JsonDocument("group-pull.schema.json", GroupPullDocument, ("host pull",)),
     JsonDocument("pairing-hello.schema.json", PairingHelloDocument, ()),
     JsonDocument("pairing-joined.schema.json", PairingJoinedDocument, ()),
     JsonDocument("database-status.schema.json", DatabaseStatusDocument, ("db restore", "db erase")),

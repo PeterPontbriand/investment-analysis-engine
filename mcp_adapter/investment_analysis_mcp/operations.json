@@ -514,6 +514,50 @@
    "input_schema": {
     "additionalProperties": false,
     "properties": {
+     "backup_id": {
+      "description": "The backup's identifier, as the group's list of backups gives it.",
+      "type": "string"
+     },
+     "source": {
+      "description": "The source of a copied backup, as the list gives it; absent for the Engine's own.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "backup_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_group_backup",
+   "path": "/v1/group/backups/{backup_id}",
+   "path_parameters": [
+    "backup_id"
+   ],
+   "query_parameters": [
+    "source"
+   ],
+   "summary": "Send the database file of one backup this Engine holds. A computer that is a member of the group may call it on the local network with its paired credential."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_group_state",
+   "path": "/v1/group/state",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Report what travels with this Engine's backups: the group, the paired computers and the service store, with the hashes of their credentials and tokens and never one of them. A computer that is a member of the group may call it on the local network with its paired credential."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
      "document_id": {
       "description": "The document's ID.",
       "type": "string"
@@ -1215,6 +1259,20 @@
    "path_parameters": [],
    "query_parameters": [],
    "summary": "List the applications registered for the user the token acts for, oldest first."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "list_group_backups",
+   "path": "/v1/group/backups",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "List the backups this Engine holds, newest first: its own and those copied from another Engine, each with its SHA-256. A computer that is a member of the group may call it on the local network with its paired credential."
   },
   {
    "body_parameters": null,
