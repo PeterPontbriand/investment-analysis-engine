@@ -45,7 +45,7 @@ def test_every_route_declares_its_success_document_and_each_failure_status() -> 
             "create_workspace": 201,
             "create_group": 201,
             "join_group": 201,
-            "create_pairing_code": 201,
+            "open_pairing_window": 201,
         }.get(route.operation_id, 200)
         assert dict(route.responses)[400][0].__name__ == "FailureEnvelope"
 
