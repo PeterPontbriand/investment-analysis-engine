@@ -82,9 +82,6 @@ class FailedBackupCheckDocument(BaseModel):
             "it was made by a newer engine, or its structure is damaged)."
         )
     )
-    source: str | None = outside_text(
-        "The name of the Engine a copied backup came from; null for the user's own backup.", default=None
-    )
 
 
 class BackupChecksDocument(BaseModel):

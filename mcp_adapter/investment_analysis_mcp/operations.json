@@ -218,50 +218,6 @@
     "additionalProperties": false,
     "properties": {
      "name": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "description": "The name of this Engine in the group. Left out, the name of the computer is used.",
-      "title": "Name"
-     }
-    },
-    "type": "object"
-   },
-   "method": "POST",
-   "name": "create_group",
-   "path": "/v1/group",
-   "path_parameters": [],
-   "query_parameters": [],
-   "summary": "Create this Engine's group, with a new certificate that every member pins by its fingerprint. Refused when the Engine already has a group."
-  },
-  {
-   "body_parameters": null,
-   "input_schema": {
-    "additionalProperties": false,
-    "properties": {},
-    "type": "object"
-   },
-   "method": "POST",
-   "name": "create_pairing_code",
-   "path": "/v1/group/pairing-codes",
-   "path_parameters": [],
-   "query_parameters": [],
-   "summary": "Open a pairing code and show it once. It works once, for ten minutes, and the fifth wrong attempt cancels it. A code that was open is replaced."
-  },
-  {
-   "body_parameters": [
-    "name"
-   ],
-   "input_schema": {
-    "additionalProperties": false,
-    "properties": {
-     "name": {
       "description": "The watchlist's display name.",
       "title": "Name",
       "type": "string"
@@ -494,64 +450,6 @@
     "end"
    ],
    "summary": "Show the newest published Bank of Canada rate of Canadian dollars for one US dollar (series FXUSDCAD, the indicative daily average), or with start and end every published daily rate of that range, oldest first. The newest rate is the newest dated before today in UTC. A day with no published rate, such as a weekend or a holiday, has no item, and a range before 2017-01-03, when the series begins, starts at the first published rate. The endpoint lists published rates and chooses none for a date. The rate the engine uses for a value dated on a day is the rate dated that day, or the newest earlier one that is at most 7 days older than the day, and only one the engine had read by then; no such rate means the value cannot be converted. Each item has its rate_date, its usable_from (the day after) and when the engine read it. The engine reads only the days it has not read before and keeps them in the workspace's database; if the Bank of Canada cannot be read, the answer holds the stored rates and its reason_code is exchange_rate_unavailable, and a newest rate older than the rule allows gets exchange_rate_stale. Saves no run. Data from the Bank of Canada: its terms require attribution (license class attribution_required)."
-  },
-  {
-   "body_parameters": null,
-   "input_schema": {
-    "additionalProperties": false,
-    "properties": {},
-    "type": "object"
-   },
-   "method": "GET",
-   "name": "get_group",
-   "path": "/v1/group",
-   "path_parameters": [],
-   "query_parameters": [],
-   "summary": "Report this Engine's group: whether it has one, its members, the Engine it joined, whether a pairing code is open and whether it listens on the local network. No key, credential or code is in the answer. A computer that is a member of the group may call it on the local network with its paired credential."
-  },
-  {
-   "body_parameters": null,
-   "input_schema": {
-    "additionalProperties": false,
-    "properties": {
-     "backup_id": {
-      "description": "The backup's identifier, as the group's list of backups gives it.",
-      "type": "string"
-     },
-     "source": {
-      "description": "The source of a copied backup, as the list gives it; absent for the Engine's own.",
-      "type": "string"
-     }
-    },
-    "required": [
-     "backup_id"
-    ],
-    "type": "object"
-   },
-   "method": "GET",
-   "name": "get_group_backup",
-   "path": "/v1/group/backups/{backup_id}",
-   "path_parameters": [
-    "backup_id"
-   ],
-   "query_parameters": [
-    "source"
-   ],
-   "summary": "Send the database file of one backup this Engine holds. A computer that is a member of the group may call it on the local network with its paired credential."
-  },
-  {
-   "body_parameters": null,
-   "input_schema": {
-    "additionalProperties": false,
-    "properties": {},
-    "type": "object"
-   },
-   "method": "GET",
-   "name": "get_group_state",
-   "path": "/v1/group/state",
-   "path_parameters": [],
-   "query_parameters": [],
-   "summary": "Report what travels with this Engine's backups: the group, the paired computers and the service store, with the hashes of their credentials and tokens and never one of them. A computer that is a member of the group may call it on the local network with its paired credential."
   },
   {
    "body_parameters": null,
@@ -1159,80 +1057,6 @@
    "summary": "Show one watchlist: its name, entry count and latest refresh. Its entries come one page at a time from GET /v1/watchlists/{watchlist_id}/entries."
   },
   {
-   "body_parameters": [
-    "address",
-    "code",
-    "name",
-    "port"
-   ],
-   "input_schema": {
-    "additionalProperties": false,
-    "properties": {
-     "address": {
-      "description": "The address the other Engine listens on, as its pairing screen shows it.",
-      "title": "Address",
-      "type": "string"
-     },
-     "code": {
-      "description": "The pairing code the other Engine shows, with or without its dashes.",
-      "title": "Code",
-      "type": "string"
-     },
-     "name": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "description": "The name of this Engine in the group. Left out, the name of the computer is used.",
-      "title": "Name"
-     },
-     "port": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "description": "The port the other Engine listens on. Left out, the default port is used.",
-      "title": "Port"
-     }
-    },
-    "required": [
-     "address",
-     "code"
-    ],
-    "type": "object"
-   },
-   "method": "POST",
-   "name": "join_group",
-   "path": "/v1/group/join",
-   "path_parameters": [],
-   "query_parameters": [],
-   "summary": "Join the group of another Engine on the local network with its pairing code. This Engine then holds the group's certificate and key and a credential for the other Engine. Refused when the Engine already has a group; answers pairing_failed when the other Engine does not answer or refuses the code."
-  },
-  {
-   "body_parameters": null,
-   "input_schema": {
-    "additionalProperties": false,
-    "properties": {},
-    "type": "object"
-   },
-   "method": "POST",
-   "name": "leave_group",
-   "path": "/v1/group/leave",
-   "path_parameters": [],
-   "query_parameters": [],
-   "summary": "Remove this Engine's group state, certificate and key, and keep its data. Refused while other computers have joined this Engine."
-  },
-  {
    "body_parameters": null,
    "input_schema": {
     "additionalProperties": false,
@@ -1259,20 +1083,6 @@
    "path_parameters": [],
    "query_parameters": [],
    "summary": "List the applications registered for the user the token acts for, oldest first."
-  },
-  {
-   "body_parameters": null,
-   "input_schema": {
-    "additionalProperties": false,
-    "properties": {},
-    "type": "object"
-   },
-   "method": "GET",
-   "name": "list_group_backups",
-   "path": "/v1/group/backups",
-   "path_parameters": [],
-   "query_parameters": [],
-   "summary": "List the backups this Engine holds, newest first: its own and those copied from another Engine, each with its SHA-256. A computer that is a member of the group may call it on the local network with its paired credential."
   },
   {
    "body_parameters": null,
@@ -1589,84 +1399,6 @@
   },
   {
    "body_parameters": [
-    "nonce_joiner"
-   ],
-   "input_schema": {
-    "additionalProperties": false,
-    "properties": {
-     "nonce_joiner": {
-      "description": "A random 16-byte value as 32 lower-case hexadecimal characters.",
-      "title": "Nonce Joiner",
-      "type": "string"
-     }
-    },
-    "required": [
-     "nonce_joiner"
-    ],
-    "type": "object"
-   },
-   "method": "POST",
-   "name": "pairing_hello",
-   "path": "/v1/group/pairing/hello",
-   "path_parameters": [],
-   "query_parameters": [],
-   "summary": "The first step of a pairing, served on the local network port without a token while a pairing code is open: the Engine answers with its nonce, its certificate's fingerprint and a proof that it knows the code."
-  },
-  {
-   "body_parameters": [
-    "credential_hash",
-    "name",
-    "nonce_host",
-    "nonce_joiner",
-    "proof"
-   ],
-   "input_schema": {
-    "additionalProperties": false,
-    "properties": {
-     "credential_hash": {
-      "description": "The SHA-256 of the credential the joining Engine made, as 64 hexadecimal characters.",
-      "title": "Credential Hash",
-      "type": "string"
-     },
-     "name": {
-      "description": "The name of the joining Engine in the group.",
-      "title": "Name",
-      "type": "string"
-     },
-     "nonce_host": {
-      "description": "The value the host answered in the first step.",
-      "title": "Nonce Host",
-      "type": "string"
-     },
-     "nonce_joiner": {
-      "description": "The value sent in the first step.",
-      "title": "Nonce Joiner",
-      "type": "string"
-     },
-     "proof": {
-      "description": "HMAC-SHA256, keyed by the pairing code, over the label ian-pairing-join, the certificate fingerprint, both values, the credential's hash and the name.",
-      "title": "Proof",
-      "type": "string"
-     }
-    },
-    "required": [
-     "name",
-     "credential_hash",
-     "nonce_joiner",
-     "nonce_host",
-     "proof"
-    ],
-    "type": "object"
-   },
-   "method": "POST",
-   "name": "pairing_join",
-   "path": "/v1/group/pairing/join",
-   "path_parameters": [],
-   "query_parameters": [],
-   "summary": "The second step of a pairing, served on the local network port without a token: when the joining Engine's proof is right, the Engine adds the member and answers with the group's certificate and key."
-  },
-  {
-   "body_parameters": [
     "name",
     "origin",
     "scopes"
@@ -1752,31 +1484,6 @@
    ],
    "query_parameters": [],
    "summary": "Remove one client of the user, so its token stops working at once, and answer the client removed."
-  },
-  {
-   "body_parameters": null,
-   "input_schema": {
-    "additionalProperties": false,
-    "properties": {
-     "member_id": {
-      "description": "The member's ID.",
-      "format": "uuid",
-      "type": "string"
-     }
-    },
-    "required": [
-     "member_id"
-    ],
-    "type": "object"
-   },
-   "method": "DELETE",
-   "name": "remove_group_member",
-   "path": "/v1/group/members/{member_id}",
-   "path_parameters": [
-    "member_id"
-   ],
-   "query_parameters": [],
-   "summary": "Remove one member of the group, so its credential stops working at once, and answer the member removed."
   },
   {
    "body_parameters": null,
@@ -1961,52 +1668,6 @@
    "path_parameters": [],
    "query_parameters": [],
    "summary": "Replace the user's database with a backup of it, after a backup of the data being replaced. Refused while a refresh runs."
-  },
-  {
-   "body_parameters": [
-    "address",
-    "port"
-   ],
-   "input_schema": {
-    "additionalProperties": false,
-    "properties": {
-     "address": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "description": "A private IPv4 address of this computer (10.x.x.x, 172.16.x.x to 172.31.x.x, 192.168.x.x or 169.254.x.x), or null to stop listening on the network. The running service uses it at its next start.",
-      "title": "Address"
-     },
-     "port": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "description": "The port to listen on. Left out, the port stays as it is (49327 at first).",
-      "title": "Port"
-     }
-    },
-    "required": [
-     "address"
-    ],
-    "type": "object"
-   },
-   "method": "PUT",
-   "name": "set_group_listening",
-   "path": "/v1/group/listening",
-   "path_parameters": [],
-   "query_parameters": [],
-   "summary": "Set the private address and port this Engine listens on, on the local network, or turn listening off. The running service uses the setting at its next start. Any address that is not private is refused."
   },
   {
    "body_parameters": [

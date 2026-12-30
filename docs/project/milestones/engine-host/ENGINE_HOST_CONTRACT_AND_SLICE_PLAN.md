@@ -31,12 +31,14 @@ This plan replaces the deferred slice [SVC.9, Remote access](../v0.2/service/SVC
 | 2 | [HOST.1 A headless host and automatic backup checks](#host1--a-headless-host-and-automatic-backup-checks) | Complete | 2026-12-29 |
 | 3 | [HOST.2 The group, pairing and LAN listening](#host2--the-group-pairing-and-lan-listening) | Complete | 2026-12-29 |
 | 4 | [HOST.3 Backup download and backup pull](#host3--backup-download-and-backup-pull) | Complete | 2026-12-29 |
-| 5 | [HOST.4 The connection target and forwarding](#host4--the-connection-target-and-forwarding) | Next | |
-| 6 | [HOST.5 Designation, promotion and leaving](#host5--designation-promotion-and-leaving) | Planned | |
-| 7 | [HOST.6 Discovery on the network](#host6--discovery-on-the-network) | Planned | |
+| 5 | [HOST.2c Remove the Engine's pairing and network port](#host2c--remove-the-engines-pairing-and-network-port) | Complete | 2026-12-30 |
+| 6 | [HOST.4 The connection target and forwarding](#host4--the-connection-target-and-forwarding) | Planned | |
+| 7 | [HOST.5 Designation, promotion and leaving](#host5--designation-promotion-and-leaving) | Planned | |
 | 8 | [HOST.7 The Suite and the apps](#host7--the-suite-and-the-apps) | Planned | |
+| 9 | [HOST.6 Discovery on the network](#host6--discovery-on-the-network) | Deferred | |
 
-HOST.2 to HOST.6 run one after the other. Each unit leaves the Engine working for a user who never designates an Engine
+HOST.4 and HOST.5 wait for the Suite link, a separate service that pairs computers and carries requests between them
+([Revision 10](#revision-10-the-suite-link-takes-the-connection-lk13-to-lk15)). HOST.6 moves to the link. HOST.2 to HOST.5 run one after the other. Each unit leaves the Engine working for a user who never designates an Engine
 host (PI39).
 
 ## 3. The units
@@ -80,6 +82,16 @@ host (PI39).
 - **Branch:** `feat/host-3-backup-pull`.
 - **Detail:** the [spec](specs/host-3.md); H7 to H15 in [Appendix A, Revision 9](#revision-9-backup-download-and-pull-h7-to-h15).
 
+### HOST.2c — Remove the Engine's pairing and network port
+
+- **Problem:** pairing and network access move to the Suite link, and HOST.2 is in no release.
+- **Decision:** LK13 to LK15.
+- **Scope:** remove the group, the pairing code, the certificate, the network port, the `ian host` commands, the
+  `/v1/group` operations and the `cryptography` dependency. Keep the backup list, copy, retention and checks as code
+  that the link connection will call.
+- **Branch:** `feat/host-2c-remove-pairing`.
+- **Detail:** the [spec](specs/host-2c.md); LK13 to LK15 in [Appendix A, Revision 10](#revision-10-the-suite-link-takes-the-connection-lk13-to-lk15).
+
 ### HOST.4 — The connection target and forwarding
 
 - **Problem:** apps use the Engine on their own PC and cannot use an Engine host.
@@ -120,7 +132,8 @@ host (PI39).
 
 - No second writer: only the Engine host writes the accumulated data (PI1).
 - No merge of databases, and no import of a late backup without an explicit restore (PI37).
-- No hosting on the open internet. The Engine listens only on the local network (PI17).
+- No hosting on the open internet. The Engine listens only on its own computer; the Suite link carries requests on the
+  local network (LK13).
 - No paid service. No dependency is added without the project owner's approval (`AGENTS.md` section 3).
 - Read-only serving from a standby (PI15) is not planned.
 
@@ -457,3 +470,13 @@ The project owner approved H7 to H14 on 2026-12-29, and H15 the same day. They f
 
 **H15. The host makes backups after changes.** The pull is only useful when the host has a fresh backup. An Engine with paired computers makes one (kind `automatic`) after its database file changed, at most every pass, and keeps the newest 24.
 
+### Revision 10: the Suite link takes the connection (LK13 to LK15)
+
+The project owner approved these on 2026-12-30. Where they differ from an earlier decision, they win. In particular,
+they replace H1 to H6, the pinned connection of H11, and the `zeroconf` dependency of PI24.
+
+**LK13. The Engine host.** The Engine keeps the choice of which computer's Engine to use, the failover role and counter, backup list, download, schedule, retention and checks. It loses pairing, certificates, discovery and its network port. When the target is another computer, the local Engine passes the request to a local address from the link. Apps need no change for this. HOST.3 asks the link who is paired and fetches through it. HOST.4 gets smaller, and HOST.6 moves to the link.
+
+**LK14. The pairing code in the Engine.** The number-matching pull request (525) is closed without a merge. HOST.2, which is in no release, is removed by HOST.2c, with its network port and the `cryptography` dependency. HOST.3 can merge; its network part moves to the link later.
+
+**LK15. Release.** The next Engine release waits only for the removal in LK14, not for the link. Sharing between computers arrives with the link.
