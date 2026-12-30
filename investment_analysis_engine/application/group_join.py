@@ -59,10 +59,11 @@ JOIN_PATH: Final = "/v1/group/pairing/join"
 """The path of the second step."""
 
 
-class _PinnedConnection(http.client.HTTPSConnection):
+class PinnedConnection(http.client.HTTPSConnection):
     """A TLS connection that checks the peer certificate's fingerprint before any request is sent on it."""
 
     def __init__(self, host: str, port: int, *, pinned: bytes | None) -> None:
+        """Keep the address and the fingerprint the peer must show; nothing connects yet."""
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.check_hostname = False
@@ -99,7 +100,7 @@ def _post[T: BaseModel](  # noqa: PLR0913 - each argument is one part of the req
     address: str, port: int, *, path: str, body: dict[str, str], answer: type[T], pinned: bytes | None
 ) -> tuple[T, bytes]:
     """Send one JSON request on a pinned connection; return the answer and the peer's fingerprint."""
-    connection = _PinnedConnection(address, port, pinned=pinned)
+    connection = PinnedConnection(address, port, pinned=pinned)
     try:
         payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
         connection.request("POST", path, body=payload, headers={"Content-Type": "application/json"})
@@ -209,4 +210,4 @@ def join_group(  # noqa: PLR0913 - each argument is one part of the request a pe
     return state
 
 
-__all__ = ["CONNECT_TIMEOUT_SECONDS", "join_group"]
+__all__ = ["CONNECT_TIMEOUT_SECONDS", "PinnedConnection", "join_group"]

@@ -73,6 +73,10 @@ from investment_analysis_engine.workspace_documents.group import (
     PairingHelloDocument,
     PairingJoinedDocument,
 )
+from investment_analysis_engine.workspace_documents.group_backups import (
+    GroupBackupListDocument,
+    GroupStateDocument,
+)
 from investment_analysis_engine.workspace_documents.portfolio_analyses import (
     PortfolioAnalysesListDocument,
     PortfolioAnalysisRecordDocument,
@@ -153,6 +157,8 @@ class RouteSpec:
     """The scope a caller must hold to use the endpoint."""
     deprecated: bool = field(default=False, kw_only=True)
     """True for an endpoint that is to go away; the description marks it, and it stays for the overlap period."""
+    download: bool = field(default=False, kw_only=True)
+    """True when the success answer is a file's bytes (``application/octet-stream``), not a document."""
 
     def location_of(self, document: BaseModel) -> str | None:
         """Return the ``Location`` header of the success response, or ``None`` for a route that has none.
@@ -1095,6 +1101,42 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         (),
         _responses((PairingJoinedDocument,), database=False),
         PairingJoinRequest,
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/group/backups",
+        "list_group_backups",
+        "List the backups this Engine holds, newest first: its own and those copied from another Engine, each with its "
+        "SHA-256. A computer that is a member of the group may call it on the local network with its paired "
+        "credential.",
+        (),
+        _responses((GroupBackupListDocument,), database=True),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/group/backups/{backup_id}",
+        "get_group_backup",
+        "Send the database file of one backup this Engine holds. A computer that is a member of the group may call it "
+        "on the local network with its paired credential.",
+        (
+            _help_path("backup_id", "The backup's identifier, as the group's list of backups gives it."),
+            _query("source", "The source of a copied backup, as the list gives it; absent for the Engine's own."),
+        ),
+        _responses((), database=True),
+        scope=Scope.READ,
+        download=True,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/group/state",
+        "get_group_state",
+        "Report what travels with this Engine's backups: the group, the paired computers and the service store, with "
+        "the hashes of their credentials and tokens and never one of them. A computer that is a member of the group "
+        "may call it on the local network with its paired credential.",
+        (),
+        _responses((GroupStateDocument,), database=False),
         scope=Scope.READ,
     ),
     RouteSpec(

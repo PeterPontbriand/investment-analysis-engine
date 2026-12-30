@@ -108,10 +108,12 @@ def _operation(route: RouteSpec, key_map: dict[Any, Any]) -> dict[str, Any]:
     """Return the OpenAPI operation of one route."""
     responses: dict[str, Any] = {}
     for status, models in route.responses:
-        response: dict[str, Any] = {
-            "description": STATUS_DESCRIPTIONS[status],
-            "content": {"application/json": {"schema": _reference(key_map, models)}},
-        }
+        content = (
+            {"application/octet-stream": {"schema": {"type": "string", "contentMediaType": "application/octet-stream"}}}
+            if route.download and status == route.success_status
+            else {"application/json": {"schema": _reference(key_map, models)}}
+        )
+        response: dict[str, Any] = {"description": STATUS_DESCRIPTIONS[status], "content": content}
         headers: dict[str, Any] = {
             name: {"description": description, "schema": {"type": "string"}}
             for name, description in COMMON_RESPONSE_HEADERS.items()

@@ -22,7 +22,7 @@
         },
         "kind": {
           "$ref": "#/$defs/BackupKindName",
-          "description": "manual: asked for, kept until deleted. before_upgrade and before_restore: made automatically, and only the newest few of those are kept."
+          "description": "manual: asked for, kept until deleted. before_upgrade and before_restore: made automatically, and only the newest few of those are kept. automatic: made by an Engine host after its data changed, and only the newest 24 are kept."
         },
         "revision": {
           "anyOf": [
@@ -64,7 +64,8 @@
       "enum": [
         "manual",
         "before_upgrade",
-        "before_restore"
+        "before_restore",
+        "automatic"
       ],
       "type": "string"
     }

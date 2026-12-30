@@ -16,9 +16,11 @@ from typing import Final
 
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.clock import utc_now
+from investment_analysis_engine.data.repositories import fetched_backups as fetched
 from investment_analysis_engine.data.repositories.backup_checks import (
     BackupCheckResult,
     check_backup,
+    check_file,
     read_check_results,
 )
 from investment_analysis_engine.data.repositories.backups import BackupRecord, list_backups
@@ -43,11 +45,13 @@ class FailedBackupCheck:
         backup_id: The identifier of the backup.
         checked_at: When the check ended, in UTC.
         reason: The reason the check gave, as the status document names it.
+        source: The name of the Engine a copied backup came from; ``None`` for the user's own backup.
     """
 
     backup_id: str
     checked_at: datetime
     reason: str
+    source: str | None = None
 
 
 @dataclass(frozen=True)
@@ -155,6 +159,24 @@ class BackupChecker:
             checked += 1
             if not result.passed:
                 logger.warning("Backup %s failed its automatic check (%s).", backup_id, result.reason)
+        return checked + self._check_fetched(present, settings.backup_checks_per_run - checked)
+
+    def _check_fetched(self, present: datetime, limit: int) -> int:
+        """Check the copied backups that are due, at most ``limit``, and return how many were checked."""
+        settings = self._settings
+        checked = 0
+        for source in fetched.fetched_sources(settings):
+            held = fetched.fetched_backups(settings, source)
+            results = fetched.check_results(settings, source)
+            records = tuple(item.record for item in held)
+            for backup_id in _due(records, results, present, settings.backup_check_interval_days):
+                if checked >= limit or (checked and self._stopping.wait(self._pause)):
+                    return checked
+                reason = check_file(settings, fetched.offered_file(settings, backup_id, source))
+                fetched.save_check(settings, source, BackupCheckResult(backup_id, self._clock(), reason))
+                checked += 1
+                if reason is not None:
+                    logger.warning("A copied backup %s failed its automatic check (%s).", backup_id, reason.value)
         return checked
 
     def report(self) -> BackupChecksReport:
@@ -166,16 +188,22 @@ def report_of(settings: ProjectSettings) -> BackupChecksReport:
     """Return the report of the checks of the user's backups, read from what is stored."""
     records = list_backups(settings)
     results = read_check_results(settings)
-    failed = sorted(
-        (
-            FailedBackupCheck(result.backup_id, result.checked_at, result.reason.value)
-            for result in results.values()
-            if result.reason is not None
-        ),
-        key=lambda item: item.checked_at,
-        reverse=True,
-    )
+    found = [
+        FailedBackupCheck(result.backup_id, result.checked_at, result.reason.value)
+        for result in results.values()
+        if result.reason is not None
+    ]
     passed = [result.checked_at for result in results.values() if result.passed]
+    for source in fetched.fetched_sources(settings):
+        name = fetched.source_name(settings, source)
+        for copied in (fetched.check_results(settings, source), fetched.failed_fetches(settings, source)):
+            found.extend(
+                FailedBackupCheck(result.backup_id, result.checked_at, result.reason.value, name)
+                for result in copied.values()
+                if result.reason is not None
+            )
+            passed.extend(result.checked_at for result in copied.values() if result.passed)
+    failed = sorted(found, key=lambda item: item.checked_at, reverse=True)
     return BackupChecksReport(
         enabled=settings.backup_check_enabled,
         newest_backup_at=max((record.created_at for record in records), default=None),

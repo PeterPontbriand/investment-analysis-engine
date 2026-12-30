@@ -24,12 +24,14 @@ from investment_analysis_engine.application.group import (
     set_listening,
     system_lan_address,
 )
+from investment_analysis_engine.application.group_backups import sync_once
 from investment_analysis_engine.application.group_documents import build_group_document, build_member_document
 from investment_analysis_engine.application.group_join import join_group
 from investment_analysis_engine.cli_support import application_context, document_json, workspace_failures
 from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.workspace_documents.group import GroupDocument, GroupMemberDocument, PairingCodeDocument
+from investment_analysis_engine.workspace_documents.group_backups import GroupPullDocument
 
 host_app = typer.Typer(help="Make a group of computers that share one Engine host, and pair them with a code.")
 
@@ -179,6 +181,33 @@ def host_remove(
             ) from None
         removed = build_member_document(remove_member(application_context().settings.config_dir, identifier))
     typer.echo(document_json(removed) if json_output else f"Removed: {_member_line(removed)}")
+
+
+def _pull_text(report: GroupPullDocument) -> str:
+    lines: list[str] = []
+    if report.made is not None:
+        lines.append(f"Made a backup of this computer's data: {report.made}")
+    if report.source is None:
+        if report.made is None:
+            lines.append("Nothing to copy. This Engine copies backups only when it has joined another Engine.")
+        return "\n".join(lines)
+    lines.append(f"Copied {len(report.copied)} backup(s) from {report.source}.")
+    if report.failed:
+        lines.append(
+            f"{len(report.failed)} backup(s) could not be copied or failed their check: see `ian service status`."
+        )
+    return "\n".join(lines)
+
+
+@host_app.command("pull")
+def host_pull(
+    *, json_output: Annotated[bool, typer.Option("--json", help="Emit the result document.")] = False
+) -> None:
+    """Copy the backups of the Engine this one joined now, or make an Engine host's backup if its data changed."""
+    with workspace_failures("host pull", json_output=json_output):
+        done = sync_once(application_context().settings)
+    document = GroupPullDocument(source=done.source, made=done.made, copied=done.copied, failed=done.failed)
+    typer.echo(document_json(document) if json_output else _pull_text(document))
 
 
 @host_app.command("leave")

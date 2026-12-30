@@ -27,6 +27,7 @@ import uvicorn
 from investment_analysis_engine.api.app import (
     backup_checker_of,
     create_app,
+    group_sync_of,
     lan_app_of,
     lan_status_of,
     refresh_jobs_of,
@@ -300,6 +301,7 @@ def run_server(  # noqa: PLR0913 - each argument is one independent part of a la
     jobs = refresh_jobs_of(app)
     scheduler = scheduler_of(app)
     backup_checker = backup_checker_of(app)
+    group_sync = group_sync_of(app)
     lan_app = lan_app_of(app)
     lan_server = None
     if lan_app is not None:
@@ -314,23 +316,16 @@ def run_server(  # noqa: PLR0913 - each argument is one independent part of a la
         threading.Thread(
             target=_stop_when_stdin_closes, args=(server, shutdown.begin), name="serve-stdin", daemon=True
         ).start()
-    if scheduler is not None:
-        scheduler.start()
-    if backup_checker is not None:
-        backup_checker.start()
-    if lan_server is not None:
-        lan_server.start()
+    background = tuple(job for job in (scheduler, backup_checker, group_sync, lan_server) if job is not None)
+    for job in background:
+        job.start()
     try:
         server.run(sockets=[listener])
     except KeyboardInterrupt:
         logger.info("Interrupted; the server has stopped.")
     finally:
-        if lan_server is not None:
-            lan_server.stop()
-        if backup_checker is not None:
-            backup_checker.stop()
-        if scheduler is not None:
-            scheduler.stop()
+        for job in reversed(background):
+            job.stop()
         listener.close()
         on_stopped()
     shutdown.begin()

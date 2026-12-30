@@ -34,6 +34,7 @@ from investment_analysis_engine.api.routes import ROUTES, RouteSpec
 from investment_analysis_engine.api.workspace_header import WorkspaceHeader, add_workspace_headers
 from investment_analysis_engine.application.backup_checks import NO_BACKUP_CHECKS, BackupChecker
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.group_backups import GroupSync
 from investment_analysis_engine.application.jobs import JobLane
 from investment_analysis_engine.application.portfolio_jobs import PortfolioJobs
 from investment_analysis_engine.application.refresh import prepare_refresh
@@ -150,8 +151,8 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
 
     Returns:
         The ASGI application. It serves exactly the routes of the route table, and keeps one latest refresh job. With
-        ``clients`` it also holds a scheduler and a backup checker, which the caller starts and stops (see
-        :func:`scheduler_of` and :func:`backup_checker_of`).
+        ``clients`` it also holds a scheduler, a backup checker and the group's backups job, which the caller starts
+        and stops (see :func:`scheduler_of`, :func:`backup_checker_of` and :func:`group_sync_of`).
     """
     context = replace(context, environment_sec_identity=False)
     folder = context.settings.config_dir
@@ -164,6 +165,7 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
     gate = threading.Lock()
     scheduler = Scheduler(context, _scheduled_start(refresh_jobs, gate)) if clients else None
     backup_checker = BackupChecker(context.settings) if clients else None
+    group_sync = GroupSync(context.settings) if clients else None
     handlers = operations(
         refresh_jobs,
         stop_server,
@@ -213,6 +215,7 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
     app.state.refresh_jobs = refresh_jobs
     app.state.scheduler = scheduler
     app.state.backup_checker = backup_checker
+    app.state.group_sync = group_sync
     return app
 
 
@@ -244,6 +247,13 @@ def backup_checker_of(app: Starlette) -> BackupChecker | None:
     return checker
 
 
+def group_sync_of(app: Starlette) -> GroupSync | None:
+    """Return the job that makes and copies the group's backups, or ``None`` when the server has none."""
+    group_sync = app.state.group_sync
+    assert group_sync is None or isinstance(group_sync, GroupSync)  # create_app sets it
+    return group_sync
+
+
 def scheduler_of(app: Starlette) -> Scheduler | None:
     """Return the scheduler of a server built by :func:`create_app` with ``clients``, or ``None`` when it has none."""
     scheduler = app.state.scheduler
@@ -251,4 +261,11 @@ def scheduler_of(app: Starlette) -> Scheduler | None:
     return scheduler
 
 
-__all__ = ["ENDPOINT_NOT_FOUND_MESSAGE", "backup_checker_of", "create_app", "refresh_jobs_of", "scheduler_of"]
+__all__ = [
+    "ENDPOINT_NOT_FOUND_MESSAGE",
+    "backup_checker_of",
+    "create_app",
+    "group_sync_of",
+    "refresh_jobs_of",
+    "scheduler_of",
+]

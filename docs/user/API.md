@@ -1164,6 +1164,9 @@ group sees no change: the engine still listens on `127.0.0.1` only.
 
 | Operation | Scope | What it does |
 | :--- | :--- | :--- |
+| `GET /v1/group/backups` | `read` | the [list of backups this Engine holds](../../schemas/openapi.json), newest first: its own and those it copied from another Engine, each with its size and SHA-256 |
+| `GET /v1/group/backups/{backup_id}` | `read` | the database file of one backup, as `application/octet-stream`. `source`, as the list gives it, names a copied one |
+| `GET /v1/group/state` | `read` | what travels with the backups: the group ID, the members with the hash of each credential, and the service store (users, workspaces and clients, with token hashes). No credential or token is in it |
 | `GET /v1/group` | `read` | the [group document](../../schemas/group.schema.json): the group ID, this Engine's name, the certificate fingerprint, the members, the Engine this one joined, whether a pairing code is open, and the listening state. With no group, `in_group` is false and only the listening state is set |
 | `POST /v1/group` | `engine_admin` | makes the group, with a new certificate, and answers 201 with the group document. The body is optional and may hold `name` |
 | `POST /v1/group/pairing-codes` | `engine_admin` | opens a pairing code and answers 201 with the [pairing code document](../../schemas/pairing-code.schema.json). The code has 16 characters, works once and ends after 10 minutes or after 5 wrong tries. A new code replaces the open one. The answer is the only place that shows it |
@@ -1182,7 +1185,7 @@ loopback or on a public address. The certificate belongs to the group, and a joi
 loopback port is unchanged. The local network port:
 
 - accepts the `Host` header `<address>:<port>` only, and refuses any request that has an `Origin` header;
-- accepts a paired Engine's credential, which opens `GET /v1/group` only, and the two pairing steps;
+- accepts a paired Engine's credential, which opens `GET /v1/group`, the two backup operations and `GET /v1/group/state` only, and the two pairing steps. All of them only read, and an `IAN-Workspace` header is ignored;
 - refuses the administrator credential and every client token, and answers any other endpoint with 404 `endpoint_not_found`.
 
 If the address is not on the computer when the service starts, the service logs one warning, keeps serving on loopback
@@ -1212,7 +1215,7 @@ a path: a backup is named by an identifier and a time.
 
 The server never asks for confirmation: a client asks the user first, as for a workspace switch. Upgrade, restore and
 erase are refused with `operation_in_progress` while a refresh is running. The engine keeps the newest five of the
-backups it makes itself (kinds `before_upgrade` and `before_restore`) and deletes older ones; a `manual` backup stays until
+backups it makes itself before an upgrade or a restore (kinds `before_upgrade` and `before_restore`) and the newest 24 of the backups an Engine host makes after its data changed (kind `automatic`), and deletes older ones; a `manual` backup stays until
 it is deleted. Backups are kept beside the database, so they protect against a bad upgrade or a mistake, not against
 losing the disk. Treat an unknown `state` as not ready and an unknown `kind` as a backup like any other.
 

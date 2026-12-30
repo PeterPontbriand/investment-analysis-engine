@@ -127,6 +127,37 @@ def _decode(data: object, existing: frozenset[str]) -> dict[str, BackupCheckResu
     return results
 
 
+def check_file(settings: ProjectSettings, source: Path) -> BackupCheckReason | None:
+    """Return why the database file ``source`` fails the check of a backup, or ``None`` when it passes.
+
+    The check runs on a temporary copy beside the user's database, so ``source`` is never opened for writing.
+    """
+    path = database_file(settings)
+    if path is None:
+        return BackupCheckReason.UNREADABLE
+    try:
+        with tempfile.TemporaryDirectory(
+            prefix=f"{_STAGING_PREFIX}{uuid.uuid4().hex[:8]}-", dir=path.parent
+        ) as staging:
+            return _check_file(settings, source, Path(staging))
+    except OSError:
+        return BackupCheckReason.UNREADABLE
+
+
+def read_results_file(path: Path, existing: frozenset[str]) -> dict[str, BackupCheckResult]:
+    """Return the check results the file ``path`` holds for the backups ``existing``; a damaged file holds none."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return _decode(data, existing)
+
+
+def write_results_file(folder: Path, results: dict[str, BackupCheckResult]) -> None:
+    """Replace the results file of ``folder`` with ``results``, as a whole."""
+    _write_results(folder, results)
+
+
 def read_check_results(settings: ProjectSettings) -> dict[str, BackupCheckResult]:
     """Return the latest check result of each backup that still exists, by backup identifier.
 
@@ -137,11 +168,7 @@ def read_check_results(settings: ProjectSettings) -> dict[str, BackupCheckResult
     if folder is None:
         return {}
     existing = frozenset(record.id for record in list_backups(settings))
-    try:
-        data = json.loads((folder / RESULTS_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return _decode(data, existing)
+    return read_results_file(folder / RESULTS_FILE, existing)
 
 
 def _write_results(folder: Path, results: dict[str, BackupCheckResult]) -> None:
@@ -179,13 +206,7 @@ def check_backup(settings: ProjectSettings, backup_id: str, *, now: datetime | N
     known = frozenset(record.id for record in list_backups(settings))
     if backup_id not in known:
         return BackupCheckResult(backup_id, moment, BackupCheckReason.UNREADABLE)
-    try:
-        with tempfile.TemporaryDirectory(
-            prefix=f"{_STAGING_PREFIX}{uuid.uuid4().hex[:8]}-", dir=path.parent
-        ) as staging:
-            reason = _check_file(settings, folder / f"{backup_id}{_BACKUP_SUFFIX}", Path(staging))
-    except OSError:
-        reason = BackupCheckReason.UNREADABLE
+    reason = check_file(settings, folder / f"{backup_id}{_BACKUP_SUFFIX}")
     result = BackupCheckResult(backup_id, moment, reason)
     kept = read_check_results(settings)
     kept[backup_id] = result
@@ -203,5 +224,8 @@ __all__ = [
     "BackupCheckReason",
     "BackupCheckResult",
     "check_backup",
+    "check_file",
     "read_check_results",
+    "read_results_file",
+    "write_results_file",
 ]
