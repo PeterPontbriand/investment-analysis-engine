@@ -112,24 +112,23 @@ What an always-on computer needs:
 
 ### Pair computers on your network
 
-An Engine can form a group with other Engines on your home or office network. The group lets other computers pair with it, as the first step towards using one Engine from several computers. Nothing listens on the network until you ask it to.
+An Engine can form a group with other Engines on your home or office network. The group lets other computers pair with it, as the first step towards using one Engine from several computers. Nothing listens on the network until you add a computer.
 
-On the computer that will act as host:
+On the computer that will act as host, make sure the service is running (`ian service start`), then run:
 
 ```bash
-ian host group
-ian host listen
-ian service stop
-ian service start
-ian host pairing-code
+ian host add
 ```
 
-`ian host group` makes the group and its certificate. `ian host listen` picks the private address that the computer uses on your network, or takes one you give it (`ian host listen 192.168.1.20`); `--port` changes the port (49327 by default) and `--off` stops listening. The service reads the setting when it starts, so stop and start it. `ian host pairing-code` shows a code such as `ABCD-EFGH-JKMN-PQRS`. The code works once and ends after 10 minutes.
+The command makes the group if there is none, starts listening on the address the computer uses on your network, and shows the command to run on the other computer. It waits 10 minutes.
 
-On the computer that joins, run `ian host join 192.168.1.20`. The command asks for the code without showing it. The Engine checks that the host knows the code before it sends anything secret, so a fake host on your network fails.
+On the computer that joins, run the command shown, such as `ian host join 192.168.1.20`.
+
+Both computers then show the same 6-digit number. Answer yes on both. If the numbers differ, answer no: another program on your network is in the way.
 
 Good to know:
 
+- To use another address or port, run `ian host listen 192.168.1.20 --port 49327` first. `ian host listen --off` stops listening.
 - Reserve the host's address in your router, so that it does not change. When the address is not on the computer after a restart, the Engine keeps working on this computer only and `ian host status` says `unavailable`.
 - Your computer may ask once whether to allow the Engine to accept network connections. Allow it for private networks only.
 - All Engines in a group share one certificate key. `ian host members` lists the paired computers, and `ian host remove` stops one at once. `ian host leave` leaves a group that has no members.

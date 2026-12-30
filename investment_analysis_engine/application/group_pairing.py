@@ -1,19 +1,19 @@
-"""The pairing of two Engines: the proofs both sides compute and the host's side of the exchange.
+"""The pairing of two Engines by number comparison: the values both sides compute and the host's side of the exchange.
 
-A person reads a pairing code on the Engine that is in the group and types it on the Engine that joins. The two
-Engines then talk over TLS with the group's certificate, which nobody has verified yet. The code, which a person
-carried and the network never saw, authenticates the connection in two steps:
+A person starts "Add a computer" on the Engine that is in the group and, on the Engine that joins, gives that
+Engine's address. Both then show a 6-digit number, and the person confirms on both that the numbers are the same.
+Nothing is typed. The two Engines talk over TLS with the group's certificate, which nobody has verified yet; the number
+is what verifies it:
 
-1. The joining Engine sends a random nonce. The host answers with its own nonce, the certificate's fingerprint and a
-   proof that only a holder of the code can make over the fingerprint and both nonces. The joiner compares the
-   fingerprint with the one it saw in the TLS handshake and checks the proof. A computer in between presents its own
-   certificate, so the fingerprints differ, and it cannot make the proof.
-2. Only then does the joiner send its name, the hash of a credential it made, and a proof of its own. The host checks
-   it, adds the member and sends the group's certificate and key. The host never sends a secret to an Engine that
-   has not proved itself, and the joining Engine never sends one to a host that has not.
-
-A code is guessed only by trying it: a wrong proof counts, and the fifth cancels the code. The code has 80 bits, so
-the proofs that a computer in between sees reveal it to no one.
+1. The joining Engine sends a commitment to a random value, to the hash of a credential it made and to its name. The
+   host answers with its own random value. Neither side can pick its value to steer the number: the joiner is bound
+   before it sees the host's value, and the host answers before it sees the joiner's.
+2. The joining Engine reveals what it committed to. Both sides compute the number from the certificate's fingerprint,
+   both random values, the credential's hash and the name. A computer in between presents its own certificate, so the
+   two numbers differ, except once in a million, and it cannot retry: a rejected pairing closes "Add a computer".
+3. The host's person confirms the number. The joining Engine's person confirms it too, and only then does the joining
+   Engine send its credential and ask for the result. The host answers with the group's certificate and key only when
+   its person has confirmed, and only to the holder of that credential.
 """
 
 import hashlib
@@ -27,33 +27,39 @@ from typing import Final
 from uuid import UUID, uuid4
 
 from investment_analysis_engine.application.group import (
-    PAIRING_MAX_FAILED_ATTEMPTS,
     GroupMember,
     GroupState,
+    OpenPairing,
     PairingFailedError,
+    PairingRequest,
     certificate_fingerprint,
     change_group,
     checked_name,
-    normalized_code,
     read_certificate,
-    read_group,
 )
 from investment_analysis_engine.core.clock import utc_now
-from investment_analysis_engine.workspace_documents.group import PairingHelloDocument, PairingJoinedDocument
+from investment_analysis_engine.workspace_documents.group import (
+    PairingHelloDocument,
+    PairingResultDocument,
+    PairingRevealDocument,
+)
 
 logger = logging.getLogger(__name__)
 
-HOST_LABEL: Final = b"ian-pairing-host"
-"""The label of the proof the host makes."""
+COMMIT_LABEL: Final = b"ian-pairing-commit"
+"""The label of the joining Engine's commitment."""
 
-JOIN_LABEL: Final = b"ian-pairing-join"
-"""The label of the proof the joining Engine makes."""
+NUMBER_LABEL: Final = b"ian-pairing-number"
+"""The label of the number both computers show."""
 
 NONCE_BYTES: Final = 16
 """The bytes of a pairing nonce."""
 
-REFUSED_MESSAGE: Final = "The pairing was refused. The code did not match, or it has ended."
-"""What a person is told when a proof fails; it does not say which."""
+NUMBER_DIGITS: Final = 6
+"""The digits of the number both computers show."""
+
+REFUSED_MESSAGE: Final = "The pairing was refused, or it has ended."
+"""What a person is told when a pairing step is refused; it does not say why."""
 
 
 def new_nonce() -> bytes:
@@ -76,132 +82,207 @@ def parse_hex(text: str, length: int) -> bytes:
     return data
 
 
-def host_proof(code: str, fingerprint: bytes, nonce_joiner: bytes, nonce_host: bytes) -> bytes:
-    """Return the proof that the host knows the code, over the certificate fingerprint and both nonces."""
-    message = HOST_LABEL + b"\0" + fingerprint + nonce_joiner + nonce_host
-    return hmac.new(normalized_code(code).encode("ascii", "replace"), message, hashlib.sha256).digest()
-
-
-def join_proof(  # noqa: PLR0913 - each argument is one part of what the proof binds
-    code: str,
-    *,
-    fingerprint: bytes,
-    nonce_joiner: bytes,
-    nonce_host: bytes,
-    credential_hash: bytes,
-    name: str,
-) -> bytes:
-    """Return the proof that the joining Engine knows the code, over what it sends and what it saw."""
-    message = (
-        JOIN_LABEL + b"\0" + fingerprint + nonce_joiner + nonce_host + credential_hash + b"\0" + name.encode("utf-8")
-    )
-    return hmac.new(normalized_code(code).encode("ascii", "replace"), message, hashlib.sha256).digest()
-
-
 def credential_digest(credential: str) -> bytes:
     """Return the SHA-256 of a paired credential, which is what the host stores (as hexadecimal)."""
     return hashlib.sha256(credential.encode("utf-8")).digest()
 
 
-def _open_code(state: GroupState | None, now: datetime) -> str | None:
-    """Return the open, unexpired pairing code of ``state``, or ``None``."""
-    if state is None or state.pairing is None or state.pairing.expires_at <= now:
-        return None
-    return state.pairing.code
+def commitment(nonce_joiner: bytes, credential_hash: bytes, name: str) -> bytes:
+    """Return the joining Engine's commitment to its value, its credential's hash and its name."""
+    return hashlib.sha256(COMMIT_LABEL + b"\0" + nonce_joiner + credential_hash + b"\0" + name.encode("utf-8")).digest()
+
+
+def comparison_number(  # noqa: PLR0913 - each argument is one part of what the number binds
+    fingerprint: bytes,
+    *,
+    nonce_joiner: bytes,
+    nonce_host: bytes,
+    credential_hash: bytes,
+    name: str,
+) -> str:
+    """Return the number both computers show, six digits, over the certificate and everything exchanged."""
+    digest = hashlib.sha256(
+        NUMBER_LABEL + b"\0" + fingerprint + nonce_joiner + nonce_host + credential_hash + b"\0" + name.encode("utf-8")
+    ).digest()
+    return f"{int.from_bytes(digest[:8], 'big') % 10**NUMBER_DIGITS:0{NUMBER_DIGITS}d}"
+
+
+def display_number(number: str) -> str:
+    """Return the number as a person reads it: two groups of three digits."""
+    return f"{number[:3]} {number[3:]}"
+
+
+def _window(state: GroupState, now: datetime) -> OpenPairing | None:
+    """Return the open, unexpired pairing window of ``state``, or ``None``."""
+    pairing = state.pairing
+    return None if pairing is None or pairing.expires_at <= now else pairing
+
+
+def _request(state: GroupState, request_id: UUID, now: datetime) -> tuple[OpenPairing, PairingRequest]:
+    window = _window(state, now)
+    if window is None or window.request is None or window.request.request_id != request_id:
+        raise PairingFailedError(REFUSED_MESSAGE)
+    return window, window.request
 
 
 def answer_hello(
     folder: Path,
-    nonce_joiner: bytes,
+    committed: bytes,
     *,
     clock: Callable[[], datetime] = utc_now,
     nonce: Callable[[], bytes] = new_nonce,
 ) -> PairingHelloDocument:
-    """Answer the first step: this Engine's nonce, the certificate's fingerprint and the proof that it knows the code.
+    """Answer the first step: keep the joining Engine's commitment and give this Engine's value.
+
+    A request that has not revealed its values yet is replaced; one that has shown its number is not.
 
     Raises:
-        PairingFailedError: If no pairing code is open.
+        PairingFailedError: If "Add a computer" is not open, or another computer's number is being confirmed.
     """
-    state = read_group(folder)
-    code = _open_code(state, clock())
     fingerprint_hex = certificate_fingerprint(folder)
-    if code is None or fingerprint_hex is None:
+    if fingerprint_hex is None:
         raise PairingFailedError(REFUSED_MESSAGE)
-    nonce_host = nonce()
-    proof = host_proof(code, bytes.fromhex(fingerprint_hex), nonce_joiner, nonce_host)
-    return PairingHelloDocument(nonce_host=nonce_host.hex(), fingerprint=fingerprint_hex, proof=proof.hex())
+    now = clock()
+    request = PairingRequest(request_id=uuid4(), commitment=committed.hex(), nonce_host=nonce().hex())
+
+    def change(state: GroupState) -> tuple[GroupState, tuple[bool, str]]:
+        window = _window(state, now)
+        if window is None or (window.request is not None and window.request.number is not None):
+            return state, (False, "")
+        return state.model_copy(update={"pairing": window.model_copy(update={"request": request})}), (
+            True,
+            state.engine_name,
+        )
+
+    accepted, host_name = change_group(folder, change)
+    if not accepted:
+        raise PairingFailedError(REFUSED_MESSAGE)
+    return PairingHelloDocument(
+        request_id=request.request_id, nonce_host=request.nonce_host, fingerprint=fingerprint_hex, host_name=host_name
+    )
 
 
-def accept_join(  # noqa: PLR0913 - each argument is one part of the joining Engine's request
+def accept_reveal(  # noqa: PLR0913 - each argument is one part of the joining Engine's request
     folder: Path,
     *,
-    name: str,
-    credential_hash: bytes,
+    request_id: UUID,
     nonce_joiner: bytes,
-    nonce_host: bytes,
-    proof: bytes,
+    credential_hash: bytes,
+    name: str,
     clock: Callable[[], datetime] = utc_now,
-) -> PairingJoinedDocument:
-    """Accept the second step: check the proof, add the member and answer with the group's certificate and key.
-
-    A wrong proof counts as a failed attempt, and the fifth cancels the code. A right proof uses the code.
+) -> PairingRevealDocument:
+    """Accept the second step: check the values against the commitment and compute the number to confirm.
 
     Raises:
-        PairingFailedError: If no code is open, the proof is wrong, or the group has no certificate.
+        PairingFailedError: If there is no such request, or the values do not match the commitment.
         InvalidParameterError: If the name is refused.
     """
     member_name = checked_name(name, parameter="name")
     fingerprint_hex = certificate_fingerprint(folder)
-    stored = read_certificate(folder)
-    if fingerprint_hex is None or stored is None:
+    if fingerprint_hex is None:
         raise PairingFailedError(REFUSED_MESSAGE)
     now = clock()
-    member_id: UUID = uuid4()
+    expected = commitment(nonce_joiner, credential_hash, member_name)
 
-    def change(state: GroupState) -> tuple[GroupState, tuple[bool, GroupState | None]]:
-        code = _open_code(state, now)
-        if code is None or state.pairing is None:
-            return state, (False, None)
-        expected = join_proof(
-            code,
-            fingerprint=bytes.fromhex(fingerprint_hex),
+    def change(state: GroupState) -> tuple[GroupState, bool]:
+        window, request = _request(state, request_id, now)
+        if request.number is not None or not hmac.compare_digest(bytes.fromhex(request.commitment), expected):
+            return state.model_copy(update={"pairing": None}), False
+        number = comparison_number(
+            bytes.fromhex(fingerprint_hex),
             nonce_joiner=nonce_joiner,
-            nonce_host=nonce_host,
+            nonce_host=bytes.fromhex(request.nonce_host),
             credential_hash=credential_hash,
             name=member_name,
         )
-        if not hmac.compare_digest(expected, proof):
-            failed = state.pairing.failed_attempts + 1
-            cancelled = failed >= PAIRING_MAX_FAILED_ATTEMPTS
-            pairing = None if cancelled else state.pairing.model_copy(update={"failed_attempts": failed})
-            logger.warning("A pairing proof was wrong (attempt %d of %d).", failed, PAIRING_MAX_FAILED_ATTEMPTS)
-            return state.model_copy(update={"pairing": pairing}), (False, None)
-        member = GroupMember(member_id=member_id, name=member_name, token_hash=credential_hash.hex(), joined_at=now)
-        joined = state.model_copy(update={"members": (*state.members, member), "pairing": None})
-        return joined, (True, joined)
+        shown = request.model_copy(
+            update={"name": member_name, "credential_hash": credential_hash.hex(), "number": number}
+        )
+        return state.model_copy(update={"pairing": window.model_copy(update={"request": shown})}), True
 
-    accepted, joined = change_group(folder, change)
-    if not accepted or joined is None:
+    if not change_group(folder, change):
+        logger.warning("A pairing request did not match what it had committed to; Add a computer is closed.")
         raise PairingFailedError(REFUSED_MESSAGE)
-    return PairingJoinedDocument(
-        group_id=joined.group_id,
-        host_name=joined.engine_name,
-        member_id=member_id,
-        certificate_pem=stored.certificate_pem,
-        key_pem=stored.key_pem,
-    )
+    return PairingRevealDocument(request_id=request_id)
+
+
+def decide(folder: Path, request_id: UUID, *, accept: bool, clock: Callable[[], datetime] = utc_now) -> None:
+    """Record the person's answer on the host: the numbers match, or they do not.
+
+    A rejection closes "Add a computer". An acceptance lets the joining Engine collect the result.
+
+    Raises:
+        PairingFailedError: If there is no request with a number to confirm.
+    """
+    now = clock()
+
+    def change(state: GroupState) -> tuple[GroupState, None]:
+        window, request = _request(state, request_id, now)
+        if request.number is None:
+            raise PairingFailedError(REFUSED_MESSAGE)
+        if not accept:
+            return state.model_copy(update={"pairing": None}), None
+        confirmed = request.model_copy(update={"accepted": True})
+        return state.model_copy(update={"pairing": window.model_copy(update={"request": confirmed})}), None
+
+    change_group(folder, change)
+
+
+def answer_result(
+    folder: Path,
+    *,
+    request_id: UUID,
+    credential: str,
+    clock: Callable[[], datetime] = utc_now,
+) -> PairingResultDocument:
+    """Answer the third step: whether the host's person confirmed, and if so the group's certificate and key.
+
+    The host adds the member here and closes "Add a computer".
+
+    Raises:
+        PairingFailedError: If there is no such request, or ``credential`` is not the one it named.
+    """
+    stored = read_certificate(folder)
+    if stored is None:
+        raise PairingFailedError(REFUSED_MESSAGE)
+    now = clock()
+    member_id = uuid4()
+    digest = credential_digest(credential)
+
+    def change(state: GroupState) -> tuple[GroupState, PairingResultDocument]:
+        _window_open, request = _request(state, request_id, now)
+        named = request.credential_hash
+        if named is None or request.name is None or not hmac.compare_digest(bytes.fromhex(named), digest):
+            raise PairingFailedError(REFUSED_MESSAGE)
+        if not request.accepted:
+            return state, PairingResultDocument(state="waiting")
+        member = GroupMember(member_id=member_id, name=request.name, token_hash=named, joined_at=now)
+        joined = state.model_copy(update={"members": (*state.members, member), "pairing": None})
+        return joined, PairingResultDocument(
+            state="accepted",
+            group_id=state.group_id,
+            host_name=state.engine_name,
+            member_id=member_id,
+            certificate_pem=stored.certificate_pem,
+            key_pem=stored.key_pem,
+        )
+
+    return change_group(folder, change)
 
 
 __all__ = [
-    "HOST_LABEL",
-    "JOIN_LABEL",
+    "COMMIT_LABEL",
     "NONCE_BYTES",
+    "NUMBER_LABEL",
     "REFUSED_MESSAGE",
-    "accept_join",
+    "accept_reveal",
     "answer_hello",
+    "answer_result",
+    "commitment",
+    "comparison_number",
     "credential_digest",
-    "host_proof",
-    "join_proof",
+    "decide",
+    "display_number",
     "new_nonce",
     "parse_hex",
 ]

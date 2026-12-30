@@ -1,17 +1,21 @@
-"""The ``host`` commands: the group, the pairing code, the join and the listening address."""
+"""The ``host`` commands: the group, adding a computer, the join and the listening address."""
 
 import json
+import threading
+import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 from typer.testing import CliRunner
 
-from investment_analysis_engine.application.group import GROUP_FILE_NAME, GroupCache, require_group
-from investment_analysis_engine.application.group_join import join_group
+from investment_analysis_engine.application.group import GROUP_FILE_NAME, open_pairing, require_group
+from investment_analysis_engine.application.group_join import start_join, wait_for_join
 from investment_analysis_engine.cli import app
 from investment_analysis_engine.config import ProjectSettings
 from tests.application._lan_server import running_lan
+from tests.application._pairing import pair
 
 runner = CliRunner()
 
@@ -48,21 +52,51 @@ def test_the_group_is_created_once_and_shown(isolated_cli_settings: ProjectSetti
     assert isolated_cli_settings.config_dir.joinpath(GROUP_FILE_NAME).is_file()
 
 
-def test_the_pairing_code_is_printed_once_with_its_end(isolated_cli_settings: ProjectSettings) -> None:
-    assert _failure("host", "pairing-code") == "group_not_found"
-    runner.invoke(app, ["host", "group"])
+def test_adding_a_computer_makes_the_group_listens_and_asks_for_the_answer(
+    isolated_cli_settings: ProjectSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("investment_analysis_engine.application.group.system_lan_address", lambda: "10.1.2.3")
+    folder = isolated_cli_settings.config_dir
 
-    result = runner.invoke(app, ["host", "pairing-code"])
+    def wait_for(_folder: Path, _expires: datetime) -> None:
+        return None
+
+    monkeypatch.setattr("investment_analysis_engine.cli_host._wait_for_request", wait_for)
+
+    result = runner.invoke(app, ["host", "add", "--name", "pi"])
+
+    assert result.exit_code == 1, result.output
+    assert "ian host join 10.1.2.3" in result.output
+    assert "No computer asked to join" in result.output
+    assert require_group(folder).listen_address == "10.1.2.3"
+
+
+def test_add_confirms_the_number_a_joining_computer_shows(
+    isolated_cli_settings: ProjectSettings, tmp_path: Path
+) -> None:
+    folder = isolated_cli_settings.config_dir
+    with running_lan(isolated_cli_settings, name="pi") as running:
+        joiner = tmp_path / "other"
+        outcome: list[str] = []
+
+        def join() -> None:
+            for _ in range(500):
+                window = require_group(folder).pairing
+                if window is not None:
+                    break
+                time.sleep(0.01)
+            pending = start_join(joiner, address=running.address, port=running.port, name="laptop")
+            outcome.append(pending.number)
+            wait_for_join(joiner, pending, wait_seconds=20.0, pause=lambda _seconds: time.sleep(0.05))
+
+        thread = threading.Thread(target=join)
+        thread.start()
+        result = runner.invoke(app, ["host", "add"], input="y\n")
+        thread.join(30)
 
     assert result.exit_code == 0, result.output
-    first = result.stdout.splitlines()[0]
-    assert first.startswith("Pairing code: ")
-    assert len(first.removeprefix("Pairing code: ")) == 19
-    assert "ian host listen" in result.stdout
-    document = _json("host", "pairing-code")
-    assert set(document) == {"schema_version", "code", "expires_at"}
-    assert document["code"] not in runner.invoke(app, ["host", "status", "--json"]).stdout
-    assert GroupCache(isolated_cli_settings.config_dir).current() is not None
+    assert f"{outcome[0][:3]} {outcome[0][3:]}" in result.output
+    assert [member.name for member in require_group(folder).members] == ["laptop"]
 
 
 def test_listening_needs_a_group_a_private_address_and_can_be_turned_off(
@@ -76,7 +110,7 @@ def test_listening_needs_a_group_a_private_address_and_can_be_turned_off(
     on = runner.invoke(app, ["host", "listen", "192.168.1.20", "--port", "50123"])
     assert on.exit_code == 0, on.output
     assert "192.168.1.20:50123" in on.stdout
-    assert "ian service stop" in on.stdout
+    assert "within a few seconds" in on.stdout
     assert _json("host", "status")["listening"] == {
         "state": "configured",
         "address": "192.168.1.20",
@@ -112,8 +146,7 @@ def test_members_are_listed_removed_and_the_group_is_left(
     isolated_cli_settings: ProjectSettings, tmp_path: Path
 ) -> None:
     with running_lan(isolated_cli_settings, name="pi") as running:
-        code = _json("host", "pairing-code")["code"]
-        join_group(tmp_path / "other", address=running.address, code=code, port=running.port, name="laptop")
+        pair(tmp_path / "other", running)
 
         members = _json("host", "members")["members"]
         assert [member["name"] for member in members] == ["laptop"]
@@ -125,13 +158,18 @@ def test_members_are_listed_removed_and_the_group_is_left(
         assert _json("host", "leave")["in_group"] is False
 
 
-@pytest.mark.usefixtures("isolated_cli_settings")
-def test_a_join_needs_the_code_and_asks_for_it_when_it_is_left_out() -> None:
-    result = runner.invoke(app, ["host", "join", "127.0.0.1", "--port", "9"], input="AAAA-AAAA-AAAA-AAAA\n")
+def test_join_shows_the_number_and_a_refusal_keeps_nothing(
+    isolated_cli_settings: ProjectSettings, tmp_path: Path
+) -> None:
+    host = isolated_cli_settings.model_copy(update={"config_dir": tmp_path / "host"})
+    with running_lan(host, name="pi") as running:
+        open_pairing(running.folder)
+        result = runner.invoke(app, ["host", "join", running.address, "--port", str(running.port)], input="n\n")
 
-    assert result.exit_code == 1
-    assert "Pairing code" in result.output
-    assert "AAAA-AAAA" not in result.output.replace("Pairing code", "")
+    assert result.exit_code == 1, result.output
+    assert "Number: " in result.output
+    assert "Nothing was joined" in result.output
+    assert not (isolated_cli_settings.config_dir / GROUP_FILE_NAME).exists()
 
 
 @pytest.mark.usefixtures("isolated_cli_settings")

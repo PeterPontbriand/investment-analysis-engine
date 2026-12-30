@@ -10,7 +10,7 @@ from pathlib import Path
 
 import uvicorn
 
-from investment_analysis_engine.api.app import create_app, lan_app_of
+from investment_analysis_engine.api.app import create_app, lan_app_factory_of
 from investment_analysis_engine.api.lan import LanBinding
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.group import (
@@ -52,10 +52,8 @@ def running_lan(settings: ProjectSettings, *, name: str = "host") -> Iterator[Ru
         port=0,
         stop_server=lambda: None,
         clients=True,
-        lan=LanBinding(address="127.0.0.1", port=port),
     )
-    lan_app = lan_app_of(app)
-    assert lan_app is not None
+    lan_app = lan_app_factory_of(app)(LanBinding(address="127.0.0.1", port=port))
     server = uvicorn.Server(
         uvicorn.Config(
             lan_app,

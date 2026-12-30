@@ -114,10 +114,9 @@ class CreateGroupRequest(RequestBody):
 
 
 class JoinGroupRequest(RequestBody):
-    """The body that makes this Engine join the group of another Engine with its pairing code."""
+    """The body that starts joining the group of another Engine."""
 
-    address: str = Field(description="The address the other Engine listens on, as its pairing screen shows it.")
-    code: str = Field(description="The pairing code the other Engine shows, with or without its dashes.")
+    address: str = Field(description="The address the other Engine listens on, as its Add a computer screen shows it.")
     port: int | None = Field(
         default=None, description="The port the other Engine listens on. Left out, the default port is used."
     )
@@ -125,6 +124,19 @@ class JoinGroupRequest(RequestBody):
         default=None,
         description="The name of this Engine in the group. Left out, the name of the computer is used.",
     )
+
+
+class ConfirmJoinRequest(RequestBody):
+    """The body that says whether both computers show the same number."""
+
+    accept: bool = Field(description="True when the number is the same on both computers, false to cancel.")
+
+
+class PairingDecisionRequest(RequestBody):
+    """The host person's answer about the computer waiting to join."""
+
+    request_id: str = Field(description="The request, as the group document names it.")
+    accept: bool = Field(description="True when the number is the same on both computers, false to refuse.")
 
 
 class GroupListeningRequest(RequestBody):
@@ -144,24 +156,30 @@ class GroupListeningRequest(RequestBody):
 class PairingHelloRequest(RequestBody):
     """The first step of a pairing, sent by the Engine that joins."""
 
-    nonce_joiner: str = Field(description="A random 16-byte value as 32 lower-case hexadecimal characters.")
+    commitment: str = Field(
+        description=(
+            "SHA-256 over the label ian-pairing-commit, the joining Engine's random value, the SHA-256 of the "
+            "credential it made and its name, as 64 hexadecimal characters."
+        )
+    )
 
 
-class PairingJoinRequest(RequestBody):
-    """The second step of a pairing, sent by the Engine that joins once the host has proved it knows the code."""
+class PairingRevealRequest(RequestBody):
+    """The second step of a pairing: what the joining Engine committed to."""
 
-    name: str = Field(description="The name of the joining Engine in the group.")
+    request_id: str = Field(description="The request the first step named.")
+    nonce_joiner: str = Field(description="The random 16-byte value, as 32 hexadecimal characters.")
     credential_hash: str = Field(
         description="The SHA-256 of the credential the joining Engine made, as 64 hexadecimal characters."
     )
-    nonce_joiner: str = Field(description="The value sent in the first step.")
-    nonce_host: str = Field(description="The value the host answered in the first step.")
-    proof: str = Field(
-        description=(
-            "HMAC-SHA256, keyed by the pairing code, over the label ian-pairing-join, the certificate fingerprint, "
-            "both values, the credential's hash and the name."
-        )
-    )
+    name: str = Field(description="The name of the joining Engine in the group.")
+
+
+class PairingResultRequest(RequestBody):
+    """The third step of a pairing, sent only after the person at the joining Engine confirmed the number."""
+
+    request_id: str = Field(description="The request the first step named.")
+    credential: str = Field(description="The credential whose hash the second step named.")
 
 
 class UserRequest(RequestBody):
@@ -436,7 +454,6 @@ __all__ = [
     "GroupListeningRequest",
     "JoinGroupRequest",
     "PairingHelloRequest",
-    "PairingJoinRequest",
     "PortfolioAnalysisRequest",
     "RefreshEntryRequest",
     "RefreshRequest",

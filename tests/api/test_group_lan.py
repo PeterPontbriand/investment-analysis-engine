@@ -10,10 +10,11 @@ from typing import Any
 import pytest
 
 from investment_analysis_engine.application.group import PairingFailedError, open_pairing
-from investment_analysis_engine.application.group_join import PinnedConnection, join_group
+from investment_analysis_engine.application.group_join import PinnedConnection
 from investment_analysis_engine.application.service import administrator_credential
 from investment_analysis_engine.config import ProjectSettings
 from tests.application._lan_server import RunningLan, running_lan
+from tests.application._pairing import pair
 
 
 def _request(
@@ -48,13 +49,7 @@ _Lan = tuple[RunningLan, dict[str, str]]
 @pytest.fixture
 def lan(isolated_cli_settings: ProjectSettings, tmp_path: Path) -> Iterator[_Lan]:
     with running_lan(isolated_cli_settings, name="pi") as running:
-        state = join_group(
-            tmp_path / "joiner",
-            address=running.address,
-            code=open_pairing(running.folder).code,
-            port=running.port,
-            name="laptop",
-        )
+        state = pair(tmp_path / "joiner", running)
         assert state.host is not None
         yield running, {"Authorization": f"Bearer {state.host.credential}"}
 
@@ -113,43 +108,38 @@ def test_a_request_from_a_web_page_is_refused(lan: _Lan) -> None:
     assert (status, body["reason_code"]) == (400, "origin_not_allowed")
 
 
-def test_the_pairing_steps_open_without_a_token_but_only_while_a_code_is_open(lan: _Lan) -> None:
+def test_the_pairing_steps_open_without_a_token_but_only_while_add_a_computer_is_open(lan: _Lan) -> None:
     running, _auth = lan
+    hello: dict[str, object] = {"commitment": "00" * 32}
 
-    status, body = _request(running, "POST", "/v1/group/pairing/hello", body={"nonce_joiner": "00" * 16})
+    status, body = _request(running, "POST", "/v1/group/pairing/hello", body=hello)
 
     assert (status, body["reason_code"]) == (403, "pairing_failed")
     open_pairing(running.folder)
-    status, body = _request(running, "POST", "/v1/group/pairing/hello", body={"nonce_joiner": "00" * 16})
+    status, body = _request(running, "POST", "/v1/group/pairing/hello", body=hello)
     assert status == 200
-    assert set(body) == {"schema_version", "nonce_host", "fingerprint", "proof"}
+    assert set(body) == {"schema_version", "request_id", "nonce_host", "fingerprint", "host_name"}
 
 
-def test_a_malformed_pairing_request_is_refused_without_counting(lan: _Lan) -> None:
+def test_a_malformed_pairing_request_is_refused(lan: _Lan) -> None:
     running, _auth = lan
     open_pairing(running.folder)
 
-    bodies: tuple[dict[str, object], ...] = ({}, {"nonce_joiner": "nothex"}, {"nonce_joiner": "00" * 16, "extra": 1})
+    bodies: tuple[dict[str, object], ...] = ({}, {"commitment": "nothex"}, {"commitment": "00" * 32, "extra": 1})
     for body in bodies:
         status, _ = _request(running, "POST", "/v1/group/pairing/hello", body=body)
         assert status in {400, 403}
 
 
-def test_a_wrong_proof_is_refused(lan: _Lan) -> None:
+def test_a_result_for_an_unknown_request_is_refused(lan: _Lan) -> None:
     running, _auth = lan
     open_pairing(running.folder)
 
     status, body = _request(
         running,
         "POST",
-        "/v1/group/pairing/join",
-        body={
-            "name": "intruder",
-            "credential_hash": "00" * 32,
-            "nonce_joiner": "00" * 16,
-            "nonce_host": "00" * 16,
-            "proof": "00" * 32,
-        },
+        "/v1/group/pairing/result",
+        body={"request_id": "00000000-0000-0000-0000-000000000001", "credential": "ianp_intruder"},
     )
 
     assert (status, body["reason_code"]) == (403, "pairing_failed")

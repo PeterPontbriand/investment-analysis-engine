@@ -130,7 +130,6 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
     stop_server: Callable[[], None],
     allowed_origins: Collection[str] | Callable[[], Collection[str]] = (),
     clients: bool = False,
-    lan: LanBinding | None = None,
 ) -> Starlette:
     """Build the API application.
 
@@ -146,8 +145,6 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
             whose browsers may call the API, or a function that returns them for each request that names an origin;
             empty by default.
         clients: Whether registered clients' tokens are accepted, as the engine service accepts them.
-        lan: The private address and port of the local network server, or ``None`` for a server with none. With it,
-            the application also holds a second application for that server (see :func:`lan_app_of`).
 
     Returns:
         The ASGI application. It serves exactly the routes of the route table, and keeps one latest refresh job. With
@@ -193,9 +190,8 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
         exception_handlers=exception_handlers,
     )
     app.router.redirect_slashes = False
-    app.state.lan_status = lan_status
-    app.state.lan_app = None
-    if lan is not None:
+
+    def build_lan_app(lan: LanBinding) -> Starlette:
         lan_app = Starlette(
             routes=[
                 _route(route, endpoint_for(route, handlers[route.operation_id], context))
@@ -211,7 +207,10 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
             exception_handlers=exception_handlers,
         )
         lan_app.router.redirect_slashes = False
-        app.state.lan_app = lan_app
+        return lan_app
+
+    app.state.lan_status = lan_status
+    app.state.lan_app_factory = build_lan_app
     app.state.refresh_jobs = refresh_jobs
     app.state.scheduler = scheduler
     app.state.backup_checker = backup_checker
@@ -219,11 +218,10 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
     return app
 
 
-def lan_app_of(app: Starlette) -> Starlette | None:
-    """Return the application of the local network server of a server built with ``lan``, or ``None``."""
-    lan_app = app.state.lan_app
-    assert lan_app is None or isinstance(lan_app, Starlette)  # create_app sets it
-    return lan_app
+def lan_app_factory_of(app: Starlette) -> Callable[[LanBinding], Starlette]:
+    """Return what builds the application of the local network server for an address and port."""
+    factory: Callable[[LanBinding], Starlette] = app.state.lan_app_factory  # create_app sets it
+    return factory
 
 
 def lan_status_of(app: Starlette) -> LanStatusHolder:

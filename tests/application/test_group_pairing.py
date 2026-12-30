@@ -1,14 +1,12 @@
-"""The host's side of a pairing: the proofs, the attempts, the end of a code and the member it adds."""
+"""The host's side of a pairing: the number, the person's answer, the credential and the member it adds."""
 
-import hmac
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
 from investment_analysis_engine.application.group import (
-    PAIRING_CODE_LENGTH,
-    PAIRING_MAX_FAILED_ATTEMPTS,
     PairingFailedError,
     create_group,
     open_pairing,
@@ -17,27 +15,30 @@ from investment_analysis_engine.application.group import (
 )
 from investment_analysis_engine.application.group_certificate import fingerprint
 from investment_analysis_engine.application.group_pairing import (
-    accept_join,
+    accept_reveal,
     answer_hello,
+    answer_result,
+    commitment,
+    comparison_number,
     credential_digest,
-    host_proof,
-    join_proof,
+    decide,
+    display_number,
     parse_hex,
 )
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
-from investment_analysis_engine.workspace_documents.group import PairingJoinedDocument
+from investment_analysis_engine.workspace_documents.group import PairingHelloDocument
 
 NOW = datetime(2026, 12, 29, 12, 0, tzinfo=UTC)
-CODE = "ABCDEFGHJKMNPQRS"
 NONCE_J = bytes(range(16))
 NONCE_H = bytes(range(16, 32))
 CREDENTIAL = "ianp_credential-of-the-joining-engine"
+DIGEST = credential_digest(CREDENTIAL)
 
 
 @pytest.fixture
 def host(tmp_path: Path) -> Path:
     create_group(tmp_path, name="pi", clock=lambda: NOW)
-    open_pairing(tmp_path, clock=lambda: NOW, new_code=lambda: CODE)
+    open_pairing(tmp_path, clock=lambda: NOW)
     return tmp_path
 
 
@@ -47,143 +48,132 @@ def _fingerprint(folder: Path) -> bytes:
     return bytes.fromhex(fingerprint(stored.certificate_pem))
 
 
-def _join(folder: Path, *, code: str = CODE, name: str = "laptop", at: datetime = NOW) -> PairingJoinedDocument:
-    digest = credential_digest(CREDENTIAL)
-    proof = join_proof(
-        code,
-        fingerprint=_fingerprint(folder),
-        nonce_joiner=NONCE_J,
-        nonce_host=NONCE_H,
-        credential_hash=digest,
-        name=name,
-    )
-    return accept_join(
+def _hello(folder: Path, name: str = "laptop", *, at: datetime = NOW) -> PairingHelloDocument:
+    return answer_hello(folder, commitment(NONCE_J, DIGEST, name), clock=lambda: at, nonce=lambda: NONCE_H)
+
+
+def _reveal(folder: Path, hello: PairingHelloDocument, name: str = "laptop") -> None:
+    accept_reveal(
         folder,
-        name=name,
-        credential_hash=digest,
+        request_id=hello.request_id,
         nonce_joiner=NONCE_J,
-        nonce_host=NONCE_H,
-        proof=proof,
-        clock=lambda: at,
+        credential_hash=DIGEST,
+        name=name,
+        clock=lambda: NOW,
     )
 
 
-def test_hello_answers_with_a_proof_only_a_holder_of_the_code_can_make(host: Path) -> None:
-    answer = answer_hello(host, NONCE_J, clock=lambda: NOW, nonce=lambda: NONCE_H)
+def test_the_host_keeps_the_number_the_joiner_computes(host: Path) -> None:
+    hello = _hello(host)
+    _reveal(host, hello)
 
-    assert bytes.fromhex(answer.fingerprint) == _fingerprint(host)
-    assert bytes.fromhex(answer.nonce_host) == NONCE_H
-    assert hmac.compare_digest(bytes.fromhex(answer.proof), host_proof(CODE, _fingerprint(host), NONCE_J, NONCE_H))
-    assert not hmac.compare_digest(
-        bytes.fromhex(answer.proof), host_proof("A" * PAIRING_CODE_LENGTH, _fingerprint(host), NONCE_J, NONCE_H)
+    request = require_group(host).pairing
+    assert request is not None
+    assert request.request is not None
+    assert request.request.number == comparison_number(
+        _fingerprint(host), nonce_joiner=NONCE_J, nonce_host=NONCE_H, credential_hash=DIGEST, name="laptop"
     )
+    assert bytes.fromhex(hello.fingerprint) == _fingerprint(host)
+    assert hello.host_name == "pi"
 
 
-def test_the_proof_depends_on_the_code_the_fingerprint_and_both_nonces() -> None:
-    base = host_proof(CODE, b"f" * 32, NONCE_J, NONCE_H)
+def test_the_number_changes_with_every_part_it_binds() -> None:
+    def number(finger: bytes = b"f" * 32, nonce_host: bytes = NONCE_H, name: str = "laptop") -> str:
+        return comparison_number(finger, nonce_joiner=NONCE_J, nonce_host=nonce_host, credential_hash=DIGEST, name=name)
 
-    assert host_proof("abcd-efgh-jkmn-pqrs", b"f" * 32, NONCE_J, NONCE_H) == base
-    assert host_proof(CODE, b"g" * 32, NONCE_J, NONCE_H) != base
-    assert host_proof(CODE, b"f" * 32, NONCE_H, NONCE_J) != base
-    assert host_proof(CODE, b"f" * 32, NONCE_J, NONCE_J) != base
+    base = number()
 
-
-def test_hello_is_refused_when_no_code_is_open(tmp_path: Path) -> None:
-    create_group(tmp_path)
-
-    with pytest.raises(PairingFailedError):
-        answer_hello(tmp_path, NONCE_J)
+    assert len(base) == 6
+    assert base.isdigit()
+    assert number(finger=b"g" * 32) != base
+    assert number(nonce_host=NONCE_J) != base
+    assert number(name="other") != base
+    assert display_number("012345") == "012 345"
 
 
-def test_hello_is_refused_with_no_group(tmp_path: Path) -> None:
-    with pytest.raises(PairingFailedError):
-        answer_hello(tmp_path, NONCE_J)
+def test_the_result_waits_until_the_person_confirms_and_then_adds_the_member(host: Path) -> None:
+    hello = _hello(host)
+    _reveal(host, hello)
 
+    waiting = answer_result(host, request_id=hello.request_id, credential=CREDENTIAL, clock=lambda: NOW)
+    assert waiting.state == "waiting"
+    assert waiting.key_pem is None
+    assert require_group(host).members == ()
 
-def test_hello_is_refused_after_the_code_ended(host: Path) -> None:
-    with pytest.raises(PairingFailedError):
-        answer_hello(host, NONCE_J, clock=lambda: NOW + timedelta(minutes=10))
-
-
-def test_a_right_proof_adds_the_member_uses_the_code_and_sends_the_group(host: Path) -> None:
-    joined = _join(host)
+    decide(host, hello.request_id, accept=True, clock=lambda: NOW)
+    accepted = answer_result(host, request_id=hello.request_id, credential=CREDENTIAL, clock=lambda: NOW)
 
     state = require_group(host)
     stored = read_certificate(host)
     assert stored is not None
-    assert state.pairing is None
+    assert accepted.state == "accepted"
+    assert accepted.key_pem == stored.key_pem
     assert [member.name for member in state.members] == ["laptop"]
-    assert state.members[0].token_hash == credential_digest(CREDENTIAL).hex()
     assert state.member_of_credential(CREDENTIAL) is not None
-    assert joined.group_id == state.group_id
-    assert joined.host_name == "pi"
-    assert joined.certificate_pem == stored.certificate_pem
-    assert joined.key_pem == stored.key_pem
+    assert state.pairing is None
 
 
-def test_a_code_works_once(host: Path) -> None:
-    _join(host)
+def test_a_refusal_closes_add_a_computer(host: Path) -> None:
+    hello = _hello(host)
+    _reveal(host, hello)
 
-    with pytest.raises(PairingFailedError):
-        _join(host)
-    assert len(require_group(host).members) == 1
-
-
-def test_a_wrong_proof_adds_nobody_and_counts(host: Path) -> None:
-    with pytest.raises(PairingFailedError):
-        _join(host, code="Z" * PAIRING_CODE_LENGTH)
-
-    state = require_group(host)
-    assert state.members == ()
-    assert state.pairing is not None
-    assert state.pairing.failed_attempts == 1
-
-
-def test_the_fifth_wrong_proof_cancels_the_code_even_for_the_right_one(host: Path) -> None:
-    for _ in range(PAIRING_MAX_FAILED_ATTEMPTS):
-        with pytest.raises(PairingFailedError):
-            _join(host, code="Z" * PAIRING_CODE_LENGTH)
+    decide(host, hello.request_id, accept=False, clock=lambda: NOW)
 
     assert require_group(host).pairing is None
     with pytest.raises(PairingFailedError):
-        _join(host)
-    assert require_group(host).members == ()
-
-
-def test_a_proof_after_the_code_ended_is_refused(host: Path) -> None:
+        answer_result(host, request_id=hello.request_id, credential=CREDENTIAL, clock=lambda: NOW)
     with pytest.raises(PairingFailedError):
-        _join(host, at=NOW + timedelta(minutes=11))
+        _hello(host)
 
+
+def test_only_the_named_credential_collects_the_result(host: Path) -> None:
+    hello = _hello(host)
+    _reveal(host, hello)
+    decide(host, hello.request_id, accept=True, clock=lambda: NOW)
+
+    with pytest.raises(PairingFailedError):
+        answer_result(host, request_id=hello.request_id, credential="ianp_someone-else", clock=lambda: NOW)
     assert require_group(host).members == ()
 
 
-def test_a_proof_that_names_another_credential_or_name_is_wrong(host: Path) -> None:
-    proof = join_proof(
-        CODE,
-        fingerprint=_fingerprint(host),
-        nonce_joiner=NONCE_J,
-        nonce_host=NONCE_H,
-        credential_hash=credential_digest(CREDENTIAL),
-        name="laptop",
-    )
+def test_values_that_do_not_match_the_commitment_close_add_a_computer(host: Path) -> None:
+    hello = _hello(host)
 
-    for name, digest in (("other", credential_digest(CREDENTIAL)), ("laptop", credential_digest("another"))):
-        with pytest.raises(PairingFailedError):
-            accept_join(
-                host,
-                name=name,
-                credential_hash=digest,
-                nonce_joiner=NONCE_J,
-                nonce_host=NONCE_H,
-                proof=proof,
-                clock=lambda: NOW,
-            )
-    assert require_group(host).members == ()
+    with pytest.raises(PairingFailedError):
+        _reveal(host, hello, name="other")
+
+    assert require_group(host).pairing is None
+
+
+def test_a_second_computer_is_refused_once_a_number_is_shown_and_replaces_one_that_is_not(host: Path) -> None:
+    first = _hello(host)
+    second = _hello(host)
+    with pytest.raises(PairingFailedError):
+        _reveal(host, first)
+
+    _reveal(host, second)
+
+    with pytest.raises(PairingFailedError):
+        _hello(host)
+
+
+def test_nothing_is_accepted_without_a_window_or_after_it_ends(host: Path) -> None:
+    with pytest.raises(PairingFailedError):
+        _hello(host, at=NOW + timedelta(minutes=11))
+    with pytest.raises(PairingFailedError):
+        decide(host, uuid4(), accept=True, clock=lambda: NOW)
+
+
+def test_hello_is_refused_with_no_group(tmp_path: Path) -> None:
+    with pytest.raises(PairingFailedError):
+        answer_hello(tmp_path, b"c" * 32)
 
 
 def test_a_refused_name_is_an_invalid_parameter(host: Path) -> None:
+    hello = _hello(host)
+
     with pytest.raises(InvalidParameterError):
-        _join(host, name="   ")
+        _reveal(host, hello, name="   ")
 
 
 def test_a_value_that_is_not_hexadecimal_of_the_right_length_is_refused() -> None:

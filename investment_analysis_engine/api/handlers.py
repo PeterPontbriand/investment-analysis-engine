@@ -58,12 +58,15 @@ from investment_analysis_engine.api.request_bodies import (
     AnalysisRequest,
     ClientRegistrationRequest,
     ClientScopesRequest,
+    ConfirmJoinRequest,
     CreateGroupRequest,
     EraseRequest,
     GroupListeningRequest,
     JoinGroupRequest,
+    PairingDecisionRequest,
     PairingHelloRequest,
-    PairingJoinRequest,
+    PairingResultRequest,
+    PairingRevealRequest,
     PortfolioAnalysisRequest,
     RefreshRequest,
     RemoveMethodRequest,
@@ -136,11 +139,11 @@ from investment_analysis_engine.application.exchange_rates import look_up_exchan
 from investment_analysis_engine.application.failures import SavingFailureError, describe_failure
 from investment_analysis_engine.application.group import (
     DEFAULT_LISTEN_PORT,
+    PairingFailedError,
     certificate_fingerprint,
     create_group,
-    display_code,
     leave_group,
-    open_pairing,
+    prepare_to_add_a_computer,
     read_group,
     remove_member,
     require_group,
@@ -152,8 +155,15 @@ from investment_analysis_engine.application.group_documents import (
     build_group_document,
     build_member_document,
 )
-from investment_analysis_engine.application.group_join import join_group
-from investment_analysis_engine.application.group_pairing import accept_join, answer_hello, parse_hex
+from investment_analysis_engine.application.group_join import PendingJoin, collect_join, start_join
+from investment_analysis_engine.application.group_pairing import (
+    REFUSED_MESSAGE,
+    accept_reveal,
+    answer_hello,
+    answer_result,
+    decide,
+    parse_hex,
+)
 from investment_analysis_engine.application.instrument_profiles import (
     get_instrument_profile,
     lookup_instrument_profile,
@@ -248,7 +258,12 @@ from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
 from investment_analysis_engine.workspace.strategy_types import SelectionMember
 from investment_analysis_engine.workspace.watchlists import WATCHLIST_PAGE_DEFAULT_LIMIT, WatchlistId
-from investment_analysis_engine.workspace_documents.group import PairingCodeDocument
+from investment_analysis_engine.workspace_documents.group import (
+    GroupDocument,
+    JoinStartedDocument,
+    JoinStateDocument,
+    PairingWindowDocument,
+)
 from investment_analysis_engine.workspace_documents.portfolio_analyses import (
     build_portfolio_analyses_list_document,
     build_portfolio_record_document,
@@ -1156,11 +1171,15 @@ _NONCE_BYTES = 16
 _CREDENTIAL_HASH_BYTES = 32
 """The bytes of the SHA-256 of a paired credential."""
 
-_PROOF_BYTES = 32
-"""The bytes of a pairing proof."""
+
+@dataclass
+class PendingJoinHolder:
+    """The one pairing this server started that waits for its person to confirm the number."""
+
+    current: PendingJoin | None = None
 
 
-def _group_document(context: ApplicationContext, lan: LanStatusSource) -> BaseModel:
+def _group_document(context: ApplicationContext, lan: LanStatusSource) -> GroupDocument:
     folder = context.settings.config_dir
     return build_group_document(
         read_group(folder), fingerprint=certificate_fingerprint(folder), lan=lan(), now=utc_now()
@@ -1182,17 +1201,33 @@ def _create_group(lan: LanStatusSource) -> Operation:
     return operation
 
 
-def _join_group(lan: LanStatusSource) -> Operation:
+def _join_group(pending: PendingJoinHolder) -> Operation:
     def operation(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
         body = _body(parameters, JoinGroupRequest)
-        join_group(
+        started = start_join(
             context.settings.config_dir,
             address=body.address,
-            code=body.code,
             port=DEFAULT_LISTEN_PORT if body.port is None else body.port,
             name=body.name,
         )
-        return _group_document(context, lan)
+        pending.current = started
+        return JoinStartedDocument(host_name=started.host_name, number=started.number)
+
+    return operation
+
+
+def _confirm_join(pending: PendingJoinHolder, lan: LanStatusSource) -> Operation:
+    def operation(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+        started = pending.current
+        if started is None:
+            raise PairingFailedError("No pairing is waiting. Start joining again.")
+        state = "cancelled"
+        if _body(parameters, ConfirmJoinRequest).accept:
+            joined = collect_join(context.settings.config_dir, started)
+            state = "waiting" if joined is None else "joined"
+        if state != "waiting":
+            pending.current = None
+        return JoinStateDocument(state=state, group=_group_document(context, lan))
 
     return operation
 
@@ -1205,9 +1240,22 @@ def _leave_group(lan: LanStatusSource) -> Operation:
     return operation
 
 
-def _create_pairing_code(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
-    opened = open_pairing(context.settings.config_dir)
-    return PairingCodeDocument(code=display_code(opened.code), expires_at=opened.expires_at)
+def _open_pairing_window(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+    _, opened = prepare_to_add_a_computer(context.settings.config_dir)
+    return PairingWindowDocument(expires_at=opened.expires_at)
+
+
+def _decide_pairing(lan: LanStatusSource) -> Operation:
+    def operation(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+        body = _body(parameters, PairingDecisionRequest)
+        try:
+            request_id = UUID(body.request_id)
+        except ValueError:
+            raise InvalidParameterError("request_id is not a valid ID.", parameters=("request_id",)) from None
+        decide(context.settings.config_dir, request_id, accept=body.accept)
+        return _group_document(context, lan)
+
+    return operation
 
 
 def _remove_group_member(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
@@ -1223,20 +1271,33 @@ def _set_group_listening(lan: LanStatusSource) -> Operation:
     return operation
 
 
+def _request_id(text: str) -> UUID:
+    try:
+        return UUID(text)
+    except ValueError:
+        raise PairingFailedError(REFUSED_MESSAGE) from None
+
+
 def _pairing_hello(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
-    nonce = parse_hex(_body(parameters, PairingHelloRequest).nonce_joiner, _NONCE_BYTES)
-    return answer_hello(context.settings.config_dir, nonce)
+    committed = parse_hex(_body(parameters, PairingHelloRequest).commitment, _CREDENTIAL_HASH_BYTES)
+    return answer_hello(context.settings.config_dir, committed)
 
 
-def _pairing_join(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
-    body = _body(parameters, PairingJoinRequest)
-    return accept_join(
+def _pairing_reveal(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    body = _body(parameters, PairingRevealRequest)
+    return accept_reveal(
         context.settings.config_dir,
-        name=body.name,
-        credential_hash=parse_hex(body.credential_hash, _CREDENTIAL_HASH_BYTES),
+        request_id=_request_id(body.request_id),
         nonce_joiner=parse_hex(body.nonce_joiner, _NONCE_BYTES),
-        nonce_host=parse_hex(body.nonce_host, _NONCE_BYTES),
-        proof=parse_hex(body.proof, _PROOF_BYTES),
+        credential_hash=parse_hex(body.credential_hash, _CREDENTIAL_HASH_BYTES),
+        name=body.name,
+    )
+
+
+def _pairing_result(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    body = _body(parameters, PairingResultRequest)
+    return answer_result(
+        context.settings.config_dir, request_id=_request_id(body.request_id), credential=body.credential
     )
 
 
@@ -1339,6 +1400,7 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
     gets its answer. ``activity`` is what the request log learned, which the status and the diagnostic report state.
     """
     sources = StatusSources(refresh_jobs, activity, next_run, backup_checks)
+    pending_join = PendingJoinHolder()
     return {
         "get_info": _info(),
         "get_openapi": _get_openapi,
@@ -1410,13 +1472,16 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
         "get_group_backup": _get_group_backup,
         "get_group_state": _get_group_state,
         "create_group": _create_group(lan_status),
-        "join_group": _join_group(lan_status),
+        "join_group": _join_group(pending_join),
+        "confirm_join": _confirm_join(pending_join, lan_status),
         "leave_group": _leave_group(lan_status),
-        "create_pairing_code": _create_pairing_code,
+        "open_pairing_window": _open_pairing_window,
+        "decide_pairing": _decide_pairing(lan_status),
         "remove_group_member": _remove_group_member,
         "set_group_listening": _set_group_listening(lan_status),
         "pairing_hello": _pairing_hello,
-        "pairing_join": _pairing_join,
+        "pairing_reveal": _pairing_reveal,
+        "pairing_result": _pairing_result,
         "get_service_status": _get_service_status(sources),
         "get_diagnostics": _get_diagnostics(sources),
         "stop_service": _stop_service(refresh_jobs, gate, stop_server),

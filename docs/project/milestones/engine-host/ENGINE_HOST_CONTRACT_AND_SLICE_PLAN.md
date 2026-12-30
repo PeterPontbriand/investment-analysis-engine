@@ -31,10 +31,11 @@ This plan replaces the deferred slice [SVC.9, Remote access](../v0.2/service/SVC
 | 2 | [HOST.1 A headless host and automatic backup checks](#host1--a-headless-host-and-automatic-backup-checks) | Complete | 2026-12-29 |
 | 3 | [HOST.2 The group, pairing and LAN listening](#host2--the-group-pairing-and-lan-listening) | Complete | 2026-12-29 |
 | 4 | [HOST.3 Backup download and backup pull](#host3--backup-download-and-backup-pull) | Complete | 2026-12-29 |
-| 5 | [HOST.4 The connection target and forwarding](#host4--the-connection-target-and-forwarding) | Next | |
-| 6 | [HOST.5 Designation, promotion and leaving](#host5--designation-promotion-and-leaving) | Planned | |
-| 7 | [HOST.6 Discovery on the network](#host6--discovery-on-the-network) | Planned | |
-| 8 | [HOST.7 The Suite and the apps](#host7--the-suite-and-the-apps) | Planned | |
+| 5 | [HOST.2b Pairing by comparing a number](#host2b--pairing-by-comparing-a-number) | Complete | 2026-12-30 |
+| 6 | [HOST.4 The connection target and forwarding](#host4--the-connection-target-and-forwarding) | Next | |
+| 7 | [HOST.5 Designation, promotion and leaving](#host5--designation-promotion-and-leaving) | Planned | |
+| 8 | [HOST.6 Discovery on the network](#host6--discovery-on-the-network) | Planned | |
+| 9 | [HOST.7 The Suite and the apps](#host7--the-suite-and-the-apps) | Planned | |
 
 HOST.2 to HOST.6 run one after the other. Each unit leaves the Engine working for a user who never designates an Engine
 host (PI39).
@@ -79,6 +80,15 @@ host (PI39).
   backup; the group list and the Engine's settings that travel with the backups.
 - **Branch:** `feat/host-3-backup-pull`.
 - **Detail:** the [spec](specs/host-3.md); H7 to H15 in [Appendix A, Revision 9](#revision-9-backup-download-and-pull-h7-to-h15).
+
+### HOST.2b — Pairing by comparing a number
+
+- **Problem:** joining a group meant typing a 16-character code and running a separate command to start listening.
+- **Decision:** SL5 to SL7, which replace H3 and the part of H4 that needs `ian host listen`.
+- **Scope:** "Add a computer", the 6-digit number that both computers show, the confirmation on both, the terminal form
+  (`ian host add` and `ian host join`), and listening that starts and stops while the service runs.
+- **Branch:** `feat/host-2b-number-matching`.
+- **Detail:** the [spec](specs/host-2b.md); SL5 to SL7 in [Appendix A, Revision 10](#revision-10-pairing-by-comparing-a-number-sl5-to-sl7).
 
 ### HOST.4 — The connection target and forwarding
 
@@ -457,3 +467,15 @@ The project owner approved H7 to H14 on 2026-12-29, and H15 the same day. They f
 
 **H15. The host makes backups after changes.** The pull is only useful when the host has a fresh backup. An Engine with paired computers makes one (kind `automatic`) after its database file changed, at most every pass, and keeps the newest 24.
 
+### Revision 10: pairing by comparing a number (SL5 to SL7)
+
+The project owner accepted these on 2026-12-30. SL5 replaces the typed code of H3. SL7 replaces the need for
+`ian host listen` in H4; the address rules of H4 stay.
+
+**SL5. Confirm a number.** The user starts "Add a computer" on one computer and picks it on the other. Both show the same 6-digit number, and the user confirms on both. Nothing is typed. The number comes from both computers' keys, so a program in the middle shows two different numbers. A request is accepted only while "Add a computer" is open, one at a time. This replaces the typed code of H3.
+
+**SL6. A computer with no app window.** `ian host` shows the number in the terminal, and the user answers yes or no.
+
+**SL7. Pairing turns network listening on.** The separate command `ian host listen` is no longer a needed step. The Engine still listens on private addresses only. A system firewall may ask once.
+
+Until discovery (HOST.6), the user gives the host's address on the joining computer in place of picking it from a list.

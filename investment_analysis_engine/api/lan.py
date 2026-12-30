@@ -2,11 +2,11 @@
 
 The loopback server serves every route to the applications on this computer over plain HTTP. When the Engine has a
 group and a private address to listen on, a second server serves this application on that address over TLS. It
-serves only the group's status, the backups and state a paired computer copies, and the two steps of a pairing. Its
+serves only the group's status, the backups and state a paired computer copies, and the steps of a pairing. Its
 checks differ from the loopback server's in four ways: the ``Host`` header must be the address and port the Engine
 listens on, no request may name an ``Origin``, only a paired computer's credential opens a route that needs one,
-and the two pairing routes open without a token (a pairing code, which only a person at the Engine can open,
-authenticates them).
+and the pairing steps open without a token (they are refused unless a person has opened "Add a computer", and a
+person confirms the same number on both computers).
 """
 
 import threading
@@ -36,7 +36,7 @@ MEMBER_OPERATIONS: Final = frozenset(
 )
 """Every operation a paired computer's credential opens; all of them only read."""
 
-PUBLIC_OPERATIONS: Final = frozenset({"pairing_hello", "pairing_join"})
+PUBLIC_OPERATIONS: Final = frozenset({"pairing_hello", "pairing_reveal", "pairing_result"})
 """The operations the local network port opens without a token."""
 
 LAN_OPERATIONS: Final = frozenset({*MEMBER_OPERATIONS, *PUBLIC_OPERATIONS})

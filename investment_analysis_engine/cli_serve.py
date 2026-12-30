@@ -28,7 +28,7 @@ from investment_analysis_engine.api.app import (
     backup_checker_of,
     create_app,
     group_sync_of,
-    lan_app_of,
+    lan_app_factory_of,
     lan_status_of,
     refresh_jobs_of,
     scheduler_of,
@@ -38,7 +38,7 @@ from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.database import open_database
 from investment_analysis_engine.application.refresh import interrupt_unfinished_refreshes
 from investment_analysis_engine.cli_database_target import file_backed_settings
-from investment_analysis_engine.cli_lan_server import LanServer, lan_binding
+from investment_analysis_engine.cli_lan_server import LanSupervisor
 from investment_analysis_engine.cli_support import operator_message, report_failure
 from investment_analysis_engine.core.failure_classification import classify_failure
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
@@ -288,7 +288,6 @@ def run_server(  # noqa: PLR0913 - each argument is one independent part of a la
         stop_server=stop_server,
         allowed_origins=allowed_origins,
         clients=clients,
-        lan=lan_binding(context) if clients else None,
     )
     config = uvicorn.Config(
         app,
@@ -302,12 +301,7 @@ def run_server(  # noqa: PLR0913 - each argument is one independent part of a la
     scheduler = scheduler_of(app)
     backup_checker = backup_checker_of(app)
     group_sync = group_sync_of(app)
-    lan_app = lan_app_of(app)
-    lan_server = None
-    if lan_app is not None:
-        binding = lan_binding(context)
-        assert binding is not None  # create_app built the application from this binding
-        lan_server = LanServer(lan_app, binding, context.settings.config_dir, lan_status_of(app))
+    lan_server = LanSupervisor(context, lan_app_factory_of(app), lan_status_of(app)) if clients else None
     shutdown = _ShutdownClock(jobs)
     server = _AnnouncingServer(config, on_started=on_started, on_stopping=shutdown.begin)
     shutdown_holder.append(shutdown)

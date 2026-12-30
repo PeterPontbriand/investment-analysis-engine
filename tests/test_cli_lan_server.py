@@ -2,6 +2,8 @@
 
 import socket
 import ssl
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -15,11 +17,12 @@ from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.group import (
     CERTIFICATE_FILE_NAME,
     KEY_FILE_NAME,
+    change_group,
     create_group,
     set_listening,
 )
 from investment_analysis_engine.application.group_documents import LanStatus
-from investment_analysis_engine.cli_lan_server import LanServer, lan_binding
+from investment_analysis_engine.cli_lan_server import LanServer, LanSupervisor, lan_binding
 from investment_analysis_engine.config import ProjectSettings
 
 
@@ -101,3 +104,37 @@ def test_the_server_serves_over_tls_with_the_group_certificate_and_stops(tmp_pat
 
     with pytest.raises(ConnectionRefusedError), socket.create_connection(("127.0.0.1", port), timeout=2):
         pass
+
+
+def test_the_supervisor_starts_and_stops_the_server_as_the_group_changes(tmp_path: Path) -> None:
+    context = ApplicationContext(settings=ProjectSettings(config_dir=tmp_path))
+    status = LanStatusHolder()
+    built: list[LanBinding] = []
+
+    def build(binding: LanBinding) -> Starlette:
+        built.append(binding)
+        return _app()
+
+    supervisor = LanSupervisor(context, build, status, poll_seconds=0.01)
+    supervisor.start()
+    try:
+        assert status.get() is None
+        create_group(tmp_path)
+        port = _free_port()
+        change_group(
+            tmp_path,
+            lambda state: (state.model_copy(update={"listen_address": "127.0.0.1", "listen_port": port}), None),
+        )
+        _wait_until(lambda: status.get() == LanStatus(state="listening"))
+        assert built == [LanBinding(address="127.0.0.1", port=port)]
+        change_group(tmp_path, lambda state: (state.model_copy(update={"listen_address": None}), None))
+        _wait_until(lambda: status.get() is None)
+    finally:
+        supervisor.stop()
+
+
+def _wait_until(condition: Callable[[], bool]) -> None:
+    deadline = time.monotonic() + 10.0
+    while not condition():
+        assert time.monotonic() < deadline
+        time.sleep(0.01)

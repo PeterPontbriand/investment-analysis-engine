@@ -1,10 +1,11 @@
 """The Engine's group: the computers that trust each other on one local network, and what one Engine keeps of it.
 
 A group has a random ID, one self-made certificate that every member pins by its fingerprint, and the members that
-paired with this Engine. An Engine either created the group or joined it with a pairing code. The state is one JSON
-file, ``group.json``, in the settings folder, written whole in one replace and readable only by the user, as the
-service's other files are. A change holds the lock of ``group.lock`` while it reads, changes and writes the file. The
-certificate and its private key are two more private files beside it, because the web server reads them from files.
+paired with this Engine. An Engine either created the group or joined it, the person confirming a number on both. The
+state is one JSON file, ``group.json``, in the settings folder, written whole in one replace and readable only by the
+user, as the service's other files are. A change holds the lock of ``group.lock`` while it reads, changes and writes
+the file. The certificate and its private key are two more private files beside it, because the web server reads them
+from files.
 
 A member's credential is never stored on the Engine that checks it: this Engine keeps its SHA-256 hash. An Engine that
 joined keeps its own credential in the clear, because it must present it to the Engine it joined.
@@ -51,20 +52,8 @@ DEFAULT_LISTEN_PORT: Final = 49327
 """The port an Engine listens on, on the local network, when the user names none. It is in the range that no program
 has registered."""
 
-PAIRING_ALPHABET: Final = "ABCDEFGHJKMNPQRSTVWXYZ23456789"
-"""The 30 characters of a pairing code: letters and digits that look unlike each other."""
-
-PAIRING_CODE_LENGTH: Final = 16
-"""The characters of a pairing code, 80 bits of choice: too many for a guess to succeed."""
-
-PAIRING_CODE_MINUTES: Final = 10
-"""How long a pairing code works."""
-
-PAIRING_MAX_FAILED_ATTEMPTS: Final = 5
-"""How many wrong proofs cancel a pairing code."""
-
-PAIRING_GROUP_SIZE: Final = 4
-"""The characters between two dashes when a pairing code is shown."""
+PAIRING_WINDOW_MINUTES: Final = 10
+"""How long "Add a computer" stays open."""
 
 MEMBER_CREDENTIAL_PREFIX: Final = "ianp_"
 """The start of every paired credential, so a person can tell one apart from a client token."""
@@ -129,14 +118,27 @@ class GroupHost(BaseModel):
     credential: str
 
 
-class OpenPairing(BaseModel):
-    """A pairing code that is open: the code, when it ends, and the wrong proofs it has met."""
+class PairingRequest(BaseModel):
+    """The computer that asks to join while "Add a computer" is open."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    code: str
+    request_id: UUID
+    commitment: str
+    nonce_host: str
+    name: str | None = None
+    credential_hash: str | None = None
+    number: str | None = None
+    accepted: bool = False
+
+
+class OpenPairing(BaseModel):
+    """An open "Add a computer": when it ends and the request it has met."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
     expires_at: datetime
-    failed_attempts: int = 0
+    request: PairingRequest | None = None
 
 
 class GroupState(BaseModel):
@@ -192,24 +194,9 @@ def checked_name(name: str, *, parameter: str = "--name") -> str:
     return trimmed
 
 
-def new_pairing_code() -> str:
-    """Return a new pairing code: sixteen random characters of the pairing alphabet, with no dashes."""
-    return "".join(secrets.choice(PAIRING_ALPHABET) for _ in range(PAIRING_CODE_LENGTH))
-
-
 def new_member_credential() -> str:
     """Return a new paired credential: the prefix and 43 random URL-safe characters."""
     return MEMBER_CREDENTIAL_PREFIX + secrets.token_urlsafe(MEMBER_CREDENTIAL_BYTES)
-
-
-def display_code(code: str) -> str:
-    """Return a pairing code as a person reads it: groups of four characters, with a dash between them."""
-    return "-".join(code[start : start + PAIRING_GROUP_SIZE] for start in range(0, len(code), PAIRING_GROUP_SIZE))
-
-
-def normalized_code(text: str) -> str:
-    """Return the pairing code in ``text`` without dashes or spaces and in capitals; the text may be anything."""
-    return "".join(character for character in text.upper() if character not in "- \t")
 
 
 def private_lan_address(text: str) -> str:
@@ -428,23 +415,43 @@ def remove_member(folder: Path, member_id: UUID) -> GroupMember:
     return change_group(folder, change)
 
 
-def open_pairing(
-    folder: Path,
-    *,
-    clock: Callable[[], datetime] = utc_now,
-    new_code: Callable[[], str] = new_pairing_code,
-) -> OpenPairing:
-    """Open a pairing code, replacing any code that is open, and return it.
+def open_pairing(folder: Path, *, clock: Callable[[], datetime] = utc_now) -> OpenPairing:
+    """Open "Add a computer", replacing any window that is open, and return it.
 
     Raises:
         GroupNotFoundError: If this Engine has no group.
     """
-    opened = OpenPairing(code=new_code(), expires_at=clock() + timedelta(minutes=PAIRING_CODE_MINUTES))
+    opened = OpenPairing(expires_at=clock() + timedelta(minutes=PAIRING_WINDOW_MINUTES))
 
     def change(state: GroupState) -> tuple[GroupState, OpenPairing]:
         return state.model_copy(update={"pairing": opened}), opened
 
     return change_group(folder, change)
+
+
+def prepare_to_add_a_computer(
+    folder: Path, *, name: str | None = None, clock: Callable[[], datetime] = utc_now
+) -> tuple[GroupState, OpenPairing]:
+    """Make this Engine ready to be joined and open "Add a computer".
+
+    A group is made when there is none, and the Engine is set to listen on the address it uses to reach its network
+    when it has no address set.
+
+    Raises:
+        InvalidParameterError: If the name is refused, or the computer has no private network address.
+    """
+    if read_group(folder) is None:
+        create_group(folder, name=name, clock=clock)
+    state = require_group(folder)
+    if state.listen_address is None:
+        found = system_lan_address()
+        if found is None:
+            raise InvalidParameterError(
+                "This computer has no network address to listen on. Set one with `ian host listen ADDRESS`.",
+                parameters=("address",),
+            )
+        state = set_listening(folder, found)
+    return state, open_pairing(folder, clock=clock)
 
 
 def set_listening(folder: Path, address: str | None, port: int | None = None) -> GroupState:
@@ -504,10 +511,7 @@ __all__ = [
     "GROUP_LOCK_FILE_NAME",
     "KEY_FILE_NAME",
     "MEMBER_CREDENTIAL_PREFIX",
-    "PAIRING_ALPHABET",
-    "PAIRING_CODE_LENGTH",
-    "PAIRING_CODE_MINUTES",
-    "PAIRING_MAX_FAILED_ATTEMPTS",
+    "PAIRING_WINDOW_MINUTES",
     "GroupCache",
     "GroupConflictError",
     "GroupHost",
@@ -518,18 +522,17 @@ __all__ = [
     "Membership",
     "OpenPairing",
     "PairingFailedError",
+    "PairingRequest",
     "certificate_fingerprint",
     "change_group",
     "checked_name",
     "create_group",
     "default_engine_name",
-    "display_code",
     "leave_group",
     "listen_port",
     "new_member_credential",
-    "new_pairing_code",
-    "normalized_code",
     "open_pairing",
+    "prepare_to_add_a_computer",
     "private_lan_address",
     "read_certificate",
     "read_group",

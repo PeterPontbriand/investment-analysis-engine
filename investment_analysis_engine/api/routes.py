@@ -31,12 +31,15 @@ from investment_analysis_engine.api.request_bodies import (
     AnalysisRequest,
     ClientRegistrationRequest,
     ClientScopesRequest,
+    ConfirmJoinRequest,
     CreateGroupRequest,
     EraseRequest,
     GroupListeningRequest,
     JoinGroupRequest,
+    PairingDecisionRequest,
     PairingHelloRequest,
-    PairingJoinRequest,
+    PairingResultRequest,
+    PairingRevealRequest,
     PortfolioAnalysisRequest,
     RefreshRequest,
     RemoveMethodRequest,
@@ -69,9 +72,12 @@ from investment_analysis_engine.workspace_documents.database_care import (
 from investment_analysis_engine.workspace_documents.group import (
     GroupDocument,
     GroupMemberDocument,
-    PairingCodeDocument,
+    JoinStartedDocument,
+    JoinStateDocument,
     PairingHelloDocument,
-    PairingJoinedDocument,
+    PairingResultDocument,
+    PairingRevealDocument,
+    PairingWindowDocument,
 )
 from investment_analysis_engine.workspace_documents.group_backups import (
     GroupBackupListDocument,
@@ -1010,8 +1016,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "GET",
         "/v1/group",
         "get_group",
-        "Report this Engine's group: whether it has one, its members, the Engine it joined, whether a pairing code is "
-        "open and whether it listens on the local network. No key, credential or code is in the answer. A computer "
+        "Report this Engine's group: whether it has one, its members, the Engine it joined, whether 'Add a computer' "
+        "is open and whether it listens on the local network. No key or credential is in the answer. A computer "
         "that is a member of the group may call it on the local network with its paired credential.",
         (),
         _responses((GroupDocument,), database=False),
@@ -1033,12 +1039,23 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "POST",
         "/v1/group/join",
         "join_group",
-        "Join the group of another Engine on the local network with its pairing code. This Engine then holds the "
-        "group's certificate and key and a credential for the other Engine. Refused when the Engine already has a "
-        "group; answers pairing_failed when the other Engine does not answer or refuses the code.",
+        "Start joining the group of another Engine on the local network, while that Engine is adding a computer. The "
+        "answer holds the number both computers show; confirm it with the confirm call. Refused when the Engine "
+        "already has a group; answers pairing_failed when the other Engine does not answer or is not adding one.",
         (),
-        _responses((GroupDocument,), database=False, status=201, conflict=True),
+        _responses((JoinStartedDocument,), database=False, status=201, conflict=True),
         JoinGroupRequest,
+        scope=Scope.ENGINE_ADMIN,
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/group/join/confirm",
+        "confirm_join",
+        "Say whether both computers show the same number. When they do, this Engine asks the other one for the group "
+        "once; while the person there has not confirmed, the state is waiting and the call is repeated.",
+        (),
+        _responses((JoinStateDocument,), database=False, conflict=True),
+        ConfirmJoinRequest,
         scope=Scope.ENGINE_ADMIN,
     ),
     RouteSpec(
@@ -1053,12 +1070,22 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
     ),
     RouteSpec(
         "POST",
-        "/v1/group/pairing-codes",
-        "create_pairing_code",
-        "Open a pairing code and show it once. It works once, for ten minutes, and the fifth wrong attempt cancels "
-        "it. A code that was open is replaced.",
+        "/v1/group/pairing-window",
+        "open_pairing_window",
+        "Start adding a computer: make the group when there is none, listen on the local network when no address is "
+        "set and accept one computer for ten minutes.",
         (),
-        _responses((PairingCodeDocument,), database=False, status=201),
+        _responses((PairingWindowDocument,), database=False, status=201, conflict=True),
+        scope=Scope.ENGINE_ADMIN,
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/group/pairing-window/decision",
+        "decide_pairing",
+        "Say whether the computer that is waiting shows the same number. A refusal closes Add a computer.",
+        (),
+        _responses((GroupDocument,), database=False),
+        PairingDecisionRequest,
         scope=Scope.ENGINE_ADMIN,
     ),
     RouteSpec(
@@ -1085,8 +1112,8 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "POST",
         "/v1/group/pairing/hello",
         "pairing_hello",
-        "The first step of a pairing, served on the local network port without a token while a pairing code is "
-        "open: the Engine answers with its nonce, its certificate's fingerprint and a proof that it knows the code.",
+        "The first step of a pairing, served on the local network port without a token while the Engine is adding a "
+        "computer: the joining Engine commits to its values and the Engine answers with its own.",
         (),
         _responses((PairingHelloDocument,), database=False),
         PairingHelloRequest,
@@ -1094,13 +1121,24 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
     ),
     RouteSpec(
         "POST",
-        "/v1/group/pairing/join",
-        "pairing_join",
-        "The second step of a pairing, served on the local network port without a token: when the joining Engine's "
-        "proof is right, the Engine adds the member and answers with the group's certificate and key.",
+        "/v1/group/pairing/reveal",
+        "pairing_reveal",
+        "The second step of a pairing, served on the local network port without a token: the joining Engine reveals "
+        "what it committed to and both computers show the number.",
         (),
-        _responses((PairingJoinedDocument,), database=False),
-        PairingJoinRequest,
+        _responses((PairingRevealDocument,), database=False),
+        PairingRevealRequest,
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/group/pairing/result",
+        "pairing_result",
+        "The third step of a pairing, served on the local network port without a token: once the person at the Engine "
+        "confirmed the number, the Engine adds the member and answers with the group's certificate and key.",
+        (),
+        _responses((PairingResultDocument,), database=False),
+        PairingResultRequest,
         scope=Scope.READ,
     ),
     RouteSpec(

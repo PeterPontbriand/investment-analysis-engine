@@ -1167,28 +1167,31 @@ group sees no change: the engine still listens on `127.0.0.1` only.
 | `GET /v1/group/backups` | `read` | the [list of backups this Engine holds](../../schemas/openapi.json), newest first: its own and those it copied from another Engine, each with its size and SHA-256 |
 | `GET /v1/group/backups/{backup_id}` | `read` | the database file of one backup, as `application/octet-stream`. `source`, as the list gives it, names a copied one |
 | `GET /v1/group/state` | `read` | what travels with the backups: the group ID, the members with the hash of each credential, and the service store (users, workspaces and clients, with token hashes). No credential or token is in it |
-| `GET /v1/group` | `read` | the [group document](../../schemas/group.schema.json): the group ID, this Engine's name, the certificate fingerprint, the members, the Engine this one joined, whether a pairing code is open, and the listening state. With no group, `in_group` is false and only the listening state is set |
+| `GET /v1/group` | `read` | the [group document](../../schemas/group.schema.json): the group ID, this Engine's name, the certificate fingerprint, the members, the Engine this one joined, whether "Add a computer" is open, the name and number of a computer that asks to join, and the listening state. With no group, `in_group` is false and only the listening state is set |
 | `POST /v1/group` | `engine_admin` | makes the group, with a new certificate, and answers 201 with the group document. The body is optional and may hold `name` |
-| `POST /v1/group/pairing-codes` | `engine_admin` | opens a pairing code and answers 201 with the [pairing code document](../../schemas/pairing-code.schema.json). The code has 16 characters, works once and ends after 10 minutes or after 5 wrong tries. A new code replaces the open one. The answer is the only place that shows it |
-| `POST /v1/group/join` | `engine_admin` | joins the group of another Engine. The body holds `address`, `code`, `port` and `name`. The Engine checks the host's certificate against the code before it sends anything secret |
+| `POST /v1/group/pairing-window` | `engine_admin` | opens "Add a computer" for 10 minutes and answers 201 with the [pairing window document](../../schemas/pairing-window.schema.json). It makes the group when there is none, and sets the address to listen on when none is set |
+| `POST /v1/group/pairing-window/decision` | `engine_admin` | accepts or refuses the computer that asks to join. The body holds `request_id` and `accept`, from the group document's `pairing_request`. A refusal closes "Add a computer" |
+| `POST /v1/group/join` | `engine_admin` | asks to join the group of another Engine and answers 201 with the [number to compare](../../schemas/join-started.schema.json). The body holds `address`, `port` and `name` |
+| `POST /v1/group/join/confirm` | `engine_admin` | says that the other computer shows the same number (`accept` true) or cancels. The [answer](../../schemas/join-state.schema.json) is `waiting` until the other computer confirms too, then `joined`, or `cancelled`. Call it again while it says `waiting` |
 | `DELETE /v1/group/members/{member_id}` | `engine_admin` | removes a member, so that its credential stops working at once |
 | `POST /v1/group/leave` | `engine_admin` | leaves the group; refused while the group still has members |
-| `PUT /v1/group/listening` | `engine_admin` | sets the private address and the port to listen on, or turns listening off. The service reads the setting at its next start |
+| `PUT /v1/group/listening` | `engine_admin` | sets the private address and the port to listen on, or turns listening off. A running service applies it within a few seconds |
 
-Two more operations, `POST /v1/group/pairing/hello` and `POST /v1/group/pairing/join`, are the two steps of pairing. A
-joining Engine calls them. They need no token, but each answers only while a pairing code is open, and each refuses a
-request whose proof does not match the code with 403 `pairing_failed`.
+Three more operations, `POST /v1/group/pairing/hello`, `.../reveal` and `.../result`, are the steps of pairing. A
+joining Engine calls them. They need no token, but each answers only while "Add a computer" is open, and each refuses a
+request that does not fit the pairing in progress with 403 `pairing_failed`. The person confirms the same 6-digit number
+on both computers before the host sends the group's key.
 
-**The local network port.** After `ian host listen`, the service also listens on one private IPv4 address (10.x.x.x,
+**The local network port.** When the group has an address to listen on, the service also listens on one private IPv4 address (10.x.x.x,
 172.16 to 172.31, 192.168.x.x or 169.254.x.x), by default on port 49327, over TLS. It never listens on `0.0.0.0`, on
 loopback or on a public address. The certificate belongs to the group, and a joining Engine pins its fingerprint. The
 loopback port is unchanged. The local network port:
 
 - accepts the `Host` header `<address>:<port>` only, and refuses any request that has an `Origin` header;
-- accepts a paired Engine's credential, which opens `GET /v1/group`, the two backup operations and `GET /v1/group/state` only, and the two pairing steps. All of them only read, and an `IAN-Workspace` header is ignored;
+- accepts a paired Engine's credential, which opens `GET /v1/group`, the two backup operations and `GET /v1/group/state` only, and the three pairing steps. All of them only read, and an `IAN-Workspace` header is ignored;
 - refuses the administrator credential and every client token, and answers any other endpoint with 404 `endpoint_not_found`.
 
-If the address is not on the computer when the service starts, the service logs one warning, keeps serving on loopback
+If the address is not on the computer when the service tries to listen, the service logs one warning, keeps serving on loopback
 and reports the listening state `unavailable`.
 
 ### Database care

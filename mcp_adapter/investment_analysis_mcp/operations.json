@@ -197,6 +197,31 @@
    "summary": "Compare the runs of one refresh: one row per ticker, one column group per strategy."
   },
   {
+   "body_parameters": [
+    "accept"
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "accept": {
+      "description": "True when the number is the same on both computers, false to cancel.",
+      "title": "Accept",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "accept"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "confirm_join",
+   "path": "/v1/group/join/confirm",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Say whether both computers show the same number. When they do, this Engine asks the other one for the group once; while the person there has not confirmed, the state is waiting and the call is repeated."
+  },
+  {
    "body_parameters": null,
    "input_schema": {
     "additionalProperties": false,
@@ -239,20 +264,6 @@
    "path_parameters": [],
    "query_parameters": [],
    "summary": "Create this Engine's group, with a new certificate that every member pins by its fingerprint. Refused when the Engine already has a group."
-  },
-  {
-   "body_parameters": null,
-   "input_schema": {
-    "additionalProperties": false,
-    "properties": {},
-    "type": "object"
-   },
-   "method": "POST",
-   "name": "create_pairing_code",
-   "path": "/v1/group/pairing-codes",
-   "path_parameters": [],
-   "query_parameters": [],
-   "summary": "Open a pairing code and show it once. It works once, for ten minutes, and the fifth wrong attempt cancels it. A code that was open is replaced."
   },
   {
    "body_parameters": [
@@ -318,6 +329,38 @@
    "path_parameters": [],
    "query_parameters": [],
    "summary": "Create a sample workspace: a fresh copy of the sample this engine ships, under a name the user chooses. A user may have several. Only a sample workspace can be created in this version."
+  },
+  {
+   "body_parameters": [
+    "accept",
+    "request_id"
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "accept": {
+      "description": "True when the number is the same on both computers, false to refuse.",
+      "title": "Accept",
+      "type": "boolean"
+     },
+     "request_id": {
+      "description": "The request, as the group document names it.",
+      "title": "Request Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "request_id",
+     "accept"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "decide_pairing",
+   "path": "/v1/group/pairing-window/decision",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Say whether the computer that is waiting shows the same number. A refusal closes Add a computer."
   },
   {
    "body_parameters": null,
@@ -507,7 +550,7 @@
    "path": "/v1/group",
    "path_parameters": [],
    "query_parameters": [],
-   "summary": "Report this Engine's group: whether it has one, its members, the Engine it joined, whether a pairing code is open and whether it listens on the local network. No key, credential or code is in the answer. A computer that is a member of the group may call it on the local network with its paired credential."
+   "summary": "Report this Engine's group: whether it has one, its members, the Engine it joined, whether 'Add a computer' is open and whether it listens on the local network. No key or credential is in the answer. A computer that is a member of the group may call it on the local network with its paired credential."
   },
   {
    "body_parameters": null,
@@ -1131,7 +1174,6 @@
   {
    "body_parameters": [
     "address",
-    "code",
     "name",
     "port"
    ],
@@ -1139,13 +1181,8 @@
     "additionalProperties": false,
     "properties": {
      "address": {
-      "description": "The address the other Engine listens on, as its pairing screen shows it.",
+      "description": "The address the other Engine listens on, as its Add a computer screen shows it.",
       "title": "Address",
-      "type": "string"
-     },
-     "code": {
-      "description": "The pairing code the other Engine shows, with or without its dashes.",
-      "title": "Code",
       "type": "string"
      },
      "name": {
@@ -1176,8 +1213,7 @@
      }
     },
     "required": [
-     "address",
-     "code"
+     "address"
     ],
     "type": "object"
    },
@@ -1186,7 +1222,7 @@
    "path": "/v1/group/join",
    "path_parameters": [],
    "query_parameters": [],
-   "summary": "Join the group of another Engine on the local network with its pairing code. This Engine then holds the group's certificate and key and a credential for the other Engine. Refused when the Engine already has a group; answers pairing_failed when the other Engine does not answer or refuses the code."
+   "summary": "Start joining the group of another Engine on the local network, while that Engine is adding a computer. The answer holds the number both computers show; confirm it with the confirm call. Refused when the Engine already has a group; answers pairing_failed when the other Engine does not answer or is not adding one."
   },
   {
    "body_parameters": null,
@@ -1558,20 +1594,34 @@
    "summary": "Look up the instrument profile of a ticker as an analysis does: the stored one while it is fresh, else a live lookup."
   },
   {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "open_pairing_window",
+   "path": "/v1/group/pairing-window",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Start adding a computer: make the group when there is none, listen on the local network when no address is set and accept one computer for ten minutes."
+  },
+  {
    "body_parameters": [
-    "nonce_joiner"
+    "commitment"
    ],
    "input_schema": {
     "additionalProperties": false,
     "properties": {
-     "nonce_joiner": {
-      "description": "A random 16-byte value as 32 lower-case hexadecimal characters.",
-      "title": "Nonce Joiner",
+     "commitment": {
+      "description": "SHA-256 over the label ian-pairing-commit, the joining Engine's random value, the SHA-256 of the credential it made and its name, as 64 hexadecimal characters.",
+      "title": "Commitment",
       "type": "string"
      }
     },
     "required": [
-     "nonce_joiner"
+     "commitment"
     ],
     "type": "object"
    },
@@ -1580,15 +1630,46 @@
    "path": "/v1/group/pairing/hello",
    "path_parameters": [],
    "query_parameters": [],
-   "summary": "The first step of a pairing, served on the local network port without a token while a pairing code is open: the Engine answers with its nonce, its certificate's fingerprint and a proof that it knows the code."
+   "summary": "The first step of a pairing, served on the local network port without a token while the Engine is adding a computer: the joining Engine commits to its values and the Engine answers with its own."
+  },
+  {
+   "body_parameters": [
+    "credential",
+    "request_id"
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "credential": {
+      "description": "The credential whose hash the second step named.",
+      "title": "Credential",
+      "type": "string"
+     },
+     "request_id": {
+      "description": "The request the first step named.",
+      "title": "Request Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "request_id",
+     "credential"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "pairing_result",
+   "path": "/v1/group/pairing/result",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "The third step of a pairing, served on the local network port without a token: once the person at the Engine confirmed the number, the Engine adds the member and answers with the group's certificate and key."
   },
   {
    "body_parameters": [
     "credential_hash",
     "name",
-    "nonce_host",
     "nonce_joiner",
-    "proof"
+    "request_id"
    ],
    "input_schema": {
     "additionalProperties": false,
@@ -1603,37 +1684,31 @@
       "title": "Name",
       "type": "string"
      },
-     "nonce_host": {
-      "description": "The value the host answered in the first step.",
-      "title": "Nonce Host",
-      "type": "string"
-     },
      "nonce_joiner": {
-      "description": "The value sent in the first step.",
+      "description": "The random 16-byte value, as 32 hexadecimal characters.",
       "title": "Nonce Joiner",
       "type": "string"
      },
-     "proof": {
-      "description": "HMAC-SHA256, keyed by the pairing code, over the label ian-pairing-join, the certificate fingerprint, both values, the credential's hash and the name.",
-      "title": "Proof",
+     "request_id": {
+      "description": "The request the first step named.",
+      "title": "Request Id",
       "type": "string"
      }
     },
     "required": [
-     "name",
-     "credential_hash",
+     "request_id",
      "nonce_joiner",
-     "nonce_host",
-     "proof"
+     "credential_hash",
+     "name"
     ],
     "type": "object"
    },
    "method": "POST",
-   "name": "pairing_join",
-   "path": "/v1/group/pairing/join",
+   "name": "pairing_reveal",
+   "path": "/v1/group/pairing/reveal",
    "path_parameters": [],
    "query_parameters": [],
-   "summary": "The second step of a pairing, served on the local network port without a token: when the joining Engine's proof is right, the Engine adds the member and answers with the group's certificate and key."
+   "summary": "The second step of a pairing, served on the local network port without a token: the joining Engine reveals what it committed to and both computers show the number."
   },
   {
    "body_parameters": [

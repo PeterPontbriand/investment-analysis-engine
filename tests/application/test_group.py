@@ -1,4 +1,4 @@
-"""The group's state: creating, leaving, members, the pairing code and the listening address."""
+"""The group's state: creating, leaving, members, adding a computer and the listening address."""
 
 import json
 import os
@@ -14,9 +14,7 @@ from investment_analysis_engine.application.group import (
     DEFAULT_LISTEN_PORT,
     GROUP_FILE_NAME,
     KEY_FILE_NAME,
-    PAIRING_ALPHABET,
-    PAIRING_CODE_LENGTH,
-    PAIRING_CODE_MINUTES,
+    PAIRING_WINDOW_MINUTES,
     GroupCache,
     GroupConflictError,
     GroupMember,
@@ -25,12 +23,10 @@ from investment_analysis_engine.application.group import (
     change_group,
     checked_name,
     create_group,
-    display_code,
     leave_group,
     new_member_credential,
-    new_pairing_code,
-    normalized_code,
     open_pairing,
+    prepare_to_add_a_computer,
     private_lan_address,
     read_certificate,
     read_group,
@@ -139,32 +135,46 @@ def test_removing_a_member_stops_its_credential(tmp_path: Path) -> None:
         remove_member(tmp_path, member.member_id)
 
 
-def test_the_pairing_code_has_the_alphabet_and_length_of_the_decision() -> None:
-    codes = {new_pairing_code() for _ in range(50)}
-
-    assert len(codes) == 50
-    for code in codes:
-        assert len(code) == PAIRING_CODE_LENGTH
-        assert set(code) <= set(PAIRING_ALPHABET)
-    assert len(PAIRING_ALPHABET) == 30
-    assert PAIRING_CODE_LENGTH * 5 > 78  # 30 characters give 4.9 bits each
-
-
-def test_a_code_is_shown_in_groups_and_read_back_without_them() -> None:
-    assert display_code("ABCDEFGHJKMNPQRS") == "ABCD-EFGH-JKMN-PQRS"
-    assert normalized_code(" abcd-efgh jkmn-pqrs\t") == "ABCDEFGHJKMNPQRS"
-
-
-def test_opening_a_code_needs_a_group_lasts_ten_minutes_and_replaces_the_last(tmp_path: Path) -> None:
+def test_adding_a_computer_needs_a_group_lasts_ten_minutes_and_replaces_the_last(tmp_path: Path) -> None:
     with pytest.raises(GroupNotFoundError):
         open_pairing(tmp_path)
     create_group(tmp_path)
 
-    first = open_pairing(tmp_path, clock=lambda: NOW, new_code=lambda: "A" * PAIRING_CODE_LENGTH)
-    second = open_pairing(tmp_path, clock=lambda: NOW, new_code=lambda: "B" * PAIRING_CODE_LENGTH)
+    first = open_pairing(tmp_path, clock=lambda: NOW)
+    second = open_pairing(tmp_path, clock=lambda: NOW + timedelta(minutes=1))
 
-    assert first.expires_at == NOW + timedelta(minutes=PAIRING_CODE_MINUTES)
+    assert first.expires_at == NOW + timedelta(minutes=PAIRING_WINDOW_MINUTES)
+    assert second.request is None
     assert require_group(tmp_path).pairing == second
+
+
+def test_preparing_to_add_a_computer_makes_the_group_and_turns_listening_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("investment_analysis_engine.application.group.system_lan_address", lambda: "10.1.2.3")
+
+    state, window = prepare_to_add_a_computer(tmp_path, name="pi", clock=lambda: NOW)
+
+    assert (state.engine_name, state.listen_address) == ("pi", "10.1.2.3")
+    assert require_group(tmp_path).pairing == window
+
+
+def test_preparing_to_add_a_computer_keeps_an_address_that_was_chosen(tmp_path: Path) -> None:
+    create_group(tmp_path)
+    set_listening(tmp_path, "192.168.1.20", 50000)
+
+    state, _window = prepare_to_add_a_computer(tmp_path, clock=lambda: NOW)
+
+    assert (state.listen_address, state.listen_port) == ("192.168.1.20", 50000)
+
+
+def test_preparing_to_add_a_computer_without_a_network_address_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("investment_analysis_engine.application.group.system_lan_address", lambda: None)
+
+    with pytest.raises(InvalidParameterError):
+        prepare_to_add_a_computer(tmp_path)
 
 
 def test_a_credential_has_a_prefix_and_is_random() -> None:

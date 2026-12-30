@@ -8,12 +8,14 @@ from investment_analysis_engine.application.group import (
     DEFAULT_LISTEN_PORT,
     GroupMember,
     GroupState,
+    OpenPairing,
 )
 from investment_analysis_engine.workspace_documents.group import (
     GroupDocument,
     GroupHostDocument,
     GroupListeningDocument,
     GroupMemberDocument,
+    PairingRequestDocument,
 )
 
 
@@ -34,6 +36,14 @@ class LanStatus:
 def build_member_document(member: GroupMember) -> GroupMemberDocument:
     """Return the document of one member; it holds no credential and no hash."""
     return GroupMemberDocument(member_id=member.member_id, name=member.name, joined_at=member.joined_at)
+
+
+def _request_document(pairing: OpenPairing) -> PairingRequestDocument | None:
+    """Return the computer waiting to be confirmed, or ``None`` when none has shown its number."""
+    request = pairing.request
+    if request is None or request.number is None or request.name is None or request.accepted:
+        return None
+    return PairingRequestDocument(request_id=request.request_id, name=request.name, number=request.number)
 
 
 def build_group_document(
@@ -84,6 +94,7 @@ def build_group_document(
         ),
         pairing_open=open_now,
         pairing_expires_at=pairing.expires_at if pairing is not None and open_now else None,
+        pairing_request=_request_document(pairing) if pairing is not None and open_now else None,
         listening=listening,
     )
 

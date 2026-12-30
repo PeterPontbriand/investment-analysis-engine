@@ -10,7 +10,6 @@ import pytest
 
 from investment_analysis_engine.application.backup_checks import BackupChecker, report_of
 from investment_analysis_engine.application.group import (
-    open_pairing,
     read_group,
     remove_member,
 )
@@ -21,13 +20,13 @@ from investment_analysis_engine.application.group_backups import (
     sync_once,
     wanted_keys,
 )
-from investment_analysis_engine.application.group_join import join_group
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.data.repositories import fetched_backups as fetched
 from investment_analysis_engine.data.repositories.backups import BackupKind, create_backup, list_backups
 from investment_analysis_engine.data.repositories.workspaces import database_file
 from tests._migrated_database import migrated_database_url
 from tests.application._lan_server import running_lan
+from tests.application._pairing import pair as pair_computers
 
 VERSION = "9.9.9"
 NOW = datetime(2026, 12, 29, 12, 0, tzinfo=UTC)
@@ -48,13 +47,7 @@ def pair(isolated_cli_settings: ProjectSettings, tmp_path: Path) -> Iterator[_Pa
         database_url=migrated_database_url(tmp_path / "joiner-db"),
     )
     with running_lan(host, name="pi") as running:
-        join_group(
-            joined.config_dir,
-            address=running.address,
-            code=open_pairing(running.folder).code,
-            port=running.port,
-            name="laptop",
-        )
+        pair_computers(joined.config_dir, running)
         yield _Pair(host, joined)
 
 

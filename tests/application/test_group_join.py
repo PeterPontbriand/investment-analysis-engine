@@ -15,9 +15,11 @@ from investment_analysis_engine.application.group import (
     remove_member,
     require_group,
 )
-from investment_analysis_engine.application.group_join import join_group
+from investment_analysis_engine.application.group_join import collect_join, start_join, wait_for_join
+from investment_analysis_engine.application.group_pairing import decide
 from investment_analysis_engine.config import ProjectSettings
 from tests.application._lan_server import RunningLan, running_lan
+from tests.application._pairing import pair
 
 
 def _get(running: RunningLan, path: str, credential: str | None = None) -> tuple[int, bytes]:
@@ -34,14 +36,12 @@ def _get(running: RunningLan, path: str, credential: str | None = None) -> tuple
         connection.close()
 
 
-def test_an_engine_joins_with_the_code_and_both_keep_the_group(
+def test_an_engine_joins_after_both_confirm_and_both_keep_the_group(
     isolated_cli_settings: ProjectSettings, tmp_path: Path
 ) -> None:
     joiner = tmp_path / "joiner"
     with running_lan(isolated_cli_settings, name="pi") as running:
-        code = open_pairing(running.folder).code
-
-        state = join_group(joiner, address=running.address, code=code, port=running.port, name="laptop")
+        state = pair(joiner, running)
 
         host_state = require_group(running.folder)
         assert state.membership == "joined"
@@ -55,40 +55,44 @@ def test_an_engine_joins_with_the_code_and_both_keep_the_group(
         assert host_state.member_of_credential(state.host.credential) is not None
 
 
-def test_the_code_can_be_typed_with_dashes_and_in_lower_case(
-    isolated_cli_settings: ProjectSettings, tmp_path: Path
-) -> None:
-    with running_lan(isolated_cli_settings) as running:
-        code = open_pairing(running.folder).code
-        typed = "-".join(code[start : start + 4] for start in range(0, 16, 4)).lower()
-
-        state = join_group(tmp_path / "joiner", address=running.address, code=typed, port=running.port)
-
-        assert state.membership == "joined"
-
-
-def test_a_wrong_code_fails_before_the_joiner_sends_anything_secret(
+def test_both_computers_get_the_same_number_and_nothing_is_kept_until_the_host_confirms(
     isolated_cli_settings: ProjectSettings, tmp_path: Path
 ) -> None:
     with running_lan(isolated_cli_settings) as running:
         open_pairing(running.folder)
 
-        with pytest.raises(PairingFailedError, match="did not prove"):
-            join_group(tmp_path / "joiner", address=running.address, code="Z" * 16, port=running.port)
+        pending = start_join(tmp_path / "joiner", address=running.address, port=running.port, name="laptop")
+
+        window = require_group(running.folder).pairing
+        assert window is not None
+        assert window.request is not None
+        assert window.request.number == pending.number
+        assert collect_join(tmp_path / "joiner", pending) is None
+        assert not (tmp_path / "joiner").exists()
+        with pytest.raises(PairingFailedError, match="did not confirm"):
+            wait_for_join(tmp_path / "joiner", pending, wait_seconds=0.0)
+
+
+def test_a_refused_number_joins_nothing(isolated_cli_settings: ProjectSettings, tmp_path: Path) -> None:
+    with running_lan(isolated_cli_settings) as running:
+        open_pairing(running.folder)
+        pending = start_join(tmp_path / "joiner", address=running.address, port=running.port)
+        decide(running.folder, pending.request_id, accept=False)
+
+        with pytest.raises(PairingFailedError, match="refused"):
+            collect_join(tmp_path / "joiner", pending)
 
         assert require_group(running.folder).members == ()
-        assert require_group(running.folder).pairing is not None
-        assert not (tmp_path / "joiner").exists()
 
 
-def test_a_host_with_no_open_code_refuses(isolated_cli_settings: ProjectSettings, tmp_path: Path) -> None:
+def test_a_host_that_is_not_adding_a_computer_refuses(isolated_cli_settings: ProjectSettings, tmp_path: Path) -> None:
     with running_lan(isolated_cli_settings) as running, pytest.raises(PairingFailedError, match="refused"):
-        join_group(tmp_path / "joiner", address=running.address, code="A" * 16, port=running.port)
+        start_join(tmp_path / "joiner", address=running.address, port=running.port)
 
 
 def test_an_address_where_nothing_listens_is_reported_as_such(tmp_path: Path) -> None:
     with pytest.raises(PairingFailedError, match="No Engine answered"):
-        join_group(tmp_path / "joiner", address="127.0.0.1", code="A" * 16, port=9)
+        start_join(tmp_path / "joiner", address="127.0.0.1", port=9)
 
 
 def test_an_engine_that_has_a_group_does_not_join_another(
@@ -96,23 +100,17 @@ def test_an_engine_that_has_a_group_does_not_join_another(
 ) -> None:
     with running_lan(isolated_cli_settings) as running:
         joiner = tmp_path / "joiner"
-        join_group(joiner, address=running.address, code=open_pairing(running.folder).code, port=running.port)
+        pair(joiner, running)
 
         with pytest.raises(GroupConflictError):
-            join_group(joiner, address=running.address, code=open_pairing(running.folder).code, port=running.port)
+            start_join(joiner, address=running.address, port=running.port)
 
 
 def test_a_joined_credential_opens_the_group_status_until_the_member_is_removed(
     isolated_cli_settings: ProjectSettings, tmp_path: Path
 ) -> None:
     with running_lan(isolated_cli_settings) as running:
-        state = join_group(
-            tmp_path / "joiner",
-            address=running.address,
-            code=open_pairing(running.folder).code,
-            port=running.port,
-            name="laptop",
-        )
+        state = pair(tmp_path / "joiner", running)
         assert state.host is not None
 
         before = _get(running, "/v1/group", state.host.credential)
@@ -127,9 +125,7 @@ def test_a_group_with_a_member_is_not_left_until_the_member_is_removed(
     isolated_cli_settings: ProjectSettings, tmp_path: Path
 ) -> None:
     with running_lan(isolated_cli_settings) as running:
-        state = join_group(
-            tmp_path / "joiner", address=running.address, code=open_pairing(running.folder).code, port=running.port
-        )
+        state = pair(tmp_path / "joiner", running)
         assert state.host is not None
 
         with pytest.raises(GroupConflictError):
