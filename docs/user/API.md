@@ -221,7 +221,7 @@ what to rely on.
 - A field or an endpoint that is to go away is marked `deprecated` in `GET /v1/openapi.json` for the same period.
 - `features` in `GET /v1/info` lists the named capabilities of the engine, sorted. An application checks for the feature
   it needs, not for an exact engine version. A later version only adds names. The names today are `client_tokens`,
-  `diagnostics`, `durable_runs`, `exchange_rates`, `idle_stop`, `license_classes`, `openapi`, `portfolio_analyses`, `prices`,
+  `diagnostics`, `durable_runs`, `exchange_rates`, `idle_stop`, `license_classes`, `listing_match`, `openapi`, `portfolio_analyses`, `prices`,
   `refresh_queue`, `refresh_records`, `request_ids`, `run_record`, `schedules`, `service`, `service_status`, `users` and `workspaces`. `license_classes` means that each
   document carries its [license marks](#license-marks), that each operation names its scope, and that an unknown `IAN_`
   variable gives a warning instead of stopping the engine.
@@ -340,6 +340,7 @@ The endpoints that read use `GET`; the actions are below.
 | `/v1/company-about/{ticker}` | none | the ticker's stored company details document (see [Company details](#company-details)) |
 | `/v1/prices` | `tickers` (required), `as_of`, `max_age_seconds` | the price document: the current prices, or the prices as of a date, of up to 50 tickers (see [Prices](#prices)) |
 | `/v1/exchange-rates` | `start`, `end` (give both or neither) | the exchange-rate document: the newest published Bank of Canada rate, or the published rates of a range of days (see [Exchange rates](#exchange-rates)) |
+| `/v1/listing-match` | `first`, `second` (both required) | the listing match document: whether two tickers are listings of one instrument (see [Listing match](#listing-match)) |
 | `/v1/help` | none | the help index document (see [Help](#help)) |
 | `/v1/help/terms/{term_id}` | none | one glossary term |
 | `/v1/help/documents/{document_id}` | none | one help document with its sections |
@@ -585,6 +586,24 @@ The document is published as `schemas/prices.schema.json`. In this example the p
 ```
 
 `ian prices TICKER... [--as-of DATE] [--max-age-seconds N] [--json]` gives the same document on the command line.
+
+### Listing match
+
+`GET /v1/listing-match?first=DLR.TO&second=DLR-U.TO` (scope `read`) says whether two tickers are listings of one
+instrument. The `answer` is `same`, `different` or `unknown`. An `unknown` answer has a `reason_code`, so ask the user.
+The answer comes from OpenFIGI's share-class identifiers, never from names:
+
+- `same`: both tickers have one identifier.
+- `different`: both are company shares, common stock or depositary receipts, and their identifiers differ.
+- `unknown`: every other case. Two differing identifiers of a fund give `unknown` with `fund_identifiers_differ`,
+  because some funds give their two currency listings different identifiers. The other codes are
+  `ticker_form_not_supported`, `ticker_not_found`, `share_class_ambiguous`, `source_unavailable` and `source_busy`.
+
+US tickers (no suffix) and tickers ending in `.TO`, `.V`, `.NE` or `.CN` are looked up. The answer is about today's
+listings, and it does not say that one ticker replaced another. The engine sends OpenFIGI only the two tickers and
+their exchange codes, at most 20 requests a minute, and stores nothing. The same ticker twice is
+`invalid_parameter`. The document is published as `schemas/listing-match.schema.json`, and
+`ian listing-match FIRST SECOND [--json]` gives it on the command line.
 
 ### Exchange rates
 

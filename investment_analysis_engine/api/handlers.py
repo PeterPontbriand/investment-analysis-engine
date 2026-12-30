@@ -158,6 +158,7 @@ from investment_analysis_engine.application.instrument_profiles import (
     get_instrument_profile,
     lookup_instrument_profile,
 )
+from investment_analysis_engine.application.listing_match import look_up_listing_match
 from investment_analysis_engine.application.parameters import ActionParameterError
 from investment_analysis_engine.application.portfolio_analyses import (
     execute_portfolio_analysis,
@@ -242,6 +243,7 @@ from investment_analysis_engine.reporting.documents.company_about import build_c
 from investment_analysis_engine.reporting.documents.exchange_rates import build_exchange_rates_document
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.instrument_profile import build_instrument_profile_document
+from investment_analysis_engine.reporting.documents.listing_match import build_listing_match_document
 from investment_analysis_engine.reporting.documents.prices import build_prices_document
 from investment_analysis_engine.reporting.failure_envelope import failure_envelope
 from investment_analysis_engine.reporting.presentation import PresentationMode
@@ -697,6 +699,11 @@ def _exchange_rates(context: ApplicationContext, parameters: RequestParameters) 
             context, start=_date_parameter(parameters, "start"), end=_date_parameter(parameters, "end")
         )
     )
+
+
+def _listing_match(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    result = look_up_listing_match(context, parameters.query.get("first", ""), parameters.query.get("second", ""))
+    return build_listing_match_document(result)
 
 
 def _instrument_profile(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
@@ -1367,6 +1374,7 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
         "get_company_about": _company_about,
         "get_prices": _prices,
         "get_exchange_rates": _exchange_rates,
+        "get_listing_match": _listing_match,
         "look_up_company_about": _company_about_lookup,
         "get_help_index": _help_index,
         "get_help_term": _help_term,

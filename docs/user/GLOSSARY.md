@@ -2117,6 +2117,18 @@ The month has a close, but the month before it has none, so no return leads into
 
 See [Missing Monthly Return](#missing-return) for the whole set of values.
 
+<a id="listing-match"></a>
+### Listing Match
+The answer to whether two ticker symbols are listings of one instrument: the same, different or unknown. It comes from share-class identifiers, never from names.
+
+`same` means that both tickers carry one share-class [FIGI](#figi). `different` means that both are company shares and their identifiers differ. A fund can give its Canadian-dollar and US-dollar listings different identifiers, so two differing identifiers of a fund prove nothing, and the answer is [unknown](#listing-match-unknown). The answer is about today's listings, because an old ticker can have been reused.
+
+<a id="listing-match-unknown"></a>
+### Unknown Listing Match
+The two tickers may or may not be the same instrument, and nothing certain decides it. Ask someone who knows, or check the fund's or company's own documents.
+
+The reason says why. `ticker_form_not_supported`: only US tickers and tickers ending in .TO, .V, .NE or .CN are looked up. `ticker_not_found`: no listing is known under one of the tickers. `share_class_ambiguous`: one ticker has more than one share class. `fund_identifiers_differ`: the identifiers differ and at least one ticker is not a company share. `source_unavailable`: OpenFIGI could not be read. `source_busy`: OpenFIGI takes a limited number of requests, so try again in a minute. See [listing match](#listing-match).
+
 <a id="license-open"></a>
 ### Open Data
 Data whose source's terms allow anyone to copy it and pass it on, such as SEC EDGAR filings.

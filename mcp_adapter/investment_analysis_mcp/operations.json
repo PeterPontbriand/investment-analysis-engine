@@ -693,6 +693,36 @@
    "body_parameters": null,
    "input_schema": {
     "additionalProperties": false,
+    "properties": {
+     "first": {
+      "description": "One ticker, which is trimmed and upper-cased.",
+      "type": "string"
+     },
+     "second": {
+      "description": "The other ticker, which must differ from the first.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "first",
+     "second"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_listing_match",
+   "path": "/v1/listing-match",
+   "path_parameters": [],
+   "query_parameters": [
+    "first",
+    "second"
+   ],
+   "summary": "Say whether two tickers are listings of one instrument: same, different or unknown with a reason_code. The answer comes from the share-class identifiers of OpenFIGI, never from names, and is about today's listings. US tickers and tickers ending in .TO, .V, .NE or .CN are looked up. Differing identifiers give different only for company shares; for a fund they give unknown. The engine sends OpenFIGI the tickers and their exchange codes, at most 20 requests a minute, and stores nothing. An OpenFIGI that cannot be read gives unknown, not a failure. It does not say that one ticker replaced another. License class open."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
     "properties": {},
     "type": "object"
    },

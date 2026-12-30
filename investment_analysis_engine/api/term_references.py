@@ -34,6 +34,7 @@ from investment_analysis_engine.data.financial.provenance import (
 from investment_analysis_engine.data.financial.quote_freshness import QUOTE_FRESHNESS_STATUS_TERMS
 from investment_analysis_engine.data.instrument_profile import INSTRUMENT_KIND_TERMS
 from investment_analysis_engine.data.license_classes import LICENSE_CLASS_TERMS
+from investment_analysis_engine.data.listing_match import LISTING_MATCH_REASON_TERMS, LISTING_MATCH_TERMS
 from investment_analysis_engine.data.listing_venue import LISTING_VENUE_TERMS
 from investment_analysis_engine.data.price_lookup import PRICE_REASON_CODE_TERMS
 from investment_analysis_engine.reporting.documents.prices import PRICE_KIND_TERMS, PRICE_OUTCOME_TERMS
@@ -63,6 +64,8 @@ SHARED_CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = {
     "IndustryClass": INDUSTRY_CLASS_TERMS,
     "InstrumentKind": INSTRUMENT_KIND_TERMS,
     "LicenseClass": LICENSE_CLASS_TERMS,
+    "ListingMatch": LISTING_MATCH_TERMS,
+    "ListingMatchReason": LISTING_MATCH_REASON_TERMS,
     "ListingVenue": LISTING_VENUE_TERMS,
     "MetricStatus": METRIC_STATUS_TERMS,
     "MissingReturnReason": MISSING_RETURN_TERMS,
