@@ -43,7 +43,7 @@ def main() -> int:
     """Ask about every pair and print the answers."""
     headers = {"Content-Type": "application/json", "User-Agent": USER_AGENT}
     for pair in PAIRS:
-        body = json.dumps([_job(written) for written in pair]).encode("utf-8")
+        body = json.dumps([_job(written) for written in pair], ensure_ascii=False).encode("utf-8")
         with urllib.request.urlopen(urllib.request.Request(URL, data=body, headers=headers), timeout=60) as response:
             answers = json.load(response)
         for written, answer in zip(pair, answers, strict=True):
