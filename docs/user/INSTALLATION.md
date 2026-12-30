@@ -94,7 +94,7 @@ starts at login. A computer that nobody logs into, such as a small computer on a
 Linux to start your services when the computer starts. On Linux, add the option when you install or enable the start at login:
 
 ```bash
-sh install.sh --start-without-login
+sh install.sh install --start-without-login
 ian service enable --start-without-login
 ```
 
