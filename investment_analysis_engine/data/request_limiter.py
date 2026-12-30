@@ -51,7 +51,8 @@ def limiter_state_path(data_dir: Path, provider_id: str) -> Path:
 class RequestLimiter:
     """Spaces the requests of one provider at *requests_per_second* across every process that shares *state_file*.
 
-    The limiter never refuses a request: it makes the caller wait. If the state file cannot be used (a read-only
+    :meth:`wait_for_slot` never refuses a request: it makes the caller wait; :meth:`try_wait_for_slot` gives up when
+    the wait would be too long. If the state file cannot be used (a read-only
     folder, for example), the limiter logs one warning and spaces only the requests of this process, so an analysis
     is not stopped by a limiter fault.
     """
@@ -77,16 +78,25 @@ class RequestLimiter:
 
     def wait_for_slot(self) -> None:
         """Return when the caller may send one request, after waiting for its reserved start time."""
+        self.try_wait_for_slot(float("inf"))
+
+    def try_wait_for_slot(self, max_seconds: float) -> bool:
+        """Wait for a slot no more than *max_seconds* ahead, or reserve nothing and return ``False``."""
         with self._thread_lock:
             try:
-                start = self._reserve_shared()
+                start = self._reserve_shared(max_seconds)
             except OSError as error:
                 self._warn(error)
                 start = self._reserve(self._local_next)
+                if start - self._clock() > max_seconds:
+                    return False
                 self._local_next = start + self._spacing
+        if start is None:
+            return False
         delay = start - self._clock()
         if delay > 0:
             self._sleep(delay)
+        return True
 
     def _reserve(self, next_free: float) -> float:
         """Return the start time for a request, given the earliest free time recorded so far."""
@@ -95,13 +105,18 @@ class RequestLimiter:
             next_free = now
         return max(now, next_free)
 
-    def _reserve_shared(self) -> float:
-        """Reserve a start time in the shared state file, holding its file lock only while it is read and written."""
+    def _reserve_shared(self, max_seconds: float) -> float | None:
+        """Reserve a start time in the shared state file, holding its file lock only while it is read and written.
+
+        Returns ``None``, and reserves nothing, when the start time is more than *max_seconds* ahead.
+        """
         self._state_file.parent.mkdir(parents=True, exist_ok=True)
         descriptor = os.open(str(self._state_file) + ".lock", os.O_RDWR | os.O_CREAT, 0o600)
         try:
             self._take_lock(descriptor)
             start = self._reserve(self._read_state())
+            if start - self._clock() > max_seconds:
+                return None
             self._state_file.write_text(repr(start + self._spacing), encoding="utf-8")
             return start
         finally:

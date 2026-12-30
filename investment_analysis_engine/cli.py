@@ -20,6 +20,7 @@ from investment_analysis_engine.cli_exchange_rates import register as register_e
 from investment_analysis_engine.cli_health import register as register_health_command
 from investment_analysis_engine.cli_host import register as register_host_commands
 from investment_analysis_engine.cli_instrument import register as register_instrument_commands
+from investment_analysis_engine.cli_listing_match import register as register_listing_match_command
 from investment_analysis_engine.cli_portfolio import register as register_portfolio_commands
 from investment_analysis_engine.cli_prices import register as register_prices_command
 from investment_analysis_engine.cli_sample_workspace import print_sample_notice
@@ -55,6 +56,7 @@ register_user_commands(app)
 register_schedule_commands(app)
 register_instrument_commands(app)
 register_exchange_rates_command(app)
+register_listing_match_command(app)
 register_prices_command(app)
 register_about_command(app)
 register_health_command(app)

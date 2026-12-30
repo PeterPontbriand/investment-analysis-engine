@@ -1589,6 +1589,8 @@
         "missing-return-invalid-close",
         "missing-return-conflicting-closes",
         "missing-return-no-prior-month-close",
+        "listing-match",
+        "listing-match-unknown",
         "license-open",
         "license-attribution-required",
         "license-personal-use-only",
@@ -2557,6 +2559,18 @@
       "definition": "The connection from a ticker listed outside the United States to the US ticker of the same share class. It lets an analysis find that company's SEC filings.",
       "group": "market-data-and-timing",
       "name": "Linked Listing"
+    },
+    "listing-match": {
+      "body": "`same` means that both tickers carry one share-class [FIGI](help:terms/figi). `different` means that both are company shares and their identifiers differ. A fund can give its Canadian-dollar and US-dollar listings different identifiers, so two differing identifiers of a fund prove nothing, and the answer is [unknown](help:terms/listing-match-unknown). The answer is about today's listings, because an old ticker can have been reused.",
+      "definition": "The answer to whether two ticker symbols are listings of one instrument: the same, different or unknown. It comes from share-class identifiers, never from names.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Listing Match"
+    },
+    "listing-match-unknown": {
+      "body": "The reason says why. `ticker_form_not_supported`: only US tickers and tickers ending in .TO, .V, .NE or .CN are looked up. `ticker_not_found`: no listing is known under one of the tickers. `share_class_ambiguous`: one ticker has more than one share class. `fund_identifiers_differ`: the identifiers differ and at least one ticker is not a company share. `source_unavailable`: OpenFIGI could not be read. `source_busy`: OpenFIGI takes a limited number of requests, so try again in a minute. See [listing match](help:terms/listing-match).",
+      "definition": "The two tickers may or may not be the same instrument, and nothing certain decides it. Ask someone who knows, or check the fund's or company's own documents.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Unknown Listing Match"
     },
     "listing-venue": {
       "body": "You see the data source's own wording and, when this application recognizes that wording, the name of the market it stands for. A venue it does not recognize is shown in the data source's words alone, and this entry explains it. The venue is as the data source reports it, and two data sources can report different venues for the same ticker. A cryptocurrency is not listed on an exchange, and a data source's venue text for one may name where its price comes from rather than an exchange. See [instrument profile](help:terms/instrument-profile) and [security identity](help:terms/security-identity).\n\nThe markets this application recognizes are explained in [Nasdaq Stock Market](help:terms/listing-venue-nasdaq), [New York Stock Exchange](help:terms/listing-venue-nyse), [NYSE Group Exchange](help:terms/listing-venue-nyse-group), [NYSE Arca](help:terms/listing-venue-nyse-arca), [NYSE American](help:terms/listing-venue-nyse-american), [Cboe U.S. Equities Exchange](help:terms/listing-venue-cboe), [Cboe BZX Exchange](help:terms/listing-venue-cboe-bzx), [Texas Stock Exchange](help:terms/listing-venue-txse), [Over-the-Counter Market](help:terms/listing-venue-otc), [Toronto Stock Exchange](help:terms/listing-venue-tsx), [TSX Venture Exchange](help:terms/listing-venue-tsxv), [Cboe Canada](help:terms/listing-venue-cboe-canada) and [Canadian Securities Exchange](help:terms/listing-venue-cse).",

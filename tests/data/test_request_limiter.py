@@ -215,3 +215,17 @@ def test_every_sec_transport_of_the_composition_waits_for_the_limiter(
             fetcher("not a url")
 
     assert len(waits) == 6
+
+
+def test_a_slot_too_far_ahead_is_refused_and_not_reserved(tmp_path: Path) -> None:
+    fake = _Time()
+    limiter = _limiter(tmp_path / "p.state", fake, rate=0.25)
+
+    assert limiter.try_wait_for_slot(5.0)
+    assert limiter.try_wait_for_slot(5.0)
+    assert fake.sleeps == [4.0]
+    fake.now -= 2.0
+    assert not limiter.try_wait_for_slot(5.0)
+    fake.now += 2.0
+    assert limiter.try_wait_for_slot(5.0)
+    assert fake.sleeps == [4.0, 4.0]
