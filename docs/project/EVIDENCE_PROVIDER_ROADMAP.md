@@ -70,7 +70,9 @@ differentiators.
   the primary key, dated ticker changes, delisted companies, and FIGI mapping via the free
   OpenFIGI service. Screens without delisted companies are biased toward survivors. The future
   predictive evaluator ([Product boundaries](MASTER_PLAN.md#25-product-boundaries)) is the main
-  consumer of this history.
+  consumer of this history. Ticker changes have no source yet: OpenFIGI keeps an identifier through a change but
+  documents no lookup of a former ticker, and no other free source without a key was found
+  ([listing match record](LISTING_MATCH_RECORD.md)).
 - **Bitemporal facts and restatement evidence.** Record when each value was learned, not only when
   it became available, so "what was known on date X" and "what is true now" are both answerable.
   Restatements (10-K/A amendments, revised XBRL facts) become evidence in their own right.

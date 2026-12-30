@@ -441,6 +441,18 @@ writes it (`GBp` is pence, a hundredth of `GBP`), and is never converted. A tick
 prints the others. The command takes at most 50 tickers, each given once. `--json` prints the document published as
 `schemas/prices.schema.json`, which the [API guide](API.md#prices) describes.
 
+## Comparing two tickers
+
+```text
+ian listing-match DLR.TO DLR-U.TO
+ian listing-match NTR.TO NTR --json
+```
+
+`ian listing-match` says whether two tickers are listings of one instrument: the same, different or unknown. The
+answer comes from share-class identifiers, never from names, and an unknown answer says why. The two tickers and their
+exchange codes are sent to OpenFIGI, and nothing is saved. The [API guide](API.md#listing-match) gives the rules and
+the JSON document.
+
 ## Showing exchange rates
 
 ```bash

@@ -17,10 +17,14 @@ from investment_analysis_engine.core.operator_errors import AnalysisConfiguratio
 from investment_analysis_engine.data.cached_client import CachedHistoricalDataClient
 from investment_analysis_engine.data.financial.cache import ResolvedInputSeriesCacheProtocol
 from investment_analysis_engine.data.financial.production import ProductionFinancialFactsProvider
-from investment_analysis_engine.data.http_json import fetch_json
+from investment_analysis_engine.data.http_json import fetch_json, post_json
 from investment_analysis_engine.data.instrument_profile_cache import CachedInstrumentProfileResolver
 from investment_analysis_engine.data.market_data import SPLIT_ADJUSTED_PRICE
-from investment_analysis_engine.data.openfigi.client import OpenFigiClient
+from investment_analysis_engine.data.openfigi.client import (
+    OPENFIGI_PROVIDER_ID,
+    OPENFIGI_REQUESTS_PER_SECOND,
+    OpenFigiClient,
+)
 from investment_analysis_engine.data.provider_checks import (
     ConnectionStep,
     ProviderClients,
@@ -74,6 +78,14 @@ def yahoo_request_limiter(context: ApplicationContext) -> RequestLimiter:
     )
 
 
+def openfigi_request_limiter(context: ApplicationContext) -> RequestLimiter:
+    """Return the OpenFIGI request limiter that every engine process of this computer shares."""
+    return RequestLimiter(
+        limiter_state_path(context.settings.data_dir, OPENFIGI_PROVIDER_ID),
+        requests_per_second=OPENFIGI_REQUESTS_PER_SECOND,
+    )
+
+
 def build_yfinance_client(
     context: ApplicationContext,
     *,
@@ -114,7 +126,7 @@ def build_sec_edgar_adapter(context: ApplicationContext) -> SecEdgarFinancialFac
         request_limiter=sec_request_limiter(context),
         user_agent=user_agent,
         ticker_overrides=overrides,
-        listing_source=OpenFigiClient(),
+        listing_source=OpenFigiClient(poster=limited(post_json, openfigi_request_limiter(context))),
         listing_links=context.listing_links,
     )
 

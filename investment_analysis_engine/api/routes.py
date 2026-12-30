@@ -56,6 +56,7 @@ from investment_analysis_engine.reporting.documents.company_about import Company
 from investment_analysis_engine.reporting.documents.exchange_rates import RATE_RULE_TEXT, ExchangeRatesDocument
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.instrument_profile import InstrumentProfileDocument
+from investment_analysis_engine.reporting.documents.listing_match import ListingMatchDocument
 from investment_analysis_engine.reporting.documents.prices import PricesDocument
 from investment_analysis_engine.strategy_wiring import PORTFOLIO_STRATEGIES, STRATEGIES
 from investment_analysis_engine.workspace.runs import RUN_QUERY_MAX_LIMIT
@@ -507,6 +508,23 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
             ),
         ),
         _responses((ExchangeRatesDocument,), database=True),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/listing-match",
+        "get_listing_match",
+        "Say whether two tickers are listings of one instrument: same, different or unknown with a reason_code. The "
+        "answer comes from the share-class identifiers of OpenFIGI, never from names, and is about today's listings. "
+        "US tickers and tickers ending in .TO, .V, .NE or .CN are looked up. Differing identifiers give different only "
+        "for company shares; for a fund they give unknown. The engine sends OpenFIGI the tickers and their exchange "
+        "codes, at most 20 requests a minute, and stores nothing. An OpenFIGI that cannot be read gives unknown, not a "
+        "failure. It does not say that one ticker replaced another. License class open.",
+        (
+            _query("first", "One ticker, which is trimmed and upper-cased.", ("type", "string"), required=True),
+            _query("second", "The other ticker, which must differ from the first.", ("type", "string"), required=True),
+        ),
+        _responses((ListingMatchDocument,), database=False),
         scope=Scope.READ,
     ),
     RouteSpec(
