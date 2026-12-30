@@ -20,6 +20,7 @@ from investment_analysis_engine.reporting.documents.exchange_rates import Exchan
 from investment_analysis_engine.reporting.documents.failure import FailureEnvelope
 from investment_analysis_engine.reporting.documents.health import ProviderHealthDocument
 from investment_analysis_engine.reporting.documents.instrument_profile import InstrumentProfileDocument
+from investment_analysis_engine.reporting.documents.listing_match import ListingMatchDocument
 from investment_analysis_engine.reporting.documents.prices import PricesDocument
 from investment_analysis_engine.workspace_documents.database_care import (
     BackupDocument,
@@ -96,6 +97,7 @@ DOCUMENTS: Final = (
     JsonDocument("instrument-profile.schema.json", InstrumentProfileDocument, ("instrument show",)),
     JsonDocument("company-about.schema.json", CompanyAboutDocument, ("instrument about",)),
     JsonDocument("exchange-rates.schema.json", ExchangeRatesDocument, ("exchange-rates",)),
+    JsonDocument("listing-match.schema.json", ListingMatchDocument, ("listing-match",)),
     JsonDocument("prices.schema.json", PricesDocument, ("prices",)),
     JsonDocument("workspaces.schema.json", WorkspacesDocument, ("workspace list",)),
     JsonDocument("workspace.schema.json", WorkspaceDocument, ("workspace create", "workspace delete")),

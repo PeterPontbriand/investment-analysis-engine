@@ -5894,6 +5894,106 @@
         "title": "LineagePart",
         "type": "object"
       },
+      "ListingMatch": {
+        "description": "The answer about two tickers.",
+        "enum": [
+          "same",
+          "different",
+          "unknown"
+        ],
+        "title": "ListingMatch",
+        "type": "string"
+      },
+      "ListingMatchDocument": {
+        "additionalProperties": false,
+        "description": "Whether two tickers are listings of one instrument, as they are listed today.\n\n``schema_version`` is this document's own lineage and is independent of every other document's.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/ListingMatch",
+            "description": "`same`: both tickers have one share-class identifier. `different`: they are company shares with two differing identifiers. `unknown`: neither is certain, so ask the user. The answer is about today's listings: an old ticker can have been reused."
+          },
+          "checked_at": {
+            "description": "When the answer was given.",
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "first": {
+            "description": "The first ticker, trimmed and upper-cased.",
+            "title": "First",
+            "type": "string"
+          },
+          "license_classes": {
+            "$ref": "#/components/schemas/LicenseClassesPart",
+            "description": "The license classes of the data source's data in the document; empty when it gave none."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same as `reason_code`, in words for people; null when it is null.",
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListingMatchReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the answer is `unknown`; null otherwise."
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "description": "The version of this document's shape. It rises when a field is added, removed or changes meaning.",
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "second": {
+            "description": "The second ticker, trimmed and upper-cased.",
+            "title": "Second",
+            "type": "string"
+          },
+          "source": {
+            "description": "The identifier of the data source, such as `yahoo_finance`.",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first",
+          "second",
+          "answer",
+          "reason_code",
+          "reason",
+          "source",
+          "checked_at",
+          "license_classes"
+        ],
+        "title": "ListingMatchDocument",
+        "type": "object"
+      },
+      "ListingMatchReason": {
+        "description": "Why the answer is ``UNKNOWN``.",
+        "enum": [
+          "ticker_form_not_supported",
+          "ticker_not_found",
+          "share_class_ambiguous",
+          "fund_identifiers_differ",
+          "source_unavailable",
+          "source_busy"
+        ],
+        "title": "ListingMatchReason",
+        "type": "string"
+      },
       "ListingVenue": {
         "description": "A reviewed listing venue: one exchange, a group of exchanges or the over-the-counter market.",
         "enum": [
@@ -19981,6 +20081,335 @@
         },
         "summary": "Look up the instrument profile of a ticker as an analysis does: the stored one while it is fresh, else a live lookup.",
         "x-ian-scope": "analyze"
+      }
+    },
+    "/v1/listing-match": {
+      "get": {
+        "operationId": "get_listing_match",
+        "parameters": [
+          {
+            "description": "One ticker, which is trimmed and upper-cased.",
+            "in": "query",
+            "name": "first",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The other ticker, which must differ from the first.",
+            "in": "query",
+            "name": "second",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingMatchDocument"
+                }
+              }
+            },
+            "description": "The document.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "A rejected parameter, or a Host or Origin the server does not allow.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No valid bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "WWW-Authenticate": {
+                "description": "The challenge: Bearer.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The token does not grant the permission the endpoint needs.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "No such resource or workspace, or, for a request that asks a data provider, no data provider has data for it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "The endpoint does not accept this method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureEnvelope"
+                }
+              }
+            },
+            "description": "An unexpected failure.",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Language": {
+                "description": "The tag of the locale the engine's text is in.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace": {
+                "description": "The name of the workspace the request used: default, or the one the request header named.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "IAN-Workspace-Kind": {
+                "description": "The kind of that workspace: user, or sample.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Names Accept-Language, and also Origin for a request from an allowed origin.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Say whether two tickers are listings of one instrument: same, different or unknown with a reason_code. The answer comes from the share-class identifiers of OpenFIGI, never from names, and is about today's listings. US tickers and tickers ending in .TO, .V, .NE or .CN are looked up. Differing identifiers give different only for company shares; for a fund they give unknown. The engine sends OpenFIGI the tickers and their exchange codes, at most 20 requests a minute, and stores nothing. An OpenFIGI that cannot be read gives unknown, not a failure. It does not say that one ticker replaced another. License class open.",
+        "x-ian-scope": "read"
       }
     },
     "/v1/openapi.json": {

@@ -1,7 +1,8 @@
-"""Find the US listing of a Canadian ticker's share class through OpenFIGI.
+"""Read share-class identifiers from OpenFIGI.
 
-Two requests per ticker. The first asks for the ticker on its venue and gets the share-class FIGI, the identifier that
-every listing of one share class carries. The second asks for every listing of that share class and takes the one
+To compare two tickers, one request asks for both. To find the US listing of a Canadian ticker's share class, two
+requests are made per ticker. The first asks for the ticker on its venue and gets the share-class FIGI, the identifier
+that every listing of one share class carries. The second asks for every listing of that share class and takes the one
 whose exchange code is ``US``, the US composite listing. Only the ticker, the venue code and the security type are
 sent, with a generic client name: nothing about the user.
 """
@@ -15,11 +16,14 @@ from investment_analysis_engine.core.provider_failure_kind import ProviderFailur
 from investment_analysis_engine.data.financial.facts import FinancialProviderError
 from investment_analysis_engine.data.http_json import JsonPoster, post_json
 from investment_analysis_engine.data.listing_link import ListingLinkOutcome, ListingLookup, venue_request
+from investment_analysis_engine.data.listing_match import ListingIdentity, ListingQuery
 
 OPENFIGI_PROVIDER_ID: Final = "openfigi"
 _MAPPING_URL: Final = "https://api.openfigi.com/v3/mapping"
 _HEADERS: Final = {"User-Agent": "investment-analysis-engine", "Accept": "application/json"}
 _US_COMPOSITE_EXCHANGE_CODE: Final = "US"
+OPENFIGI_REQUESTS_PER_SECOND: Final = 20 / 60
+"""The rate the engine sends at: OpenFIGI allows 25 mapping requests a minute without a key."""
 
 
 def _unexpected(message: str) -> FinancialProviderError:
@@ -31,11 +35,15 @@ def _unexpected(message: str) -> FinancialProviderError:
     )
 
 
-def _listings(answer: object) -> tuple[Sequence[Mapping[str, object]], bool]:
-    """Return the listings of a one-job answer and whether the service reported no identifier for the job."""
-    if not isinstance(answer, list) or len(answer) != 1 or not isinstance(answer[0], Mapping):
-        raise _unexpected("a one-job request must be answered by a list of one item")
-    item = answer[0]
+def _items(answer: object, jobs: int) -> Sequence[Mapping[str, object]]:
+    """Return the items of an answer that must hold one item for each job."""
+    if not isinstance(answer, list) or len(answer) != jobs or not all(isinstance(item, Mapping) for item in answer):
+        raise _unexpected(f"a request of {jobs} must be answered by a list of as many items")
+    return answer
+
+
+def _listings(item: Mapping[str, object]) -> tuple[Sequence[Mapping[str, object]], bool]:
+    """Return the listings of one job's answer and whether the service reported no identifier for the job."""
     if "error" in item:
         raise _unexpected(f"the service reported an error ({item['error']})")
     data = item.get("data")
@@ -44,6 +52,20 @@ def _listings(answer: object) -> tuple[Sequence[Mapping[str, object]], bool]:
     if not isinstance(data, list) or not all(isinstance(entry, Mapping) for entry in data):
         raise _unexpected("the listings were not a list of objects")
     return data, False
+
+
+def _identity(item: Mapping[str, object]) -> ListingIdentity:
+    """Return the share-class identifiers and security types of one job's listings; a missing field adds none."""
+    listings, _ = _listings(item)
+
+    def texts(key: str) -> frozenset[str]:
+        values = (entry.get(key) for entry in listings)
+        return frozenset(value.strip() for value in values if isinstance(value, str) and value.strip())
+
+    figis = texts("shareClassFIGI")
+    types = texts("securityType2")
+    complete = all(isinstance(entry.get("securityType2"), str) for entry in listings)
+    return ListingIdentity(figis, types if complete else frozenset())
 
 
 class OpenFigiClient:
@@ -84,9 +106,27 @@ class OpenFigiClient:
             return ListingLookup(ListingLinkOutcome.US_LISTING_AMBIGUOUS, share_class_figi=figi)
         return ListingLookup(ListingLinkOutcome.LINKED, share_class_figi=figi, us_ticker=next(iter(us_tickers)))
 
+    def identify(self, queries: Sequence[ListingQuery]) -> Sequence[ListingIdentity]:
+        """Return the identity of each query, asked in one request and not filtered by security type.
+
+        Raises:
+            FinancialProviderError: If OpenFIGI cannot be reached, refuses the request or answers in another shape.
+        """
+        jobs = [
+            {"idType": "TICKER", "idValue": query.symbol}
+            | ({"micCode": query.mic_code} if query.mic_code else {})
+            | ({"exchCode": query.exchange_code} if query.exchange_code else {})
+            for query in queries
+        ]
+        return tuple(_identity(item) for item in _items(self._send(jobs), len(jobs)))
+
+    def _send(self, jobs: Sequence[Mapping[str, str]]) -> object:
+        """Send mapping jobs and return the decoded answer."""
+        return self._post(_MAPPING_URL, list(jobs), headers=_HEADERS, provider_id=OPENFIGI_PROVIDER_ID)
+
     def _ask(self, job: Mapping[str, str]) -> tuple[Sequence[Mapping[str, object]], bool]:
         """Send one mapping job and return its listings and whether the service found no identifier."""
-        return _listings(self._post(_MAPPING_URL, [job], headers=_HEADERS, provider_id=OPENFIGI_PROVIDER_ID))
+        return _listings(_items(self._send([job]), 1)[0])
 
     @staticmethod
     def _text(entry: Mapping[str, object], key: str) -> str:
@@ -97,4 +137,4 @@ class OpenFigiClient:
         return value.strip()
 
 
-__all__ = ["OPENFIGI_PROVIDER_ID", "OpenFigiClient"]
+__all__ = ["OPENFIGI_PROVIDER_ID", "OPENFIGI_REQUESTS_PER_SECOND", "OpenFigiClient"]

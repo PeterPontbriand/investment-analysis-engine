@@ -178,7 +178,7 @@ APPLICATION_COMPOSITION_MEMBERS: frozenset[str] = frozenset({"run"})
 """The documented members of a strategy's application-tier composition."""
 
 NON_STRATEGY_COMMANDS: frozenset[str] = frozenset(
-    {"about", "evaluate", "exchange-rates", "health", "prices", "refresh", "serve"}
+    {"about", "evaluate", "exchange-rates", "health", "listing-match", "prices", "refresh", "serve"}
 )
 """The top-level commands that are not a strategy's direct command; command groups are recognized by type."""
 
