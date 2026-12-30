@@ -16,16 +16,16 @@
 
 ## 2. Sequence and status
 
-The run was not a condition of release 1.0.0, and it did not start before it.
+The run is deferred to a future milestone. The project owner decided this on 2026-12-29, because other work comes first. No milestone is chosen yet. No release waits for the run.
 
-- **Reconsider at:** the next strategy of [Strategy growth](MASTER_PLAN.md#strategy-growth), the work after release 1.0.0.
+- **Reconsider at:** the planning of the next milestone.
 
-One run is active at a time. Run 1 starts when the project owner says "go" in the project chat. Its phase 1 then becomes Next. The Altman Z-Score decision list is settled first, so that no strategy decision list is under review twice.
+One run is active at a time. Run 1 starts only when the project owner says "go" in the project chat. Its phase 1 then becomes Next. The Altman Z-Score decision list is settled first, so that no strategy decision list is under review twice.
 
 | Unit | Scope | Status | Completed |
 | :--- | :--- | :--- | :--- |
-| Run 1, phase 1 | [Issue, decision list, review, revision and approval](#run-1-phase-1--issue-and-decision-list) | Planned | |
-| Run 1, phase 2 | [Spec, fork and code pull request](#run-1-phase-2--spec-and-code-pull-request) | Planned | |
+| Run 1, phase 1 | [Issue, decision list, review, revision and approval](#run-1-phase-1--issue-and-decision-list) | Deferred | |
+| Run 1, phase 2 | [Spec, fork and code pull request](#run-1-phase-2--spec-and-code-pull-request) | Deferred | |
 
 ## 3. The units
 
