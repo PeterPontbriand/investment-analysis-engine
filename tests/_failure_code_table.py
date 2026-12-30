@@ -14,6 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 from investment_analysis_engine.api.help_documents import HelpDocumentNotFoundError, HelpTermNotFoundError
+from investment_analysis_engine.application.backup_copies import BackupCopyError
 from investment_analysis_engine.application.clients import ClientNotFoundError, ScopeNotGrantedError
 from investment_analysis_engine.application.company_about import CompanyAboutNotFoundError
 from investment_analysis_engine.application.database_care import OperationInProgressError
@@ -180,6 +181,7 @@ PINNED_CLASSIFICATIONS: tuple[PinnedClassification, ...] = (
     _row(WorkspaceNameConflictError, "workspace_name_conflict", "error"),
     _row(UserLimitReachedError, "user_limit_reached", "error"),
     _row(ServiceStoreUnreadableError, "configuration_error", "error"),
+    _row(BackupCopyError, "configuration_error", "error"),
     _row(HelpTermNotFoundError, "help_term_not_found", "error"),
     _row(HelpDocumentNotFoundError, "help_document_not_found", "error"),
     _row(InstrumentProfileNotFoundError, "instrument_profile_not_found", "error"),
