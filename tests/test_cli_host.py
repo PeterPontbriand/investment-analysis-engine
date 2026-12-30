@@ -134,7 +134,8 @@ def test_a_join_needs_the_code_and_asks_for_it_when_it_is_left_out() -> None:
     assert "AAAA-AAAA" not in result.output.replace("Pairing code", "")
 
 
-def test_pull_reports_that_an_engine_with_no_group_copies_nothing(isolated_cli_settings: ProjectSettings) -> None:
+@pytest.mark.usefixtures("isolated_cli_settings")
+def test_pull_reports_that_an_engine_with_no_group_copies_nothing() -> None:
     result = runner.invoke(app, ["host", "pull"])
 
     assert result.exit_code == 0, result.output
