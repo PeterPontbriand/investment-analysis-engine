@@ -2,7 +2,9 @@
 
 import json
 import shutil
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from typer.testing import CliRunner
@@ -267,7 +269,10 @@ def test_the_uninstall_text_says_that_lingering_stays_on_and_how_to_turn_it_off(
 
     _install(setup)
     monkeypatch.setattr("investment_analysis_engine.cli_service.LingerControl", Lingering)
-    monkeypatch.setattr("investment_analysis_engine.cli_service.sys.platform", "linux")
+    # Only the command module is told it runs on Linux. Setting sys.platform itself would also move the file locks to
+    # fcntl, which Windows does not have.
+    linux = SimpleNamespace(platform="linux", executable=sys.executable)
+    monkeypatch.setattr("investment_analysis_engine.cli_service.sys", linux)
 
     result = runner.invoke(cli_service.service_app, ["uninstall"])
 
