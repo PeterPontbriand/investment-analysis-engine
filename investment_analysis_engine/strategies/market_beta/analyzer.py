@@ -175,10 +175,10 @@ class MarketBetaResult:
         effective_as_of: The boundary the run applied.
         instrument_profile: The identity evidence the run was given.
         execution_status: ``ok`` for a beta; ``input_unavailable`` for too few month pairs, a currency that cannot be
-            converted, a benchmark that does not vary or a ``no_data`` provider failure; ``provider_error`` after any
-            other provider failure.
-        reason_code: Why the run is not ``ok``; ``None`` for ``ok``.
-        reason: A non-empty explanation exactly when ``reason_code`` is set.
+            converted, a benchmark that does not vary, a price history that failed the data-quality check or a
+            ``no_data`` provider failure; ``provider_error`` after any other provider failure.
+        reason_code: Why the run is not ``ok``; ``None`` for ``ok`` and for a failed data-quality check.
+        reason: A non-empty explanation exactly when the run is not ``ok``.
         periods: The calendar months of the window.
         minimum_periods: The fewest month pairs the run required.
         first_month: The first month of the window.
@@ -224,10 +224,12 @@ class MarketBetaResult:
     def __post_init__(self) -> None:
         """Require the fields of each status to agree."""
         status = self.execution_status
-        if (status is CalculationStatus.OK) != (self.reason_code is None):
-            raise ValueError("A reason code is set exactly when the run is not ok.")
-        if (self.reason_code is None) != (self.reason is None):
-            raise ValueError("A reason is set exactly when there is a reason code.")
+        if (status is CalculationStatus.OK) != (self.reason is None):
+            raise ValueError("A reason is set exactly when the run is not ok.")
+        if status is CalculationStatus.OK and self.reason_code is not None:
+            raise ValueError("An ok run has no reason code.")
+        if self.reason_code is None and status not in (CalculationStatus.OK, CalculationStatus.INPUT_UNAVAILABLE):
+            raise ValueError("Only an unavailable input, a failed data-quality check, has no reason code.")
         if status is CalculationStatus.OK and (
             self.statistics is None or self.statistics.beta.status is not MetricStatus.OK
         ):
@@ -298,7 +300,7 @@ class _Stop:
     """Why a run stopped before the statistics."""
 
     status: CalculationStatus
-    reason_code: ReasonCode
+    reason_code: ReasonCode | None
     reason: str
     input_failure: MetricInputsFailure | None = None
 
@@ -398,8 +400,11 @@ class MarketBetaAnalyzer(BaseAnalyzer[MarketBetaResult, MarketBetaConfig]):
                 reason = _PROVIDER_FAILURE_MESSAGE.format(ticker=ticker)
             return _provider_stop(input_name, reason, None if record is None else record.for_input(input_name))
         except HistoricalDataQualityError as error:
-            return _provider_stop(
-                input_name, f"The price history of {ticker} failed the data-quality check: {error}", None
+            # The data source answered and the data was refused, so this is no provider failure and has no code.
+            return _Stop(
+                CalculationStatus.INPUT_UNAVAILABLE,
+                None,
+                f"The price history of {ticker} failed the data-quality check: {error}",
             )
 
     def _leg(

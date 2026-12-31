@@ -279,6 +279,8 @@ Overrides are recorded as overrides rather than being presented as provider-veri
 
 Company facts come from SEC EDGAR, and share prices and price histories come from Yahoo Finance. Each [strategy guide](strategies/README.md) describes the inputs its command reads. No option selects another source, so a result never silently substitutes a different source or financial basis.
 
+Yahoo Finance can list the newest day of a price history before it has that day's prices. When the last day has no open, high, low or close, and it is at most five days old, the application leaves that day out and uses the days before it. The result shows the date of the last price it used, and the log has one warning with the ticker and the day. A day that has only some of its prices, a second missing day or an older missing day fails the data-quality check.
+
 ## When a command cannot produce a result
 
 Common reasons include:
