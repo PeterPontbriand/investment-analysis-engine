@@ -52,9 +52,9 @@ def _caller(depth: int) -> str:
 class BlockedYFinance:
     """Stand-in for the ``yfinance`` module whose network entry points fail loudly and are recorded.
 
-    ``investment_analysis_engine/data/yfinance/client.py`` reaches the network only through ``yf.download`` and
-    ``yf.Ticker`` (``fast_info`` / ``info``), so guarding those two names covers every ``YFinanceClient`` network
-    method.
+    ``investment_analysis_engine/data/yfinance/client.py`` reaches the network only through
+    ``yf.Ticker`` (``history`` / ``fast_info`` / ``info``), so guarding that name covers every ``YFinanceClient``
+    network method. ``download`` is guarded too, so that a return to it cannot make a live call.
     """
 
     def __init__(self) -> None:

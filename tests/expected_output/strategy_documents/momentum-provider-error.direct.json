@@ -38,7 +38,7 @@
   "explanation": {
     "needs": "Momentum compares a stock's recent prices with its longer-term trend, so it needs a daily price history at least as long as the longest window in its settings.",
     "found": "Yahoo Finance was limiting how many requests it accepts.",
-    "why_no_number": "Without daily price history the analysis cannot be calculated, and no older or estimated value is used in its place.",
+    "why_no_number": "Without daily price history the analysis cannot be calculated, and no older or estimated value is used in its place. Any earlier saved result stays in the history, with its own date.",
     "you_can": "Wait a few minutes and run the analysis again.",
     "term": "unavailable-by-design"
   },

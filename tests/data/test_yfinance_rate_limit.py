@@ -1,7 +1,6 @@
 """Yahoo throttling through the real library, with its HTTP layer stubbed to answer 429; no network.
 
-The library raises its own rate-limit error from the quote and metadata reads, but ``yf.download`` swallows it and
-returns an empty frame, so the history path cannot tell throttling from an empty answer and reports ``no_data``.
+The library raises its own rate-limit error from the quote, metadata and history reads.
 """
 
 from collections.abc import Iterator
@@ -60,7 +59,7 @@ def test_the_metadata_read_reports_the_library_rate_limit_error_as_rate_limited(
 
 
 @pytest.mark.usefixtures("throttled_yahoo")
-def test_a_throttled_history_download_stays_no_data_because_the_library_swallows_the_error() -> None:
+def test_the_history_read_reports_the_library_rate_limit_error_as_rate_limited() -> None:
     with pytest.raises(DataFetchError) as raised:
         YFinanceClient().fetch_data("AAPL", "2026-01-01")
-    assert (raised.value.kind, raised.value.provider_id) == (ProviderFailureKind.NO_DATA, "yfinance")
+    assert (raised.value.kind, raised.value.provider_id) == (ProviderFailureKind.RATE_LIMITED, "yfinance")

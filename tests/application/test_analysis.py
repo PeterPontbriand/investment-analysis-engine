@@ -333,7 +333,7 @@ def test_an_unavailable_run_stopped_by_a_no_data_failure_still_runs_the_check_an
     probe = _Probe()
 
     with (
-        patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=pd.DataFrame()),
+        patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=pd.DataFrame()),
         injected_probe(probe),
     ):
         outcome = analyze(context, "ZZZZQ", _SELECTIONS["momentum"], save=True, provider_check=True)

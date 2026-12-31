@@ -21,6 +21,8 @@ from investment_analysis_engine.core.failure_codes import PROVIDER_FAILURE_CODES
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.base_client import DataFetchError
 from investment_analysis_engine.data.financial.facts import FinancialProviderError
+from investment_analysis_engine.data.provider_failure import failure_record
+from investment_analysis_engine.reporting.provider_messages import changed_answer_message
 from investment_analysis_engine.workspace.capture import ExecutionCapture
 
 logger = logging.getLogger(__name__)
@@ -112,6 +114,9 @@ def provider_failure_message(error: DataFetchError | FinancialProviderError, tic
     subject = ticker or "the requested instrument"
     if error.kind is None:
         return _UNCLASSIFIED_PROVIDER_FAILURE_MESSAGE.format(subject=subject)
+    changed = changed_answer_message(failure_record(error))
+    if changed is not None:
+        return f"Unable to analyze {subject}. {changed}"
     return _PROVIDER_FAILURE_MESSAGES[error.kind].format(subject=subject, provider=error.provider_id)
 
 

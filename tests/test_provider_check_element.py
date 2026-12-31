@@ -351,7 +351,8 @@ def test_only_the_shared_function_calls_the_probe() -> None:
         for call in ast.walk(function):
             if isinstance(call, ast.Call) and isinstance(call.func, ast.Name):
                 function_of_call.setdefault(call.func.id, set()).add(function.name)
-    assert function_of_call["_finding_of"] == {"provider_check_findings"}
+    # The refresh's breaker asks for one finding too, and shows nothing from it.
+    assert function_of_call["_finding_of"] == {"provider_check_findings", "provider_test_fails"}
 
 
 def test_a_presenter_does_not_call_the_probe() -> None:

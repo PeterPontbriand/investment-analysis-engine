@@ -45,7 +45,7 @@ from investment_analysis_engine.data.quality import (
     evaluate_historical_quality,
 )
 from investment_analysis_engine.data.quality_reporting import publish_quality
-from investment_analysis_engine.reporting.provider_messages import is_no_data, no_data_message
+from investment_analysis_engine.reporting.provider_messages import changed_answer_message, is_no_data, no_data_message
 
 _PRICE_INPUT: Final = "historical_close"
 _PRICE_HISTORY_LABEL: Final = "price history"
@@ -421,7 +421,7 @@ class MomentumInputResolver:
                 reason = no_data_message(record, what=_PRICE_HISTORY_LABEL, ticker=ticker)
                 code = ReasonCode.PROVIDER_NO_DATA
             else:
-                reason = _PROVIDER_FAILURE_MESSAGE
+                reason = changed_answer_message(record) or _PROVIDER_FAILURE_MESSAGE
                 code = ReasonCode.PROVIDER_ERROR
             outcome = (
                 ResolutionOutcome.UNAVAILABLE

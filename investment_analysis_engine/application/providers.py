@@ -99,7 +99,12 @@ def build_yfinance_client(
         clock: The client's aware clock; the current time when not given.
         on_request: Called once for each request the client sends, for a count of requests.
     """
-    return YFinanceClient(clock=clock, request_limiter=yahoo_request_limiter(context), on_request=on_request)
+    return YFinanceClient(
+        clock=clock,
+        request_limiter=yahoo_request_limiter(context),
+        on_request=on_request,
+        request_breaker=context.yahoo_breaker,
+    )
 
 
 def build_yfinance_quotes(context: ApplicationContext) -> YFinanceFinancialFactsAdapter:

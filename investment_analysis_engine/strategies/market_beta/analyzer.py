@@ -45,7 +45,7 @@ from investment_analysis_engine.data.instrument_profile import InstrumentProfile
 from investment_analysis_engine.data.market_data import HistoricalMarketData, MarketDataContext, MarketDataProvider
 from investment_analysis_engine.data.provider_failure import failure_record
 from investment_analysis_engine.data.quality import HistoricalDataQualityError
-from investment_analysis_engine.reporting.provider_messages import is_no_data, no_data_message
+from investment_analysis_engine.reporting.provider_messages import changed_answer_message, is_no_data, no_data_message
 from investment_analysis_engine.strategies.market_beta.vocabulary import (
     ANALYSIS_ID,
     MAX_PERIODS,
@@ -397,7 +397,7 @@ class MarketBetaAnalyzer(BaseAnalyzer[MarketBetaResult, MarketBetaConfig]):
             if record is not None and is_no_data(record):
                 reason = no_data_message(record, what=_PRICE_HISTORY, ticker=ticker)
             else:
-                reason = _PROVIDER_FAILURE_MESSAGE.format(ticker=ticker)
+                reason = changed_answer_message(record) or _PROVIDER_FAILURE_MESSAGE.format(ticker=ticker)
             return _provider_stop(input_name, reason, None if record is None else record.for_input(input_name))
         except HistoricalDataQualityError as error:
             # The data source answered and the data was refused, so this is no provider failure and has no code.

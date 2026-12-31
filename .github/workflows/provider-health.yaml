@@ -66,3 +66,50 @@ jobs:
           path: .tmp/live-runs/**/live-results.xml
           if-no-files-found: warn
           retention-days: 90
+
+  # Shows whether a newer yfinance than the locked one fixes a break, or would cause one. It only reports: a failure
+  # here never fails the workflow, so it blocks no merge and no release (docs/project/PROVIDER_DEBUGGING.md).
+  newest-yfinance:
+    name: Report on the newest yfinance
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    env:
+      UV_PYTHON: "3.14"
+
+    steps:
+      - name: Check out Repository Code
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: "pyproject.toml"
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install Project and Dependencies
+        run: uv sync --frozen
+
+      - name: Install the Newest yfinance
+        run: |
+          uv pip install --upgrade yfinance
+          uv pip show yfinance | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Test the Adapter Against It
+        run: >
+          uv run --no-sync pytest tests/data/test_yfinance_history.py tests/data/test_yfinance_client.py
+          tests/data/test_split_adjusted_history.py tests/data/test_yfinance_rate_limit.py
+
+      - name: Run Live Yahoo Checks Against It
+        if: success() || failure()
+        shell: bash
+        run: bash scripts/run-live-checks.sh -k yahoo
+
+      - name: Report a Failure
+        if: failure()
+        run: echo "::warning::The newest yfinance fails a check. The locked version is not affected by this job."

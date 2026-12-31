@@ -67,7 +67,7 @@ def test_momentum_config_rejects_non_positive_windows() -> None:
         MomentumConfig(short_window=0, long_window=5, rsi_period=14)
 
 
-@patch("investment_analysis_engine.data.yfinance.client.yf.download")
+@patch("investment_analysis_engine.data.yfinance.client.read_history")
 def test_fetch_market_data_handles_multiindex_flattening(mock_download: MagicMock) -> None:
     multi_cols = pd.MultiIndex.from_product([["Open", "High", "Low", "Close", "Volume"], ["BTC-USD"]])
     multi_df = pd.DataFrame(np.random.randn(5, 5), columns=multi_cols)
