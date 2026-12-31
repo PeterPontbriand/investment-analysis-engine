@@ -241,7 +241,7 @@ _FORBIDDEN_CLOCK_ATTRS: dict[str, frozenset[str]] = {
     "time_module": frozenset({"time", "time_ns"}),
 }
 _TIME_DURATION_EXEMPT = frozenset({"monotonic", "perf_counter"})
-_ALLOWED_CLOCK_READ_PATHS = frozenset({Path("core/clock.py"), Path("utils/logger_util.py")})
+_ALLOWED_CLOCK_READ_PATHS = frozenset({Path("core/clock.py")})
 
 
 def _clock_import_aliases(tree: ast.Module) -> dict[str, str]:
@@ -343,10 +343,10 @@ def _clock_read_violations_in_package() -> list[str]:
 
 
 def test_no_bare_clock_reads_outside_the_shared_helper() -> None:
-    """Item 5: only two modules read the real wall clock.
+    """Item 5: only one module reads the real wall clock.
 
-    ``investment_analysis_engine/core/clock.py`` and the named ``logger_util.py`` exemption; every other module
-    receives its clock through an injected parameter.
+    ``investment_analysis_engine/core/clock.py``; every other module receives its clock through an injected
+    parameter.
     """
     violations = _clock_read_violations_in_package()
     assert not violations, "Bare wall-clock reads outside investment_analysis_engine/core/clock.py:\n" + "\n".join(

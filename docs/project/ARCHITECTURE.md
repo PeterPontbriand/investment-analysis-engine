@@ -146,9 +146,8 @@ an ad-hoc read of the wall clock. The helpers and the tolerance constant live in
 
 ### Reading the wall clock
 
-`utc_now()` is the only permitted read of the real wall clock in `investment_analysis_engine/`. The single exception is
-log-rotation timing in `investment_analysis_engine/utils/logger_util.py`. A structural conformance test in
-`tests/analysis/test_base_analyzer_conformance.py` enforces this. Everything else receives its
+`utc_now()` is the only permitted read of the real wall clock in `investment_analysis_engine/`. A structural
+conformance test in `tests/analysis/test_base_analyzer_conformance.py` enforces this. Everything else receives its
 clock by injection, and which clock depends on what it is used for:
 
 - A **decision clock** determines an outcome: cache or TTL freshness, a quality or eligibility

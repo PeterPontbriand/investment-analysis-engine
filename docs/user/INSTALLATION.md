@@ -285,7 +285,8 @@ table can change in any release.
 | `IAN_WORKSPACE` | The workspace a command works in, as `--workspace` sets it (see [Usage](USAGE.md)). | `default` |
 
 The log file is named `app.log`. It starts a new file each day, and also when it reaches one megabyte, and keeps the
-last five. These values are fixed.
+last five. These values are fixed. The log folder also holds `app.lock`, a small file that lets the engine service and
+your commands share the log.
 
 At startup (including `ian --help`) the application checks the `IAN_` variables.
 

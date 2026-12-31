@@ -190,11 +190,7 @@ LOG_FILE_NAME: Final = "app.log"
 """The name of the application log in the log folder."""
 
 LOG_MAX_BYTES: Final = 1 * 1024 * 1024
-"""The size at which the log file rotates before its day ends: one megabyte."""
-
-LOG_ROTATION_WHEN: Final = "D"
-LOG_ROTATION_INTERVAL: Final = 1
-"""The log file rotates once a day."""
+"""The size at which the log file rotates before its day ends: one megabyte. It also rotates each day."""
 
 LOG_BACKUP_COUNT: Final = 5
 """The number of rotated log files kept."""
