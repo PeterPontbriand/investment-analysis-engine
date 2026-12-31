@@ -171,6 +171,19 @@ A BVPS reported by a data source is usable only when its definition is understoo
 
 A filing that tags no preferred stock concept at all does not by itself show that the company has none, and a missing preferred share count is never assumed to be zero. The SEC EDGAR calculation accepts zero preferred shares from the balance sheet of the filing. It does this when the equity lines that the filing states at the fiscal year-end add up exactly to total stockholders' equity. The lines are common stock (with additional paid-in capital, stated together or as two lines), retained earnings and accumulated other comprehensive income, less treasury stock. The sum is exact, with no tolerance. The calculation refuses zero preferred shares in these cases: a line is missing, a line would be counted twice, the filing states any preferred stock concept, or the lines fall short of total stockholders' equity. The lines fall short when preferred stock is part of the equity. Noncontrolling interest is not a line, because total stockholders' equity excludes it. This applies to filings tagged in US GAAP only.
 
+#### Equity lines that a filing does not tag
+
+A US GAAP filing can tag only one of two equity lines: stockholders' equity, which excludes the noncontrolling interest, or total equity, which includes it. The SEC EDGAR calculation derives the missing line only where the filing's own figures prove it:
+
+```text
+total equity          = stockholders' equity + noncontrolling interest (0 where none is tagged)
+  accepted only when    total liabilities + temporary equity + total equity = total liabilities and equity
+
+stockholders' equity  = total equity - noncontrolling interest (which must be tagged, a zero included)
+```
+
+Every figure comes from one filing, for one date, in one currency. The sum is exact, with no tolerance. A tagged line always wins over a derived one. A derived figure lists the figures it comes from. Nothing is derived for IFRS filings, because their lines are often rounded. Stockholders' equity can include preferred stock, so the check for preferred stock above still applies.
+
 An IFRS filer's book value per share is the ordinary shareholders' equity per ordinary share, read from the XBRL instance of its anchor annual filing, because Company Facts does not keep the share class of an amount. All of these must hold, with exact equality and no tolerance, or the book value is `unavailable` with `unsupported_mapping`:
 
 - Total equity, and the equity components stated by name (retained earnings, reserves, contributed surplus, non-controlling interests), are stated in one currency at the balance-sheet date.
@@ -468,7 +481,7 @@ X4 = total_equity / total_liabilities                   (Z'')
 X5 = sales / total_assets                               (classic Z only)
 ```
 
-Every balance-sheet value is taken at the anchor filing's fiscal year-end. EBIT is the operating income of that fiscal year and sales is its revenue. Working capital is current assets less current liabilities, not an invested-capital figure. Total equity includes the noncontrolling interest (`StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` in us-gaap, `Equity` in ifrs-full). Total liabilities follow the shared rule of the balance sheet: the tagged total, or total assets less total equity where the filing tags none. The market capitalization is the shared one (see [Market capitalization](#market-capitalization)): common shares only, so preferred shares are not added.
+Every balance-sheet value is taken at the anchor filing's fiscal year-end. EBIT is the operating income of that fiscal year and sales is its revenue. Working capital is current assets less current liabilities, not an invested-capital figure. Total equity includes the noncontrolling interest (`StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` in us-gaap, `Equity` in ifrs-full). Where a US GAAP filing does not tag it, it is stockholders' equity plus the noncontrolling interest, where one is tagged, but only when total liabilities, temporary equity and that sum equal total liabilities and equity exactly (see [Equity lines that a filing does not tag](#equity-lines-that-a-filing-does-not-tag)). Total liabilities follow the shared rule of the balance sheet: the tagged total, or total assets less total equity where the filing tags none. The market capitalization is the shared one (see [Market capitalization](#market-capitalization)): common shares only, so preferred shares are not added.
 
 ### The models
 

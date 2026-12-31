@@ -32,6 +32,7 @@ from investment_analysis_engine.data.financial.facts import (
     InstantAbsenceReason,
     InstantSeriesFacts,
     InstantSeriesRequest,
+    ProviderAmountSource,
     ProviderFact,
     ProviderShareSource,
     UnsupportedMappingError,
@@ -139,6 +140,14 @@ SEC_IFRS_WEIGHTED_AVERAGE_DILUTED_SHARES_FIELD = "ifrs-full:AdjustedWeightedAver
 SEC_IFRS_OPERATING_CASH_FLOW_FIELD = "ifrs-full:CashFlowsFromUsedInOperatingActivities"
 SEC_IFRS_CAPITAL_EXPENDITURES_FIELD = "ifrs-full:PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"
 SEC_STOCKHOLDERS_EQUITY_FIELD = "us-gaap:StockholdersEquity"
+# Stockholders' equity of a filing that tags only total equity: total equity less the noncontrolling interest the same
+# filing states at the same date, a stated zero included.
+_TOTAL_EQUITY_CONCEPT = "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+_NONCONTROLLING_INTEREST_CONCEPT = "MinorityInterest"
+SEC_DERIVED_STOCKHOLDERS_EQUITY_FIELD = (
+    f"derived:us-gaap:{_TOTAL_EQUITY_CONCEPT}-us-gaap:{_NONCONTROLLING_INTEREST_CONCEPT}"
+)
+_STOCKHOLDERS_EQUITY_DERIVATION = "total equity including noncontrolling interest - noncontrolling interest"
 SEC_COVER_PAGE_SHARES_FIELD = "dei:EntityCommonStockSharesOutstanding"
 _IFRS_FULL = "ifrs-full"
 # An IFRS filer states no preferred share count this application can use; its book value per share reads the
@@ -2865,9 +2874,7 @@ def _balance_sheet_fact_candidates(  # noqa: PLR0912, PLR0913
     if concept_override is not None:
         concept_name = concept_override
 
-    units = _balance_sheet_concept_units(payload, concept_name, namespace)
-    if units is None:
-        return ()
+    units = _balance_sheet_concept_units(payload, concept_name, namespace) or {}
 
     result: list[ProviderFact] = []
     for unit_name, observations in units.items():
@@ -2902,7 +2909,99 @@ def _balance_sheet_fact_candidates(  # noqa: PLR0912, PLR0913
             )
             if fact is not None:
                 result.append(fact)
+    if request.field_name is FinancialField.STOCKHOLDERS_EQUITY and concept_override is None:
+        result.extend(
+            _derived_stockholders_equity(
+                payload,
+                request=request,
+                acceptance_by_accession=acceptance_by_accession,
+                retrieved_at=retrieved_at,
+                filed=result,
+            )
+        )
     return tuple(result)
+
+
+def _derived_stockholders_equity(
+    payload: Mapping[object, object],
+    *,
+    request: FinancialFactRequest,
+    acceptance_by_accession: Mapping[str, datetime],
+    retrieved_at: datetime,
+    filed: Sequence[ProviderFact],
+) -> tuple[ProviderFact, ...]:
+    """Derive stockholders' equity for the year-ends where no filing knowable at the boundary tags it.
+
+    Each value is total equity less the noncontrolling interest of one filing, at one date and in one currency. A
+    missing noncontrolling interest is never read as zero.
+    """
+    filed_periods = {
+        fact.observation_period_end
+        for fact in filed
+        if request.as_of is None or (fact.available_at is not None and fact.available_at <= request.as_of)
+    }
+    total, noncontrolling = (
+        _single_values(
+            _balance_sheet_fact_candidates(
+                payload,
+                request=request,
+                acceptance_by_accession=acceptance_by_accession,
+                retrieved_at=retrieved_at,
+                concept_override=concept,
+            )
+        )
+        for concept in (_TOTAL_EQUITY_CONCEPT, _NONCONTROLLING_INTEREST_CONCEPT)
+    )
+    return tuple(
+        _stockholders_equity_from(total[key], noncontrolling[key])
+        for key in sorted(total.keys() & noncontrolling.keys())
+        if total[key].observation_period_end not in filed_periods
+    )
+
+
+def _single_values(facts: Sequence[ProviderFact]) -> dict[tuple[str, datetime, str], ProviderFact]:
+    """Return the facts by filing, period end and currency, leaving out a key whose values disagree."""
+    grouped: dict[tuple[str, datetime, str], list[ProviderFact]] = {}
+    for fact in facts:
+        accession = fact.notes[0].removeprefix("accession=")
+        key = (accession, cast(datetime, fact.observation_period_end), cast(str, fact.currency))
+        grouped.setdefault(key, []).append(fact)
+    return {key: items[0] for key, items in grouped.items() if len({item.value for item in items}) == 1}
+
+
+def _stockholders_equity_from(total: ProviderFact, noncontrolling: ProviderFact) -> ProviderFact:
+    """Build the derived stockholders' equity from the two terms of one filing."""
+    value = float(Decimal(str(total.value)) - Decimal(str(noncontrolling.value)))
+    sources = tuple(
+        ProviderAmountSource(
+            subject_id=term.subject_id,
+            provider_id=SEC_PROVIDER_ID,
+            provider_field=term.provider_field,
+            value=term.value,
+            currency=cast(str, term.currency),
+            retrieved_at=term.retrieved_at,
+            observation_period_end=cast(datetime, term.observation_period_end),
+            available_at=cast(datetime, term.available_at),
+            provider_fact_id=cast(str, term.provider_fact_id),
+        )
+        for term in (total, noncontrolling)
+    )
+    return replace(
+        total,
+        value=value,
+        provider_field=SEC_DERIVED_STOCKHOLDERS_EQUITY_FIELD,
+        source_facts=sources,
+        source_transformation=_STOCKHOLDERS_EQUITY_DERIVATION,
+        notes=(
+            *total.notes,
+            f"derivation={_STOCKHOLDERS_EQUITY_DERIVATION}",
+            "every term tagged at the same date in the same filing",
+        ),
+        provider_fact_id=(
+            f"{total.notes[0].removeprefix('accession=')}:{SEC_DERIVED_STOCKHOLDERS_EQUITY_FIELD}:"
+            f"{total.currency}:{cast(datetime, total.observation_period_end).date().isoformat()}"
+        ),
+    )
 
 
 def _share_concept_observations(
@@ -3321,7 +3420,7 @@ def _zero_preferred_fact(
     if equity_lines is not None:
         notes.append("equity_lines=" + "; ".join(f"{name}={value}" for name, value in equity_lines))
     notes += [
-        f"reporting_period_anchor={SEC_STOCKHOLDERS_EQUITY_FIELD}",
+        f"reporting_period_anchor={anchor.provider_field}",
         f"inferred_available_at={inferred_available_at.isoformat()}",
         "generic missing preferred-share data remains unavailable outside the verified evidence patterns",
     ]

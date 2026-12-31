@@ -10,9 +10,10 @@ evidence could not support for a taxonomy has an empty concept list and is repor
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time
+from decimal import Decimal
 from typing import Final
 
 from investment_analysis_engine.data.financial.facts import (
@@ -114,6 +115,18 @@ _DERIVATION_TRANSFORMATION: Final = (
     "total liabilities and equity - equity including noncontrolling interest - temporary equity"
 )
 
+# Total equity including noncontrolling interest is derived, for US GAAP only, where a date has no tagged concept for
+# it: stockholders' equity plus the noncontrolling interest, where one is tagged. The sum is accepted only when total
+# liabilities, temporary equity and the sum equal total liabilities and equity exactly in the same filing, so an
+# untagged amount can never be left out.
+_STOCKHOLDERS_EQUITY: Final = "StockholdersEquity"
+_NONCONTROLLING: Final = "MinorityInterest"
+_LIABILITIES: Final = "Liabilities"
+_TOTAL_EQUITY_TRANSFORMATION: Final = (
+    "stockholders' equity + noncontrolling interest where tagged; proven by total liabilities + temporary equity + "
+    "the sum = total liabilities and equity"
+)
+
 
 @dataclass(frozen=True)
 class InstantSource:
@@ -172,7 +185,7 @@ def select_instant_series(request: InstantSeriesRequest, source: InstantSource) 
     if request.field_name is SHARE_COUNT_SERIES_FIELD:
         return _select_share_counts(request, source, namespace, pending, absences)
     concepts = (US_GAAP_CONCEPTS if namespace == US_GAAP else IFRS_CONCEPTS)[request.field_name]
-    derivable = namespace == US_GAAP and request.field_name is FinancialField.TOTAL_LIABILITIES
+    derive = _DERIVATIONS.get(request.field_name) if namespace == US_GAAP else None
     if not concepts:
         for day in pending:
             absences[day] = _absence(day, InstantAbsenceReason.UNSUPPORTED, _unsupported_detail(request, namespace))
@@ -196,7 +209,7 @@ def select_instant_series(request: InstantSeriesRequest, source: InstantSource) 
                     day, InstantAbsenceReason.CONFLICT, f"Eligible filings disagree on {namespace}:{chosen} at {day}."
                 )
                 continue
-        derived = _derive_total_liabilities(request, source, day) if derivable else None
+        derived = derive(request, source, day) if derive is not None else None
         if isinstance(derived, ProviderFact):
             facts[day] = derived
             continue
@@ -627,12 +640,33 @@ def _derive_total_liabilities(
     value = total.value - equity_term.value - (extra.value if extra is not None else 0.0)
     if value < 0:
         return _absence(day, InstantAbsenceReason.CONFLICT, f"The derived total liabilities at {day} is negative.")
-    names = [_LIABILITIES_AND_EQUITY, _EQUITY_WITH_NONCONTROLLING]
-    used = [total, equity_term]
+    terms_used = [(_LIABILITIES_AND_EQUITY, total), (_EQUITY_WITH_NONCONTROLLING, equity_term)]
     if extra is not None and temporary_name is not None:
-        names.append(temporary_name)
-        used.append(extra)
-    provider_field = "derived:" + "-".join(f"{US_GAAP}:{name}" for name in names)
+        terms_used.append((temporary_name, extra))
+    return _derived_fact(
+        request,
+        source,
+        day=day,
+        accession=accession,
+        value=value,
+        terms=terms_used,
+        transformation=_DERIVATION_TRANSFORMATION,
+    )
+
+
+def _derived_fact(  # noqa: PLR0913
+    request: InstantSeriesRequest,
+    source: InstantSource,
+    *,
+    day: date,
+    accession: str,
+    value: float,
+    terms: Sequence[tuple[str, _Observation]],
+    transformation: str,
+) -> ProviderFact:
+    """Build the fact of a value derived from the terms of one filing, keeping each term as a source."""
+    provider_field = "derived:" + "-".join(f"{US_GAAP}:{name}" for name, _ in terms)
+    currency = terms[0][1].currency
     sources = tuple(
         ProviderAmountSource(
             subject_id=request.subject_id,
@@ -645,7 +679,7 @@ def _derive_total_liabilities(
             available_at=term.available_at,
             provider_fact_id=f"{term.accession}:{US_GAAP}:{name}:{term.currency}:{term.end.isoformat()}",
         )
-        for name, term in zip(names, used, strict=True)
+        for name, term in terms
     )
     return ProviderFact(
         subject_kind=FinancialSubjectKind.SECURITY,
@@ -657,18 +691,81 @@ def _derive_total_liabilities(
         provider_field=provider_field,
         retrieved_at=source.retrieved_at,
         basis="fiscal_year_end",
-        currency=total.currency,
+        currency=currency,
         observation_period_end=_end_of(day),
-        available_at=total.available_at,
+        available_at=terms[0][1].available_at,
         period_kind=PeriodKind.INSTANT,
         source_facts=sources,
-        source_transformation=_DERIVATION_TRANSFORMATION,
+        source_transformation=transformation,
         notes=(
             f"accession={accession}",
-            f"derivation={_DERIVATION_TRANSFORMATION}",
+            f"derivation={transformation}",
             "every term tagged at the same date in the same filing",
         ),
-        provider_fact_id=f"{accession}:{provider_field}:{total.currency}:{day.isoformat()}",
+        provider_fact_id=f"{accession}:{provider_field}:{currency}:{day.isoformat()}",
+    )
+
+
+def _derive_total_equity(
+    request: InstantSeriesRequest, source: InstantSource, day: date
+) -> ProviderFact | InstantAbsence | None:
+    """Derive total equity including noncontrolling interest at ``day`` from one filing, or return ``None``.
+
+    The newest eligible filing that tags stockholders' equity, total liabilities and total liabilities and equity at
+    ``day`` supplies every term. Terms from different filings are never mixed. ``None`` when no filing tags all three,
+    or when the balance sheet does not add up exactly with the sum, which then stays unavailable.
+    """
+    required = [
+        _observations(source, US_GAAP, name).usable
+        for name in (_STOCKHOLDERS_EQUITY, _LIABILITIES, _LIABILITIES_AND_EQUITY)
+    ]
+    accessions = sorted(
+        set.intersection(*({item.accession for item in items if item.end == day} for items in required)),
+        key=lambda accession: source.acceptance_by_accession[accession],
+        reverse=True,
+    )
+    if not accessions:
+        return None
+    accession = accessions[0]
+    equity, liabilities, total = (_one_value(items, accession, day) for items in required)
+    noncontrolling = _one_value(_observations(source, US_GAAP, _NONCONTROLLING).usable, accession, day)
+    temporary_name, temporary = next(
+        (
+            (name, term)
+            for name in _TEMPORARY_EQUITY
+            if (term := _one_value(_observations(source, US_GAAP, name).usable, accession, day)) is not None
+        ),
+        (None, None),
+    )
+    if any(isinstance(term, _Conflict) for term in (equity, liabilities, total, noncontrolling, temporary)):
+        return _absence(day, InstantAbsenceReason.CONFLICT, f"The terms of total equity disagree at {day}.")
+    assert isinstance(equity, _Observation)
+    assert isinstance(liabilities, _Observation)
+    assert isinstance(total, _Observation)
+    terms = [(_STOCKHOLDERS_EQUITY, equity)]
+    if isinstance(noncontrolling, _Observation):
+        terms.append((_NONCONTROLLING, noncontrolling))
+    equity_terms = len(terms)
+    terms.append((_LIABILITIES, liabilities))
+    if temporary_name is not None and isinstance(temporary, _Observation):
+        terms.append((temporary_name, temporary))
+    terms.append((_LIABILITIES_AND_EQUITY, total))
+    if len({term.currency for _, term in terms}) != 1:
+        return _absence(
+            day, InstantAbsenceReason.BASIS_MISMATCH, f"The terms of total equity at {day} differ in currency."
+        )
+    amounts = [Decimal(str(term.value)) for _, term in terms[:-1]]
+    if sum(amounts, Decimal(0)) != Decimal(str(total.value)):
+        return None
+    value = float(sum(amounts[:equity_terms], Decimal(0)))
+    return _derived_fact(
+        request,
+        source,
+        day=day,
+        accession=accession,
+        value=value,
+        terms=terms,
+        transformation=_TOTAL_EQUITY_TRANSFORMATION,
     )
 
 
@@ -680,6 +777,17 @@ def _one_value(observations: Sequence[_Observation], accession: str, day: date) 
     if len({(item.value, item.currency) for item in at_day}) != 1:
         return _CONFLICT
     return at_day[0]
+
+
+_DERIVATIONS: Final[
+    Mapping[
+        FinancialField,
+        Callable[[InstantSeriesRequest, InstantSource, date], ProviderFact | InstantAbsence | None],
+    ]
+] = {
+    FinancialField.TOTAL_LIABILITIES: _derive_total_liabilities,
+    FinancialField.TOTAL_EQUITY: _derive_total_equity,
+}
 
 
 def _missing(
