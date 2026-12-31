@@ -35,6 +35,10 @@ The standard basis is [Three-Year-Average EPS](../GLOSSARY.md#three-year-average
 
 SEC EDGAR observations are eligible only when the filing information was actually available by the analysis date. An earlier fiscal-year end does not make a later-filed fact historically knowable.
 
+#### Companies with several tickers
+
+Earnings per share belong to common shares. The SEC's ticker list does not say which ticker is a common share, a preferred share or a debt security. When the list has several tickers for a company, such as a bank with listed preferred shares, the cover page of the annual report must show that your ticker is the company's only common share. When it does not, or the cover cannot be read, the per-share figures are unavailable and the result says why. A company with more than one class of common share, such as Alphabet, stays unavailable.
+
 ### Book value per common share
 
 The implemented convention is:

@@ -335,6 +335,7 @@ _PREFERRED_SUFFIXES = ("preferred stock",)
 _PREFERRED_SERIES = re.compile(r".*preferred stock, series [a-z]+")
 # A debt title of an explicit form: "3.125% Notes due 2028" (Microsoft lists its notes under the symbol of its stock).
 _DEBT_TITLE = re.compile(r"[0-9]+(?:\.[0-9]+)?% notes due [0-9]{4}")
+_COMMON_WORDING = re.compile(r"\b(?:common|ordinary|capital stock)\b", re.IGNORECASE)
 
 
 def classify_title(title: str) -> SecurityKind:
@@ -544,6 +545,63 @@ def _share_lines(securities: list[_Registered]) -> list[_Registered]:
         if classify_title(item.title) is SecurityKind.SHARE:
             lines.setdefault((" ".join(item.title.split()), _symbol_key(item.symbol or "")), item)
     return list(lines.values())
+
+
+class CommonShareFinding(StrEnum):
+    """Whether a cover shows that a ticker is the issuer's only common share."""
+
+    ONLY_COMMON_SHARE = "only_common_share"
+    SEVERAL_COMMON_SHARES = "several_common_shares"
+    NOT_A_COMMON_SHARE = "not_a_common_share"
+    NOT_LISTED = "not_listed"
+    COVER_UNUSABLE = "cover_unusable"
+
+
+def read_common_share_finding(  # noqa: PLR0913
+    markup: str,
+    *,
+    ticker: str,
+    cik: str,
+    accession: str,
+    form: str,
+    accepted_at: datetime,
+    boundary: datetime,
+    source_url: str,
+    retrieved_at: datetime,
+) -> CommonShareFinding:
+    """Return whether the cover proves that *ticker* is the issuer's only common share.
+
+    A figure per common share, such as earnings per share, belongs to the ticker only then. The ticker's own title must
+    be a share (``read_cover_listing``), and the cover must register one share line for the issuer. A title outside the
+    vocabulary that names common, ordinary or capital stock may be a second class, so it also counts against the proof.
+    The arguments are those of ``read_cover_listing``.
+    """
+    resolution = read_cover_listing(
+        markup,
+        ticker=ticker,
+        cik=cik,
+        accession=accession,
+        form=form,
+        accepted_at=accepted_at,
+        boundary=boundary,
+        source_url=source_url,
+        retrieved_at=retrieved_at,
+    )
+    evidence = resolution.evidence
+    if evidence is None:
+        return CommonShareFinding.COVER_UNUSABLE
+    if evidence.kind is SecurityKind.NOT_LISTED:
+        return CommonShareFinding.NOT_LISTED
+    if evidence.kind is not SecurityKind.SHARE:
+        return CommonShareFinding.NOT_A_COMMON_SHARE
+    own = _own_securities(markup, form=form, issuer=cik.zfill(10))
+    assert not isinstance(own, CoverUnavailableReason)  # read_cover_listing accepted the same cover
+    unrecognized = any(
+        classify_title(item.title) is SecurityKind.OTHER and _COMMON_WORDING.search(item.title) for item in own
+    )
+    if len(_share_lines(own)) != 1 or unrecognized:
+        return CommonShareFinding.SEVERAL_COMMON_SHARES
+    return CommonShareFinding.ONLY_COMMON_SHARE
 
 
 def read_renamed_listing(  # noqa: PLR0911, PLR0913

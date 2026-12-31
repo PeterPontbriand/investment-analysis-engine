@@ -638,6 +638,8 @@ def _entry_failure(field: FinancialField, answer: AnnualSeriesResolution, subjec
             provider_error=True,
             provider_failure=answer.provider_failure,
         )
+    if answer.reason_code is not None:
+        return _FieldResolution(reason_code=answer.reason_code, reason=answer.reason)
     if answer.not_available_as_of:
         return _FieldResolution(reason_code=ReasonCode.NOT_AVAILABLE_AS_OF, reason=answer.reason)
     code, reason = _no_selection_reason(field, (), answer.left_out)

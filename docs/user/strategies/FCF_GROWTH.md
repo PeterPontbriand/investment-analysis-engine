@@ -38,6 +38,8 @@ ian fcf-growth MSFT --json
 
 Run `ian fcf-growth --help` for the command's current option help. The three presentation switches are mutually exclusive.
 
+When the SEC's ticker list has several tickers for one company, such as a bank with listed preferred shares, earnings per share and diluted shares are used only when the cover page of the annual report shows that your ticker is the company's only common share. See [companies with several tickers](GRAHAM_NUMBER.md#companies-with-several-tickers).
+
 ## Default policy
 
 The default policy:

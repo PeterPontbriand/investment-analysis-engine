@@ -22,6 +22,7 @@ from investment_analysis_engine.data.financial.facts import (
     FinancialField,
     FinancialUnit,
     ProviderFact,
+    UnprovenCommonShareError,
 )
 from investment_analysis_engine.data.financial.provenance import (
     AccountingScope,
@@ -303,3 +304,19 @@ def test_a_cached_entry_that_fails_the_quality_check_at_the_boundary_is_refused_
     assert [
         (decision.rule_id, decision.reason) for decision in rejected if decision.rule_id == "financial.cached_series"
     ] == [("financial.cached_series", "The annual observation is later than the analysis boundary.")]
+
+
+class _UnprovenShareProvider(_AnswerProvider):
+    """A provider that cannot show the per-share figures belong to the ticker."""
+
+    def fetch_facts(self, request: FinancialFactRequest, *, effective_as_of: datetime) -> tuple[ProviderFact, ...]:
+        if request.field_name is FinancialField.EPS:
+            raise UnprovenCommonShareError("The ticker is not shown to be the only common share.")
+        return super().fetch_facts(request, effective_as_of=effective_as_of)
+
+
+def test_an_unproven_common_share_keeps_its_own_reason() -> None:
+    result = _resolve(_UnprovenShareProvider(None))
+
+    assert result.reason_code is ReasonCode.INCOMPATIBLE_SCOPE
+    assert result.reason == "The ticker is not shown to be the only common share."

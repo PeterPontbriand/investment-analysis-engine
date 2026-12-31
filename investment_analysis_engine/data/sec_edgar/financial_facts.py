@@ -35,6 +35,7 @@ from investment_analysis_engine.data.financial.facts import (
     ProviderAmountSource,
     ProviderFact,
     ProviderShareSource,
+    UnprovenCommonShareError,
     UnsupportedMappingError,
 )
 from investment_analysis_engine.data.financial.provenance import (
@@ -58,6 +59,7 @@ from investment_analysis_engine.data.provider_failure import failure_record
 from investment_analysis_engine.data.request_limiter import RequestLimiter, limited
 from investment_analysis_engine.data.sec_edgar.annual_series import annual_concepts, select_annual_period_facts
 from investment_analysis_engine.data.sec_edgar.cover_listing import (
+    CommonShareFinding,
     CoverFetcher,
     CoverListingRequest,
     CoverReaderPolicy,
@@ -67,6 +69,7 @@ from investment_analysis_engine.data.sec_edgar.cover_listing import (
     cover_url,
     fetch_anchor_cover,
     fetch_cover,
+    read_common_share_finding,
     read_cover_listing,
     read_renamed_listing,
 )
@@ -207,6 +210,19 @@ class _MissingCikError(FinancialProviderError):
 _RENAME_FORMS = frozenset({"10-K", "10-K/A"})
 _COMPLETED_ANNUAL_FORMS = frozenset({"10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"})
 _SEC_EASTERN = ZoneInfo("America/New_York")
+_SEVERAL_TICKERS = "The SEC lists several tickers for this company, and "
+_UNPROVEN_SHARE_MESSAGES = {
+    CommonShareFinding.SEVERAL_COMMON_SHARES: (
+        "the annual report's cover page lists more than one class of common share."
+    ),
+    CommonShareFinding.NOT_A_COMMON_SHARE: (
+        "the annual report's cover page does not show that {ticker} is a common share."
+    ),
+    CommonShareFinding.NOT_LISTED: "the annual report's cover page does not list {ticker}.",
+    CommonShareFinding.COVER_UNUSABLE: (
+        "no annual report cover page could be read to show that {ticker} is its only common share."
+    ),
+}
 # A completed fiscal year can vary around 365 days, including 52/53-week years.
 # The approved mapping excludes quarterly, YTD, and TTM durations; this bounded
 # tolerance admits ordinary issuer calendar variation without guessing at them.
@@ -809,7 +825,12 @@ class SecEdgarFinancialFactsAdapter:
         )
         if resolution.evidence is not None and resolution.evidence.kind is SecurityKind.NOT_LISTED:
             resolution = self._renamed_listing(
-                cover_ticker, snapshot, anchor=(accession, form, text), fallback=resolution
+                cover_ticker,
+                cik=snapshot.cik,
+                acceptance=snapshot.acceptance_by_accession,
+                forms=snapshot.filing_forms,
+                anchor=(accession, form, text),
+                fallback=resolution,
             )
         if resolution.evidence is None or snapshot.linked_us_ticker is None:
             return resolution
@@ -850,11 +871,13 @@ class SecEdgarFinancialFactsAdapter:
             self._cover_texts[(cik, accession)] = cached
         return cached
 
-    def _renamed_listing(
+    def _renamed_listing(  # noqa: PLR0913
         self,
         ticker: str,
-        snapshot: SecEdgarAnalysisSnapshot,
         *,
+        cik: str,
+        acceptance: Mapping[str, datetime],
+        forms: Mapping[str, str],
         anchor: tuple[str, str, str],
         fallback: ListingResolution,
     ) -> ListingResolution:
@@ -864,21 +887,20 @@ class SecEdgarFinancialFactsAdapter:
         filing (no ``as_of``) makes no request. Otherwise the latest 10-K or 10-K/A cover is read once.
         """
         anchor_accession, anchor_form, anchor_text = anchor
-        assert snapshot.cik is not None  # the caller returned for a snapshot without a CIK
         latest = max(
             (
                 (accepted, accession)
-                for accession, accepted in snapshot.acceptance_by_accession.items()
-                if snapshot.filing_forms.get(accession) in _RENAME_FORMS
+                for accession, accepted in acceptance.items()
+                if forms.get(accession) in _RENAME_FORMS
             ),
             default=None,
         )
         if anchor_form not in _RENAME_FORMS or latest is None or latest[1] == anchor_accession:
             return fallback
         latest_accepted_at, latest_accession = latest
-        if latest_accepted_at <= snapshot.acceptance_by_accession.get(anchor_accession, latest_accepted_at):
+        if latest_accepted_at <= acceptance.get(anchor_accession, latest_accepted_at):
             return fallback
-        cached = self._cover_text(snapshot.cik, latest_accession)
+        cached = self._cover_text(cik, latest_accession)
         if cached is None:
             return fallback
         latest_text, latest_url, retrieved_at = cached
@@ -886,11 +908,11 @@ class SecEdgarFinancialFactsAdapter:
             anchor_text,
             latest_text,
             ticker=ticker,
-            cik=snapshot.cik,
+            cik=cik,
             anchor_accession=anchor_accession,
             anchor_form=anchor_form,
             latest_accession=latest_accession,
-            latest_form=snapshot.filing_forms[latest_accession],
+            latest_form=forms[latest_accession],
             latest_accepted_at=latest_accepted_at,
             latest_source_url=latest_url,
             retrieved_at=retrieved_at,
@@ -1262,7 +1284,8 @@ class SecEdgarFinancialFactsAdapter:
             sensitive = request.field_name in _SEC_SECURITY_UNIT_SENSITIVE_COMPLETED_ANNUAL_FIELDS
             ticker_text = normalize_ticker(request.subject_id)
             tickers_from_submissions = sensitive and self._names_registrant(ticker_text) and not self._lists_cik(cik)
-            if sensitive and not tickers_from_submissions and not self._has_single_ticker_identity(cik):
+            listed_tickers = 0 if tickers_from_submissions else len((self._cik_to_tickers or {}).get(cik, ()))
+            if sensitive and not tickers_from_submissions and listed_tickers == 0:
                 return ()
             snapshot = _ACTIVE_SNAPSHOT.get()
             if snapshot is not None and snapshot.subject_id == normalize_ticker(request.subject_id):
@@ -1283,6 +1306,8 @@ class SecEdgarFinancialFactsAdapter:
                 anchor_accession = snapshot.latest_annual_accession
                 pages = snapshot.submission_pages
                 submission_tickers = snapshot.current_tickers
+                filing_forms = snapshot.filing_forms
+                boundary = snapshot.as_of
             else:
                 company_facts = self._fetch_registrant_document(_COMPANY_FACTS_URL.format(cik=cik), ticker_text, cik)
                 submissions = self._fetch_registrant_document(_SUBMISSIONS_URL.format(cik=cik), ticker_text, cik)
@@ -1310,9 +1335,22 @@ class SecEdgarFinancialFactsAdapter:
                 if gap is not None:
                     raise FactsNotAvailableAsOf(gap)
                 submission_tickers = _submission_tickers(submissions)
-            # SEC's own entry, which may be blank; compared as SEC writes it, not validated.
-            if tickers_from_submissions and len({item.strip().upper() for item in submission_tickers}) != 1:
-                return ()
+                filing_forms = recent_filings.forms
+                boundary = request.as_of or effective_as_of
+            if tickers_from_submissions:
+                # SEC's own entry, which may be blank; compared as SEC writes it, not validated.
+                listed_tickers = len({item.strip().upper() for item in submission_tickers})
+                if listed_tickers == 0:
+                    return ()
+            if sensitive and listed_tickers > 1:
+                self._require_only_common_share(
+                    ticker_text,
+                    cik=cik,
+                    accession=anchor_accession,
+                    forms=filing_forms,
+                    acceptance=acceptance_by_accession,
+                    boundary=boundary,
+                )
             taxonomy = snapshot.taxonomy if snapshot is not None and snapshot.taxonomy is not None else "us-gaap"
             if (
                 taxonomy == _IFRS_FULL
@@ -1799,12 +1837,61 @@ class SecEdgarFinancialFactsAdapter:
         self._cik_to_tickers = _cik_tickers_map(rows)
         self._security_identities = _ticker_identity_map(rows, resolved_at=resolved_at)
 
-    def _has_single_ticker_identity(self, cik: str) -> bool:
-        """Return whether the resolved CIK has exactly one listed SEC ticker."""
-        cik_to_tickers = self._cik_to_tickers
-        if cik_to_tickers is None:
-            return False
-        return len(cik_to_tickers.get(cik, ())) == 1
+    def _require_only_common_share(  # noqa: PLR0913
+        self,
+        ticker: str,
+        *,
+        cik: str,
+        accession: str | None,
+        forms: Mapping[str, str],
+        acceptance: Mapping[str, datetime],
+        boundary: datetime,
+    ) -> None:
+        """Require the anchor annual report's cover to show that ``ticker`` is the company's only common share.
+
+        The SEC's ticker list does not say which of a company's tickers is a common share, so a per-share figure of a
+        company with several tickers is used only on this proof. A Canadian-listed ticker is looked for under the US
+        ticker of its listing link. A ticker renamed since the anchor filing is proved as ``resolve_cover_listing``
+        proves it.
+
+        Raises:
+            UnprovenCommonShareError: When the cover does not give the proof, with the reason.
+            FinancialProviderError: On a transport fault while reading a cover.
+        """
+        cover_ticker = self._linked_us_ticker(ticker) or ticker
+        finding = CommonShareFinding.COVER_UNUSABLE
+        form = forms.get(accession) if accession is not None else None
+        accepted_at = acceptance.get(accession) if accession is not None else None
+        if accession is not None and form and accepted_at is not None and accepted_at <= boundary:
+            cached = self._cover_text(cik, accession)
+            if cached is not None:
+                text, url, retrieved_at = cached
+                finding = read_common_share_finding(
+                    text,
+                    ticker=cover_ticker,
+                    cik=cik,
+                    accession=accession,
+                    form=form,
+                    accepted_at=accepted_at,
+                    boundary=boundary,
+                    source_url=url,
+                    retrieved_at=retrieved_at,
+                )
+                if finding is CommonShareFinding.NOT_LISTED:
+                    unlisted = ListingResolution(reason=CoverUnavailableReason.NO_REGISTRATION_TABLE)
+                    renamed = self._renamed_listing(
+                        cover_ticker,
+                        cik=cik,
+                        acceptance=acceptance,
+                        forms=forms,
+                        anchor=(accession, form, text),
+                        fallback=unlisted,
+                    )
+                    if renamed is not unlisted:
+                        finding = CommonShareFinding.ONLY_COMMON_SHARE
+        if finding is not CommonShareFinding.ONLY_COMMON_SHARE:
+            msg = _SEVERAL_TICKERS + _UNPROVEN_SHARE_MESSAGES[finding].format(ticker=ticker)
+            raise UnprovenCommonShareError(msg)
 
 
 def _reports_annual_form(company_facts: object) -> bool:

@@ -368,6 +368,15 @@ class FactsNotAvailableAsOf(Exception):  # noqa: N818 - a signal of unavailabili
     """
 
 
+class UnprovenCommonShareError(Exception):
+    """A provider cannot show that a per-share figure belongs to the requested security, with the message to show.
+
+    It is not a ``FinancialProviderError``: the provider worked, so no provider failure is recorded and no provider
+    check runs. A resolver reports it as an unavailable input whose reason is the message, with the reason code
+    ``incompatible_scope``.
+    """
+
+
 class UnsupportedMappingError(Exception):
     """A provider holds the filing but this application has no reviewed mapping for the field under its taxonomy.
 
