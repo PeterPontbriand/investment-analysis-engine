@@ -6,6 +6,7 @@ calculation and the analyzer never produce them. Market data is synthetic.
 
 import json
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import UTC, date, datetime, time
 from fractions import Fraction
 
@@ -14,7 +15,7 @@ import pytest
 from investment_analysis_engine.analysis.base_analyzer import AnalysisContext, BaseAnalyzer
 from investment_analysis_engine.analysis.shared.applicability import IndustryClass
 from investment_analysis_engine.core.analysis_status import CalculationStatus
-from investment_analysis_engine.core.metric_result import MetricStatus, ReasonCode
+from investment_analysis_engine.core.metric_result import MetricResult, MetricStatus, ReasonCode
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.exchange_rate import ExchangeRates, RateFailure
 from investment_analysis_engine.data.financial.facts import FinancialProviderError
@@ -23,9 +24,11 @@ from investment_analysis_engine.evaluation.fixtures.instrument_profiles import (
     fixture_known_etf_profile,
 )
 from investment_analysis_engine.evaluation.fixtures.sec_edgar_statements import HeaderFetcher, StatementsFetcher
+from investment_analysis_engine.reporting.explanations import explain
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.strategies.altman.analyzer import ALTMAN_SECTOR_GATE, AltmanAnalyzer, AltmanResult
 from investment_analysis_engine.strategies.altman.codec import decode_altman, encode_altman
+from investment_analysis_engine.strategies.altman.explanations import EXPLANATIONS, explanation_case
 from investment_analysis_engine.strategies.altman.presenter import render_altman
 from investment_analysis_engine.strategies.altman.vocabulary import AltmanModel, AltmanZone
 from tests.analysis.altman._rig import (
@@ -247,6 +250,58 @@ def test_a_missing_current_asset_value_is_an_unavailable_ratio_never_a_zero() ->
     assert result.altman.variables[0].ratio.status is MetricStatus.UNAVAILABLE
     assert result.altman.variables[0].ratio.reason_code is ReasonCode.MISSING_FACT
     assert [item.ratio.status for item in result.altman.variables[1:]] == [MetricStatus.OK] * 3
+
+
+def _explained(result: AltmanResult) -> tuple[str | None, str]:
+    case = explanation_case(result)
+    assert case is not None
+    text = explain(case, EXPLANATIONS)
+    return case.input, f"{text.found} {text.you_can}"
+
+
+@pytest.mark.parametrize(
+    ("stem", "taxonomy", "concept", "figure", "label"),
+    [
+        ("sap", "ifrs-full", "Equity", "total_equity", "total equity including noncontrolling interest"),
+        ("duk", "us-gaap", "RetainedEarningsAccumulatedDeficit", "retained_earnings", "retained earnings"),
+    ],
+)
+def test_the_explanation_names_the_one_missing_figure(
+    stem: str, taxonomy: str, concept: str, figure: str, label: str
+) -> None:
+    fetcher = without_facts(stem, concepts={concept}, taxonomy=taxonomy)
+    result = run(stem, as_of=AS_OF, adapter=adapter_of(stem, fetcher=fetcher))
+
+    name, text = _explained(result)
+
+    assert name == figure
+    assert label in text
+    assert "ticker" not in text
+
+
+def test_the_explanation_says_why_a_foreign_form_filer_has_no_market_capitalization() -> None:
+    result = _manufacturer_duke(IssuerMarketData())
+    assert result.anchor is not None
+    assert result.altman is not None
+    market = result.market_capitalization
+    assert market is not None
+    refused = MetricResult.failure(MetricStatus.UNAVAILABLE, ReasonCode.INCOMPATIBLE_SCOPE, "Refused by form.")
+    variables = tuple(replace(item, ratio=refused) if item.name == "x4" else item for item in result.altman.variables)
+    foreign = replace(
+        result,
+        anchor=replace(result.anchor, form="40-F"),
+        altman=replace(result.altman, variables=variables, score=refused, zone=None),
+        market_capitalization=replace(market, result=refused),
+        execution_status=CalculationStatus.INPUT_UNAVAILABLE,
+        reason_code=ReasonCode.INCOMPATIBLE_SCOPE,
+        reason="Refused by form.",
+    )
+
+    name, text = _explained(foreign)
+
+    assert name == "market_capitalization"
+    assert "form 20-F or 40-F" in text
+    assert "reporting standards" not in text
 
 
 def test_an_unknown_industry_class_has_no_model_and_says_why() -> None:

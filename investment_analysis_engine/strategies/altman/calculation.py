@@ -27,7 +27,7 @@ Rules:
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from fractions import Fraction
 from typing import Final
@@ -180,6 +180,7 @@ class _Gap:
 
     code: ReasonCode
     reason: str
+    found: tuple[Operand, ...] = ()
 
 
 def _plain(text: str) -> str:
@@ -242,9 +243,9 @@ def _working_capital(inputs: AltmanInputs) -> _Figure | _Gap:
     """Return current assets minus current liabilities, or the first gap of the two."""
     assets = _figure(inputs, "current_assets", "Current assets", inputs.current_assets)
     liabilities = _figure(inputs, "current_liabilities", "Current liabilities", inputs.current_liabilities)
-    for item in (assets, liabilities):
+    for item, other in ((assets, liabilities), (liabilities, assets)):
         if isinstance(item, _Gap):
-            return item
+            return replace(item, found=other.operands) if isinstance(other, _Figure) else item
     assert isinstance(assets, _Figure)
     assert isinstance(liabilities, _Figure)
     return _Figure(
@@ -264,10 +265,17 @@ class _Computed:
     exact: Fraction | None
 
 
-def _unavailable_variable(name: str, label: str, gap: _Gap) -> _Computed:
-    """Return the variable as unavailable for ``gap``."""
+def _unavailable_variable(name: str, label: str, gap: _Gap, *found: _Figure | _Gap) -> _Computed:
+    """Return the variable as unavailable for ``gap``, keeping the operands of the figures that were ``found``.
+
+    The kept operands show which figure of an unavailable variable is the missing one.
+    """
+    operands = gap.found + tuple(operand for item in found if isinstance(item, _Figure) for operand in item.operands)
     return _Computed(
-        AltmanVariable(name, label, MetricResult.failure(MetricStatus.UNAVAILABLE, gap.code, gap.reason)), None
+        AltmanVariable(
+            name, label, MetricResult.failure(MetricStatus.UNAVAILABLE, gap.code, gap.reason), operands=operands
+        ),
+        None,
     )
 
 
@@ -275,7 +283,7 @@ def _variable(name: str, label: str, numerator: _Figure | _Gap, denominator: _Fi
     """Return ``numerator`` over ``denominator`` as a variable, or the first gap that stops it."""
     for item in (numerator, denominator):
         if isinstance(item, _Gap):
-            return _unavailable_variable(name, label, item)
+            return _unavailable_variable(name, label, item, numerator, denominator)
     assert isinstance(numerator, _Figure)
     assert isinstance(denominator, _Figure)
     currencies = numerator.currencies | denominator.currencies
@@ -284,6 +292,8 @@ def _variable(name: str, label: str, numerator: _Figure | _Gap, denominator: _Fi
             name,
             label,
             _Gap(ReasonCode.INCOMPATIBLE_CURRENCY, f"{label}: a monetary operand does not state its currency."),
+            numerator,
+            denominator,
         )
     if len(currencies) > 1:
         return _unavailable_variable(
@@ -293,6 +303,8 @@ def _variable(name: str, label: str, numerator: _Figure | _Gap, denominator: _Fi
                 ReasonCode.INCOMPATIBLE_CURRENCY,
                 f"{label}: the operands are in different currencies: {sorted(map(str, currencies))}.",
             ),
+            numerator,
+            denominator,
         )
     if denominator.value <= 0:
         return _unavailable_variable(
@@ -302,13 +314,19 @@ def _variable(name: str, label: str, numerator: _Figure | _Gap, denominator: _Fi
                 ReasonCode.NONPOSITIVE_DENOMINATOR,
                 f"{denominator.label} is {float(denominator.value)} and must be positive as a denominator.",
             ),
+            numerator,
+            denominator,
         )
     exact = numerator.value / denominator.value
     try:
         value = float(exact)
     except OverflowError:
         return _unavailable_variable(
-            name, label, _Gap(ReasonCode.INVALID_REQUEST, f"{label} does not fit the finite number range.")
+            name,
+            label,
+            _Gap(ReasonCode.INVALID_REQUEST, f"{label} does not fit the finite number range."),
+            numerator,
+            denominator,
         )
     variable = AltmanVariable(
         name,

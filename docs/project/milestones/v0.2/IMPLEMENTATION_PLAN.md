@@ -60,6 +60,7 @@ Appendix B explains the codes of the completed rows.
 | 19B | [User documentation access (DOC.1)](#19b-user-documentation-access) | Complete | 2026-12-22 |
 | 19C | [Price lookup fixes (WP15 to WP24)](#19c-price-lookup-fixes) | Complete | 2026-12-22 |
 | 20 | [Release 1.0.0 (REL)](release/REL_CONTRACT_AND_SLICE_PLAN.md#2-sequence-and-status) | Complete | 2026-12-28 |
+| 20A | [Equity lines a filing does not tag (EQ)](#20a-equity-lines-a-filing-does-not-tag) | Complete | 2026-12-31 |
 | Deferred | [Simulated strategy contributor run (15D)](../../SIMULATED_CONTRIBUTOR_RUN.md#2-sequence-and-status) | Deferred | |
 | Deferred | [Remote access (SVC.9)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc9--remote-access) | Deferred | |
 | Deferred | [Several workspaces and new periods (SVC.10, SVC.10a)](service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc10--several-workspaces-for-one-user) | Deferred | |
@@ -214,6 +215,16 @@ its catch-up units, which its own plan sequences ([Appendix A](#appendix-a-path-
   `1.0.0` reaches people through the suite installer's `1.0.0` (EI17).
 - **Branch:** REL.1 `feat/rel-1-rc-readiness`; the later slices are set in the slice plan.
 - **Detail:** [REL contract and slice plan](release/REL_CONTRACT_AND_SLICE_PLAN.md).
+
+### 20A. Equity lines a filing does not tag
+
+- **Problem:** a US company can tag only one of stockholders' equity and total equity, and an analysis that reads the
+  other one gives no result. Microsoft had no Altman Z-Score and Caterpillar no Graham Number.
+- **Decision:** EQ1 to EQ7, approved by the project owner on 2026-12-30.
+- **Scope:** the two derivations in the SEC EDGAR adapter, the Altman explanation of a missing figure, and the user
+  documents. No formula, method version or stored shape changes.
+- **Branch:** `fix/equity-line-gaps`.
+- **Detail:** [Appendix Q](#appendix-q-equity-line-gap-decisions). ⚠ no slice plan yet.
 
 ## Scope limits
 
@@ -1590,3 +1601,26 @@ and of the choices made while the unit was built.
 - **WP23.** Unit tests for WP15 to WP19, two adapter tests, and one `live_network` check that sends two requests and
   asserts the shape only.
 - **WP24.** One unit before the first release candidate. The notes of `1.0.0rc1` list the changes.
+
+## Appendix Q. Equity line gap decisions
+
+Figures from SEC Company Facts on 2026-12-30, in millions of US dollars: Microsoft at 2026-06-30 tags total liabilities
+315,989, stockholders' equity 442,387, and total liabilities and equity 758,376, and no total equity. Caterpillar at
+2025-12-31 tags total equity 21,318 and a noncontrolling interest of 0, and no stockholders' equity.
+
+- **EQ1.** Total equity of a filing with only stockholders' equity is stockholders' equity plus the noncontrolling
+  interest, where one is filed. The sum is accepted only if liabilities, temporary equity and that sum equal
+  liabilities and equity exactly.
+- **EQ2.** Stockholders' equity of a filing with only total equity is total equity less the noncontrolling interest,
+  only if the filing states it, a stated zero included.
+- **EQ3.** Only figures of the same filing, date and currency are combined, with no rounding tolerance. US GAAP only. A
+  filed line always wins over a derived one.
+- **EQ4.** The preferred stock checks do not change.
+- **EQ5.** A derived figure is marked as derived and lists the filed figures behind it. No stored shape and no method
+  version changes. Saved runs keep their old result.
+- **EQ6.** When a figure of the Altman score is missing, the explanation names that figure and the real reason.
+- **EQ7.** Tests use small fixtures of the public SEC figures. A real run of MSFT, GOOGL and CAT confirms the work
+  before the merge. It ships in the next Engine release.
+
+Build choice for EQ6: an unavailable Altman variable keeps the operands it did find, so the stored run shows which
+figure is missing. The stored shape does not change. A run saved earlier that leaves two figures open names neither.

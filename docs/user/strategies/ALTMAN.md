@@ -117,6 +117,7 @@ The balance-sheet and income figures come from SEC EDGAR structured filings, at 
 
 - **A fitted screen.** The weights come from statistical studies of past companies. The score says how a company's ratios compare with that history, not whether it will fail.
 - **Equity includes noncontrolling interest.** Z″ divides total equity, with the part owned by others, by total liabilities. The published paper does not state this choice. The strategy states it in each result.
+- **A filing without a total equity line.** Some US companies tag only stockholders' equity. Z″ then adds the noncontrolling interest to it, and uses the sum only when the balance sheet proves it exactly. See [Financial Math & Data Conventions](../FINANCE_MATH.md#equity-lines-that-a-filing-does-not-tag).
 - **Common shares only.** The classic Z uses the market value of common shares and leaves out preferred shares.
 - **No financial issuers.** The ratios do not describe a bank, an insurer or a REIT, so those issuers are not applicable.
 - **No conversion of statement values.** Only the market price of the classic Z is converted, as described above.
