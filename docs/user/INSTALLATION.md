@@ -12,19 +12,19 @@ To read, change or run the source code, see [Developer Setup](../project/DEVELOP
 
 ## 1. Installation
 
-### Install with the Suite installer
+### Install with the Suite Manager
 
-The Suite installer is the recommended way to install the Engine. Get it from the [download page](https://peterpontbriand.github.io/investment-analysis-suite/), which has all the instructions.
+The Investment Analysis Suite Manager is the recommended way to install the Engine. Get it from the [download page](https://peterpontbriand.github.io/investment-analysis-suite/), which has all the instructions.
 
 To see results quickly, install the Desktop app as well and open its sample workspace. [The sample and Try it](https://github.com/PeterPontbriand/investment-analysis-desktop/blob/main/docs/user/USING_THE_DESKTOP_APP.md#the-sample-and-try-it) explains how.
 
-The rest of this section is for people who want to install the Engine from a terminal, without the Suite installer.
+The rest of this section is for people who want to install the Engine from a terminal, without the Suite Manager.
 
 ### Install the engine alone
 
 A *release* is a ready-made copy of one version of the application, published on the project's
 [releases page](https://github.com/PeterPontbriand/investment-analysis-engine/releases). A version such as
-`1.1.0rc1` is a pre-release, which is for testing. Installing one needs no Git, no copy of the project's files and no Python of your own. The Suite installer runs the same
+`1.1.0rc1` is a pre-release, which is for testing. Installing one needs no Git, no copy of the project's files and no Python of your own. The Suite Manager runs the same
 install script that this section describes.
 
 The script puts the engine in the [runtime folder](#the-runtime-folder), starts the engine service, makes it start at login, and puts the
@@ -112,7 +112,7 @@ What an always-on computer needs:
 
 ### Updating an existing installation
 
-If you installed with the Suite installer, open it to update. If you installed with the install script, run `sh install.sh update`, or on Windows PowerShell `powershell -ExecutionPolicy Bypass -File .\install.ps1 update`.
+If you installed with the Suite Manager, open it to update. If you installed with the install script, run `sh install.sh update`, or on Windows PowerShell `powershell -ExecutionPolicy Bypass -File .\install.ps1 update`.
 
 Then check the database:
 
