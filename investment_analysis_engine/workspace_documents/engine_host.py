@@ -71,6 +71,27 @@ class HostBackupListDocument(BaseModel):
     backups: list[HostBackupDocument] = Field(description="The backups, newest first.")
 
 
+class EngineConnectionDocument(BaseModel):
+    """Which Engine's data the apps on this computer use, once this computer is connected to an Engine host."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    state: str = Field(
+        description=(
+            "configured_host: the apps use the Engine host's data. local: they use this computer's own data, although "
+            "it is connected to an Engine host. host_unreachable: they should use the Engine host's data, but it does "
+            "not answer. A client treats a value it does not know as not using the Engine host."
+        )
+    )
+    engine_name: str = outside_text(description="The name of the Engine host's computer.")
+    host_engine_version: str | None = Field(
+        description="The version of the Engine host's engine; null when the state is not configured_host."
+    )
+    host_engine_older: bool = Field(
+        description="Whether the Engine host's engine is older than this computer's, so that it should be updated."
+    )
+
+
 class HostComputerDocument(BaseModel):
     """A confirmed computer, with the hash of its credential and never the credential."""
 

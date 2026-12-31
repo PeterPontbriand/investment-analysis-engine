@@ -66,7 +66,7 @@ def test_info_names_the_served_versions_and_never_the_sec_identity(isolated_cli_
 
     assert response.status_code == 200
     assert response.json() == {
-        "schema_version": 8,
+        "schema_version": 9,
         "api_versions": list(API_VERSIONS),
         "engine_version": version("investment-analysis-engine"),
         "features": list(FEATURES),
@@ -76,6 +76,7 @@ def test_info_names_the_served_versions_and_never_the_sec_identity(isolated_cli_
         "providers": [
             {"id": entry.provider_id, "name": PROVIDER_DISPLAY_NAMES[entry.provider_id]} for entry in PROVIDER_CHECKS
         ],
+        "connection": None,
     }
     assert UUID(response.json()["database_id"]).version == 4
     assert "jane@example.com" not in response.text
@@ -90,6 +91,7 @@ def test_info_names_the_served_versions_and_never_the_sec_identity(isolated_cli_
         "database_id",
         "locales",
         "providers",
+        "connection",
     ]
 
 

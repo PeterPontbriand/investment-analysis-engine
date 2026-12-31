@@ -56,6 +56,7 @@ _STATUS = {
     "backup_incompatible": 409,
     "operation_in_progress": 409,
     "scope_not_granted": 403,
+    "host_unreachable": 502,
     "client_not_found": 404,
     "workspace_not_found": 404,
     "schedule_not_found": 404,

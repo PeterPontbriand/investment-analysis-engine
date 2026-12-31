@@ -25,6 +25,7 @@ from investment_analysis_engine.application.engine_host import (
     HostStateUnreadableError,
 )
 from investment_analysis_engine.application.failures import InternalDefectError
+from investment_analysis_engine.application.forwarding import HostNotReachedError
 from investment_analysis_engine.application.host_connection import (
     ConnectionNotAllowedError,
     HostRefusedError,
@@ -43,6 +44,7 @@ from investment_analysis_engine.application.service_store import (
 )
 from investment_analysis_engine.application.users import UserLimitReachedError
 from investment_analysis_engine.application.workspaces import WorkspaceSwitchRefusedError
+from investment_analysis_engine.cli import CommandWaitsForHostError
 from investment_analysis_engine.cli_service import ServiceStartFailedError
 from investment_analysis_engine.core.operator_errors import AnalysisConfigurationError, InvalidParameterError
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
@@ -195,6 +197,8 @@ PINNED_CLASSIFICATIONS: tuple[PinnedClassification, ...] = (
     _row(ServiceStoreUnreadableError, "configuration_error", "error"),
     _row(BackupCopyError, "configuration_error", "error"),
     _row(HostUnreachableError, "configuration_error", "error"),
+    _row(HostNotReachedError, "host_unreachable", "error"),
+    _row(CommandWaitsForHostError, "configuration_error", "error"),
     _row(HostRefusedError, "configuration_error", "error"),
     _row(ConnectionNotAllowedError, "configuration_error", "error"),
     _row(LinkError, "configuration_error", "error"),

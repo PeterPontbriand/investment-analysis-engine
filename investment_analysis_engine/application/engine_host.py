@@ -22,6 +22,11 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from investment_analysis_engine.application.clients import Caller, validate_client_name
 from investment_analysis_engine.application.database_care import engine_version
+from investment_analysis_engine.application.operation_targets import (
+    COMPUTER_SCOPES,
+    FORWARDED_OPERATIONS,
+    MERGED_OPERATIONS,
+)
 from investment_analysis_engine.application.service import file_lock, write_private_file
 from investment_analysis_engine.application.service_store import ServiceStore, load_store, token_hash
 from investment_analysis_engine.config import ProjectSettings
@@ -279,25 +284,33 @@ def remove_computer(folder: Path, wanted: str) -> Computer:
 def caller_of_credential(folder: Path, store: ServiceStore, presented: str) -> Caller | None:
     """Return the caller a computer's credential or the backup key stands for, or ``None``.
 
-    Only a computer that offers its Engine accepts them, and they open the reading of backups only.
+    Only a computer that offers its Engine accepts them. The backup key opens the reading of backups only. A confirmed
+    computer's credential also opens the operations its apps forward; the request then narrows its scopes to those of
+    the app that sent it.
     """
     state = read_host(folder)
     if not state.offering:
         return None
     hashed = token_hash(presented)
-    name = next(
+    computer = next(
         (item.name for item in state.computers if secrets.compare_digest(item.credential_hash, hashed)),
         None,
     )
+    if computer is not None:
+        return Caller(
+            user_id=store.administrator().user_id,
+            scopes=COMPUTER_SCOPES,
+            name=computer,
+            operations=BACKUP_OPERATIONS | FORWARDED_OPERATIONS | MERGED_OPERATIONS,
+            computer=computer,
+        )
     key = state.backup_key
-    if name is None and key is not None and secrets.compare_digest(presented.encode("utf-8"), key.encode("utf-8")):
-        name = "backup key"
-    if name is None:
+    if key is None or not secrets.compare_digest(presented.encode("utf-8"), key.encode("utf-8")):
         return None
     return Caller(
         user_id=store.administrator().user_id,
         scopes=frozenset({Scope.READ}),
-        name=name,
+        name="backup key",
         operations=BACKUP_OPERATIONS,
     )
 

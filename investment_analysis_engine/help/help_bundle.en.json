@@ -1544,6 +1544,7 @@
         "failure-watchlist-empty",
         "failure-name-conflict",
         "failure-request-refused",
+        "failure-engine-host",
         "failure-backup",
         "failure-operation-in-progress",
         "failure-refresh-running",
@@ -2097,6 +2098,12 @@
       "definition": "The local database could not be used. The code says whether it needs an upgrade, is busy, cannot be read or written, or could not be set up.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Database Failure"
+    },
+    "failure-engine-host": {
+      "body": "Check that the host is on and on the same network, or switch this computer back to its own data.",
+      "definition": "The apps on this computer use the data of another computer, the host, and it did not answer or no longer accepts this computer. This computer's own data was not used instead.",
+      "group": "outcomes-statuses-and-reasons",
+      "name": "Host Computer Not Reached"
     },
     "failure-execution-error": {
       "body": "It is the code used for any failure that no other code describes.",

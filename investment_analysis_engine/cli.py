@@ -11,6 +11,7 @@ from typing import Annotated
 import typer
 
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.host_connection import active_connection
 from investment_analysis_engine.application.providers import load_all_component_settings
 from investment_analysis_engine.application.service_store import WorkspaceNotFoundError
 from investment_analysis_engine.cli_about import register as register_about_command
@@ -29,11 +30,17 @@ from investment_analysis_engine.cli_schedule import register as register_schedul
 from investment_analysis_engine.cli_serve import register as register_serve_command
 from investment_analysis_engine.cli_service import register as register_service_commands
 from investment_analysis_engine.cli_strategy_wiring import add_strategy_commands
-from investment_analysis_engine.cli_support import parameter_failures, select_workspace
+from investment_analysis_engine.cli_support import (
+    application_context,
+    parameter_failures,
+    select_workspace,
+    workspace_failures,
+)
 from investment_analysis_engine.cli_user import register as register_user_commands
 from investment_analysis_engine.cli_workspace import register as register_workspace_commands
 from investment_analysis_engine.config import paths, settings
 from investment_analysis_engine.core.clock import utc_now
+from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.evaluation.catalog import (
     DETERMINISTIC_FIXTURE_SET_VERSION,
@@ -68,9 +75,36 @@ add_strategy_commands(app)
 register_portfolio_commands(app)
 
 
+COMMANDS_WHILE_USING_A_HOST = frozenset({"host", "service", "client", "about"})
+"""The commands that run while the apps on this computer use an Engine host: those that manage this computer."""
+
 SAMPLE_WORKSPACE_GROUPS = frozenset({"workspace", "db"})
 """The command groups that report the workspace themselves, or that work on a database file and not on a workspace,
 so they print no notice about it."""
+
+
+class CommandWaitsForHostError(RuntimeError):
+    """The command does not run on this computer while its apps use an Engine host."""
+
+    reason_code = FailureReasonCode.CONFIGURATION_ERROR
+
+
+def refuse_while_using_a_host(command: str | None) -> None:
+    """Refuse a command that would work on this computer's data while its apps use an Engine host's.
+
+    One computer then shows one set of data. A command is allowed here only when it is named in
+    :data:`COMMANDS_WHILE_USING_A_HOST`, so a new command is refused until it is placed. Help always shows.
+    """
+    if command is None or command in COMMANDS_WHILE_USING_A_HOST or "--help" in sys.argv[1:]:
+        return
+    with workspace_failures(command):
+        connection = active_connection(application_context().settings.config_dir)
+        if connection is not None:
+            raise CommandWaitsForHostError(
+                f"This computer uses the Engine host {connection.engine_name}, and `ian {command}` would use this "
+                "computer's own data, so it does not run. Use the apps, or run the command on the Engine host. "
+                "`ian host use --this-computer` switches this computer back to its own data."
+            )
 
 
 @app.callback()
@@ -87,6 +121,7 @@ def main_entry_point(
     ] = None,
 ) -> None:
     """Choose the workspace to work in, and note a sample workspace."""
+    refuse_while_using_a_host(ctx.invoked_subcommand)
     if ctx.invoked_subcommand in SAMPLE_WORKSPACE_GROUPS:
         return
     with parameter_failures(json_output=False):

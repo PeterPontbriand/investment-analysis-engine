@@ -52,6 +52,7 @@ class FailureReasonCode(StrEnum):
     UNSUPPORTED_PROJECTION = "unsupported_projection"
     NOT_AUTHENTICATED = "not_authenticated"
     HOST_NOT_ALLOWED = "host_not_allowed"
+    HOST_UNREACHABLE = "host_unreachable"
     ORIGIN_NOT_ALLOWED = "origin_not_allowed"
     ENDPOINT_NOT_FOUND = "endpoint_not_found"
     REFRESH_JOB_NOT_FOUND = "refresh_job_not_found"
@@ -155,6 +156,7 @@ FAILURE_REASON_CODE_TERMS: Final[Mapping[str, str]] = MappingProxyType(
         FailureReasonCode.UNSUPPORTED_PROJECTION.value: "failure-stored-data-unreadable",
         FailureReasonCode.NOT_AUTHENTICATED.value: "failure-request-refused",
         FailureReasonCode.HOST_NOT_ALLOWED.value: "failure-request-refused",
+        FailureReasonCode.HOST_UNREACHABLE.value: "failure-engine-host",
         FailureReasonCode.ORIGIN_NOT_ALLOWED.value: "failure-request-refused",
         FailureReasonCode.ENDPOINT_NOT_FOUND.value: "failure-not-found",
         FailureReasonCode.REFRESH_JOB_NOT_FOUND.value: "failure-not-found",
