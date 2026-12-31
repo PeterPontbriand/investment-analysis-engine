@@ -74,7 +74,7 @@ provider's side. Compare the version in a failing run's document with an earlier
 | `unreachable` | The service did not serve the request: connection, DNS or TLS fault, a timeout, blocking (HTTP 403, which SEC also answers for a rejected identity), a server error. For Yahoo the opening connection step reports only a connection, DNS, TLS or timeout fault; it does not detect throttling. | The network, a proxy, and for SEC the declared identity. |
 | `rate limited` | The service refused the request because it is limiting requests: HTTP 429, or the yfinance library's own rate-limit error. | Wait before the next run, and check that nothing else is calling the same service. |
 | `unexpected response` | The service answered, but not in the form the adapter reads: a missing field or column, invalid JSON, a non-numeric or non-positive quote. | The detail names what is missing; the provider changed its format or the library changed. |
-| `no data` | The service answered correctly and has nothing for the probe: an empty history, or SEC has no document for the probe company. | See "`no_data` from a history download" below. A throttled Yahoo history download also lands here. |
+| `no data` | The service answered correctly and has nothing for the probe: an empty history, or SEC has no document for the probe company. | See "`no_data` from a price history" below. |
 | `not configured` | SEC access is not set up, so the SEC check could not run. It is never skipped. | Set `SEC_USER_AGENT` (locally, or the repository secret for the cloud run). |
 | `failed` | An unexpected exception was raised inside the check, or an adapter failed without saying which kind. It is a defect, not a provider condition. | The detail: the exception name points at a defect in the check or the adapter. |
 
@@ -121,7 +121,7 @@ The seven first lines (Yahoo shown) and what each tells you:
 | `Yahoo Finance is not answering: a test request also failed.` | `unreachable` | The provider is down or unreachable from this machine; run `ian health` for the detail. |
 | `Yahoo Finance is limiting requests: a test request was also refused.` | `rate_limited` | The provider is throttling this machine. |
 | `Yahoo Finance answered a test request in a form this application does not read.` | `unexpected_response` | The provider or the library changed its format; compare `library.version` in `ian health --json`. |
-| `Yahoo Finance returned no data for a known test ticker. It may be limiting requests.` | `no_data` | Yahoo's history download hides a throttled answer as an empty frame, so this can be throttling. |
+| `Yahoo Finance returned no data for a known test ticker. It may be limiting requests.` | `no_data` | The provider answered with no rows for a ticker that always has data. Read the log. |
 | `Yahoo Finance answered a test request normally. The failure may be specific to this request.` | `healthy` | The provider works for the test ticker; look at the ticker, date or options that failed. |
 | `Yahoo Finance was not checked (the provider check is turned off).` | `not_checked` | The option or setting is off. |
 | `Yahoo Finance could not be checked.` | `not_checked` | The check could not run (SEC access not set up, a provider with no check, or an error inside the check). |
@@ -219,10 +219,9 @@ whether Yahoo was reachable. The check therefore first opens a direct TCP and TL
   and the probe in the `ian health` line reads
   `AAPL quote and daily history (connection step skipped: a proxy is configured)`. The quote and history reads
   run as usual, and the check then makes two requests. Without the step, an offline machine behind a proxy can show
-  the `unexpected response` or `no data` verdicts described below. The proxy address is never printed.
+  the `unexpected response` or `unreachable` verdicts described below. The proxy address is never printed.
 - A command such as `ian momentum` or a Graham command does not run this step. Offline, it can still report
-  `unexpected response` (the quote read) or `no data` (the history download), because yfinance hides the
-  connection fault from the adapter. Run `ian health --provider yfinance` to find out whether Yahoo is reachable.
+  `unexpected response` (the quote read) or `unreachable` (the history read). Run `ian health --provider yfinance` to find out whether Yahoo is reachable.
 
 | Verdict and detail | What to look at first |
 | :--- | :--- |
@@ -234,26 +233,50 @@ whether Yahoo was reachable. The check therefore first opens a direct TCP and TL
 | `no data`: `history is empty` | See the next section. |
 | `failed`: `<ExceptionName>: ...` | An exception the adapter does not classify was raised inside the check. It is a defect, not a provider condition; reproduce it with the same adapter call and read the code. |
 
-#### `no_data` from a history download
+#### `no_data` from a price history
 
-yfinance's `download` catches every per-ticker exception itself, including its own rate-limit error, and returns an
-empty frame, and no supported setting changes that. So an empty history means only that Yahoo returned no rows. It
-can be an unknown or delisted ticker, a throttled request, or an unreachable service, and a command cannot tell
-which. For that reason an empty history is still `no_data` and is never `rate_limited`: telling them apart would
-mean replacing `yf.download` or reading the library's log text, and neither is done. Throttling is reported as
-`rate_limited` only where the library raises its error: the quote, instrument-profile and identity reads.
+The adapter reads a price history with yfinance's `Ticker.history`, with the library's errors raised. It does not
+use `yf.download`, which catches every error and returns an empty frame. So a history read reports the cause:
 
-- **What it can tell you:** Yahoo returned nothing for this request. In `ian health` the connection step comes
-  first, so a `no data` verdict there means the machine reached Yahoo and the quote read passed; only the history
-  was empty.
-- **What it cannot tell you:** that the ticker is unknown, that Yahoo is throttling, or, in a command, that Yahoo
-  is down. The message of a command such as `ian momentum` says only that Yahoo returned no data for the ticker.
-- **To find out:** run `ian health --provider yfinance`; an `unreachable` verdict settles that the machine cannot
-  reach Yahoo, and a pass settles that Yahoo answers the probe. The reason yfinance itself recorded (for example
-  `Failed to get ticker ... reason: ...`) is in `logs/app.log`.
+| Cause | Failure kind |
+| :--- | :--- |
+| Yahoo limits requests | `rate_limited` |
+| Yahoo cannot be reached | `unreachable` |
+| Yahoo sends a web page, or renames its price fields | `unexpected_response` |
+| Yahoo knows no such ticker, or has no rows for the dates | `no_data` |
 
-Yahoo may throttle or block shared cloud addresses. If only the cloud run fails and `ian health` passes on your
-machine, the failure says little about what users see; see the fallback below.
+yfinance raises its errors only while its `debug.hide_exceptions` setting is off. The adapter turns it off for the
+reading thread alone, so the quote and company reads behave as before
+([`data/yfinance/history.py`](../../investment_analysis_engine/data/yfinance/history.py)). That module relies on how
+yfinance stores its settings, so run `tests/data/test_yfinance_history.py` after a yfinance update.
+
+#### When Yahoo Finance changes and yfinance stops working
+
+The Engine then gives no number. A price analysis says that Yahoo Finance has changed how it answers. In a refresh,
+after three failed requests in a row and a failed test request, the Engine stops asking Yahoo for the rest of that
+refresh ([`data/request_breaker.py`](../../investment_analysis_engine/data/request_breaker.py)).
+
+The daily **Provider Health** run has two jobs:
+
+| Job | yfinance version | What a failure means |
+| :--- | :--- | :--- |
+| Check provider response shape | The locked version | Users are affected now. |
+| Report on the newest yfinance | The newest release | A newer yfinance would break the Engine. This job never fails the run. |
+
+If the first job fails and the second passes, a newer yfinance already fixes the break. Ship it as a patch release
+that changes nothing else:
+
+1. On a new branch, run `uv lock --upgrade-package yfinance`. If the new version needs a newer `curl_cffi`, keep that
+   change too. Change the floor in `pyproject.toml` only if the code needs the new version.
+2. Run `uv sync`, then the tests, and `scripts/run-live-checks.sh -k yahoo`.
+3. Raise the patch version in `pyproject.toml` and in the Engine's own entry in `uv.lock`. Run
+   `uv run python -m scripts.generate_openapi`. Add `docs/releases/<version>.md`, which says what broke and what
+   the release changes.
+4. Open the pull request. After the merge, the project owner pushes the `v<version>` tag, which builds the release.
+5. Update the Engine version in the Suite installer's catalogue.
+
+If both jobs fail, yfinance has no fix yet. Read the yfinance issue tracker, and ship the release when a fixed
+version exists. The Engine does not update yfinance by itself on a user's computer.
 
 ### SEC EDGAR (`sec_edgar`)
 
@@ -306,8 +329,7 @@ That means a provider failure's cause may be in the log and not on the screen. A
 kind of the failure (the service did not serve the request, is limiting requests, answered in a form the
 application does not read, or returned no data) and the provider, but not the library's error text. For example, a connection failure that
 escapes a history download writes `yfinance download for '<ticker>' failed (unreachable): <error>` to the
-log and the command prints that yfinance did not serve the request. A fault that yfinance's `download` swallows
-reaches the command only as `no data`, and the cause, if yfinance recorded one, is in the log. When a command fails and its message is
+log and the command prints that yfinance did not serve the request. When a command fails and its message is
 too general, read the last lines of `logs/app.log` first. An unexpected error that a command reports with a generic
 message is logged with its traceback, and an exception that no command handled is logged as `CRITICAL` under
 `system.crash`.

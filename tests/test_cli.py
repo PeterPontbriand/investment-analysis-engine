@@ -412,7 +412,8 @@ def test_cli_momentum_data_fetch_failure_is_one_clean_message(mock_run: MagicMoc
         (ProviderFailureKind.RATE_LIMITED, "Unable to analyze FCIM: yfinance is limiting requests."),
         (
             ProviderFailureKind.UNEXPECTED_RESPONSE,
-            "Unable to analyze FCIM: yfinance answered in a form the application does not read.",
+            "Unable to analyze FCIM. Yahoo Finance has changed how it answers, so this version of the Engine cannot "
+            "read its prices. Your ticker and settings are not the cause. Check for an Engine update.",
         ),
         (ProviderFailureKind.NO_DATA, "Unable to analyze FCIM: yfinance returned no data for it."),
     ],
@@ -894,9 +895,10 @@ def growth_fixture_resolver() -> GrahamGrowthInputResolver:
 
 
 def test_cli_momentum_download_exception_names_the_unreachable_service_without_the_log() -> None:
-    """D-b: an exception that escapes ``yf.download`` reaches the command's own output."""
+    """D-b: an exception of the history read reaches the command's own output."""
     with patch(
-        "investment_analysis_engine.data.yfinance.client.yf.download", side_effect=ConnectionError("connection refused")
+        "investment_analysis_engine.data.yfinance.client.read_history",
+        side_effect=ConnectionError("connection refused"),
     ):
         text = runner.invoke(app, ["momentum", "FCIM", "--no-cache"])
         document = json.loads(runner.invoke(app, ["momentum", "FCIM", "--no-cache", "--json"]).stdout)
@@ -917,9 +919,9 @@ def test_cli_momentum_download_exception_names_the_unreachable_service_without_t
     ]
 
 
-def test_cli_momentum_swallowed_download_fault_is_no_data_and_does_not_call_the_ticker_unknown() -> None:
-    """D-b: ``yf.download`` swallows a per-ticker fault into an empty frame; the message stays factual."""
-    with patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=pd.DataFrame()):
+def test_cli_momentum_empty_history_is_no_data_and_does_not_call_the_ticker_unknown() -> None:
+    """D-b: an empty history is ``no_data``, and the message does not call the ticker unknown."""
+    with patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=pd.DataFrame()):
         text = runner.invoke(app, ["momentum", "FCIM", "--no-cache"])
         document = json.loads(runner.invoke(app, ["momentum", "FCIM", "--no-cache", "--json"]).stdout)
 

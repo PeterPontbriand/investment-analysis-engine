@@ -44,7 +44,7 @@ def main(argv: list[str]) -> None:
     patches: list[Any] = [
         patch("socket.socket", _refuse),
         patch.object(socket, "create_connection", _refuse),
-        patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=download),
+        patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=download),
         patch("investment_analysis_engine.data.yfinance.client.YFinanceClient._fetch_currency", return_value="USD"),
         patch(
             "investment_analysis_engine.data.yfinance.client.YFinanceClient.resolve_security_identity",

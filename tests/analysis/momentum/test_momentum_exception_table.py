@@ -92,6 +92,9 @@ def test_row_1_a_classified_provider_failure_is_stored_with_its_record(
     assert run.reason == (
         "Yahoo Finance returned no price history for ACME."
         if no_data
+        else "Yahoo Finance has changed how it answers, so this version of the Engine cannot read its prices. "
+        "Your ticker and settings are not the cause. Check for an Engine update."
+        if kind is ProviderFailureKind.UNEXPECTED_RESPONSE
         else "Historical prices could not be retrieved from the market-data provider."
     )
     assert "abc123" not in run.reason

@@ -90,7 +90,7 @@ def sec_fetcher(
     monkeypatch.setattr(isolated_cli_settings, "sec_user_agent", "Test Suite test@example.com")
     with ExitStack() as stack:
         stack.enter_context(
-            patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=pd.DataFrame())
+            patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=pd.DataFrame())
         )
 
         def install(fetcher: Fetcher) -> None:

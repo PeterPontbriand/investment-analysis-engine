@@ -331,12 +331,11 @@ def check_yfinance(
     """Check that Yahoo can be reached, then that a current quote and a short daily history come back in shape.
 
     The check opens with a direct TCP and TLS connection to the host yfinance requests data from, made without
-    yfinance. yfinance swallows a connection fault in several places (the history download returns an empty
-    frame, and the quote read can raise a ``KeyError``), so the adapter's own calls cannot reliably tell an
-    unreachable service from a changed response. A failed connection is ``unreachable`` and ends the check. A
-    connection that opens says nothing about throttling. When a proxy is configured for HTTPS the step is skipped
-    and the probe description says so, because a direct connection says nothing about reaching Yahoo through the
-    proxy; the quote and history reads then run unchanged.
+    yfinance. yfinance can report a connection fault as something else (the quote read can raise a ``KeyError``),
+    so the adapter's own calls cannot reliably tell an unreachable service from a changed response. A failed
+    connection is ``unreachable`` and ends the check. A connection that opens says nothing about throttling. When a
+    proxy is configured for HTTPS the step is skipped and the probe description says so, because a direct
+    connection says nothing about reaching Yahoo through the proxy; the quote and history reads then run unchanged.
     """
     step = connection or ConnectionStep()
     connection_step = step.https_proxy(YFINANCE_DATA_HOST) is None

@@ -142,7 +142,7 @@ def _download_frame(*, splits: list[float] | None = None, close: list[float] | N
 def _fetch(frame: object, *, ticker: str = "TEST") -> SplitAdjustedHistory:
     client = YFinanceClient(clock=lambda: NOW)
     with (
-        patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame) as download,
+        patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=frame) as download,
         patch("investment_analysis_engine.data.yfinance.client.yf.Ticker") as mock_ticker,
     ):
         mock_ticker.return_value.fast_info = {"currency": " USD "}
@@ -211,7 +211,7 @@ def test_an_unusable_ratio_or_an_empty_or_non_frame_answer_is_classified() -> No
 
 def test_a_failed_download_keeps_the_classified_provider_failure() -> None:
     with (
-        patch("investment_analysis_engine.data.yfinance.client.yf.download", side_effect=YFRateLimitError()),
+        patch("investment_analysis_engine.data.yfinance.client.read_history", side_effect=YFRateLimitError()),
         pytest.raises(DataFetchError) as raised,
     ):
         YFinanceClient().fetch_split_adjusted_history("TEST", "2026-01-01")
@@ -221,13 +221,13 @@ def test_a_failed_download_keeps_the_classified_provider_failure() -> None:
 def test_momentums_series_is_still_the_dividend_adjusted_one() -> None:
     frame = _download_frame()[["Open", "High", "Low", "Close", "Volume"]]
     with (
-        patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame) as download,
+        patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=frame) as download,
         patch("investment_analysis_engine.data.yfinance.client.yf.Ticker") as mock_ticker,
     ):
         mock_ticker.return_value.fast_info = {"currency": "USD"}
         data = YFinanceClient().fetch_data_with_context("TEST", "2026-01-01")
     assert download.call_args.kwargs["auto_adjust"] is True
-    assert "actions" not in download.call_args.kwargs
+    assert download.call_args.kwargs["actions"] is False
     assert data.context.price_adjustment == "adjusted"
 
 

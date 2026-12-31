@@ -125,6 +125,12 @@ def provider_check_findings(
     )
 
 
+def provider_test_fails(probe: ProviderCheck, provider_id: str, *, requested: bool) -> bool:
+    """Return whether a test request to a provider fails; a check that did not run is no failure."""
+    verdict = _finding_of(probe, provider_id, requested=requested).verdict
+    return verdict not in (ProbeVerdict.HEALTHY, ProbeVerdict.NOT_CHECKED)
+
+
 def with_provider_check(output: str, findings: ProviderCheckFindings, mode: PresentationMode) -> str:
     """Return *output* preceded by the provider check lines, for a command that prints its failure as one block.
 
@@ -140,5 +146,6 @@ __all__ = [
     "ProviderCheckChoice",
     "ProviderCheckFindings",
     "provider_check_findings",
+    "provider_test_fails",
     "with_provider_check",
 ]

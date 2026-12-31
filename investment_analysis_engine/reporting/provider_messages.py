@@ -77,4 +77,26 @@ def is_no_data(record: ProviderFailureRecord | None) -> bool:
     return record is not None and record.kind is ProviderFailureKind.NO_DATA
 
 
-__all__ = ["input_label", "is_no_data", "no_data_message"]
+YAHOO_CHANGED_FOUND = "Yahoo Finance has changed how it answers, so this version of the Engine cannot read its prices."
+"""What is said when Yahoo Finance answers in a form the Engine does not read (BR8)."""
+
+YAHOO_CHANGED_ADVICE = "Your ticker and settings are not the cause. Check for an Engine update."
+
+
+def changed_answer_message(record: ProviderFailureRecord | None) -> str | None:
+    """Return the message for a Yahoo Finance answer the Engine cannot read, or ``None`` for any other failure."""
+    if record is None or record.provider_id != "yfinance":
+        return None
+    if record.kind is not ProviderFailureKind.UNEXPECTED_RESPONSE:
+        return None
+    return f"{YAHOO_CHANGED_FOUND} {YAHOO_CHANGED_ADVICE}"
+
+
+__all__ = [
+    "YAHOO_CHANGED_ADVICE",
+    "YAHOO_CHANGED_FOUND",
+    "changed_answer_message",
+    "input_label",
+    "is_no_data",
+    "no_data_message",
+]

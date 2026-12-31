@@ -29,6 +29,7 @@ from investment_analysis_engine.application.provider_check import (
     ProviderCheckChoice,
     ProviderCheckFindings,
     provider_check_findings,
+    provider_test_fails,
 )
 from investment_analysis_engine.application.providers import build_provider_probe, production_instrument_profile_cache
 from investment_analysis_engine.application.selections import build_selection
@@ -48,6 +49,8 @@ from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.data.instrument_profile_cache import InstrumentProfileResolver
 from investment_analysis_engine.data.repositories.exchange_rates import SQLiteExchangeRateRepository
 from investment_analysis_engine.data.repositories.listing_links import SQLiteListingLinkRepository
+from investment_analysis_engine.data.request_breaker import RequestBreaker
+from investment_analysis_engine.data.yfinance.client import YFINANCE_PROVIDER_ID
 from investment_analysis_engine.strategy_wiring import RUN_SPECS_BY_KEY
 from investment_analysis_engine.workspace.capture import ExecutionCapture
 from investment_analysis_engine.workspace.refresh import (
@@ -541,10 +544,16 @@ def run_refresh(
         if prepared.save:
             records.start(new_record_of(prepared), utc_now())
         profile_cache = production_instrument_profile_cache(context, database, clock=utc_now)
+        # The probe is the one of this refresh, so a test request made for the breaker also answers the report.
+        probe = build_provider_probe(context)
         stored_links = replace(
             context,
             listing_links=SQLiteListingLinkRepository(database),
             exchange_rates=SQLiteExchangeRateRepository(database),
+            yahoo_breaker=RequestBreaker(
+                YFINANCE_PROVIDER_ID,
+                test_fails=lambda: provider_test_fails(probe, YFINANCE_PROVIDER_ID, requested=prepared.provider_check),
+            ),
         )
 
         entry_delay = context.settings.test_only_refresh_entry_delay_seconds
@@ -590,7 +599,7 @@ def run_refresh(
             )
     findings = provider_check_findings(
         (result.provider_failure for result in summary.results),
-        ProviderCheckChoice(build_provider_probe(context), requested=prepared.provider_check),
+        ProviderCheckChoice(probe, requested=prepared.provider_check),
     )
 
     def render_text() -> str:

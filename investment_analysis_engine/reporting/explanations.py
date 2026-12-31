@@ -25,9 +25,12 @@ from investment_analysis_engine.reporting.documents.shared_parts import (
     ExplainedMetricResultPart,
     ExplanationPart,
 )
+from investment_analysis_engine.reporting.provider_messages import YAHOO_CHANGED_ADVICE, YAHOO_CHANGED_FOUND
 
 _NO_INPUT_PHRASE: Final = "the data it needs"
 _NO_SOURCE_PHRASE: Final = "the data source"
+_YAHOO_ID: Final = "yfinance"
+_EARLIER_RESULT_STAYS: Final = "Any earlier saved result stays in the history, with its own date."
 _SEC_EDGAR_ID: Final = "sec_edgar"
 _SEC_EDGAR_US_ONLY: Final = (
     "SEC EDGAR lists companies under their US ticker symbols only, so a company listed outside the United States "
@@ -366,6 +369,15 @@ def _code_texts(case: ExplanationCase) -> _CodeTexts:
     return REASON_CODE_TEXTS.get(case.reason_code, DEFAULT_TEXTS)
 
 
+def _yahoo_texts(kind: ProviderFailureKind | None, texts: _CodeTexts) -> _CodeTexts:
+    """Return ``texts`` for a Yahoo Finance failure: what changed, and that earlier results stay (BR8, BR10)."""
+    found, you_can = texts.found, texts.you_can
+    if kind is ProviderFailureKind.UNEXPECTED_RESPONSE:
+        found, you_can = YAHOO_CHANGED_FOUND, YAHOO_CHANGED_ADVICE
+    why = f"{texts.why_no_number} {_EARLIER_RESULT_STAYS}" if texts.why_no_number else _EARLIER_RESULT_STAYS
+    return _texts(found or "", why, you_can)
+
+
 def _case_texts(case: ExplanationCase, catalogue: StrategyExplanations) -> CaseTexts | None:
     """Return the catalogue's texts for the case: its input and part first, then its input, then no input."""
     for key in (
@@ -394,6 +406,10 @@ def explain(case: ExplanationCase, catalogue: StrategyExplanations) -> Explanati
     code = _code_texts(case)
     own = _case_texts(case, catalogue)
 
+    source_id = case.source_id if case.source_id is not None else (input_texts.source_id if input_texts else None)
+    if case.status is CalculationStatus.PROVIDER_ERROR and source_id == _YAHOO_ID:
+        code = _yahoo_texts(case.provider_kind, code)
+
     found = own.found if own is not None and own.found is not None else code.found
     why = own.why_no_number if own is not None and own.why_no_number is not None else code.why_no_number
     you_can: str | None
@@ -408,7 +424,6 @@ def explain(case: ExplanationCase, catalogue: StrategyExplanations) -> Explanati
     else:
         you_can = code.you_can
 
-    source_id = case.source_id if case.source_id is not None else (input_texts.source_id if input_texts else None)
     if case.reason_code is ReasonCode.PROVIDER_NO_DATA and source_id == _SEC_EDGAR_ID:
         you_can = _SEC_EDGAR_US_ONLY if you_can is None else f"{you_can} {_SEC_EDGAR_US_ONLY}"
 

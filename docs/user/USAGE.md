@@ -294,6 +294,10 @@ Common reasons include:
 
 Start with the ordinary error message. Use `--details` or `--diagnostics` when you need more evidence.
 
+A watchlist refresh stops asking Yahoo Finance when three requests in a row fail, for a reason other than "no data", and a test request fails too. The analyses that still need Yahoo Finance in that refresh get the same reason without a new request. Analyses that need only SEC data complete. Earlier saved results stay, each with its own date; the application does not use older prices in place of new ones. With the provider check turned off, the refresh does not stop early.
+
+If the message says that Yahoo Finance has changed how it answers, check for an Engine update.
+
 ## After a provider failure: the first line
 
 When a direct command fails because a data provider failed or answered with nothing for a required input, or `refresh`
@@ -377,9 +381,7 @@ library the application reaches the provider through, or `null` where there is n
 pinned, so an unchanged version means a new failure came from the provider's side. The document's `schema_version`
 is 3. The text output is unchanged.
 `rate limited` means the provider is limiting requests (HTTP 429, or Yahoo's own rate-limit error), and it exits `1`
-like every outcome but `ok`. Two cases are deliberately not `rate limited`. An empty Yahoo history is still `no data`:
-the yfinance library hides its rate-limit error inside the history download and returns an empty frame, so a
-throttled download cannot be told from an empty answer. An SEC HTTP 403 is still `unreachable`: SEC answers it for a
+like every outcome but `ok`. One case is deliberately not `rate limited`. An SEC HTTP 403 is still `unreachable`: SEC answers it for a
 blocked client and for a rejected identity alike, so it cannot be told apart from a rejected identity. The
 maintainer's runbook is [Provider Debugging](../project/PROVIDER_DEBUGGING.md).
 

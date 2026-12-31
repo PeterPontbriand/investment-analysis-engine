@@ -44,8 +44,10 @@ from investment_analysis_engine.data.market_data import (
 )
 from investment_analysis_engine.data.provider_failure import DEFECT, FailureRule, call_library
 from investment_analysis_engine.data.provider_names import provider_display_name
+from investment_analysis_engine.data.request_breaker import RequestBreaker
 from investment_analysis_engine.data.request_limiter import RequestLimiter
 from investment_analysis_engine.data.security_identity import SecurityIdentity, SecurityIdentityRequest
+from investment_analysis_engine.data.yfinance.history import errors_raised
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +57,7 @@ YFINANCE_DATA_HOST = "query2.finance.yahoo.com"
 YFINANCE_HISTORICAL_INTERVAL = "1d"
 YFINANCE_PRICE_ADJUSTMENT = "adjusted"
 YFINANCE_HISTORY_COLUMNS = ("Open", "High", "Low", "Close", "Volume")
-"""The columns of a daily history frame that the adapter requires from ``yf.download``."""
+"""The columns of a daily history frame that the adapter requires from a price history."""
 YFINANCE_PRICE_COLUMNS = ("Open", "High", "Low", "Close")
 """The price columns that must all be missing for a newest day to count as blank."""
 YFINANCE_BLANK_DAY_MAX_AGE_DAYS = 5
@@ -66,7 +68,7 @@ ends at the day before. Five days cover a long weekend. An older blank day point
 check rejects the history.
 """
 YFINANCE_SPLIT_HISTORY_COLUMNS = ("Close", "Stock Splits")
-"""The columns the split-adjusted history reads from an unadjusted ``yf.download``; ``Adj Close`` is never read."""
+"""The columns the split-adjusted history reads from an unadjusted price history; ``Adj Close`` is never read."""
 YFINANCE_CURRENCY_CASE = "currency-as-written"
 """The part of a historical cache request variant that says the currency code was kept as Yahoo Finance writes it.
 
@@ -100,6 +102,19 @@ _YFINANCE_FAILURE_RULES = (
 )
 
 
+def read_history(ticker: str, **arguments: object) -> object:
+    """Return ``Ticker(ticker).history(**arguments)`` with errors raised and dates without a timezone.
+
+    ``yf.download`` is not used: it catches every error and returns an empty frame. The dates are the exchange's
+    local trading dates, as ``yf.download(ignore_tz=True)`` gave them.
+    """
+    with errors_raised():
+        result: object = yf.Ticker(ticker).history(**arguments)
+    if isinstance(result, pd.DataFrame) and isinstance(result.index, pd.DatetimeIndex) and result.index.tz is not None:
+        result.index = result.index.tz_localize(None)
+    return result
+
+
 @dataclass(frozen=True)
 class YFinanceQuote:
     """Current Yahoo quote value plus the currency exposed by ``fast_info``, exactly as written, such as ``GBp``."""
@@ -125,6 +140,7 @@ class YFinanceClient(BaseDataClient):
         clock: Callable[[], datetime] | None = None,
         request_limiter: RequestLimiter | None = None,
         on_request: Callable[[], None] | None = None,
+        request_breaker: RequestBreaker | None = None,
     ) -> None:
         """Initialize with an injectable clock, the shared request limiter and a counter of requests.
 
@@ -133,10 +149,13 @@ class YFinanceClient(BaseDataClient):
             request_limiter: When given, each request to Yahoo Finance first waits for a slot of it. The composition
                 root gives the limiter that every engine process of the computer shares.
             on_request: When given, it is called once for each request to Yahoo Finance, before the request is sent.
+            request_breaker: When given, it refuses requests once Yahoo Finance has kept failing. A refresh gives
+                every client of its jobs the same one.
         """
         self._clock = clock or utc_now
         self._limiter = request_limiter
         self._on_request = on_request
+        self._breaker = request_breaker
         self._metadata_by_ticker: dict[str, _YFinanceMetadataSnapshot | DataFetchError] = {}
 
     def _before_request(self) -> None:
@@ -146,6 +165,27 @@ class YFinanceClient(BaseDataClient):
         if self._limiter is not None:
             self._limiter.wait_for_slot()
 
+    def _request[ResultT](self, read: Callable[[], ResultT], *, message: str) -> ResultT:
+        """Send one request to Yahoo Finance and classify its failure; the breaker learns how it ended."""
+        if self._breaker is not None:
+            self._breaker.admit()
+        self._before_request()
+        try:
+            result = call_library(
+                read,
+                rules=_YFINANCE_FAILURE_RULES,
+                provider_id=YFINANCE_PROVIDER_ID,
+                message=message,
+                error_type=DataFetchError,
+            )
+        except DataFetchError as failure:
+            if self._breaker is not None:
+                self._breaker.failed(failure.kind)
+            raise
+        if self._breaker is not None:
+            self._breaker.succeeded()
+        return result
+
     @property
     def provider_id(self) -> str:
         """Return the stable provider identity owned by this adapter."""
@@ -154,7 +194,8 @@ class YFinanceClient(BaseDataClient):
     def fetch_data(self, ticker: str, start_date: str, end_date: str | None = None) -> pd.DataFrame:
         """Download and sanitize historical datasets from yfinance.
 
-        Suppresses stderr console pollution during download execution, flattens
+        A request limit, a lost connection and an answer the library cannot read are raised as their own failure
+        kinds. Suppresses stderr console pollution during download execution, flattens
         multi-indexed frames, and enforces strict validation checks.
         """
         logger.info(f"Downloading market data for tool execution: {ticker} from {start_date}")
@@ -163,26 +204,17 @@ class YFinanceClient(BaseDataClient):
 
         def download() -> object:
             with contextlib.redirect_stderr(stderr_buffer):
-                return yf.download(
+                return read_history(
                     ticker,
                     start=start_date,
                     end=end_date,
                     interval=YFINANCE_HISTORICAL_INTERVAL,
-                    ignore_tz=True,
                     auto_adjust=True,
-                    progress=False,
-                    threads=False,
+                    actions=False,
                 )
 
         try:
-            self._before_request()
-            result = call_library(
-                download,
-                rules=_YFINANCE_FAILURE_RULES,
-                provider_id=YFINANCE_PROVIDER_ID,
-                message=f"yfinance history download failed for '{ticker}'",
-                error_type=DataFetchError,
-            )
+            result = self._request(download, message=f"yfinance history download failed for '{ticker}'")
         except DataFetchError as failure:
             logger.error(f"yfinance download for '{ticker}' failed ({failure.kind}): {failure}")
             logger.debug(f"Stderr buffer contents: {stderr_buffer.getvalue()} - Ticker: {ticker}")
@@ -328,26 +360,16 @@ class YFinanceClient(BaseDataClient):
 
         def download() -> object:
             with contextlib.redirect_stderr(stderr_buffer):
-                return yf.download(
+                return read_history(
                     ticker,
                     start=start_date,
                     interval=YFINANCE_HISTORICAL_INTERVAL,
-                    ignore_tz=True,
                     auto_adjust=False,
                     actions=True,
-                    progress=False,
-                    threads=False,
                 )
 
         try:
-            self._before_request()
-            result = call_library(
-                download,
-                rules=_YFINANCE_FAILURE_RULES,
-                provider_id=YFINANCE_PROVIDER_ID,
-                message=f"yfinance split history download failed for '{ticker}'",
-                error_type=DataFetchError,
-            )
+            result = self._request(download, message=f"yfinance split history download failed for '{ticker}'")
         except DataFetchError as failure:
             logger.error(f"yfinance split history download for '{ticker}' failed ({failure.kind}): {failure}")
             logger.debug(f"Stderr buffer contents: {stderr_buffer.getvalue()} - Ticker: {ticker}")
@@ -384,13 +406,8 @@ class YFinanceClient(BaseDataClient):
                     return raw_price, None
 
         try:
-            self._before_request()
-            raw_price, raw_currency = call_library(
-                read_quote,
-                rules=_YFINANCE_FAILURE_RULES,
-                provider_id=YFINANCE_PROVIDER_ID,
-                message=f"Unable to resolve a current quote for '{ticker}' via yfinance",
-                error_type=DataFetchError,
+            raw_price, raw_currency = self._request(
+                read_quote, message=f"Unable to resolve a current quote for '{ticker}' via yfinance"
             )
         except DataFetchError as failure:
             logger.debug("Quote provider lookup failed for %r: %s", ticker, failure)
@@ -525,13 +542,8 @@ class YFinanceClient(BaseDataClient):
                 return yf.Ticker(ticker).info
 
         try:
-            self._before_request()
-            raw_metadata = call_library(
-                read_info,
-                rules=_YFINANCE_FAILURE_RULES,
-                provider_id=YFINANCE_PROVIDER_ID,
-                message=f"Unable to resolve instrument metadata for '{ticker}' via yfinance",
-                error_type=DataFetchError,
+            raw_metadata = self._request(
+                read_info, message=f"Unable to resolve instrument metadata for '{ticker}' via yfinance"
             )
         except DataFetchError as failure:
             logger.debug("Optional instrument metadata unavailable for %r: %s", ticker, failure)
@@ -562,13 +574,8 @@ class YFinanceClient(BaseDataClient):
                     return None
 
         try:
-            self._before_request()
-            raw_currency = call_library(
-                read_currency,
-                rules=_YFINANCE_FAILURE_RULES,
-                provider_id=YFINANCE_PROVIDER_ID,
-                message=f"Optional currency metadata unavailable for '{ticker}'",
-                error_type=DataFetchError,
+            raw_currency = self._request(
+                read_currency, message=f"Optional currency metadata unavailable for '{ticker}'"
             )
         except DataFetchError as failure:
             logger.debug("Optional currency metadata unavailable for %r (%s): %s", ticker, failure.kind, failure)

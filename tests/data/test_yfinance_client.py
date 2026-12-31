@@ -47,7 +47,7 @@ class TestFetchData:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         with (
-            patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=pd.DataFrame()),
+            patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=pd.DataFrame()),
             caplog.at_level(logging.DEBUG, logger="investment_analysis_engine.data.yfinance.client"),
             pytest.raises(DataFetchError, match="No market data was returned for ticker 'BAD'"),
         ):
@@ -55,18 +55,18 @@ class TestFetchData:
 
         assert not any(record.levelno >= logging.ERROR for record in caplog.records)
 
-    def test_daily_download_passes_ignore_tz_explicitly(self) -> None:
-        """ESC-26: daily frames must not depend on the library's default for dropping the timezone."""
-        frame = _history(["2026-08-19"], [100.0])
-        with patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame) as mock_download:
-            YFinanceClient().fetch_data("TEST", "2026-01-01")
+    def test_daily_dates_come_back_without_a_timezone(self) -> None:
+        frame = _history(["2026-08-19"], [100.0]).tz_localize("America/New_York")
+        with patch("investment_analysis_engine.data.yfinance.client.yf.Ticker") as mock_ticker:
+            mock_ticker.return_value.history.return_value = frame
+            result = YFinanceClient().fetch_data("TEST", "2026-01-01")
 
-        assert mock_download.call_args.kwargs["ignore_tz"] is True
+        assert list(result.index) == [pd.Timestamp("2026-08-19")]
 
     def test_context_retains_daily_interval_date_currency_and_observation_count(self) -> None:
         frame = _history(["2026-08-19", "2026-08-20", "2026-08-21"], [100.0, 101.0, 102.0])
         with (
-            patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame) as mock_download,
+            patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=frame) as mock_download,
             patch("investment_analysis_engine.data.yfinance.client.yf.Ticker") as mock_ticker,
         ):
             mock_ticker.return_value.fast_info = {"currency": " GBp "}
@@ -85,7 +85,7 @@ class TestFetchData:
     def test_context_degrades_only_optional_currency_metadata(self) -> None:
         frame = _history(["2026-08-21"], [100.0])
         with (
-            patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame),
+            patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=frame),
             patch(
                 "investment_analysis_engine.data.yfinance.client.yf.Ticker",
                 side_effect=RuntimeError("metadata unavailable"),
@@ -170,7 +170,7 @@ def test_every_yahoo_request_is_counted_and_waits_for_the_limiter() -> None:
     client = _counted_client(events)
     frame = _history(["2026-08-21"], [100.0])
     with (
-        patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame),
+        patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=frame),
         patch("investment_analysis_engine.data.yfinance.client.yf.Ticker") as mock_ticker,
     ):
         mock_ticker.return_value.fast_info = {"last_price": 151.25, "currency": "USD"}
@@ -187,7 +187,7 @@ def test_a_split_history_with_a_known_currency_sends_no_currency_request() -> No
     client = _counted_client(events)
     frame = pd.DataFrame({"Close": [100.0], "Stock Splits": [0.0]}, index=pd.to_datetime(["2026-08-21"]))
     with (
-        patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame),
+        patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=frame),
         patch("investment_analysis_engine.data.yfinance.client.yf.Ticker") as mock_ticker,
     ):
         history = client.fetch_split_adjusted_history("VOD.L", "2026-08-01", quote_currency="GBp")
@@ -201,7 +201,7 @@ def test_a_split_history_without_a_known_currency_asks_for_it_and_keeps_its_case
     client = _counted_client(events)
     frame = pd.DataFrame({"Close": [100.0], "Stock Splits": [0.0]}, index=pd.to_datetime(["2026-08-21"]))
     with (
-        patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame),
+        patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=frame),
         patch("investment_analysis_engine.data.yfinance.client.yf.Ticker") as mock_ticker,
     ):
         mock_ticker.return_value.fast_info = {"currency": "GBp"}
@@ -256,7 +256,7 @@ class TestHistoryFailureKinds:
     @pytest.mark.parametrize(("fault", "kind"), _KIND_FAULTS, ids=_FAULT_IDS)
     def test_exception_escaping_the_download_is_classified(self, fault: Exception, kind: ProviderFailureKind) -> None:
         with (
-            patch("investment_analysis_engine.data.yfinance.client.yf.download", side_effect=fault),
+            patch("investment_analysis_engine.data.yfinance.client.read_history", side_effect=fault),
             pytest.raises(DataFetchError) as raised,
         ):
             YFinanceClient().fetch_data("TEST", "2026-01-01")
@@ -267,7 +267,7 @@ class TestHistoryFailureKinds:
     @pytest.mark.parametrize("empty", [pd.DataFrame(), None], ids=["empty frame", "none"])
     def test_empty_result_is_no_data(self, empty: pd.DataFrame | None) -> None:
         with (
-            patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=empty),
+            patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=empty),
             pytest.raises(DataFetchError) as raised,
         ):
             YFinanceClient().fetch_data("TEST", "2026-01-01")
@@ -276,7 +276,7 @@ class TestHistoryFailureKinds:
 
     def test_non_frame_result_is_an_unexpected_response(self) -> None:
         with (
-            patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value={"Close": [1.0]}),
+            patch("investment_analysis_engine.data.yfinance.client.read_history", return_value={"Close": [1.0]}),
             pytest.raises(DataFetchError, match="instead of a data frame") as raised,
         ):
             YFinanceClient().fetch_data("TEST", "2026-01-01")
@@ -287,7 +287,7 @@ class TestHistoryFailureKinds:
     def test_missing_ohlcv_column_is_an_unexpected_response_naming_it(self, missing: str) -> None:
         frame = _history(["2026-08-19"], [100.0]).drop(columns=[missing])
         with (
-            patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame),
+            patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=frame),
             pytest.raises(DataFetchError, match=f"missing columns: {missing}") as raised,
         ):
             YFinanceClient().fetch_data("TEST", "2026-01-01")
@@ -297,7 +297,7 @@ class TestHistoryFailureKinds:
     @pytest.mark.parametrize("defect", _DEFECTS, ids=_DEFECT_IDS)
     def test_a_non_provider_exception_propagates_unchanged(self, defect: Exception) -> None:
         with (
-            patch("investment_analysis_engine.data.yfinance.client.yf.download", side_effect=defect),
+            patch("investment_analysis_engine.data.yfinance.client.read_history", side_effect=defect),
             pytest.raises(type(defect)) as raised,
         ):
             YFinanceClient().fetch_data("TEST", "2026-01-01")
@@ -416,7 +416,7 @@ class TestCurrencyStaysBestEffort:
     def test_price_history_stays_usable_when_the_currency_read_fails_with_a_typed_failure(self) -> None:
         frame = _history(["2026-08-21"], [100.0])
         with (
-            patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame),
+            patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=frame),
             patch("investment_analysis_engine.data.yfinance.client.yf.Ticker", side_effect=ConnectionError("down")),
         ):
             result = YFinanceClient().fetch_data_with_context("TEST", "2026-01-01")
@@ -430,7 +430,7 @@ def test_an_exception_escaping_the_download_is_logged_with_its_kind_and_cause(
 ) -> None:
     with (
         patch(
-            "investment_analysis_engine.data.yfinance.client.yf.download",
+            "investment_analysis_engine.data.yfinance.client.read_history",
             side_effect=ConnectionError("connection refused"),
         ),
         caplog.at_level(logging.ERROR, logger="investment_analysis_engine.data.yfinance.client"),
@@ -465,7 +465,7 @@ class TestBlankNewestDay:
     @staticmethod
     def _fetch(frame: pd.DataFrame, today: date) -> pd.DataFrame:
         client = YFinanceClient(clock=lambda: datetime(today.year, today.month, today.day, 12, tzinfo=UTC))
-        with patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame):
+        with patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=frame):
             return client.fetch_data("TEST", "2026-01-01")
 
     @pytest.mark.parametrize("today", [date(2026, 8, 21), date(2026, 8, 26)])
@@ -508,7 +508,7 @@ class TestBlankNewestDay:
         client = YFinanceClient(clock=lambda: datetime(2026, 8, 21, 22, tzinfo=UTC))
 
         with (
-            patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame),
+            patch("investment_analysis_engine.data.yfinance.client.read_history", return_value=frame),
             patch("investment_analysis_engine.data.yfinance.client.yf.Ticker") as mock_ticker,
         ):
             mock_ticker.return_value.fast_info = {"currency": "USD"}
