@@ -302,6 +302,8 @@ Work after release 1.0.0. It adds strategies one at a time, and the use of the I
 
 A new strategy is an additive change, so it ships in a `1.x` release. Release 1.1.0 holds Market beta, the exchange-rate endpoint that Investment Analysis Portfolio needs, agent skills for contributors and explanations of unavailable tests and metrics: the [release 1.1.0 plan](milestones/release-1.1/RELEASE_1_1_CONTRACT_AND_SLICE_PLAN.md). The [simulated contributor run](SIMULATED_CONTRIBUTOR_RUN.md) is deferred to a future milestone (project owner, 2026-12-29).
 
+The applications are to show the decisions behind each strategy's calculation, with their public sources. The project owner approved the [strategy design decisions plan](milestones/strategy-growth/DESIGN_DECISIONS_PLAN.md) on 2026-12-31.
+
 ### **Milestone v1.0: Continuous Verification**
 **Retired on 2026-12-12.** Its only step, 6.3, is met: the canonical Golden Suite runs inside pytest on every pull request and every push to `main`. The text below is kept as history.
 
