@@ -23,6 +23,7 @@ from tests.analysis.graham_value.test_sec_equity_lines_preferred import JPM, _ob
 LIQUIDATION = "PreferredStockLiquidationPreferenceValue"
 WITH_PAID_IN = "PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount"
 PLAIN = "PreferredStockValue"
+WITH_PAID_IN_GROSS = "PreferredStockIncludingAdditionalPaidInCapital"
 NOT_ESTABLISHED = (
     "The company has preferred shares, and the amount of preferred equity could not be established from the annual "
     "report."
@@ -79,6 +80,8 @@ def test_jpmorgan_subtracts_the_liquidation_preference_without_a_preferred_share
     ("amounts", "used", "value"),
     [
         ({WITH_PAID_IN: 1_000}, WITH_PAID_IN, 1_000),
+        ({WITH_PAID_IN_GROSS: 1_000}, WITH_PAID_IN_GROSS, 1_000),
+        ({WITH_PAID_IN: 1_000, WITH_PAID_IN_GROSS: 1_100}, WITH_PAID_IN, 1_000),
         ({LIQUIDATION: 1_200}, LIQUIDATION, 1_200),
         ({WITH_PAID_IN: 1_300, LIQUIDATION: 1_200}, WITH_PAID_IN, 1_300),
         ({WITH_PAID_IN: 1_200, LIQUIDATION: 1_200}, LIQUIDATION, 1_200),

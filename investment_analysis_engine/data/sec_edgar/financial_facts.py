@@ -196,11 +196,15 @@ _EQUITY_LINES_COMMON_INCLUDING_PAID_IN = "CommonStocksIncludingAdditionalPaidInC
 _COMMON_ONLY_PAID_IN = frozenset({_EQUITY_LINES_COMMON_INCLUDING_PAID_IN, "AdditionalPaidInCapitalCommonStock"})
 # The preferred equity amounts a US GAAP filing can state, in US dollars at the balance-sheet date.
 _PREFERRED_LIQUIDATION_CONCEPT = "PreferredStockLiquidationPreferenceValue"
-_PREFERRED_WITH_PAID_IN_CONCEPT = "PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount"
+# The amounts that include paid-in capital, the first one stated being the one read.
+_PREFERRED_WITH_PAID_IN_CONCEPTS = (
+    "PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount",
+    "PreferredStockIncludingAdditionalPaidInCapital",
+)
 _PREFERRED_PLAIN_CONCEPT = "PreferredStockValue"
 _PREFERRED_AMOUNT_CONCEPTS = (
     _PREFERRED_LIQUIDATION_CONCEPT,
-    _PREFERRED_WITH_PAID_IN_CONCEPT,
+    *_PREFERRED_WITH_PAID_IN_CONCEPTS,
     _PREFERRED_PLAIN_CONCEPT,
 )
 _PREFERRED_SHARE_COUNT_CONCEPTS = ("PreferredStockSharesOutstanding", "PreferredStockSharesIssued")
@@ -3572,8 +3576,8 @@ def _preferred_equity_facts(
     if anchor.currency != "USD" or any(stated[name] is _UNUSABLE_LINE for name in _PREFERRED_AMOUNT_CONCEPTS):
         raise UnestablishedPreferredAmountError(UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE)
 
-    balance_sheet_concept = _PREFERRED_WITH_PAID_IN_CONCEPT
-    if stated[balance_sheet_concept] is None:
+    balance_sheet_concept = next((name for name in _PREFERRED_WITH_PAID_IN_CONCEPTS if stated[name] is not None), None)
+    if balance_sheet_concept is None:
         balance_sheet_concept = _PREFERRED_PLAIN_CONCEPT
         if _equity_lines_summing_to_equity(payload, anchor=anchor, boundary=boundary, preferred_line=True) is None:
             stated[balance_sheet_concept] = None
