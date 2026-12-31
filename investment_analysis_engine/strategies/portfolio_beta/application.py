@@ -75,14 +75,21 @@ def outcome_of(ticker: str, result: MarketBetaResult) -> HoldingOutcome:
             market_data=data,
             converted=converted,
         )
-    assert result.reason_code is not None  # a run that is not ok has a reason
     failure = result.input_failure
+    failed_input = None if failure is None else failure.input_name
+    if result.reason_code is None:
+        # A price history failed the data-quality check: the data source answered, so there is no failure record.
+        reason = PortfolioBetaReason.PROVIDER_ERROR
+        if result.instrument is not None and result.benchmark_series is None:
+            failed_input = BENCHMARK_PRICES
+    else:
+        reason = _REASON_OF_CODE.get(result.reason_code, PortfolioBetaReason.INVALID_REQUEST)
     return HoldingOutcome(
         ticker=ticker,
         pairs=(),
-        reason=_REASON_OF_CODE.get(result.reason_code, PortfolioBetaReason.INVALID_REQUEST),
+        reason=reason,
         message=result.reason or f"The beta of {ticker} could not be calculated.",
-        benchmark_failed=failure is not None and failure.input_name == BENCHMARK_PRICES,
+        benchmark_failed=failed_input == BENCHMARK_PRICES,
         status=result.execution_status,
         market_data=data,
         converted=converted,

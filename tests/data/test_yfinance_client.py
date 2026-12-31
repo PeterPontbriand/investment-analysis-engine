@@ -4,7 +4,7 @@ All yfinance access is mocked so no network calls are ever made.
 """
 
 import logging
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import cast
 from unittest.mock import PropertyMock, patch
 
@@ -442,3 +442,77 @@ def test_an_exception_escaping_the_download_is_logged_with_its_kind_and_cause(
         "yfinance download for 'TEST' failed (unreachable): "
         "yfinance history download failed for 'TEST': connection refused"
     ]
+
+
+_NAN = float("nan")
+
+
+def _priced(dates: list[str], blank: dict[str, tuple[str, ...]]) -> pd.DataFrame:
+    """Return a synthetic daily frame in which the named columns of the named days are missing."""
+    frame = _history(dates, [100.0 + index for index in range(len(dates))])
+    for day, columns in blank.items():
+        frame.loc[pd.Timestamp(day), list(columns)] = _NAN
+    return frame
+
+
+_PRICES = ("Open", "High", "Low", "Close")
+_THREE_DAYS = ["2026-08-19", "2026-08-20", "2026-08-21"]
+
+
+class TestBlankNewestDay:
+    """A recent newest day without any price is left out; every other gap stays for the quality check."""
+
+    @staticmethod
+    def _fetch(frame: pd.DataFrame, today: date) -> pd.DataFrame:
+        client = YFinanceClient(clock=lambda: datetime(today.year, today.month, today.day, 12, tzinfo=UTC))
+        with patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame):
+            return client.fetch_data("TEST", "2026-01-01")
+
+    @pytest.mark.parametrize("today", [date(2026, 8, 21), date(2026, 8, 26)])
+    def test_a_recent_blank_newest_day_is_left_out_with_one_warning(
+        self, today: date, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        frame = _priced(_THREE_DAYS, {"2026-08-21": (*_PRICES, "Volume")})
+
+        with caplog.at_level(logging.WARNING, logger="investment_analysis_engine.data.yfinance.client"):
+            result = self._fetch(frame, today)
+
+        assert list(result.index) == list(pd.to_datetime(_THREE_DAYS[:-1]))
+        (warning,) = [record.getMessage() for record in caplog.records]
+        assert "TEST" in warning
+        assert "2026-08-21" in warning
+
+    def test_a_blank_day_older_than_five_days_is_kept(self) -> None:
+        frame = _priced(_THREE_DAYS, {"2026-08-21": _PRICES})
+
+        assert len(self._fetch(frame, date(2026, 8, 27))) == 3
+
+    @pytest.mark.parametrize("column", _PRICES)
+    def test_a_partly_blank_newest_day_is_kept(self, column: str) -> None:
+        frame = _priced(_THREE_DAYS, {"2026-08-21": (column,)})
+
+        assert len(self._fetch(frame, date(2026, 8, 21))) == 3
+
+    def test_only_the_last_row_is_left_out(self) -> None:
+        frame = _priced(_THREE_DAYS, {"2026-08-20": _PRICES, "2026-08-21": _PRICES})
+
+        assert list(self._fetch(frame, date(2026, 8, 21)).index) == list(pd.to_datetime(_THREE_DAYS[:-1]))
+
+    def test_a_history_of_one_blank_day_is_kept(self) -> None:
+        frame = _priced(["2026-08-21"], {"2026-08-21": _PRICES})
+
+        assert len(self._fetch(frame, date(2026, 8, 21))) == 1
+
+    def test_the_context_names_the_last_day_that_has_prices(self) -> None:
+        frame = _priced(_THREE_DAYS, {"2026-08-21": _PRICES})
+        client = YFinanceClient(clock=lambda: datetime(2026, 8, 21, 22, tzinfo=UTC))
+
+        with (
+            patch("investment_analysis_engine.data.yfinance.client.yf.download", return_value=frame),
+            patch("investment_analysis_engine.data.yfinance.client.yf.Ticker") as mock_ticker,
+        ):
+            mock_ticker.return_value.fast_info = {"currency": "USD"}
+            result = client.fetch_data_with_context("TEST", "2026-01-01")
+
+        assert result.context.data_as_of == date(2026, 8, 20)
+        assert result.context.observation_count == 2

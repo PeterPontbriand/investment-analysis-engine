@@ -20,6 +20,12 @@ from investment_analysis_engine.data.base_client import DataFetchError
 from investment_analysis_engine.data.exchange_rate import ExchangeRates, RateFailure
 from investment_analysis_engine.data.financial.provenance import SourceKind
 from investment_analysis_engine.data.market_data import HistoricalDataResolution, HistoricalMarketData
+from investment_analysis_engine.data.quality import (
+    HistoricalDataQualityError,
+    QualityContext,
+    QualityDecision,
+    QualityOutcome,
+)
 from investment_analysis_engine.evaluation.fixtures.market_beta import (
     BETA_AS_OF,
     BETA_BENCHMARK,
@@ -47,8 +53,14 @@ from investment_analysis_engine.strategies.market_beta.analyzer import (
     MarketBetaResult,
 )
 from investment_analysis_engine.strategies.market_beta.codec import decode_market_beta, encode_market_beta
-from investment_analysis_engine.strategies.market_beta.explanations import EXPLANATIONS, FIT, STANDARD_ERROR
+from investment_analysis_engine.strategies.market_beta.explanations import (
+    EXPLANATIONS,
+    FIT,
+    STANDARD_ERROR,
+    explanation_case,
+)
 from investment_analysis_engine.strategies.market_beta.presenter import render_market_beta
+from investment_analysis_engine.strategies.portfolio_beta.application import outcome_of
 
 CONFIG = MarketBetaConfig(periods=24, minimum_periods=12)
 DEFAULTS = DefaultBenchmarks(usd=BETA_BENCHMARK, cad="XIC.TO")
@@ -354,3 +366,53 @@ def test_the_details_show_each_month_and_each_conversion() -> None:
 def replace_config(**changes: object) -> MarketBetaConfig:
     """Return the test configuration with ``changes`` applied and validated again."""
     return MarketBetaConfig.model_validate(CONFIG.model_dump() | changes)
+
+
+class _RejectingMarket(_Market):
+    """Serves the fixture histories and fails the data-quality check for one ticker's."""
+
+    def __init__(self, rejected: str) -> None:
+        super().__init__(fixture_frames(BETA_NOISY_FIXTURE_ID))
+        self._rejected = rejected
+
+    def fetch_historical_data(
+        self, ticker: str, start_date: str, end_date: str | None = None, *, use_cache: bool = True
+    ) -> HistoricalMarketData:
+        data = super().fetch_historical_data(ticker, start_date, end_date, use_cache=use_cache)
+        if ticker != self._rejected:
+            return data
+        decision = QualityDecision(
+            "numeric.finite",
+            QualityOutcome.FAIL,
+            "Historical observations must be numeric and finite.",
+            QualityContext(f"{ticker}:historical_close", BETA_AS_OF),
+        )
+        raise HistoricalDataQualityError((decision,), data.frame)
+
+
+@pytest.mark.parametrize(
+    ("rejected", "input_name"), [(BETA_INSTRUMENT, INSTRUMENT_PRICES), (BETA_BENCHMARK, BENCHMARK_PRICES)]
+)
+def test_a_rejected_price_history_is_unavailable_and_not_a_provider_failure(rejected: str, input_name: str) -> None:
+    result = _run(BETA_INSTRUMENT, _RejectingMarket(rejected))
+
+    assert result.execution_status is CalculationStatus.INPUT_UNAVAILABLE
+    assert result.reason_code is None
+    assert result.input_failure is None
+    assert result.reason is not None
+    assert f"The price history of {rejected} failed the data-quality check" in result.reason
+    assert decode_market_beta(encode_market_beta(result)) == result
+    case = explanation_case(result)
+    assert case is not None
+    assert case.input == input_name
+    assert DeclaredCase(CalculationStatus.INPUT_UNAVAILABLE, None, input_name) in EXPLANATIONS.declared
+    document = json.loads(render_market_beta(result, PresentationMode.JSON))
+    assert document["status"] == "input_unavailable"
+    assert "data-quality checks" in document["explanation"]["found"]
+    for mode in (PresentationMode.CONCISE, PresentationMode.DETAILS, PresentationMode.DIAGNOSTICS):
+        assert f"{BETA_INSTRUMENT} — Market beta" in render_market_beta(result, mode)
+
+    outcome = outcome_of(BETA_INSTRUMENT, result)
+    assert outcome.status is CalculationStatus.INPUT_UNAVAILABLE
+    assert outcome.benchmark_failed is (rejected == BETA_BENCHMARK)
+    assert outcome.message == result.reason
