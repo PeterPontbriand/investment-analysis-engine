@@ -29,11 +29,13 @@ _BVPS_PARTS: Final = frozenset(
         "stockholders_equity",
         "common_shares_outstanding",
         "preferred_shares_outstanding",
+        "preferred_equity",
         "preference_capital",
         "ordinary_shares_outstanding",
     }
 )
 _PREFERRED_SHARES: Final = "preferred_shares_outstanding"
+_PREFERRED_EQUITY: Final = "preferred_equity"
 _NO_INPUT_CODES: Final = frozenset({ReasonCode.INSTRUMENT_KIND_NOT_APPLICABLE, ReasonCode.OVERRIDE_ONLY})
 _FILING_INPUT_CODES: Final = (
     ReasonCode.MISSING_FACT,
@@ -90,6 +92,17 @@ EXPLANATIONS: Final = StrategyExplanations(
                     "A company with no preferred stock often does not report the count at all, but a missing count "
                     "can also hide preferred stock that should be subtracted. Assuming zero could overstate book "
                     "value, so the Graham Number is not calculated."
+                ),
+                you_can=None,
+            ),
+            (BVPS, _PREFERRED_EQUITY, ReasonCode.INCOMPATIBLE_SCOPE): CaseTexts(
+                found=(
+                    "{company} has preferred shares, and this application could not establish their amount from the "
+                    "annual report."
+                ),
+                why_no_number=(
+                    "Book value per common share is what is left after the preferred shares are subtracted. A wrong "
+                    "amount would give a wrong value, so the Graham Number is not calculated."
                 ),
                 you_can=None,
             ),

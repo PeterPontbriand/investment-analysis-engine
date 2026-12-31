@@ -55,7 +55,7 @@ class ExplanationCase:
         reason_code: The run's reason code, or ``None`` when it has none.
         input: A key of the strategy's catalogue, or ``None`` when no input is to blame.
         part: A component of the input, for book value per share: ``stockholders_equity``,
-            ``common_shares_outstanding`` or ``preferred_shares_outstanding``.
+            ``common_shares_outstanding``, ``preferred_shares_outstanding`` or ``preferred_equity``.
         provider_kind: The kind of the stored data-source failure, when there is one.
         source_id: A data-source identifier; the input's own source is used when the case names none.
         company: The company's name from the stored profile, else the ticker.

@@ -17,6 +17,7 @@ from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind, ProviderFailureRecord
 from investment_analysis_engine.data.financial.facts import (
+    UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE,
     FactsNotAvailableAsOf,
     FinancialFactRequest,
     FinancialField,
@@ -343,7 +344,7 @@ def test_components_for_two_period_ends_make_the_derived_bvps_unavailable_with_t
     assert result.reason == "Equity and the share counts are not for one reporting-period end."
 
 
-def test_a_company_with_preferred_shares_has_no_common_equity_and_carries_the_scope_code() -> None:
+def test_preferred_shares_without_an_amount_give_no_book_value_and_carry_the_scope_code() -> None:
     answers = _components(100.0, 10.0)
     answers[FinancialField.PREFERRED_SHARES_OUTSTANDING] = (
         _component_fact(FinancialField.PREFERRED_SHARES_OUTSTANDING, 5.0),
@@ -353,9 +354,7 @@ def test_a_company_with_preferred_shares_has_no_common_equity_and_carries_the_sc
 
     assert result.status is CalculationStatus.INPUT_UNAVAILABLE
     assert result.reason_code is ReasonCode.INCOMPATIBLE_SCOPE
-    assert (
-        result.reason == "The company has preferred shares, so stockholders' equity is not common shareholders' equity."
-    )
+    assert result.reason == UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE
 
 
 @pytest.mark.parametrize("failed", list(_BVPS_LABELS))

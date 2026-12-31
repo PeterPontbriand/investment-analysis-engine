@@ -692,6 +692,8 @@ When it comes from SEC EDGAR data, it is derived from eligible fiscal-year-end b
 
 Sometimes the equity of a company is only common stock, retained earnings and similar lines, and the lines add up exactly to total equity. In this case the company has no preferred stock, so the application calculates book value per share.
 
+When a company has preferred stock, the application subtracts its amount, as stated in the annual report, from total equity before it divides by the common shares.
+
 For a company that reports under [IFRS](#ifrs), book value per share is its ordinary shareholders' equity: total equity less non-controlling interests, less the preference shares and other equity instruments the filing states, divided by the ordinary shares outstanding. It is calculated only when the filing's share capital by class and its other equity lines add up exactly to total equity.
 
 <a id="common-shareholders-equity"></a>

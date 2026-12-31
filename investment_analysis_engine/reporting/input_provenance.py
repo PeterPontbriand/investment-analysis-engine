@@ -69,6 +69,8 @@ def investor_input_lines(label: str, value: ResolvedInput | None) -> list[str]:
                 "TreasuryStockCommonShares": "Treasury shares",
                 "preference capital": "Preference capital and other equity instruments",
             }.get(name, name.capitalize())
+            if item.field_name == "preferred_equity":
+                name = _preferred_equity_label(item)
             row = f"  {name} ({format_date(item.observation_period_end)}): {investor_value(item)}"
             if row not in seen:
                 lines.append(row)
@@ -84,6 +86,12 @@ def investor_input_lines(label: str, value: ResolvedInput | None) -> list[str]:
 
     components(value)
     return lines
+
+
+def _preferred_equity_label(value: ResolvedInput) -> str:
+    """Name the preferred equity row, saying which of the two filed amounts it is."""
+    liquidation = (value.provider_field or "").endswith("LiquidationPreferenceValue")
+    return f"Preferred equity, {'liquidation preference' if liquidation else 'balance sheet amount'}"
 
 
 def input_source_label(value: ResolvedInput) -> str:

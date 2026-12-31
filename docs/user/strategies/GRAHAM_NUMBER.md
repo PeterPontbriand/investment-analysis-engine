@@ -49,6 +49,8 @@ BVPS = common shareholders' equity / period-end common shares outstanding
 
 When using [SEC](../GLOSSARY.md#sec) [EDGAR](../GLOSSARY.md#edgar) data, this application derives BVPS conservatively from eligible fiscal-year-end accounting facts rather than pretending that EDGAR provides one universal BVPS field.
 
+When a US company has preferred shares, their amount is subtracted from stockholders' equity, because that part of the equity does not belong to common shareholders. The amount comes from the same annual report: the larger of the liquidation preference and the balance sheet amount. When the report shows preferred shares but gives no amount that can be relied on, there is no book value and the result says so. Unpaid cumulative preferred dividends are not subtracted. See [companies with preferred shares](../FINANCE_MATH.md#companies-with-preferred-shares).
+
 Some US companies tag only total equity, which includes the part of subsidiaries that others own. The calculation then subtracts the noncontrolling interest that the same filing states, a stated zero included. Without a stated figure there is no book value. See [Financial Math & Data Conventions](../FINANCE_MATH.md#equity-lines-that-a-filing-does-not-tag).
 
 If the evidence required for a defensible calculation is unavailable, the result reports that limitation rather than guessing.

@@ -22,6 +22,7 @@ from investment_analysis_engine.data.base_client import DataFetchError
 from investment_analysis_engine.data.financial.facts import (
     ANNUAL_PERIOD_FIELDS,
     COVER_PAGE_BASIS,
+    UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE,
     AnnualSeriesFacts,
     FactsNotAvailableAsOf,
     FinancialFactRequest,
@@ -35,6 +36,7 @@ from investment_analysis_engine.data.financial.facts import (
     ProviderAmountSource,
     ProviderFact,
     ProviderShareSource,
+    UnestablishedPreferredAmountError,
     UnprovenCommonShareError,
     UnsupportedMappingError,
 )
@@ -189,6 +191,23 @@ _EQUITY_LINES_COMMON_STOCK = frozenset({"CommonStockValue", "CommonStocksIncludi
 _EQUITY_LINES_PAID_IN_CAPITAL = frozenset({"AdditionalPaidInCapitalCommonStock", "AdditionalPaidInCapital"})
 _EQUITY_LINES_RETAINED_EARNINGS = "RetainedEarningsAccumulatedDeficit"
 _EQUITY_LINES_COMMON_INCLUDING_PAID_IN = "CommonStocksIncludingAdditionalPaidInCapital"
+# Paid-in capital lines that are for common shares only. Beside one of them, the plain preferred stock amount holds the
+# whole of the preferred shares, their paid-in capital included.
+_COMMON_ONLY_PAID_IN = frozenset({_EQUITY_LINES_COMMON_INCLUDING_PAID_IN, "AdditionalPaidInCapitalCommonStock"})
+# The preferred equity amounts a US GAAP filing can state, in US dollars at the balance-sheet date.
+_PREFERRED_LIQUIDATION_CONCEPT = "PreferredStockLiquidationPreferenceValue"
+# The amounts that include paid-in capital, the first one stated being the one read.
+_PREFERRED_WITH_PAID_IN_CONCEPTS = (
+    "PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount",
+    "PreferredStockIncludingAdditionalPaidInCapital",
+)
+_PREFERRED_PLAIN_CONCEPT = "PreferredStockValue"
+_PREFERRED_AMOUNT_CONCEPTS = (
+    _PREFERRED_LIQUIDATION_CONCEPT,
+    *_PREFERRED_WITH_PAID_IN_CONCEPTS,
+    _PREFERRED_PLAIN_CONCEPT,
+)
+_PREFERRED_SHARE_COUNT_CONCEPTS = ("PreferredStockSharesOutstanding", "PreferredStockSharesIssued")
 _PREFERRED_NEUTRAL_CONCEPTS = frozenset({"PreferredStockSharesAuthorized", "PreferredStockParOrStatedValuePerShare"})
 _COMPANY_TICKERS_URL = "https://www.sec.gov/files/company_tickers_exchange.json"
 _COMPANY_FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
@@ -1360,6 +1379,9 @@ class SecEdgarFinancialFactsAdapter:
                 raise UnsupportedMappingError(request.field_name, taxonomy)
             if request.field_name in _IFRS_ONLY_FIELDS and taxonomy != _IFRS_FULL:
                 return ()
+            # An IFRS filer's preference shares are read as preference capital, from the filing instance.
+            if request.field_name is FinancialField.PREFERRED_EQUITY and taxonomy == _IFRS_FULL:
+                return ()
             if taxonomy == _IFRS_FULL and request.basis == "fiscal_year_end":
                 instance_facts = self._ifrs_instance_facts(
                     request,
@@ -1471,6 +1493,14 @@ class SecEdgarFinancialFactsAdapter:
                     retrieved_at=provider_now,
                     now=effective_as_of,
                 )
+            if request.field_name is FinancialField.PREFERRED_EQUITY:
+                return _preferred_equity_facts(
+                    company_facts,
+                    request=request,
+                    acceptance_by_accession=acceptance_by_accession,
+                    retrieved_at=provider_now,
+                    now=effective_as_of,
+                )
 
             candidates = _balance_sheet_fact_candidates(
                 company_facts,
@@ -1495,7 +1525,11 @@ class SecEdgarFinancialFactsAdapter:
         if request.field_name is FinancialField.COMMON_SHARES_OUTSTANDING and request.basis == COVER_PAGE_BASIS:
             return request.observation_count == 1
         return (
-            (request.field_name in _BALANCE_SHEET_FIELDS or request.field_name in _IFRS_ONLY_FIELDS)
+            (
+                request.field_name in _BALANCE_SHEET_FIELDS
+                or request.field_name in _IFRS_ONLY_FIELDS
+                or request.field_name is FinancialField.PREFERRED_EQUITY
+            )
             and request.basis == "fiscal_year_end"
             and request.observation_count == 1
         )
@@ -3486,6 +3520,96 @@ def _preferred_shares_facts(  # noqa: PLR0911
     )
 
 
+def _preferred_equity_facts(
+    payload: object,
+    *,
+    request: FinancialFactRequest,
+    acceptance_by_accession: Mapping[str, datetime],
+    retrieved_at: datetime,
+    now: datetime,
+) -> tuple[ProviderFact, ...]:
+    """Return the preferred equity amount of the filing that gives stockholders' equity.
+
+    The amount is the larger of the liquidation preference and the balance sheet amount, or the one that the filing
+    states. The balance sheet amount is the one that includes paid-in capital, or else the plain preferred stock amount
+    where the equity lines prove that it is whole.
+
+    Returns no fact when the filing shows no preferred share at the balance-sheet date.
+
+    Raises:
+        UnestablishedPreferredAmountError: The filing shows preferred shares and no amount can be trusted.
+    """
+    if not isinstance(payload, Mapping):
+        msg = "SEC Company Facts payload is not an object."
+        raise ValueError(msg)
+    equity_request = replace(request, field_name=FinancialField.STOCKHOLDERS_EQUITY)
+    selected_equity = _select_latest_balance_sheet_fact(
+        _balance_sheet_fact_candidates(
+            payload,
+            request=equity_request,
+            acceptance_by_accession=acceptance_by_accession,
+            retrieved_at=retrieved_at,
+        ),
+        request=equity_request,
+        now=now,
+    )
+    facts = payload.get("facts")
+    namespace = facts.get(_US_GAAP) if isinstance(facts, Mapping) else None
+    if len(selected_equity) != 1 or not isinstance(namespace, Mapping):
+        return ()
+    anchor = selected_equity[0]
+    accession = _note_value(anchor.notes, "accession")
+    period_end = anchor.observation_period_end
+    if accession is None or period_end is None or anchor.available_at is None:
+        return ()
+
+    boundary = request.as_of or now
+    stated = {
+        name: _equity_line_value(
+            namespace.get(name), accession=accession, period_end=period_end, boundary=boundary, unit=unit
+        )
+        for names, unit in ((_PREFERRED_AMOUNT_CONCEPTS, "USD"), (_PREFERRED_SHARE_COUNT_CONCEPTS, "shares"))
+        for name in names
+    }
+    if not any(value is _UNUSABLE_LINE or (isinstance(value, Decimal) and value > 0) for value in stated.values()):
+        return ()
+    if anchor.currency != "USD" or any(stated[name] is _UNUSABLE_LINE for name in _PREFERRED_AMOUNT_CONCEPTS):
+        raise UnestablishedPreferredAmountError(UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE)
+
+    balance_sheet_concept = next((name for name in _PREFERRED_WITH_PAID_IN_CONCEPTS if stated[name] is not None), None)
+    if balance_sheet_concept is None:
+        balance_sheet_concept = _PREFERRED_PLAIN_CONCEPT
+        if _equity_lines_summing_to_equity(payload, anchor=anchor, boundary=boundary, preferred_line=True) is None:
+            stated[balance_sheet_concept] = None
+    amounts = {
+        name: value
+        for name in (_PREFERRED_LIQUIDATION_CONCEPT, balance_sheet_concept)
+        if isinstance(value := stated[name], Decimal) and value > 0
+    }
+    if not amounts:
+        raise UnestablishedPreferredAmountError(UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE)
+
+    # The liquidation preference is listed first, so it names the amount when the two are equal.
+    used = max(amounts, key=lambda name: amounts[name])
+    return (
+        replace(
+            anchor,
+            field_name=FinancialField.PREFERRED_EQUITY,
+            value=float(amounts[used]),
+            provider_field=f"us-gaap:{used}",
+            source_facts=(),
+            source_transformation=None,
+            notes=(
+                f"accession={accession}",
+                "stated_amounts=" + "; ".join(f"{name}={value}" for name, value in amounts.items()),
+                f"amount_used={used}",
+                "preferred equity is the larger of the stated liquidation preference and balance sheet amounts",
+            ),
+            provider_fact_id=f"{accession}:us-gaap:{used}:{anchor.currency}:{period_end.date().isoformat()}",
+        ),
+    )
+
+
 def _zero_preferred_fact(
     request: FinancialFactRequest,
     *,
@@ -3544,17 +3668,20 @@ class _UnusableLine:
 _UNUSABLE_LINE = _UnusableLine()
 
 
-def _equity_lines_summing_to_equity(
+def _equity_lines_summing_to_equity(  # noqa: PLR0911
     payload: Mapping[object, object],
     *,
     anchor: ProviderFact,
     boundary: datetime,
+    preferred_line: bool = False,
 ) -> tuple[tuple[str, Decimal], ...] | None:
     """Return the equity lines that add up exactly to the anchor's stockholders' equity, or None.
 
     Each line is the dimensionless USD instant observation of the anchor's own accession at the anchor's period end.
     The sum is exact, with no tolerance. Lines that would be counted twice, a missing common-stock or
-    retained-earnings line, or a sum that differs from the stockholders' equity give None.
+    retained-earnings line, or a sum that differs from the stockholders' equity give None. With ``preferred_line``,
+    the plain preferred stock amount is one of the lines: it must be stated, beside a paid-in capital line that is for
+    common shares only.
     """
     accession = next((note.removeprefix("accession=") for note in anchor.notes if note.startswith("accession=")), None)
     facts = payload.get("facts")
@@ -3564,8 +3691,9 @@ def _equity_lines_summing_to_equity(
     if not isinstance(namespace, Mapping):
         return None
 
+    added_names = _EQUITY_LINES_ADDED | ({_PREFERRED_PLAIN_CONCEPT} if preferred_line else set())
     lines: dict[str, Decimal] = {}
-    for name in sorted(_EQUITY_LINES_ADDED | _EQUITY_LINES_SUBTRACTED):
+    for name in sorted(added_names | _EQUITY_LINES_SUBTRACTED):
         value = _equity_line_value(
             namespace.get(name),
             accession=accession,
@@ -3579,7 +3707,9 @@ def _equity_lines_summing_to_equity(
 
     if not _equity_lines_are_unambiguous(set(lines)):
         return None
-    added = sum((amount for name, amount in lines.items() if name in _EQUITY_LINES_ADDED), Decimal(0))
+    if preferred_line and (_PREFERRED_PLAIN_CONCEPT not in lines or not lines.keys() & _COMMON_ONLY_PAID_IN):
+        return None
+    added = sum((amount for name, amount in lines.items() if name in added_names), Decimal(0))
     subtracted = sum((amount for name, amount in lines.items() if name in _EQUITY_LINES_SUBTRACTED), Decimal(0))
     if added - subtracted != Decimal(str(anchor.value)):
         return None
@@ -3603,10 +3733,11 @@ def _equity_line_value(
     accession: str,
     period_end: datetime,
     boundary: datetime,
+    unit: str = "USD",
 ) -> Decimal | None | _UnusableLine:
     """Return one equity line's value, None when the filing does not state it, or the unusable marker."""
     units = concept.get("units") if isinstance(concept, Mapping) else None
-    observations = units.get("USD") if isinstance(units, Mapping) else None
+    observations = units.get(unit) if isinstance(units, Mapping) else None
     if not isinstance(observations, Sequence) or isinstance(observations, (str, bytes)):
         return None
     values: set[Decimal] = set()

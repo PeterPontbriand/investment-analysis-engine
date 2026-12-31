@@ -22,6 +22,7 @@ from investment_analysis_engine.data.financial.facts import (
     ANNUAL_PERIOD_FIELDS,
     FINANCIAL_FIELD_LABELS,
     INSTANT_SERIES_FIELDS,
+    UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE,
     AnnualSeriesFacts,
     AnnualSeriesProvider,
     FactsNotAvailableAsOf,
@@ -36,6 +37,7 @@ from investment_analysis_engine.data.financial.facts import (
     ProviderAmountSource,
     ProviderFact,
     ProviderShareSource,
+    UnestablishedPreferredAmountError,
     UnprovenCommonShareError,
     UnsupportedMappingError,
 )
@@ -867,8 +869,9 @@ class InputResolver:
         """Resolve direct BVPS first, then conservatively derive it from SEC-style components.
 
         The derived path requires parent stockholders' equity, period-end common
-        shares outstanding, and same-period zero preferred-share evidence. The
-        resolver itself never interprets missing preferred-share data as zero.
+        shares outstanding, and either same-period zero preferred-share evidence or
+        a same-period preferred equity amount to subtract. The resolver itself never
+        interprets missing preferred-share data as zero.
         """
         if request.field_name is not FinancialField.BVPS:
             reason = f"resolve_bvps requires a BVPS request (received {request.field_name.value})."
@@ -1458,7 +1461,7 @@ class InputResolver:
             return self._bvps_after_preference_capital(
                 request, equity_result, capital_result, ordinary_result, trace, use_cache=use_cache
             )
-        if capital_result.reason_code not in _NO_PREFERENCE_CAPITAL_CODES:
+        if capital_result.reason_code not in _ABSENT_ANSWER_CODES:
             return _bvps_component_failure("preference_capital", capital_result, trace, now=now)
 
         shares_result = self.resolve(
@@ -1471,46 +1474,84 @@ class InputResolver:
         shares = shares_result.resolved_input
         assert shares is not None
 
+        return self._bvps_after_preferred_shares(request, equity_result, shares_result, trace, use_cache=use_cache)
+
+    def _bvps_after_preferred_shares(  # noqa: PLR0911
+        self,
+        request: FinancialFactRequest,
+        equity_result: InputResolutionResult,
+        shares_result: InputResolutionResult,
+        trace: ResolutionTrace,
+        *,
+        use_cache: bool,
+    ) -> InputResolutionResult:
+        """Derive BVPS from equity and common shares according to what is known about preferred shares.
+
+        With zero preferred shares, equity is common equity. With preferred shares, or no count of them, the preferred
+        equity amount is subtracted where the provider can establish it.
+        """
+        now = self._clock()
+        equity = equity_result.resolved_input
+        shares = shares_result.resolved_input
+        assert equity is not None
+        assert shares is not None
+
         preferred_result = self.resolve(
             _bvps_component_request(request, FinancialField.PREFERRED_SHARES_OUTSTANDING),
             use_cache=use_cache,
         )
-        trace = trace.extend(preferred_result.resolution_trace)
-        if preferred_result.status is not CalculationStatus.OK:
-            return _bvps_component_failure("preferred_shares_outstanding", preferred_result, trace, now=now)
         preferred = preferred_result.resolved_input
-        assert preferred is not None
+        counted_trace = trace.extend(preferred_result.resolution_trace)
+        count_missing = (
+            preferred_result.status is CalculationStatus.INPUT_UNAVAILABLE
+            and preferred_result.reason_code in _ABSENT_ANSWER_CODES
+        )
+        if not count_missing:
+            if preferred_result.status is not CalculationStatus.OK:
+                return _bvps_component_failure("preferred_shares_outstanding", preferred_result, counted_trace, now=now)
+            assert preferred is not None
+            alignment_failure = _bvps_component_alignment_failure(equity, preferred, shares)
+            if alignment_failure is not None:
+                return _bvps_unavailable(*alignment_failure, counted_trace, now=now)
+            if preferred.value == 0:
+                return self._bvps_after_zero_preferred(
+                    request, equity, preferred, shares, counted_trace, use_cache=use_cache
+                )
 
-        alignment_failure = _bvps_component_alignment_failure(equity, preferred, shares)
-        if alignment_failure is not None:
-            alignment_code, alignment_error = alignment_failure
-            return InputResolutionResult(
-                status=CalculationStatus.INPUT_UNAVAILABLE,
-                reason=alignment_error,
-                reason_code=alignment_code,
-                resolution_trace=_derivation_outcome_trace(
-                    trace,
-                    FinancialField.BVPS.value,
-                    ResolutionOutcome.UNAVAILABLE,
-                    alignment_error,
-                    now=now,
-                ),
+        amount_result = self.resolve(
+            _bvps_component_request(request, FinancialField.PREFERRED_EQUITY),
+            use_cache=use_cache,
+        )
+        amount_absent = (
+            amount_result.status is CalculationStatus.INPUT_UNAVAILABLE
+            and amount_result.reason_code in _ABSENT_ANSWER_CODES
+        )
+        if count_missing and amount_absent:
+            # Nothing shows that the company has preferred shares: the missing count is the finding.
+            return _bvps_component_failure("preferred_shares_outstanding", preferred_result, counted_trace, now=now)
+        amount_trace = counted_trace.extend(amount_result.resolution_trace)
+        if amount_absent or amount_result.reason_code is ReasonCode.INCOMPATIBLE_SCOPE:
+            return _bvps_unavailable(
+                ReasonCode.INCOMPATIBLE_SCOPE, UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE, amount_trace, now=now
             )
-        if preferred.value > 0:
-            reason = "The company has preferred shares, so stockholders' equity is not common shareholders' equity."
-            return InputResolutionResult(
-                status=CalculationStatus.INPUT_UNAVAILABLE,
-                reason=reason,
-                reason_code=ReasonCode.INCOMPATIBLE_SCOPE,
-                resolution_trace=_derivation_outcome_trace(
-                    trace,
-                    FinancialField.BVPS.value,
-                    ResolutionOutcome.UNAVAILABLE,
-                    reason,
-                    now=now,
-                ),
-            )
+        if amount_result.status is not CalculationStatus.OK:
+            return _bvps_component_failure("preferred_equity", amount_result, amount_trace, now=now)
+        return self._bvps_after_preferred_equity(
+            request, equity_result, amount_result, shares_result, amount_trace, use_cache=use_cache
+        )
 
+    def _bvps_after_zero_preferred(  # noqa: PLR0913
+        self,
+        request: FinancialFactRequest,
+        equity: ResolvedInput,
+        preferred: ResolvedInput,
+        shares: ResolvedInput,
+        trace: ResolutionTrace,
+        *,
+        use_cache: bool,
+    ) -> InputResolutionResult:
+        """Derive BVPS as stockholders' equity per common share, the preferred share count being zero."""
+        now = self._clock()
         value = equity.value / shares.value
         if not math.isfinite(value):
             reason = "BVPS derivation produced a non-finite value."
@@ -1570,6 +1611,82 @@ class InputResolver:
                 FinancialField.BVPS.value,
                 ResolutionOutcome.SUCCESS,
                 "Derived BVPS from compatible same-period components with a zero preferred-share evidence guard.",
+                now=now,
+            ),
+        )
+
+    def _bvps_after_preferred_equity(  # noqa: PLR0913
+        self,
+        request: FinancialFactRequest,
+        equity_result: InputResolutionResult,
+        amount_result: InputResolutionResult,
+        shares_result: InputResolutionResult,
+        trace: ResolutionTrace,
+        *,
+        use_cache: bool,
+    ) -> InputResolutionResult:
+        """Derive BVPS as stockholders' equity less preferred equity, per common share."""
+        now = self._clock()
+        equity = equity_result.resolved_input
+        amount = amount_result.resolved_input
+        shares = shares_result.resolved_input
+        assert equity is not None
+        assert amount is not None
+        assert shares is not None
+
+        alignment_failure = _bvps_preferred_equity_alignment_failure(equity, amount, shares)
+        if alignment_failure is not None:
+            return _bvps_unavailable(*alignment_failure, trace, now=now)
+        value = (equity.value - amount.value) / shares.value
+        if not math.isfinite(value):
+            reason = "BVPS derivation produced a non-finite value."
+            return InputResolutionResult(
+                status=CalculationStatus.PROVIDER_ERROR,
+                reason=reason,
+                provider_failure=_rejected_answer(request),
+                resolution_trace=_derivation_outcome_trace(
+                    trace, FinancialField.BVPS.value, ResolutionOutcome.ERROR, reason, now=now
+                ),
+            )
+
+        components = (equity, amount, shares)
+        available_ats = [component.available_at for component in components if component.available_at is not None]
+        retrieved_ats = [component.retrieved_at for component in components if component.retrieved_at is not None]
+        derived = ResolvedInput(
+            field_name=FinancialField.BVPS.value,
+            value=value,
+            source_kind=SourceKind.DERIVED,
+            resolved_at=now,
+            basis=request.basis,
+            units=FinancialUnit.CURRENCY_PER_SHARE.value,
+            currency=equity.currency,
+            provider_id=request.provider_id,
+            observation_period_end=equity.observation_period_end,
+            available_at=max(available_ats) if len(available_ats) == len(components) else None,
+            as_of=request.as_of,
+            retrieved_at=max(retrieved_ats) if retrieved_ats else None,
+            lineage=ComponentLineage(
+                transformation="(stockholders_equity - preferred_equity) / common_shares_outstanding",
+                components=components,
+            ),
+            notes=(
+                "measurement_basis=common equity per period-end common share",
+                "preferred equity deducted from stockholders' equity; unpaid cumulative preferred dividends are "
+                "not adjusted for",
+                "no independent split normalization applied; source filing share/EPS "
+                "restatement semantics are retained",
+            ),
+        )
+        if use_cache and self._cache is not None:
+            self._cache.put(self._build_cache_key(request), derived)
+        return InputResolutionResult(
+            status=CalculationStatus.OK,
+            resolved_input=derived,
+            resolution_trace=_derivation_outcome_trace(
+                trace,
+                FinancialField.BVPS.value,
+                ResolutionOutcome.SUCCESS,
+                "Derived book value per share from stockholders' equity less preferred equity.",
                 now=now,
             ),
         )
@@ -1842,7 +1959,7 @@ class InputResolver:
                     )
                 ),
             )
-        except UnprovenCommonShareError as exc:
+        except (UnprovenCommonShareError, UnestablishedPreferredAmountError) as exc:
             reason = str(exc)
             return InputResolutionResult(
                 status=CalculationStatus.INPUT_UNAVAILABLE,
@@ -2277,6 +2394,7 @@ _BVPS_COMPONENT_LABELS: Final[Mapping[str, str]] = MappingProxyType(
         "common_shares_outstanding": "The common share count",
         "preferred_shares_outstanding": "The preferred share count",
         "preference_capital": "Preference capital and other equity instruments",
+        "preferred_equity": "The preferred equity amount",
         "ordinary_shares_outstanding": "The ordinary share count",
     }
 )
@@ -2314,6 +2432,46 @@ def _bvps_component_failure(
     )
 
 
+def _bvps_unavailable(
+    reason_code: ReasonCode,
+    reason: str,
+    trace: ResolutionTrace,
+    *,
+    now: datetime,
+) -> InputResolutionResult:
+    """Return BVPS as an unavailable input for the given reason."""
+    return InputResolutionResult(
+        status=CalculationStatus.INPUT_UNAVAILABLE,
+        reason=reason,
+        reason_code=reason_code,
+        resolution_trace=_derivation_outcome_trace(
+            trace, FinancialField.BVPS.value, ResolutionOutcome.UNAVAILABLE, reason, now=now
+        ),
+    )
+
+
+def _bvps_preferred_equity_alignment_failure(  # noqa: PLR0911
+    equity: ResolvedInput,
+    amount: ResolvedInput,
+    shares: ResolvedInput,
+) -> tuple[ReasonCode, str] | None:
+    """Return the code and message when equity, preferred equity and common shares do not fit together."""
+    ends = {component.observation_period_end for component in (equity, amount, shares)}
+    if None in ends or len(ends) != 1:
+        return (ReasonCode.INCOMPATIBLE_PERIOD, "Equity and the share counts are not for one reporting-period end.")
+    if equity.currency is None or equity.currency != amount.currency:
+        return (ReasonCode.INCOMPATIBLE_CURRENCY, "Equity and preferred equity are not in one currency.")
+    if equity.units != FinancialUnit.CURRENCY.value or amount.units != FinancialUnit.CURRENCY.value:
+        return (ReasonCode.INCOMPATIBLE_UNITS, "Equity or preferred equity is not a currency amount.")
+    if shares.units != FinancialUnit.SHARES.value:
+        return (ReasonCode.INCOMPATIBLE_UNITS, "A share count is not expressed in shares.")
+    if amount.value < 0:
+        return (ReasonCode.AMBIGUOUS_FACT, "The reported preferred equity is negative.")
+    if shares.value <= 0:
+        return (ReasonCode.AMBIGUOUS_FACT, "The reported common share count is not greater than zero.")
+    return None
+
+
 def _bvps_component_alignment_failure(
     equity: ResolvedInput,
     preferred: ResolvedInput,
@@ -2339,9 +2497,9 @@ def _bvps_component_alignment_failure(
     return failure
 
 
-# A provider that has no preference capital for a company (every US GAAP filer) answers with one of these;
-# the derivation then continues with the preferred share count as before.
-_NO_PREFERENCE_CAPITAL_CODES: Final = frozenset({ReasonCode.MISSING_FACT, ReasonCode.PROVIDER_NO_DATA})
+# A provider that has nothing for a component answers with one of these, as against failing to answer. Every US GAAP
+# filer answers the preference capital request this way, and the derivation then continues with the preferred shares.
+_ABSENT_ANSWER_CODES: Final = frozenset({ReasonCode.MISSING_FACT, ReasonCode.PROVIDER_NO_DATA})
 
 
 def _bvps_capital_alignment_failure(  # noqa: PLR0911
