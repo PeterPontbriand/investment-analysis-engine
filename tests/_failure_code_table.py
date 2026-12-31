@@ -18,8 +18,20 @@ from investment_analysis_engine.application.backup_copies import BackupCopyError
 from investment_analysis_engine.application.clients import ClientNotFoundError, ScopeNotGrantedError
 from investment_analysis_engine.application.company_about import CompanyAboutNotFoundError
 from investment_analysis_engine.application.database_care import OperationInProgressError
+from investment_analysis_engine.application.engine_host import (
+    ComputerNotFoundError,
+    HostConnectionNotFoundError,
+    HostConnectionWaitingError,
+    HostStateUnreadableError,
+)
 from investment_analysis_engine.application.failures import InternalDefectError
+from investment_analysis_engine.application.host_connection import (
+    ConnectionNotAllowedError,
+    HostRefusedError,
+    HostUnreachableError,
+)
 from investment_analysis_engine.application.instrument_profiles import InstrumentProfileNotFoundError
+from investment_analysis_engine.application.link import LinkError
 from investment_analysis_engine.application.login_start import LoginStartUnavailableError
 from investment_analysis_engine.application.portfolio_jobs import PortfolioJobNotFoundError, PortfolioJobRunningError
 from investment_analysis_engine.application.refresh_jobs import RefreshJobNotFoundError, RefreshJobRunningError
@@ -182,6 +194,14 @@ PINNED_CLASSIFICATIONS: tuple[PinnedClassification, ...] = (
     _row(UserLimitReachedError, "user_limit_reached", "error"),
     _row(ServiceStoreUnreadableError, "configuration_error", "error"),
     _row(BackupCopyError, "configuration_error", "error"),
+    _row(HostUnreachableError, "configuration_error", "error"),
+    _row(HostRefusedError, "configuration_error", "error"),
+    _row(ConnectionNotAllowedError, "configuration_error", "error"),
+    _row(LinkError, "configuration_error", "error"),
+    _row(HostStateUnreadableError, "configuration_error", "error"),
+    _row(ComputerNotFoundError, "invalid_parameter", "error"),
+    _row(HostConnectionNotFoundError, "endpoint_not_found", "error"),
+    _row(HostConnectionWaitingError, "operation_in_progress", "error"),
     _row(HelpTermNotFoundError, "help_term_not_found", "error"),
     _row(HelpDocumentNotFoundError, "help_document_not_found", "error"),
     _row(InstrumentProfileNotFoundError, "instrument_profile_not_found", "error"),

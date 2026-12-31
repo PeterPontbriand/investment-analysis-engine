@@ -32,13 +32,14 @@ This plan replaces the deferred slice [SVC.9, Remote access](../v0.2/service/SVC
 | 3 | [HOST.2 The group, pairing and LAN listening](#host2--the-group-pairing-and-lan-listening) | Complete | 2026-12-29 |
 | 4 | [HOST.3 Backup download and backup pull](#host3--backup-download-and-backup-pull) | Complete | 2026-12-29 |
 | 5 | [HOST.2c Remove the Engine's pairing and network port](#host2c--remove-the-engines-pairing-and-network-port) | Complete | 2026-12-30 |
-| 6 | [HOST.4 The connection target and forwarding](#host4--the-connection-target-and-forwarding) | Planned | |
-| 7 | [HOST.5 Designation, promotion and leaving](#host5--designation-promotion-and-leaving) | Planned | |
-| 8 | [HOST.7 The Suite and the apps](#host7--the-suite-and-the-apps) | Planned | |
-| 9 | [HOST.6 Discovery on the network](#host6--discovery-on-the-network) | Deferred | |
+| 6 | [HOST.4a The connection between two Engines](#host4a--the-connection-between-two-engines) | Next | |
+| 7 | [HOST.4b The connection target and forwarding](#host4b--the-connection-target-and-forwarding) | Planned | |
+| 8 | [HOST.5 Designation, promotion and leaving](#host5--designation-promotion-and-leaving) | Planned | |
+| 9 | [HOST.7 The Suite and the apps](#host7--the-suite-and-the-apps) | Planned | |
+| 10 | [HOST.6 Discovery on the network](#host6--discovery-on-the-network) | Deferred | |
 
-HOST.4 and HOST.5 wait for the Suite link, a separate service that pairs computers and carries requests between them
-([Revision 10](#revision-10-the-suite-link-takes-the-connection-lk13-to-lk15)). HOST.6 moves to the link. HOST.2 to HOST.5 run one after the other. Each unit leaves the Engine working for a user who never designates an Engine
+HOST.4a, HOST.4b and HOST.5 use the Suite link, a separate service that pairs computers and carries requests between them
+([Revision 10](#revision-10-the-suite-link-takes-the-connection-lk13-to-lk15)). HOST.6 moves to the link. The units from HOST.2 to HOST.5 run one after the other. Each unit leaves the Engine working for a user who never designates an Engine
 host (PI39).
 
 ## 3. The units
@@ -92,13 +93,22 @@ host (PI39).
 - **Branch:** `feat/host-2c-remove-pairing`.
 - **Detail:** the [spec](specs/host-2c.md); LK13 to LK15 in [Appendix A, Revision 10](#revision-10-the-suite-link-takes-the-connection-lk13-to-lk15).
 
-### HOST.4 — The connection target and forwarding
+### HOST.4a — The connection between two Engines
+
+- **Problem:** an Engine cannot get a token from the Engine on another computer, so nothing reaches the Engine host.
+- **Decision:** HL1 to HL4, HL6, HL7, HL9 and the first row of HL8.
+- **Scope:** `ian host promote`, `use`, `allow`, `computers`, `remove`, `stop`, `pull` and `status`; the connection
+  request; the computer credential and the backup key; copies of the Engine host's backups over the link.
+- **Branch:** `feat/host-4a-connect`.
+- **Detail:** the [spec](specs/host-4a.md).
+
+### HOST.4b — The connection target and forwarding
 
 - **Problem:** apps use the Engine on their own PC and cannot use an Engine host.
-- **Decision:** PI26 to PI29, PI31 and PI42.
-- **Scope:** the connection target setting for the PC user's Engine; `ian host use`; the forwarding of requests to the
-  Engine host; the `connection` field and its schema in `schemas/`; the `host_unreachable` error.
-- **Branch:** `feat/host-4-connection-target`.
+- **Decision:** PI26 to PI29, PI31, PI42, HL5, HL10 and HL11.
+- **Scope:** the connection target setting for the PC user's Engine; the forwarding of requests to the Engine host
+  through the link; the `connection` field and its schema in `schemas/`; the `host_unreachable` error.
+- **Branch:** `feat/host-4b-forwarding`.
 - **Detail:** ⚠ no slice plan yet.
 
 ### HOST.5 — Designation, promotion and leaving
@@ -480,3 +490,40 @@ they replace H1 to H6, the pinned connection of H11, and the `zeroconf` dependen
 **LK14. The pairing code in the Engine.** The number-matching pull request (525) is closed without a merge. HOST.2, which is in no release, is removed by HOST.2c, with its network port and the `cryptography` dependency. HOST.3 can merge; its network part moves to the link later.
 
 **LK15. Release.** The next Engine release waits only for the removal in LK14, not for the link. Sharing between computers arrives with the link.
+
+### Revision 11: the Engine host over the link (HL1 to HL12)
+
+The project owner approved these on 2026-12-30. They settle how one Engine gets a token from the Engine on another
+computer. Where they differ from an earlier decision, they win. Any computer that runs the Engine can be the Engine
+host. No decision depends on a manufacturer, a model or a processor type.
+
+- **HL1. The Engine asks for its own confirmation.** Link pairing alone gives no access to the Engine. On the PC the
+  user runs `ian host use NAME`, which shows a 6-digit number. On the host the user runs `ian host allow`, which shows
+  the same number and asks whether to allow it. Nothing is typed. Reason: the link passes every connection to the
+  Engine from `127.0.0.1`, so the Engine cannot tell the link from another program or user account on the host.
+- **HL2. The request needs no token.** It works only on a computer that offers its Engine. Only one request waits at a
+  time. It ends after 2 minutes. A request from a web page is refused.
+- **HL3. One credential for each computer.** It is not an app's token. The host stores only its hash. The PC keeps it
+  in a private file in its settings folder. `ian host computers` lists the computers and `ian host remove` ends one
+  computer's access.
+- **HL4. The credential survives a failover.** The hashes travel with the backups (PI42). The PC ties the credential to
+  the Engine host arrangement, not to one computer's name.
+- **HL5. What the credential allows.** Read, analyze, edit, and database status, backup and upgrade. The app's own
+  rights on the PC still limit each request (PI42). Erase, restore, client registration and stopping the service stay
+  on the host.
+- **HL6. The Engine runs the `ian-link` commands.** A host runs `ian-link share engine PORT` at each start. A PC runs
+  `ian-link open engine --on NAME` at each start and again after a failed connection. The Engine uses the `ian-link` on
+  the program path, or the one a setting names. A user with one computer sees no change (PI39).
+- **HL7. Becoming the Engine host.** `ian host promote` offers this computer's current data (the PI40 default). HOST.5
+  adds the other data choices, the failover counter and failover.
+- **HL8. Order.** HOST.4a (promote, use, allow and backup copies over the link), then HOST.4b (forwarding), then
+  HOST.5.
+- **HL9. A second, read-only key for backups.** The host gives each confirmed computer one shared backup key. A
+  confirmed computer offers its backups to holders of that key, and nothing else. HOST.5 builds the search.
+- **HL10. No silent fallback.** The target changes only on the user's command (PI27). If the host does not answer, the
+  app shows an error. Until the app banners exist (HOST.7), an app shows no sign of a switch back to local data.
+  `ian host status` shows the target.
+- **HL11. Versions.** A warning appears when the host's Engine is older than the PC's (PI19). Nothing is refused for
+  that reason.
+- **HL12. The two-computer check waits for link test builds.** CI tests each unit with a stand-in link.
+

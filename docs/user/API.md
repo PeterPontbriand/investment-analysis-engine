@@ -140,6 +140,9 @@ token, which holds the scopes it was given, and its administrator credential, wh
 token that lacks the scope an endpoint needs gets status 403 and `scope_not_granted`. See
 [Users, clients and scopes](#users-clients-and-scopes).
 
+Two calls of the engine service need no token: a computer that asks to connect has none (see
+[Engine host](#engine-host)).
+
 ## Host and Origin
 
 The checks run in this order, before the request is routed:
@@ -353,6 +356,10 @@ The endpoints that read use `GET`; the actions are below.
 | `/v1/clients` | none | the client list document |
 | `/v1/database` | none | the database status document (see [Database care](#database-care)) |
 | `/v1/database/backups` | none | the backup list document (see [Database care](#database-care)) |
+| `/v1/host/connections/{request_id}` | none | the outcome of a connection request (see [Engine host](#engine-host)) |
+| `/v1/host/backups` | none | the Engine host's backups (see [Engine host](#engine-host)) |
+| `/v1/host/backups/{backup_id}` | none | the database file of one of the Engine host's backups |
+| `/v1/host/state` | none | what travels with the Engine host's backups (see [Engine host](#engine-host)) |
 
 On `/v1/runs`, `limit` is 1 to 100 and defaults to 20, and `offset` defaults to 0. `method_id` is the `method` value of
 an item in `/v1/strategies` (for example `sma_crossover`). The document says whether more rows follow with `has_more`; there is no total.
@@ -1212,6 +1219,26 @@ losing the disk. Treat an unknown `state` as not ready and an unknown `kind` as 
 | 503 | `database_busy` | another process uses the database file |
 | 503 | `database_upgrade_required` | any other endpoint while the database needs its upgrade |
 | 503 | `database_incompatible_schema` and the other `database_*` codes | any other endpoint while the database is not ready for that reason |
+
+### Engine host
+
+One of the user's computers can be the **Engine host**. Another computer connects to it through Investment Analysis
+Link, which pairs the computers, encrypts what they send and gives each a local address for the other. The engine opens
+no network port. The link has no release yet.
+
+On the Engine host, `ian host promote` offers the engine to the other computers. On another computer, `ian host use NAME`
+asks to connect, where `NAME` is the host's name on the link. Both show the same six digits, and `ian host allow` on the
+host answers. The other computer then copies the host's backups and checks each one. `ian host status`, `computers`,
+`remove`, `pull` and `stop` show and change this.
+
+The engine service answers these calls. `POST /v1/host/connections` takes `{"computer_name": "..."}` and answers 202 with
+`request_id`, `number` and `expires_in_seconds`. `GET /v1/host/connections/{request_id}` answers `status`: `waiting`,
+`allowed`, `denied` or `expired`, and on `allowed`, once, the computer's `credential` and the `backup_key`. Neither call
+takes a token, and both are refused with an `Origin` header. One request waits at a time, for two minutes; a second one
+is 409 `operation_in_progress`. A computer that does not offer its engine answers 404 `endpoint_not_found`.
+
+`GET /v1/host/backups`, `/v1/host/backups/{backup_id}` and `/v1/host/state` open only for a connected computer's
+credential or the backup key. An application's token gets 403 `scope_not_granted`.
 
 ### Request bodies
 

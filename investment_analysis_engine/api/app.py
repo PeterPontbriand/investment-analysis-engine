@@ -12,7 +12,11 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
-from investment_analysis_engine.api.authentication import launch_token_authenticator, service_authenticator
+from investment_analysis_engine.api.authentication import (
+    launch_token_authenticator,
+    open_request_caller,
+    service_authenticator,
+)
 from investment_analysis_engine.api.checks import ORIGIN_STATE_KEY, RequestChecks, add_cors_headers
 from investment_analysis_engine.api.handlers import (
     Endpoint,
@@ -32,6 +36,7 @@ from investment_analysis_engine.api.routes import ROUTES, RouteSpec
 from investment_analysis_engine.api.workspace_header import WorkspaceHeader, add_workspace_headers
 from investment_analysis_engine.application.backup_checks import NO_BACKUP_CHECKS, BackupChecker
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.host_connection import HostSync
 from investment_analysis_engine.application.jobs import JobLane
 from investment_analysis_engine.application.portfolio_jobs import PortfolioJobs
 from investment_analysis_engine.application.refresh import prepare_refresh
@@ -145,8 +150,8 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
 
     Returns:
         The ASGI application. It serves exactly the routes of the route table, and keeps one latest refresh job. With
-        ``clients`` it also holds a scheduler and a backup checker, which the caller starts and stops (see
-        :func:`scheduler_of` and :func:`backup_checker_of`).
+        ``clients`` it also holds a scheduler, a backup checker and the Engine host job, which the caller starts and
+        stops (see :func:`scheduler_of`, :func:`backup_checker_of` and :func:`host_sync_of`).
     """
     context = replace(context, environment_sec_identity=False)
     folder = context.settings.config_dir
@@ -158,6 +163,7 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
     gate = threading.Lock()
     scheduler = Scheduler(context, _scheduled_start(refresh_jobs, gate)) if clients else None
     backup_checker = BackupChecker(context.settings) if clients else None
+    host_sync = HostSync(context.settings, port) if clients else None
     handlers = operations(
         refresh_jobs,
         stop_server,
@@ -174,7 +180,11 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
             Middleware(WorkspaceHeader),
             Middleware(LocaleNegotiation),
             Middleware(
-                RequestChecks, authenticate=authenticate, port=port, allowed_origins=_origin_source(allowed_origins)
+                RequestChecks,
+                authenticate=authenticate,
+                port=port,
+                allowed_origins=_origin_source(allowed_origins),
+                open_caller=open_request_caller(folder) if clients else (lambda _method, _path: None),
             ),
         ],
         exception_handlers={HTTPException: _not_found, Exception: _unexpected_of()},
@@ -183,6 +193,7 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
     app.state.refresh_jobs = refresh_jobs
     app.state.scheduler = scheduler
     app.state.backup_checker = backup_checker
+    app.state.host_sync = host_sync
     return app
 
 
@@ -191,6 +202,13 @@ def refresh_jobs_of(app: Starlette) -> RefreshJobsOfServer:
     jobs = app.state.refresh_jobs
     assert isinstance(jobs, RefreshJobs)  # create_app sets it
     return jobs
+
+
+def host_sync_of(app: Starlette) -> HostSync | None:
+    """Return the Engine host job of a server built with ``clients``, or ``None`` when the server has none."""
+    host_sync = app.state.host_sync
+    assert host_sync is None or isinstance(host_sync, HostSync)  # create_app sets it
+    return host_sync
 
 
 def backup_checker_of(app: Starlette) -> BackupChecker | None:
@@ -207,4 +225,11 @@ def scheduler_of(app: Starlette) -> Scheduler | None:
     return scheduler
 
 
-__all__ = ["ENDPOINT_NOT_FOUND_MESSAGE", "backup_checker_of", "create_app", "refresh_jobs_of", "scheduler_of"]
+__all__ = [
+    "ENDPOINT_NOT_FOUND_MESSAGE",
+    "backup_checker_of",
+    "create_app",
+    "host_sync_of",
+    "refresh_jobs_of",
+    "scheduler_of",
+]

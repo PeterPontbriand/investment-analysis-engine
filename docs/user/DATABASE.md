@@ -221,6 +221,9 @@ network filesystems, hard-link aliases or external file replacement.
 
 ## Back up and restore
 
+A computer that is connected to an [Engine host](API.md#engine-host) also keeps checked copies of the host's backups,
+in a `fetched` folder inside its `backups` folder.
+
 The engine makes consistent backups of your own database itself, while it runs, and keeps them in a `backups` folder
 beside the database file. A backup holds your watchlists, saved runs and refreshed data. It does not
 hold your name and email, which are in the settings folder; a backup made by an engine version before 1.0.0 can hold them.
