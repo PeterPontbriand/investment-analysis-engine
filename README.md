@@ -64,7 +64,7 @@ For ordinary usage, see the [Usage Guide](docs/user/USAGE.md). For the formula, 
 Investment Analysis Engine is being built for several overlapping audiences, with investors first:
 
 - **Experienced investors who already maintain spreadsheets, databases, screens, or scripts** and want calculations whose data and assumptions they can challenge, compare, override, and audit.
-- **Experienced investors who are not software specialists** and want a low-friction way to go from a [ticker symbol](docs/user/GLOSSARY.md#ticker) to a useful, intelligible result. The [Suite installer](https://peterpontbriand.github.io/investment-analysis-suite/) installs the Engine and the Desktop app without a terminal.
+- **Experienced investors who are not software specialists** and want a low-friction way to go from a [ticker symbol](docs/user/GLOSSARY.md#ticker) to a useful, intelligible result. The [Investment Analysis Suite Manager](https://peterpontbriand.github.io/investment-analysis-suite/) installs the Engine and the Desktop app without a terminal.
 - **New to investing or financial analysis** and looking for an approachable explanation before trying the software? Start with the [Beginner’s Guide](docs/user/BEGINNER_GUIDE.md); no prior financial-analysis background is assumed.
 - **Technically comfortable people learning investing** who want the running software and its documentation to reinforce one another.
 - **AI agents and other programs** that consume typed, provenance-aware results rather than free-form text.
@@ -76,7 +76,7 @@ When terms such as [TTM](docs/user/GLOSSARY.md#ttm), [SMA](docs/user/GLOSSARY.md
 
 ## Getting started
 
-The fastest way to see results is the Suite installer. Get it from the [download page](https://peterpontbriand.github.io/investment-analysis-suite/), install the Engine and the Desktop app, and open the sample workspace in the Desktop app.
+The fastest way to see results is the Investment Analysis Suite Manager. Get it from the [download page](https://peterpontbriand.github.io/investment-analysis-suite/), install the Engine and the Desktop app, and open the sample workspace in the Desktop app.
 
 - **Want to install from a terminal, or change the settings?** Follow the [Installation & Configuration Guide](docs/user/INSTALLATION.md).
 - **Want to read or change the code?** Follow [Developer Setup](docs/project/DEVELOPER_SETUP.md).
