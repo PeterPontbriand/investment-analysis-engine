@@ -87,6 +87,9 @@ class Connection(BaseModel):
     engine_name: str
     credential: str
     backup_key: str | None
+    active: bool = False
+    """Whether the apps on this computer use the host's data. A file written before this field existed reads as
+    false, so its apps go on using this computer's own data until the user connects again."""
 
 
 def read_connection(folder: Path) -> Connection | None:
@@ -101,6 +104,33 @@ def read_connection(folder: Path) -> Connection | None:
         return None
     except (OSError, ValueError, ValidationError) as exc:
         raise BackupCopyError(f"{CONNECTION_FILE_NAME} in the settings folder cannot be read.") from exc
+
+
+def active_connection(folder: Path) -> Connection | None:
+    """Return the Engine host whose data the apps on this computer use, or ``None`` when they use its own.
+
+    Raises:
+        BackupCopyError: If the connection file exists but cannot be read.
+    """
+    connection = read_connection(folder)
+    return connection if connection is not None and connection.active else None
+
+
+def use_this_computer(folder: Path) -> Connection | None:
+    """Turn the apps back to this computer's own data. The connection and the copied backups stay.
+
+    Returns:
+        The connection that was kept, or ``None`` when this computer has none.
+
+    Raises:
+        BackupCopyError: If the connection file exists but cannot be read.
+    """
+    connection = read_connection(folder)
+    if connection is None or not connection.active:
+        return connection
+    kept = connection.model_copy(update={"active": False})
+    _save_connection(folder, kept)
+    return kept
 
 
 def _save_connection(folder: Path, connection: Connection) -> None:
@@ -279,7 +309,7 @@ def connect(
         except HostRefusedError:
             pass
         else:
-            moved = kept.model_copy(update={"host": computer, "engine_name": listed.engine_name})
+            moved = kept.model_copy(update={"host": computer, "engine_name": listed.engine_name, "active": True})
             _save_connection(folder, moved)
             return moved
     anonymous = HostClient(address, None, computer)
@@ -297,7 +327,11 @@ def connect(
         answer = "Nobody answered in time." if outcome.status == "expired" else "The request was refused."
         raise ConnectionNotAllowedError(f"{computer} did not allow the connection. {answer}")
     connection = Connection(
-        host=computer, engine_name=outcome.engine_name, credential=outcome.credential, backup_key=outcome.backup_key
+        host=computer,
+        engine_name=outcome.engine_name,
+        credential=outcome.credential,
+        backup_key=outcome.backup_key,
+        active=True,
     )
     _save_connection(folder, connection)
     return connection
@@ -392,6 +426,7 @@ __all__ = [
     "HostRefusedError",
     "HostSync",
     "HostUnreachableError",
+    "active_connection",
     "client_of",
     "connect",
     "forget_connection",
@@ -399,4 +434,5 @@ __all__ = [
     "pull_from_host",
     "read_connection",
     "sync_once",
+    "use_this_computer",
 ]

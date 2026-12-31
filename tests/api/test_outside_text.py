@@ -21,6 +21,7 @@ MARKED: Final = frozenset(
         ("CompanyAboutDocument", "website"),
         ("DiagnosticPart", "message"),
         ("DiagnosticWorkspaceDocument", "name"),
+        ("EngineConnectionDocument", "engine_name"),
         ("HostBackupListDocument", "engine_name"),
         ("HostComputerDocument", "name"),
         ("HostConnectionDocument", "engine_name"),

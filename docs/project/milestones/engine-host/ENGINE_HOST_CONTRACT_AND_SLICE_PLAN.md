@@ -32,9 +32,9 @@ This plan replaces the deferred slice [SVC.9, Remote access](../v0.2/service/SVC
 | 3 | [HOST.2 The group, pairing and LAN listening](#host2--the-group-pairing-and-lan-listening) | Complete | 2026-12-29 |
 | 4 | [HOST.3 Backup download and backup pull](#host3--backup-download-and-backup-pull) | Complete | 2026-12-29 |
 | 5 | [HOST.2c Remove the Engine's pairing and network port](#host2c--remove-the-engines-pairing-and-network-port) | Complete | 2026-12-30 |
-| 6 | [HOST.4a The connection between two Engines](#host4a--the-connection-between-two-engines) | Next | |
-| 7 | [HOST.4b The connection target and forwarding](#host4b--the-connection-target-and-forwarding) | Planned | |
-| 8 | [HOST.5 Designation, promotion and leaving](#host5--designation-promotion-and-leaving) | Planned | |
+| 6 | [HOST.4a The connection between two Engines](#host4a--the-connection-between-two-engines) | Complete | 2026-12-30 |
+| 7 | [HOST.4b The connection target and forwarding](#host4b--the-connection-target-and-forwarding) | Complete | 2026-12-31 |
+| 8 | [HOST.5 Designation, promotion and leaving](#host5--designation-promotion-and-leaving) | Next | |
 | 9 | [HOST.7 The Suite and the apps](#host7--the-suite-and-the-apps) | Planned | |
 | 10 | [HOST.6 Discovery on the network](#host6--discovery-on-the-network) | Deferred | |
 
@@ -105,11 +105,12 @@ host (PI39).
 ### HOST.4b — The connection target and forwarding
 
 - **Problem:** apps use the Engine on their own PC and cannot use an Engine host.
-- **Decision:** PI26 to PI29, PI31, PI42, HL5, HL10 and HL11.
-- **Scope:** the connection target setting for the PC user's Engine; the forwarding of requests to the Engine host
-  through the link; the `connection` field and its schema in `schemas/`; the `host_unreachable` error.
+- **Decision:** PI26 to PI29, PI31, PI42, HL5, HL10, HL11 and FW1 to FW6.
+- **Scope:** the connection target of the PC user's Engine; the forwarding of requests to the Engine host through the
+  link; the `connection` field and its schema in `schemas/`; the `host_unreachable` error; the pause of the PC's
+  schedules; the refusal of terminal commands while the PC uses a host.
 - **Branch:** `feat/host-4b-forwarding`.
-- **Detail:** ⚠ no slice plan yet.
+- **Detail:** the [spec](specs/host-4b.md).
 
 ### HOST.5 — Designation, promotion and leaving
 
@@ -526,4 +527,21 @@ host. No decision depends on a manufacturer, a model or a processor type.
 - **HL11. Versions.** A warning appears when the host's Engine is older than the PC's (PI19). Nothing is refused for
   that reason.
 - **HL12. The two-computer check waits for link test builds.** CI tests each unit with a stand-in link.
+
+### Revision 12: what a computer that uses a host does (FW1 to FW6)
+
+The project owner approved these on 2026-12-31. They settle what HOST.4b does.
+
+- **FW1. What goes to the host.** Everything about the user's data: watchlists, runs, refreshes, schedules, analyses,
+  portfolio analyses, the name and email, and the database's status, backups and upgrade. Lookups such as prices and
+  company details go too, so that one computer asks the data providers. The PC answers its own description,
+  application registration, the service's status and stop, and help.
+- **FW2. Sample workspaces stay on the PC**, also while it uses a host. Its other workspaces are the host's.
+- **FW3. Terminal commands are refused while the PC uses a host**, except `ian host`, `ian service`, `ian client`,
+  `ian about` (the version) and help. A new command is refused until it is listed. One computer then never shows two
+  sets of data. A later unit plans how the commands work with a host, and then allows them again.
+- **FW4. Switching back.** `ian host use --this-computer` switches the apps to the PC's own data. The connection and
+  the backup copies stay, so `ian host use NAME` needs no new number.
+- **FW5. The PC's own schedules pause while it uses a host.** They run again after it switches back.
+- **FW6. One two-computer check** covers HOST.4a and HOST.4b.
 

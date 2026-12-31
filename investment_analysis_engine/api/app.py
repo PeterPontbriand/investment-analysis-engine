@@ -1,5 +1,6 @@
 """The application factory: the route table, the request checks and the error answers, assembled."""
 
+import logging
 import threading
 from collections.abc import Callable, Collection
 from dataclasses import replace
@@ -35,8 +36,10 @@ from investment_analysis_engine.api.responses import failure_of
 from investment_analysis_engine.api.routes import ROUTES, RouteSpec
 from investment_analysis_engine.api.workspace_header import WorkspaceHeader, add_workspace_headers
 from investment_analysis_engine.application.backup_checks import NO_BACKUP_CHECKS, BackupChecker
+from investment_analysis_engine.application.backup_copies import BackupCopyError
 from investment_analysis_engine.application.context import ApplicationContext
-from investment_analysis_engine.application.host_connection import HostSync
+from investment_analysis_engine.application.forwarding import HostForwarder
+from investment_analysis_engine.application.host_connection import HostSync, active_connection
 from investment_analysis_engine.application.jobs import JobLane
 from investment_analysis_engine.application.portfolio_jobs import PortfolioJobs
 from investment_analysis_engine.application.refresh import prepare_refresh
@@ -46,6 +49,8 @@ from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.workspace.refresh import DEFAULT_WORKERS
 from investment_analysis_engine.workspace.refresh_records import ORIGIN_SCHEDULE
 from investment_analysis_engine.workspace.watchlists import WatchlistId
+
+logger = logging.getLogger(__name__)
 
 ENDPOINT_NOT_FOUND_MESSAGE = "No such endpoint, or the endpoint does not accept this method."
 """The message of a request to a path or method the API does not serve."""
@@ -124,6 +129,19 @@ def _scheduled_start(jobs: RefreshJobsOfServer, gate: threading.Lock) -> StartSc
     return start
 
 
+def _uses_a_host(context: ApplicationContext) -> Callable[[], bool]:
+    """Return the question the scheduler asks: whether the apps use an Engine host, so local schedules pause."""
+
+    def paused() -> bool:
+        try:
+            return active_connection(context.settings.config_dir) is not None
+        except BackupCopyError as exc:
+            logger.warning("%s", exc)
+            return False
+
+    return paused
+
+
 def create_app(  # noqa: PLR0913 - each argument is one part of the server the caller chose
     *,
     context: ApplicationContext,
@@ -161,9 +179,12 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
     portfolio_jobs: PortfolioJobsOfServer = PortfolioJobs(portfolio_event_recorder(), lane)
     activity = ServiceActivity()
     gate = threading.Lock()
-    scheduler = Scheduler(context, _scheduled_start(refresh_jobs, gate)) if clients else None
+    scheduler = (
+        Scheduler(context, _scheduled_start(refresh_jobs, gate), paused=_uses_a_host(context)) if clients else None
+    )
     backup_checker = BackupChecker(context.settings) if clients else None
     host_sync = HostSync(context.settings, port) if clients else None
+    forwarder = HostForwarder(context.settings) if clients else None
     handlers = operations(
         refresh_jobs,
         stop_server,
@@ -172,9 +193,12 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
         (lambda: None) if scheduler is None else scheduler.next_run,
         portfolio_jobs=portfolio_jobs,
         backup_checks=(lambda: NO_BACKUP_CHECKS) if backup_checker is None else backup_checker.report,
+        forwarder=forwarder,
     )
     app = Starlette(
-        routes=[_route(route, endpoint_for(route, handlers[route.operation_id], context)) for route in ROUTES],
+        routes=[
+            _route(route, endpoint_for(route, handlers[route.operation_id], context, forwarder)) for route in ROUTES
+        ],
         middleware=[
             Middleware(RequestLog, activity=activity),
             Middleware(WorkspaceHeader),

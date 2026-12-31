@@ -267,7 +267,7 @@ Every response that is not 2xx has a [failure document](../../schemas/failure.sc
 on `reason_code`; the HTTP status is coarse and `reason` is a message for people. `parameters` names the offending query
 or path parameter, or the body field by its path (see [Request bodies](#request-bodies)). The codes only the API and `ian serve` use are `not_authenticated`, `host_not_allowed`,
 `origin_not_allowed`, `endpoint_not_found`, `refresh_job_not_found`, `refresh_job_running`, `portfolio_job_not_found`, `portfolio_job_running`, `portfolio_analysis_not_found`, `help_term_not_found`,
-`help_document_not_found`, `port_unavailable`, `service_already_running`, `service_start_failed`, `login_start_unavailable`, `sample_unavailable`, `workspace_switch_refused`, `backup_not_found`, `backup_incompatible`, `database_backup_failed`, `operation_in_progress`, `scope_not_granted`, `client_not_found`, `workspace_not_found`, `workspace_name_conflict`, `user_limit_reached` and `schedule_not_found`.
+`help_document_not_found`, `host_unreachable`, `port_unavailable`, `service_already_running`, `service_start_failed`, `login_start_unavailable`, `sample_unavailable`, `workspace_switch_refused`, `backup_not_found`, `backup_incompatible`, `database_backup_failed`, `operation_in_progress`, `scope_not_granted`, `client_not_found`, `workspace_not_found`, `workspace_name_conflict`, `user_limit_reached` and `schedule_not_found`.
 
 | HTTP status | `reason_code` |
 | :--- | :--- |
@@ -278,7 +278,7 @@ or path parameter, or the body field by its path (see [Request bodies](#request-
 | 409 | `watchlist_name_conflict`, `stored_selection_unreadable` (an add or a refresh that an unreadable entry of the watchlist refuses), `watchlist_empty` (a watchlist to refresh has no entries), `refresh_job_running`, `portfolio_job_running`, `sample_unavailable`, `workspace_name_conflict`, `workspace_switch_refused`, `backup_incompatible`, `operation_in_progress`, `user_limit_reached`, `configuration_error` |
 | 429 | `provider_rate_limited` |
 | 405 | `endpoint_not_found` (a method the endpoint does not declare, `HEAD` included), with an `Allow` header naming the declared method |
-| 502 | `provider_unreachable`, `provider_unexpected_response`, `provider_error` |
+| 502 | `provider_unreachable`, `provider_unexpected_response`, `provider_error`, `host_unreachable` (see [Engine host](#engine-host)) |
 | 503 | every `database_*` code other than `database_backup_failed`: the database is busy or not ready |
 | 500 | every other code, including `database_backup_failed` and `execution_error` |
 
@@ -1228,8 +1228,9 @@ no network port. The link has no release yet.
 
 On the Engine host, `ian host promote` offers the engine to the other computers. On another computer, `ian host use NAME`
 asks to connect, where `NAME` is the host's name on the link. Both show the same six digits, and `ian host allow` on the
-host answers. The other computer then copies the host's backups and checks each one. `ian host status`, `computers`,
-`remove`, `pull` and `stop` show and change this.
+host answers. The other computer then uses the host's data and copies the host's backups, checking each one.
+`ian host use --this-computer` switches it back to its own data. `ian host status`, `computers`, `remove`, `pull` and
+`stop` show and change this.
 
 The engine service answers these calls. `POST /v1/host/connections` takes `{"computer_name": "..."}` and answers 202 with
 `request_id`, `number` and `expires_in_seconds`. `GET /v1/host/connections/{request_id}` answers `status`: `waiting`,
@@ -1239,6 +1240,30 @@ is 409 `operation_in_progress`. A computer that does not offer its engine answer
 
 `GET /v1/host/backups`, `/v1/host/backups/{backup_id}` and `/v1/host/state` open only for a connected computer's
 credential or the backup key. An application's token gets 403 `scope_not_granted`.
+
+#### While a computer uses the Engine host
+
+The apps keep talking to their own computer's engine service, which forwards their requests to the host. Nothing changes
+in an app's requests or its token. A request can do what both the app's own token allows and the host allows: reading,
+analyzing, editing, and the database's status, backups and upgrade.
+
+- The host answers watchlists, schedules, analyses, runs, refreshes, portfolio analyses, lookups, the user's name and
+  email, and the database's status, backups and upgrade.
+- The computer itself answers its description, the help, application registration and the service's status and stop.
+- Sample workspaces stay on their computer. A request whose `IAN-Workspace` names one is answered there, and
+  `GET /v1/workspaces` lists them beside the host's own workspace.
+- Restoring a backup, erasing the data and deleting a backup are refused with 403 `scope_not_granted`. They are done on
+  the host.
+- The computer's own schedules wait until it uses its own data again.
+- If the host does not answer, or no longer accepts the computer, the request fails with 502 `host_unreachable`. The
+  engine never answers it with the computer's own data.
+
+`GET /v1/info` and `GET /v1/service` carry `connection` when the computer is connected to a host: `state`
+(`configured_host`, `local` or `host_unreachable`), `engine_name`, `host_engine_version` and `host_engine_older`. While
+the state is `configured_host`, `database_id` and `sec_identity_configured` of `GET /v1/info` are the host's.
+
+Commands in a terminal would work on the computer's own data, so while its apps use a host only `ian host`,
+`ian service`, `ian client`, `ian about` and help run there.
 
 ### Request bodies
 

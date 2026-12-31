@@ -13,6 +13,7 @@ from investment_analysis_engine.reporting.documents.outside_text import outside_
 from investment_analysis_engine.reporting.documents.shared_fields import SCHEMA_VERSION_TEXT
 from investment_analysis_engine.reporting.documents.timestamp import DocumentTimestamp
 from investment_analysis_engine.workspace_documents.database_care import DatabaseStatusDocument
+from investment_analysis_engine.workspace_documents.engine_host import EngineConnectionDocument
 from investment_analysis_engine.workspace_documents.sample_workspace import WorkspaceKindName
 
 
@@ -117,7 +118,7 @@ class EngineStatusDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[3] = Field(default=3, description=SCHEMA_VERSION_TEXT)
+    schema_version: Literal[4] = Field(default=4, description=SCHEMA_VERSION_TEXT)
     engine_version: str = Field(description="The version of the engine package that answers.")
     started_at: DocumentTimestamp = Field(description="When this engine process started to serve, in UTC.")
     running_refresh_id: UUID | None = Field(
@@ -137,6 +138,13 @@ class EngineStatusDocument(BaseModel):
     )
     backup_checks: BackupChecksDocument = Field(
         description="The automatic checks of the engine's own backups, and which backups failed their latest check."
+    )
+    connection: EngineConnectionDocument | None = Field(
+        default=None,
+        description=(
+            "The Engine host this computer is connected to and whether the apps use its data; null when this computer "
+            "is connected to none."
+        ),
     )
 
 
