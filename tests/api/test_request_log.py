@@ -102,7 +102,7 @@ def test_the_service_status_reports_the_engine_without_a_refresh_or_an_error(
         response = client.get("/v1/service", headers=AUTH)
     body = response.json()
     assert response.status_code == 200
-    assert body["schema_version"] == 3  # noqa: PLR2004 - the engine status's version
+    assert body["schema_version"] == 4  # noqa: PLR2004 - the engine status's version
     assert body["running_refresh_id"] is None
     assert body["queued_refresh_ids"] == []
     assert body["next_scheduled_run"] is None

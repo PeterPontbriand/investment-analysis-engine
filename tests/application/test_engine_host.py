@@ -33,9 +33,12 @@ from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.data.repositories import fetched_backups as fetched
 from investment_analysis_engine.data.repositories.backups import list_backups
-from tests._engine_pair import allow, link_program, served, settings_of
+from tests._engine_pair import allow, served, settings_of, write_link_program
 
-__all__ = ["link_program"]
+
+@pytest.fixture
+def link_program(tmp_path: Path) -> str:
+    return write_link_program(tmp_path)
 
 
 @pytest.fixture

@@ -7,7 +7,6 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-import pytest
 import uvicorn
 
 from investment_analysis_engine.api.app import create_app
@@ -38,8 +37,7 @@ state.write_text(json.dumps(known))
 """
 
 
-@pytest.fixture
-def link_program(tmp_path: Path) -> str:
+def write_link_program(tmp_path: Path) -> str:
     """Return a stand-in for ian-link that opens the computer ``desk`` at the port last shared."""
     script = tmp_path / "stand_in_link.py"
     script.write_text(_STAND_IN, encoding="utf-8")

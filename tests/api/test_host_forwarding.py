@@ -27,9 +27,7 @@ from investment_analysis_engine.application.watchlists import list_watchlists
 from investment_analysis_engine.cli import app as cli_app
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.scopes import Scope
-from tests._engine_pair import allow, link_program, served, settings_of
-
-__all__ = ["link_program"]
+from tests._engine_pair import allow, served, settings_of, write_link_program
 
 
 def test_every_operation_has_one_computer_that_answers_it() -> None:
@@ -43,6 +41,7 @@ class Pair:
     """A host and a computer that uses it, each with its engine service, and an app registered on the computer."""
 
     def __init__(self, host: ProjectSettings, other: ProjectSettings, address: str, token: str) -> None:
+        """Keep both computers, the address of the using one and its app's token."""
         self.host = host
         self.other = other
         self._address = address
@@ -59,6 +58,11 @@ def _app_token(settings: ProjectSettings, *scopes: Scope) -> str:
     administrator = load_store(settings.config_dir).administrator()
     owner = Caller(user_id=administrator.user_id, scopes=frozenset(Scope), name="setup")
     return register_client(settings.config_dir, owner, name="Desktop", scopes=scopes, origin=None).token
+
+
+@pytest.fixture
+def link_program(tmp_path: Path) -> str:
+    return write_link_program(tmp_path)
 
 
 @pytest.fixture
@@ -138,7 +142,9 @@ def test_the_description_says_which_data_the_apps_use(pair: Pair) -> None:
 
 def test_a_host_that_stops_is_never_replaced_by_this_computers_data(pair: Pair) -> None:
     state = read_host(pair.host.config_dir).model_copy(update={"offering": False})
-    (pair.host.config_dir / "host.json").write_text(json.dumps(state.model_dump(mode="json")), encoding="utf-8")
+    (pair.host.config_dir / "host.json").write_text(
+        json.dumps(state.model_dump(mode="json"), ensure_ascii=False), encoding="utf-8"
+    )
 
     refused = pair.request("POST", "/v1/watchlists", json={"name": "Shared"})
 
