@@ -66,6 +66,8 @@ The returns are total returns. No risk-free rate is subtracted, and no intercept
 
 The window is a number of calendar months, 60 by default. It ends with the last complete month before the boundary: a month is complete when its last day is before the boundary's date. A run on 2025-01-15 therefore ends with December 2024. A daily close from a trading session that may not have ended is never used.
 
+A price history that fails a data-quality check makes the beta unavailable, with a reason and no reason code. A [newest day that has no prices yet](../USAGE.md#data-sources) is left out and does not fail the check.
+
 If fewer months than the minimum have a return for both series, the beta is unavailable with the reason `insufficient_history`. The minimum is 36 months by default. If some months of the window are missing but enough remain, the beta uses the remaining months, and a warning says how many months it used.
 
 ### The benchmark

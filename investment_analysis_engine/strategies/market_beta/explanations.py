@@ -172,6 +172,7 @@ EXPLANATIONS: Final = StrategyExplanations(
                 DeclaredCase(CalculationStatus.INPUT_UNAVAILABLE, ReasonCode.PROVIDER_NO_DATA, name)
                 for name in _PRICE_INPUTS
             ),
+            *(DeclaredCase(CalculationStatus.INPUT_UNAVAILABLE, None, name) for name in _PRICE_INPUTS),
             *(
                 DeclaredCase(CalculationStatus.PROVIDER_ERROR, ReasonCode.PROVIDER_ERROR, name)
                 for name in _PRICE_INPUTS
@@ -208,4 +209,7 @@ def _input_of(result: MarketBetaResult) -> str:
         return result.input_failure.input_name
     if result.reason_code is ReasonCode.INCOMPATIBLE_CURRENCY:
         return RETURN_CURRENCY
+    if result.reason_code is None:
+        # A failed data-quality check stops the run while it reads a history: the instrument's comes first.
+        return INSTRUMENT_PRICES if result.instrument is None else BENCHMARK_PRICES
     return MONTH_PAIRS

@@ -56,6 +56,15 @@ YFINANCE_HISTORICAL_INTERVAL = "1d"
 YFINANCE_PRICE_ADJUSTMENT = "adjusted"
 YFINANCE_HISTORY_COLUMNS = ("Open", "High", "Low", "Close", "Volume")
 """The columns of a daily history frame that the adapter requires from ``yf.download``."""
+YFINANCE_PRICE_COLUMNS = ("Open", "High", "Low", "Close")
+"""The price columns that must all be missing for a newest day to count as blank."""
+YFINANCE_BLANK_DAY_MAX_AGE_DAYS = 5
+"""The most calendar days before the download that a blank newest day may be dated and still be left out.
+
+Yahoo Finance can list the newest session before it has its prices. Such a day holds no information, so the history
+ends at the day before. Five days cover a long weekend. An older blank day points to a real fault, and the data-quality
+check rejects the history.
+"""
 YFINANCE_SPLIT_HISTORY_COLUMNS = ("Close", "Stock Splits")
 """The columns the split-adjusted history reads from an unadjusted ``yf.download``; ``Adj Close`` is never read."""
 YFINANCE_CURRENCY_CASE = "currency-as-written"
@@ -205,7 +214,23 @@ class YFinanceClient(BaseDataClient):
                 provider_id=YFINANCE_PROVIDER_ID,
             )
 
-        return df
+        return self._without_blank_newest_day(ticker, df)
+
+    def _without_blank_newest_day(self, ticker: str, frame: pd.DataFrame) -> pd.DataFrame:
+        """Return ``frame`` without its last row when that is a recent day with no open, high, low or close.
+
+        Only the last row can be left out, and only when a day remains before it. A partly blank day, a second blank
+        day and an old blank day stay in the frame for the data-quality check to reject.
+        """
+        if len(frame) < 2 or not isinstance(frame.index, pd.DatetimeIndex):
+            return frame
+        if not frame[list(YFINANCE_PRICE_COLUMNS)].iloc[-1].isna().all():
+            return frame
+        day = frame.index[-1].date()
+        if (self._clock().date() - day).days > YFINANCE_BLANK_DAY_MAX_AGE_DAYS:
+            return frame
+        logger.warning("Left out %s for '%s': Yahoo Finance gave no prices for that day yet.", day.isoformat(), ticker)
+        return frame.iloc[:-1]
 
     def fetch_data_with_context(
         self,
