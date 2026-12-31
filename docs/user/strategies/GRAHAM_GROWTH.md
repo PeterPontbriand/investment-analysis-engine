@@ -192,6 +192,8 @@ Use `--details` to inspect what financial values were used and `--diagnostics` t
 
 This application currently uses eligible SEC filing facts for completed annual diluted EPS from reviewed `10-K`/`20-F`/`40-F` forms and exact [US GAAP](../GLOSSARY.md#us-gaap) or [IFRS](../GLOSSARY.md#ifrs) concepts.
 
+When the SEC's ticker list has several tickers for one company, such as a bank with listed preferred shares, earnings per share and diluted shares are used only when the cover page of the annual report shows that your ticker is the company's only common share. See [companies with several tickers](GRAHAM_NUMBER.md#companies-with-several-tickers).
+
 IFRS custom-extension fallbacks and broader-concept substitution are not supported. A filing per-share value is
 compared with a current quote only when affirmative evidence establishes a
 matching-currency ordinary-share 1:1 relationship. A quote in Canadian or US dollars is first

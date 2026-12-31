@@ -36,6 +36,7 @@ from investment_analysis_engine.data.financial.facts import (
     ProviderAmountSource,
     ProviderFact,
     ProviderShareSource,
+    UnprovenCommonShareError,
     UnsupportedMappingError,
 )
 from investment_analysis_engine.data.financial.provenance import (
@@ -242,6 +243,8 @@ class AnnualSeriesResolution:
             with the reason it was left out. Empty when none was.
         provider_error_detail: The provider's own error message, present only when the provider failed (as against
             an answer the resolver rejected, whose explanation is ``reason``).
+        reason_code: The code of why the input is unavailable, set only with ``INPUT_UNAVAILABLE`` and only when the
+            provider gave a reason that the other attributes do not carry.
     """
 
     status: CalculationStatus
@@ -252,9 +255,12 @@ class AnnualSeriesResolution:
     not_available_as_of: bool = False
     left_out: tuple[LeftOutObservation, ...] = ()
     provider_error_detail: str | None = None
+    reason_code: ReasonCode | None = None
 
     def __post_init__(self) -> None:
         """Enforce status/value invariants."""
+        if self.reason_code is not None and self.status is not CalculationStatus.INPUT_UNAVAILABLE:
+            raise ValueError("AnnualSeriesResolution: reason_code requires INPUT_UNAVAILABLE.")
         if self.provider_error_detail is not None and self.status is not CalculationStatus.PROVIDER_ERROR:
             raise ValueError("AnnualSeriesResolution: provider_error_detail requires PROVIDER_ERROR.")
         if self.status is CalculationStatus.OK:
@@ -557,6 +563,14 @@ class InputResolver:
             return self._annual_failure(
                 request, trace, CalculationStatus.INPUT_UNAVAILABLE, str(exc), not_available_as_of=True
             )
+        except UnprovenCommonShareError as exc:
+            return self._annual_failure(
+                request,
+                trace,
+                CalculationStatus.INPUT_UNAVAILABLE,
+                str(exc),
+                reason_code=ReasonCode.INCOMPATIBLE_SCOPE,
+            )
         except FinancialProviderError as exc:
             return self._annual_failure(
                 request,
@@ -664,6 +678,7 @@ class InputResolver:
         outcome: ResolutionOutcome | None = None,
         left_out: tuple[LeftOutObservation, ...] = (),
         provider_error_detail: str | None = None,
+        reason_code: ReasonCode | None = None,
     ) -> AnnualSeriesResolution:
         """Build a non-OK annual-series resolution with its closing trace event."""
         closing = outcome or (
@@ -676,6 +691,7 @@ class InputResolver:
             not_available_as_of=not_available_as_of,
             left_out=left_out,
             provider_error_detail=provider_error_detail,
+            reason_code=reason_code,
             resolution_trace=trace.append(
                 _event(request.field_name.value, ResolutionStage.PROVIDER, closing, reason, now=self._clock())
             ),
@@ -1038,6 +1054,22 @@ class InputResolver:
                 status=CalculationStatus.INPUT_UNAVAILABLE,
                 reason=reason,
                 reason_code=ReasonCode.NOT_AVAILABLE_AS_OF,
+                resolution_trace=trace.append(
+                    _event(
+                        field_name,
+                        ResolutionStage.PROVIDER,
+                        ResolutionOutcome.UNAVAILABLE,
+                        reason,
+                        now=self._clock(),
+                    )
+                ),
+            )
+        except UnprovenCommonShareError as exc:
+            reason = str(exc)
+            return InputResolutionResult(
+                status=CalculationStatus.INPUT_UNAVAILABLE,
+                reason=reason,
+                reason_code=ReasonCode.INCOMPATIBLE_SCOPE,
                 resolution_trace=trace.append(
                     _event(
                         field_name,
@@ -1800,6 +1832,22 @@ class InputResolver:
                 status=CalculationStatus.INPUT_UNAVAILABLE,
                 reason=reason,
                 reason_code=ReasonCode.NOT_AVAILABLE_AS_OF,
+                resolution_trace=trace.append(
+                    _event(
+                        field_name,
+                        ResolutionStage.PROVIDER,
+                        ResolutionOutcome.UNAVAILABLE,
+                        reason,
+                        now=self._clock(),
+                    )
+                ),
+            )
+        except UnprovenCommonShareError as exc:
+            reason = str(exc)
+            return InputResolutionResult(
+                status=CalculationStatus.INPUT_UNAVAILABLE,
+                reason=reason,
+                reason_code=ReasonCode.INCOMPATIBLE_SCOPE,
                 resolution_trace=trace.append(
                     _event(
                         field_name,

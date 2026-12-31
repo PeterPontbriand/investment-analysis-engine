@@ -14,6 +14,7 @@ from investment_analysis_engine.data.financial.facts import (
     FinancialProviderError,
     InstantAbsenceReason,
     InstantSeriesRequest,
+    UnprovenCommonShareError,
 )
 from investment_analysis_engine.data.financial.provenance import FinancialSubjectKind
 from investment_analysis_engine.data.sec_edgar.cover_listing import (
@@ -316,8 +317,9 @@ def test_an_override_for_a_cik_the_ticker_file_does_not_list_reads_the_tickers_f
         assert adapter.fetch_facts(eps, effective_as_of=NOW) == ()
         assert adapter.fetch_facts(request, effective_as_of=NOW)
     sec.submissions[_OLD_CIK]["tickers"] = ["XOM", "XOMX"]
-    with _scope(sec.adapter({"XOM": f"{_OLD_CIK:010d}"})) as _:
-        assert sec.adapter({"XOM": f"{_OLD_CIK:010d}"}).fetch_facts(eps, effective_as_of=NOW) == ()
+    # Two tickers: the cover must prove the common share, and this registrant's cover cannot be read.
+    with pytest.raises(UnprovenCommonShareError):
+        sec.adapter({"XOM": f"{_OLD_CIK:010d}"}).fetch_facts(eps, effective_as_of=NOW)
 
 
 # --- a registrant without an annual report --------------------------------------------------

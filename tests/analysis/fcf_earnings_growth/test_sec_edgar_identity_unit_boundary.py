@@ -12,7 +12,12 @@ from typing import Any
 import pytest
 
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
-from investment_analysis_engine.data.financial.facts import FinancialFactRequest, FinancialField
+from investment_analysis_engine.data.financial.facts import (
+    FinancialFactRequest,
+    FinancialField,
+    FinancialProviderError,
+    UnprovenCommonShareError,
+)
 from investment_analysis_engine.data.financial.provenance import FinancialSubjectKind
 from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PROVIDER_ID, SecEdgarFinancialFactsAdapter
 from investment_analysis_engine.evaluation.fixtures.sec_edgar_fpi import SEC_FPI_FIXTURE_ROOT
@@ -62,6 +67,12 @@ def _asml_payload_with_legacy_form() -> dict[str, Any]:
     return payload
 
 
+def _no_cover(url: str, *, headers: Any, policy: Any, not_found: ProviderFailureKind, provider_id: str) -> str:
+    """Answer every cover request with a 404."""
+    del url, headers, policy
+    raise FinancialProviderError("Not found.", kind=not_found, provider_id=provider_id)
+
+
 def _adapter(*, company_facts: object, ticker_rows: object | None = None) -> SecEdgarFinancialFactsAdapter:
     return SecEdgarFinancialFactsAdapter(
         json_fetcher=_FrozenSecFetcher(
@@ -71,6 +82,7 @@ def _adapter(*, company_facts: object, ticker_rows: object | None = None) -> Sec
         ),
         clock=lambda: NOW,
         user_agent="A0 fixture tests@example.invalid",
+        cover_fetcher=_no_cover,
     )
 
 
@@ -117,10 +129,11 @@ def test_multi_ticker_cik_does_not_erase_issuer_level_facts(
     "field",
     [FinancialField.EPS, FinancialField.WEIGHTED_AVERAGE_DILUTED_SHARES],
 )
-def test_multi_ticker_cik_keeps_per_share_facts_fail_closed(field: FinancialField) -> None:
-    facts = _adapter(company_facts=_asml_payload_with_legacy_form()).fetch_facts(_request(field), effective_as_of=NOW)
+def test_multi_ticker_cik_keeps_per_share_facts_fail_closed_without_a_cover(field: FinancialField) -> None:
+    adapter = _adapter(company_facts=_asml_payload_with_legacy_form())
 
-    assert facts == ()
+    with pytest.raises(UnprovenCommonShareError, match="no annual report cover page could be read"):
+        adapter.fetch_facts(_request(field), effective_as_of=NOW)
 
 
 @pytest.mark.parametrize("ticker", ["MISSING", "ASML"])

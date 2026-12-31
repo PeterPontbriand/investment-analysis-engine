@@ -10,7 +10,12 @@ import pytest
 
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
-from investment_analysis_engine.data.financial.facts import FinancialFactRequest, FinancialField, FinancialUnit
+from investment_analysis_engine.data.financial.facts import (
+    FinancialFactRequest,
+    FinancialField,
+    FinancialUnit,
+    UnprovenCommonShareError,
+)
 from investment_analysis_engine.data.financial.provenance import AccountingScope, FinancialSubjectKind, PeriodKind
 from investment_analysis_engine.data.financial.resolver import (
     CONFLICTING_VERSIONS_MESSAGE,
@@ -207,12 +212,10 @@ def test_rejects_conflicting_equal_rank_and_unsupported_shapes() -> None:
         _adapter(_payload(conflict, unit="shares")).fetch_facts(_request(observation_count=1), effective_as_of=NOW)
         == ()
     )
-    assert (
+    with pytest.raises(UnprovenCommonShareError):
         _adapter(_payload(conflict), ticker_rows=multi_ticker).fetch_facts(
             _request(observation_count=1), effective_as_of=NOW
         )
-        == ()
-    )
 
 
 # ---------------------------------------------------------------------------

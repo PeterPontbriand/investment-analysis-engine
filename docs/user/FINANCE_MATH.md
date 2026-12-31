@@ -241,6 +241,10 @@ This is a forecast-dependent growth-stock estimate. It is not the Graham Number.
 
 An unsupported basis is rejected rather than silently transformed into a different calculation.
 
+### Per-share figures of a company with several tickers
+
+SEC diluted EPS and weighted-average diluted shares are per common share. The SEC ticker list does not say what security each ticker is. When it lists several tickers for one company, the two figures are used only when the cover of the anchor annual report registers the requested ticker as a share, and registers no other common share class. A title that names common, ordinary or capital stock in a form the application does not recognize counts as another class. A ticker renamed since that report is proved by the registrant's latest annual cover, as for market capitalization. A Canadian-listed ticker is checked under its linked US ticker. Without the proof the figures are `unavailable` with `incompatible_scope`, and the reason says why. A company with one ticker needs no proof.
+
 SEC IFRS support does not include a preferred share count or a preferred-zero inference. Book value per share of a company
 whose anchor filing is tagged in IFRS is read from the filing's XBRL instance and only when its amounts reconcile exactly
 ([Book value per common share](#book-value-per-common-share)); otherwise it is `unavailable` with `unsupported_mapping`
