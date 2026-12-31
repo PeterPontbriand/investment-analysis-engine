@@ -23,6 +23,7 @@ from investment_analysis_engine.application.host_connection import (
     host_answers,
     pull_from_host,
     read_connection,
+    use_this_computer,
 )
 from investment_analysis_engine.application.link import LinkError, share, unshare
 from investment_analysis_engine.application.service import running_service
@@ -72,15 +73,27 @@ def host_stop() -> None:
 
 @host_app.command("use")
 def host_use(
-    computer: Annotated[str, typer.Argument(help="The Engine host's name on the link, as `ian-link list` shows it.")],
+    computer: Annotated[
+        str | None, typer.Argument(help="The Engine host's name on the link, as `ian-link list` shows it.")
+    ] = None,
+    this_computer: Annotated[bool, typer.Option("--this-computer", help="Use this computer's own data again.")] = False,
 ) -> None:
-    """Connect this computer to an Engine host and copy its backups.
+    """Use an Engine host's data in the apps on this computer, or use this computer's own data again.
 
-    A new connection shows a number; run `ian host allow` on the Engine host and compare it. Apps on this computer
-    still use this computer's own data.
+    A new connection shows a number; run `ian host allow` on the Engine host and compare it. While this computer uses a
+    host, only the `ian host`, `ian service`, `ian client` and `ian about` commands run here.
     """
     with workspace_failures("host use"):
         settings = application_context().settings
+        if this_computer == (computer is not None):
+            raise InvalidParameterError("Give the Engine host's name, or --this-computer.", parameters=())
+        if computer is None:
+            kept = use_this_computer(settings.config_dir)
+            if kept is None:
+                typer.echo("This computer is not connected to an Engine host; it uses its own data.")
+            else:
+                typer.echo(f"Apps here use this computer's own data again. `ian host use {kept.host}` switches back.")
+            return
         if read_host(settings.config_dir).offering:
             raise InvalidParameterError("This computer is the Engine host. Run `ian host stop` first.", parameters=())
         connection = connect(
@@ -91,8 +104,8 @@ def host_use(
             ),
         )
         typer.echo(
-            f"Connected to {connection.engine_name}. This computer now copies its backups. "
-            "Apps here still use this computer's own data."
+            f"Connected to {connection.engine_name}. Apps here now use its data, and this computer copies its backups. "
+            "`ian host use --this-computer` switches back."
         )
 
 
@@ -162,7 +175,7 @@ def host_status() -> None:
             typer.echo(f"This computer is the Engine host. Confirmed computers: {len(state.computers)}.")
         elif connection is not None:
             typer.echo(f"Connected to the Engine host {connection.engine_name} ({connection.host}).")
-            typer.echo("Apps here use this computer's own data.")
+            typer.echo("Apps here use its data." if connection.active else "Apps here use this computer's own data.")
         else:
             typer.echo("This computer is not the Engine host and is not connected to one.")
 

@@ -17,6 +17,7 @@ from investment_analysis_engine.reporting.documents.strategy_document import doc
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
 from investment_analysis_engine.strategy_wiring import PORTFOLIO_STRATEGIES, STRATEGIES
+from investment_analysis_engine.workspace_documents.engine_host import EngineConnectionDocument
 
 API_VERSIONS: tuple[str, ...] = ("v1",)
 """The API versions this engine serves, as the first path segment of their endpoints."""
@@ -80,7 +81,7 @@ class InfoDocument(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[8] = Field(default=8, description=SCHEMA_VERSION_TEXT)
+    schema_version: Literal[9] = Field(default=9, description=SCHEMA_VERSION_TEXT)
     api_versions: tuple[str, ...] = Field(description="The API versions this engine serves, such as v1.")
     engine_version: str = Field(description="The version of the engine package.")
     features: tuple[str, ...] = Field(
@@ -109,6 +110,14 @@ class InfoDocument(BaseModel):
             "The data providers the engine reads from, which are the providers a provider check can name, with the "
             "name to show for each."
         )
+    )
+    connection: EngineConnectionDocument | None = Field(
+        default=None,
+        description=(
+            "The Engine host this computer is connected to and whether the apps use its data; null when this computer "
+            "is connected to none. While the state is configured_host, database_id and sec_identity_configured are the "
+            "Engine host's."
+        ),
     )
 
 

@@ -32,6 +32,13 @@ from investment_analysis_engine.api.documents import (
     build_strategies_document,
     installed_engine_version,
 )
+from investment_analysis_engine.api.forwarded_headers import caller_for_app
+from investment_analysis_engine.api.forwarding import (
+    answers_here,
+    connection_document,
+    forwarded_response,
+    host_target,
+)
 from investment_analysis_engine.api.help_documents import (
     build_help_document_document,
     build_help_index_document,
@@ -137,11 +144,13 @@ from investment_analysis_engine.application.engine_host import (
 from investment_analysis_engine.application.entry_check import add_watchlist_entries_checked
 from investment_analysis_engine.application.exchange_rates import look_up_exchange_rates
 from investment_analysis_engine.application.failures import SavingFailureError, describe_failure
+from investment_analysis_engine.application.forwarding import HostForwarder
 from investment_analysis_engine.application.instrument_profiles import (
     get_instrument_profile,
     lookup_instrument_profile,
 )
 from investment_analysis_engine.application.listing_match import look_up_listing_match
+from investment_analysis_engine.application.operation_targets import HOST_ONLY_OPERATIONS
 from investment_analysis_engine.application.parameters import ActionParameterError
 from investment_analysis_engine.application.portfolio_analyses import (
     execute_portfolio_analysis,
@@ -386,7 +395,9 @@ def _authorized_caller(route: RouteSpec, request: Request) -> Caller:
     """
     caller = request.scope.get("state", {}).get(CALLER_STATE_KEY)
     assert isinstance(caller, Caller)  # the request checks store the caller before any route runs
-    if caller.operations is not None and route.operation_id not in caller.operations:
+    caller = caller_for_app(caller, request)
+    probe = caller.computer is not None and route.operation_id == "get_info"
+    if caller.operations is not None and route.operation_id not in caller.operations and not probe:
         raise ScopeNotGrantedError(CREDENTIAL_REFUSED_MESSAGE)
     if route.scope not in caller.scopes:
         raise ScopeNotGrantedError(f"This request needs the scope {route.scope.value}, which the token does not hold.")
@@ -444,17 +455,30 @@ def _get_host_state(context: ApplicationContext, parameters: RequestParameters) 
     return build_state_document(context.settings)
 
 
-def _serve(
+def _serve(  # noqa: PLR0913, PLR0917 - the parts of one request
     route: RouteSpec,
     operation: Operation,
     context: ApplicationContext,
     request: Request,
     document: Mapping[str, object] | None,
+    raw: bytes | None,
+    forwarder: HostForwarder | None,
 ) -> Response:
     """Check a request's parameters and body, run ``operation`` and answer with its document or its failure."""
     try:
         caller = _authorized_caller(route, request)
         record_client(request)
+        connection = host_target(forwarder, route, caller)
+        if (
+            forwarder is not None
+            and connection is not None
+            and not answers_here(context, caller, route, request.headers.get(WORKSPACE_HEADER))
+        ):
+            if route.operation_id in HOST_ONLY_OPERATIONS:
+                raise ScopeNotGrantedError(
+                    f"Restoring, erasing and deleting backups are done on the Engine host {connection.engine_name}."
+                )
+            return forwarded_response(forwarder, connection, context, route, request, caller, raw)
         context = _workspace_context(context, caller, request)
         body = None if route.request is None or document is None else read_request(route.request, document)
         parameters = RequestParameters(
@@ -479,7 +503,9 @@ def _serve(
         return error_response(exc)
 
 
-def endpoint_for(route: RouteSpec, operation: Operation, context: ApplicationContext) -> Endpoint:
+def endpoint_for(
+    route: RouteSpec, operation: Operation, context: ApplicationContext, forwarder: HostForwarder | None = None
+) -> Endpoint:
     """Build the handler of ``route``: check its parameters and body, run ``operation`` and answer with its document.
 
     The operation is synchronous and runs in the thread pool; a route that takes a body reads it first, which is the
@@ -488,7 +514,7 @@ def endpoint_for(route: RouteSpec, operation: Operation, context: ApplicationCon
     if route.request is None:
 
         def endpoint(request: Request) -> Response:
-            return _serve(route, operation, context, request, None)
+            return _serve(route, operation, context, request, None, None, forwarder)
 
         return endpoint
 
@@ -502,12 +528,12 @@ def endpoint_for(route: RouteSpec, operation: Operation, context: ApplicationCon
             )
         except Exception as exc:
             return error_response(exc)
-        return await run_in_threadpool(_serve, route, operation, context, request, document)
+        return await run_in_threadpool(_serve, route, operation, context, request, document, raw, forwarder)
 
     return body_endpoint
 
 
-def _info() -> Operation:
+def _info(forwarder: HostForwarder | None) -> Operation:
     engine_version = installed_engine_version()
 
     def operation(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
@@ -524,11 +550,17 @@ def _info() -> Operation:
         except ServiceStoreUnreadableError:
             logger.warning("The engine description left out the user, whose service store cannot be read.")
             configured = False
-        return build_info_document(
+        connection, host = connection_document(forwarder, context, engine_version)
+        if connection is not None and connection.state != "local" and context.sample_workspace is None:
+            found = host.get("database_id")
+            database_id = None if found is None else UUID(str(found))
+            configured = bool(host.get("sec_identity_configured", configured))
+        document = build_info_document(
             engine_version=engine_version,
             sec_identity_configured=configured,
             database_id=database_id,
         )
+        return document.model_copy(update={"connection": connection})
 
     return operation
 
@@ -1219,9 +1251,11 @@ def _engine_status(sources: StatusSources) -> EngineStatusDocument:
     return build_engine_status(running, queued, sources.activity, sources.next_run(), sources.backup_checks())
 
 
-def _get_service_status(sources: StatusSources) -> Operation:
-    def operation(_context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
-        return _engine_status(sources)
+def _get_service_status(sources: StatusSources, forwarder: HostForwarder | None) -> Operation:
+    def operation(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+        status = _engine_status(sources)
+        connection, _ = connection_document(forwarder, context, status.engine_version)
+        return status.model_copy(update={"connection": connection})
 
     return operation
 
@@ -1242,6 +1276,7 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
     *,
     portfolio_jobs: PortfolioJobsOfServer,
     backup_checks: BackupChecksSource,
+    forwarder: HostForwarder | None = None,
 ) -> Mapping[str, Operation]:
     """Return the operation of each route in the table, keyed by the route's operation ID.
 
@@ -1255,7 +1290,7 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
     """
     sources = StatusSources(refresh_jobs, activity, next_run, backup_checks)
     return {
-        "get_info": _info(),
+        "get_info": _info(forwarder),
         "get_openapi": _get_openapi,
         "get_user": _get_user,
         "set_user": _put_user,
@@ -1326,7 +1361,7 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
         "list_host_backups": _list_host_backups,
         "get_host_backup": _get_host_backup,
         "get_host_state": _get_host_state,
-        "get_service_status": _get_service_status(sources),
+        "get_service_status": _get_service_status(sources, forwarder),
         "get_diagnostics": _get_diagnostics(sources),
         "stop_service": _stop_service(refresh_jobs, gate, stop_server),
     }

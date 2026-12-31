@@ -1815,6 +1815,12 @@ The local interface refused the request, because it carried no valid token or ca
 
 The interface answers only the application that started it, on this computer.
 
+<a id="failure-engine-host"></a>
+### Host Computer Not Reached
+The apps on this computer use the data of another computer, the host, and it did not answer or no longer accepts this computer. This computer's own data was not used instead.
+
+Check that the host is on and on the same network, or switch this computer back to its own data.
+
 <a id="failure-backup"></a>
 ### Backup Failure
 A backup could not be made, checked or restored, so nothing was changed. The code says whether the backup could not be made, or was made by a newer version or is damaged and cannot be restored.

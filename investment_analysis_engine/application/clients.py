@@ -74,12 +74,14 @@ class Caller:
         name: The name refresh records give a refresh the caller starts.
         operations: The operations the caller may use whatever its scopes, or ``None`` when its scopes decide alone.
             The service's administrator credential uses it, as it opens three operations only.
+        computer: The name of the paired computer the request comes from, or ``None`` for a request from this one.
     """
 
     user_id: UUID
     scopes: frozenset[Scope]
     name: str
     operations: frozenset[str] | None = None
+    computer: str | None = None
 
 
 @dataclass(frozen=True)

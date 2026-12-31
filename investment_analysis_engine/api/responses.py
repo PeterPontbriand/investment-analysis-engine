@@ -19,6 +19,7 @@ STATUS_BY_CODE: Mapping[FailureReasonCode, int] = MappingProxyType(
     {
         FailureReasonCode.INVALID_PARAMETER: 400,
         FailureReasonCode.HOST_NOT_ALLOWED: 400,
+        FailureReasonCode.HOST_UNREACHABLE: 502,
         FailureReasonCode.ORIGIN_NOT_ALLOWED: 400,
         FailureReasonCode.NOT_AUTHENTICATED: 401,
         FailureReasonCode.SCOPE_NOT_GRANTED: 403,

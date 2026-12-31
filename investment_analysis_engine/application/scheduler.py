@@ -51,6 +51,7 @@ class Scheduler:
         *,
         clock: Callable[[], datetime] = utc_now,
         tick_seconds: float = TICK_SECONDS,
+        paused: Callable[[], bool] = lambda: False,
     ) -> None:
         """Keep what the scheduler needs; nothing runs until :meth:`start`.
 
@@ -59,11 +60,13 @@ class Scheduler:
             start_refresh: Starts the refresh of one watchlist; see :data:`StartScheduledRefresh`.
             clock: The clock that tells the present.
             tick_seconds: The pause between two ticks.
+            paused: Whether schedules wait now, as they do while the apps use an Engine host.
         """
         self._context = context
         self._start_refresh = start_refresh
         self._clock = clock
         self._tick_seconds = tick_seconds
+        self._paused = paused
         self._stopping = threading.Event()
         self._thread: threading.Thread | None = None
         self._unreadable_reported = False
@@ -87,6 +90,8 @@ class Scheduler:
         The answer is ``None`` too when the database cannot be read; the service status then shows no next run.
         """
         present = self._clock() if now is None else now
+        if self._paused():
+            return None
         try:
             schedules = self._schedules()
         except DatabaseError:
@@ -96,6 +101,8 @@ class Scheduler:
     def tick(self, now: datetime | None = None) -> None:
         """Deal with every schedule whose due instant has passed since the scheduler last dealt with it."""
         present = self._clock() if now is None else now
+        if self._paused():
+            return
         try:
             schedules = self._schedules()
         except DatabaseError as exc:
