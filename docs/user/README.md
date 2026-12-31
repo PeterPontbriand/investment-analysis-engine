@@ -4,7 +4,7 @@ This section is for people **using Investment Analysis Engine**.
 
 ## Get the application running
 
-- [Installation & Configuration](INSTALLATION.md) — the Suite installer, installation from a terminal, SEC EDGAR identification, settings, and troubleshooting.
+- [Installation & Configuration](INSTALLATION.md) — the Suite Manager, installation from a terminal, SEC EDGAR identification, settings, and troubleshooting.
 - [Local Database Operations](DATABASE.md) — schema preparation, cache settings, backup, and recovery.
 - [Hardware](HARDWARE.md) — what the engine needs. A GPU and an AI model are not required.
 
