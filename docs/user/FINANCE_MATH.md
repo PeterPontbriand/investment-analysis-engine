@@ -165,11 +165,28 @@ The Graham Number has no other EPS basis: it always uses the three-year average,
 
 ```text
 BVPS = common shareholders' equity / period-end common shares outstanding
+
+common shareholders' equity = stockholders' equity - preferred equity
 ```
 
 A BVPS reported by a data source is usable only when its definition is understood. The SEC EDGAR calculation derives fiscal-year-end BVPS from compatible accounting evidence when a safe direct value is unavailable.
 
 A filing that tags no preferred stock concept at all does not by itself show that the company has none, and a missing preferred share count is never assumed to be zero. The SEC EDGAR calculation accepts zero preferred shares from the balance sheet of the filing. It does this when the equity lines that the filing states at the fiscal year-end add up exactly to total stockholders' equity. The lines are common stock (with additional paid-in capital, stated together or as two lines), retained earnings and accumulated other comprehensive income, less treasury stock. The sum is exact, with no tolerance. The calculation refuses zero preferred shares in these cases: a line is missing, a line would be counted twice, the filing states any preferred stock concept, or the lines fall short of total stockholders' equity. The lines fall short when preferred stock is part of the equity. Noncontrolling interest is not a line, because total stockholders' equity excludes it. This applies to filings tagged in US GAAP only.
+
+#### Companies with preferred shares
+
+Stockholders' equity includes preferred shares, so the SEC EDGAR calculation subtracts them. The preferred equity amount comes from the same annual report as stockholders' equity, for the same date and in US dollars. A filing can state two amounts:
+
+- the liquidation preference, which is what preferred shareholders are owed if the company closes; and
+- the balance sheet amount.
+
+The balance sheet amount that includes additional paid-in capital is accepted as stated. The plain preferred stock amount can be the par value only, so it is accepted only when both of these hold: the equity lines, with preferred stock as one of them, add up exactly to total stockholders' equity; and the additional paid-in capital line is for common shares only.
+
+The calculation subtracts the larger of the liquidation preference and the accepted balance sheet amount, or the one that is available. The result names the amount that was used. When the filing shows preferred shares and neither amount is available, or the filing states two different values for one amount, there is no book value and the result says that the preferred amount could not be established.
+
+Unpaid cumulative preferred dividends are not subtracted. Where a company owes them, common shareholders' equity is lower than the figure shown.
+
+This applies to filings tagged in US GAAP. IFRS filers have their own rule, described below.
 
 #### Equity lines that a filing does not tag
 
@@ -182,7 +199,7 @@ total equity          = stockholders' equity + noncontrolling interest (0 where 
 stockholders' equity  = total equity - noncontrolling interest (which must be tagged, a zero included)
 ```
 
-Every figure comes from one filing, for one date, in one currency. The sum is exact, with no tolerance. A tagged line always wins over a derived one. A derived figure lists the figures it comes from. Nothing is derived for IFRS filings, because their lines are often rounded. Stockholders' equity can include preferred stock, so the check for preferred stock above still applies.
+Every figure comes from one filing, for one date, in one currency. The sum is exact, with no tolerance. A tagged line always wins over a derived one. A derived figure lists the figures it comes from. Nothing is derived for IFRS filings, because their lines are often rounded. Stockholders' equity can include preferred stock, so the rules for preferred stock above still apply.
 
 An IFRS filer's book value per share is the ordinary shareholders' equity per ordinary share, read from the XBRL instance of its anchor annual filing, because Company Facts does not keep the share class of an amount. All of these must hold, with exact equality and no tolerance, or the book value is `unavailable` with `unsupported_mapping`:
 

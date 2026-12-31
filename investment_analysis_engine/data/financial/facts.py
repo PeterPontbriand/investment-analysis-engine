@@ -105,6 +105,7 @@ def _expected_unit(field_name: FinancialField) -> FinancialUnit:
         in (
             FinancialField.STOCKHOLDERS_EQUITY,
             FinancialField.PREFERENCE_CAPITAL,
+            FinancialField.PREFERRED_EQUITY,
             FinancialField.OPERATING_CASH_FLOW,
             FinancialField.CAPITAL_EXPENDITURES,
         )
@@ -148,6 +149,7 @@ class FinancialField(StrEnum):
     STOCKHOLDERS_EQUITY = "stockholders_equity"
     COMMON_SHARES_OUTSTANDING = "common_shares_outstanding"
     PREFERRED_SHARES_OUTSTANDING = "preferred_shares_outstanding"
+    PREFERRED_EQUITY = "preferred_equity"
     OPERATING_CASH_FLOW = "operating_cash_flow"
     CAPITAL_EXPENDITURES = "capital_expenditures"
     WEIGHTED_AVERAGE_DILUTED_SHARES = "weighted_average_diluted_shares"
@@ -189,6 +191,7 @@ FINANCIAL_FIELD_LABELS: Final[Mapping[FinancialField, str]] = MappingProxyType(
         FinancialField.STOCKHOLDERS_EQUITY: "stockholders' equity",
         FinancialField.COMMON_SHARES_OUTSTANDING: "common shares outstanding",
         FinancialField.PREFERRED_SHARES_OUTSTANDING: "preferred shares outstanding",
+        FinancialField.PREFERRED_EQUITY: "preferred equity",
         FinancialField.OPERATING_CASH_FLOW: "operating cash flow",
         FinancialField.CAPITAL_EXPENDITURES: "capital expenditures",
         FinancialField.WEIGHTED_AVERAGE_DILUTED_SHARES: "weighted average diluted shares",
@@ -374,6 +377,20 @@ class UnprovenCommonShareError(Exception):
     It is not a ``FinancialProviderError``: the provider worked, so no provider failure is recorded and no provider
     check runs. A resolver reports it as an unavailable input whose reason is the message, with the reason code
     ``incompatible_scope``.
+    """
+
+
+UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE: Final = (
+    "The company has preferred shares, and the amount of preferred equity could not be established from the annual "
+    "report."
+)
+
+
+class UnestablishedPreferredAmountError(Exception):
+    """A provider knows the company has preferred shares but has no amount for them that it can trust.
+
+    It is not a ``FinancialProviderError``: the provider worked, so no provider failure is recorded and no provider
+    check runs. A resolver reports it as an unavailable input with the reason code ``incompatible_scope``.
     """
 
 

@@ -52,7 +52,8 @@ def test_valuation_field_members() -> None:
     assert FinancialField.WEIGHTED_AVERAGE_DILUTED_SHARES.value == "weighted_average_diluted_shares"
     assert FinancialField.PREFERENCE_CAPITAL.value == "preference_capital"
     assert FinancialField.ORDINARY_SHARES_OUTSTANDING.value == "ordinary_shares_outstanding"
-    assert len(list(FinancialField)) == 37
+    assert FinancialField.PREFERRED_EQUITY.value == "preferred_equity"
+    assert len(list(FinancialField)) == 38
 
 
 def test_valuation_unit_members() -> None:
