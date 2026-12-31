@@ -1,8 +1,8 @@
 """Backups between the computers of an Engine host: the host makes them, and the other computers copy them.
 
 The Engine does not connect computers. The Suite link pairs them and carries the requests, so this module takes what it
-needs from that connection as arguments: whether the Engine host has paired computers, and, on the other side, a
-:class:`BackupSource` that reads the host's backups. Nothing in the engine service calls it yet.
+needs from that connection as arguments: whether the Engine host has confirmed computers, and, on the other side, a
+:class:`BackupSource` that reads the host's backups.
 
 What is worth keeping is the newest backup of each of the last seven days that have one and of each of the last four
 weeks that have one, at most :data:`KEPT_COPIES`. Older copies are deleted only after the wanted ones are there, so a
@@ -30,7 +30,7 @@ HOST_SOURCE: Final = "host"
 """The folder name of the backups copied from the Engine host."""
 
 KEPT_COPIES: Final = 11
-"""The most backups copied from the Engine host: the last seven days and the last four weeks."""
+"""The most backups copied from the Engine host unless the settings say otherwise."""
 
 _DAYS_KEPT: Final = 7
 _WEEKS_KEPT: Final = 4
@@ -126,7 +126,11 @@ def make_host_backup(settings: ProjectSettings, *, has_paired_computers: bool) -
 
 
 def pull_backups(
-    settings: ProjectSettings, source: BackupSource, *, clock: Callable[[], datetime] = utc_now
+    settings: ProjectSettings,
+    source: BackupSource,
+    *,
+    keep: int = KEPT_COPIES,
+    clock: Callable[[], datetime] = utc_now,
 ) -> CopyReport:
     """Copy the host's backups that are worth keeping, check each and delete the copies no longer wanted.
 
@@ -140,7 +144,7 @@ def pull_backups(
     offered = {item.record.id: item for item in listed}
     known = {key: item.record.created_at for key, item in held.items()}
     known.update({key: item.record.created_at for key, item in offered.items()})
-    wanted = wanted_keys(tuple(known.items()), KEPT_COPIES)
+    wanted = wanted_keys(tuple(known.items()), keep)
     fetched.drop_failures_except(settings, HOST_SOURCE, offered)
     complete = True
     for key in sorted(wanted - held.keys(), key=lambda item: known[item], reverse=True):

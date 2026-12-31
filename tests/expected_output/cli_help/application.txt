@@ -47,5 +47,7 @@ refreshes a watchlist.
 instrument Show what the engine knows about an instrument.
 service Run the engine as one service that every application on this
 computer uses, and start it at login.
+host Make this computer the Engine host, or connect it to one
+through the Suite link.
 client List, add, change or remove the applications that may use
 the engine service.

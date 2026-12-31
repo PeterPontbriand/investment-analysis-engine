@@ -32,6 +32,7 @@ from investment_analysis_engine.api.request_bodies import (
     ClientRegistrationRequest,
     ClientScopesRequest,
     EraseRequest,
+    HostConnectionRequest,
     PortfolioAnalysisRequest,
     RefreshRequest,
     RemoveMethodRequest,
@@ -61,6 +62,12 @@ from investment_analysis_engine.workspace_documents.database_care import (
     BackupListDocument,
     DatabaseStatusDocument,
     DatabaseUpgradeDocument,
+)
+from investment_analysis_engine.workspace_documents.engine_host import (
+    HostBackupListDocument,
+    HostConnectionDocument,
+    HostConnectionRequestedDocument,
+    HostStateDocument,
 )
 from investment_analysis_engine.workspace_documents.portfolio_analyses import (
     PortfolioAnalysesListDocument,
@@ -142,6 +149,10 @@ class RouteSpec:
     """The scope a caller must hold to use the endpoint."""
     deprecated: bool = field(default=False, kw_only=True)
     """True for an endpoint that is to go away; the description marks it, and it stays for the overlap period."""
+    open: bool = field(default=False, kw_only=True)
+    """True for an endpoint that needs no token; the engine service alone serves it, to a request with no Origin."""
+    download: bool = field(default=False, kw_only=True)
+    """True when the success answer is a file's bytes (``application/octet-stream``), not a document."""
 
     def location_of(self, document: BaseModel) -> str | None:
         """Return the ``Location`` header of the success response, or ``None`` for a route that has none.
@@ -1005,6 +1016,61 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         (_uuid_path("client_id", "The client's ID."),),
         _responses((ClientDocument,), database=False),
         scope=Scope.ADMIN,
+    ),
+    RouteSpec(
+        "POST",
+        "/v1/host/connections",
+        "request_host_connection",
+        "Ask to connect a computer to this Engine host. It needs no token. The answer holds the number that both "
+        "computers show; the user allows it with `ian host allow` on the Engine host. One request waits at a time.",
+        (),
+        _responses((HostConnectionRequestedDocument,), database=False, status=202, conflict=True),
+        HostConnectionRequest,
+        scope=Scope.READ,
+        open=True,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/host/connections/{request_id}",
+        "get_host_connection",
+        "Report the outcome of a connection request. It needs no token. An allowed request answers with the "
+        "computer's credential once.",
+        (_help_path("request_id", "The identifier the request's answer gave."),),
+        _responses((HostConnectionDocument,), database=False),
+        scope=Scope.READ,
+        open=True,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/host/backups",
+        "list_host_backups",
+        "List the backups this Engine host made, newest first, each with its SHA-256. Only a confirmed computer's "
+        "credential or the backup key opens it.",
+        (),
+        _responses((HostBackupListDocument,), database=True),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/host/backups/{backup_id}",
+        "get_host_backup",
+        "Send the database file of one backup this Engine host made. Only a confirmed computer's credential or the "
+        "backup key opens it.",
+        (_help_path("backup_id", "The backup's identifier, as the host's list of backups gives it."),),
+        _responses((), database=True),
+        scope=Scope.READ,
+        download=True,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/host/state",
+        "get_host_state",
+        "Report what travels with this Engine host's backups: the confirmed computers, the backup key and the "
+        "service store, with the hashes of credentials and tokens and never one of them. Only a confirmed computer's "
+        "credential or the backup key opens it.",
+        (),
+        _responses((HostStateDocument,), database=False),
+        scope=Scope.READ,
     ),
     RouteSpec(
         "GET",

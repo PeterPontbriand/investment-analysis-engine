@@ -104,6 +104,17 @@ class StopRequest(RequestBody):
     )
 
 
+class HostConnectionRequest(RequestBody):
+    """The body with which a computer asks to connect to an Engine host."""
+
+    computer_name: str = Field(
+        description=(
+            "The name the asking computer shows. It is trimmed, must not be empty, may have up to 100 characters and "
+            "no line breaks or other control characters."
+        )
+    )
+
+
 class UserRequest(RequestBody):
     """The body that sets the user's name and email, which are the SEC identity of the user's databases."""
 
@@ -365,6 +376,7 @@ def read_request[BodyT: RequestBody](model: type[BodyT], document: Mapping[str, 
 
 
 __all__ = [
+    "HostConnectionRequest",
     "BODY_PARAMETER",
     "JSON_MEDIA_TYPE",
     "MAX_REQUEST_BODY_BYTES",

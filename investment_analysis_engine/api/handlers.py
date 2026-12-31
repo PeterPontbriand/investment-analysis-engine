@@ -11,12 +11,13 @@ from collections.abc import Awaitable, Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
+from pathlib import Path
 from uuid import UUID
 
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel, ConfigDict, JsonValue
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import FileResponse, Response
 
 from investment_analysis_engine.api.checks import CALLER_STATE_KEY
 from investment_analysis_engine.api.client_header import record_client
@@ -58,6 +59,7 @@ from investment_analysis_engine.api.request_bodies import (
     ClientRegistrationRequest,
     ClientScopesRequest,
     EraseRequest,
+    HostConnectionRequest,
     PortfolioAnalysisRequest,
     RefreshRequest,
     RemoveMethodRequest,
@@ -125,6 +127,13 @@ from investment_analysis_engine.application.database_care import (
 )
 from investment_analysis_engine.application.database_identity import follow_database_identity
 from investment_analysis_engine.application.diagnostics import build_diagnostic_report
+from investment_analysis_engine.application.engine_host import (
+    build_backup_list,
+    build_state_document,
+    connection_outcome,
+    request_connection,
+    require_offering,
+)
 from investment_analysis_engine.application.entry_check import add_watchlist_entries_checked
 from investment_analysis_engine.application.exchange_rates import look_up_exchange_rates
 from investment_analysis_engine.application.failures import SavingFailureError, describe_failure
@@ -207,6 +216,7 @@ from investment_analysis_engine.core.failure_classification import classify_fail
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.core.tickers import normalize_ticker
+from investment_analysis_engine.data.repositories.backups import backup_file
 from investment_analysis_engine.data.repositories.database_errors import DatabaseError
 from investment_analysis_engine.data.repositories.database_identity import read_database_facts
 from investment_analysis_engine.data.repositories.workspaces import WorkspaceKind
@@ -390,6 +400,50 @@ def _caller(parameters: RequestParameters) -> Caller:
     return caller
 
 
+class FileDownload(BaseModel):
+    """The answer of a download route: the file whose bytes are sent."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    path: Path
+
+
+def _computer(parameters: RequestParameters) -> None:
+    """Refuse a caller that is not a confirmed computer or the holder of the backup key.
+
+    Raises:
+        ScopeNotGrantedError: If the caller is an application or the user's own token.
+    """
+    operations = _caller(parameters).operations
+    if operations is None:
+        raise ScopeNotGrantedError("Only a confirmed computer can read the Engine host's backups.")
+
+
+def _request_host_connection(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    body = _body(parameters, HostConnectionRequest)
+    return request_connection(context.settings.config_dir, body.computer_name)
+
+
+def _get_host_connection(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    return connection_outcome(context.settings.config_dir, parameters.path["request_id"])
+
+
+def _list_host_backups(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    _computer(parameters)
+    return build_backup_list(context.settings)
+
+
+def _get_host_backup(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    _computer(parameters)
+    require_offering(context.settings.config_dir)
+    return FileDownload(path=backup_file(context.settings, parameters.path["backup_id"]))
+
+
+def _get_host_state(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
+    _computer(parameters)
+    return build_state_document(context.settings)
+
+
 def _serve(
     route: RouteSpec,
     operation: Operation,
@@ -411,6 +465,10 @@ def _serve(
             caller=caller,
         )
         result = operation(context, parameters)
+        if isinstance(result, FileDownload):
+            return FileResponse(
+                result.path, media_type="application/octet-stream", headers={"Cache-Control": "no-store"}
+            )
         location = route.location_of(result)
         return document_response(
             result,
@@ -1263,6 +1321,11 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
         "list_clients": _list_clients,
         "change_client_scopes": _change_client_scopes,
         "remove_client": _remove_client,
+        "request_host_connection": _request_host_connection,
+        "get_host_connection": _get_host_connection,
+        "list_host_backups": _list_host_backups,
+        "get_host_backup": _get_host_backup,
+        "get_host_state": _get_host_state,
         "get_service_status": _get_service_status(sources),
         "get_diagnostics": _get_diagnostics(sources),
         "stop_service": _stop_service(refresh_jobs, gate, stop_server),

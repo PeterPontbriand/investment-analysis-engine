@@ -269,6 +269,47 @@ class ProjectSettings(BaseSettings):
         ),
     )
 
+    # The Engine host: the Suite link carries the requests between computers; the engine opens no network port
+    link_program: str | None = Field(
+        default=None,
+        description=(
+            "The path of the Suite link's program ian-link; by default the one on the program path. Read as "
+            "IAN_LINK_PROGRAM."
+        ),
+    )
+    host_backup_enabled: bool = Field(
+        default=True,
+        description=(
+            "Whether an Engine host that has confirmed computers makes a backup after its data changes; false makes "
+            "none. Read as IAN_HOST_BACKUP_ENABLED."
+        ),
+    )
+    backup_pull_enabled: bool = Field(
+        default=True,
+        description=(
+            "Whether an engine that is connected to an Engine host copies the host's backups; false copies none. "
+            "Read as IAN_BACKUP_PULL_ENABLED."
+        ),
+    )
+    backup_pull_interval_minutes: int = Field(
+        default=10,
+        ge=1,
+        le=1_440,
+        description=(
+            "Minutes between two passes that make an Engine host's backups and copy them; ten by default. Read as "
+            "IAN_BACKUP_PULL_INTERVAL_MINUTES."
+        ),
+    )
+    backup_pull_keep: int = Field(
+        default=11,
+        ge=1,
+        le=100,
+        description=(
+            "The most copied backups an engine keeps from an Engine host; eleven by default, the newest of each of "
+            "seven days and of four weeks. Read as IAN_BACKUP_PULL_KEEP."
+        ),
+    )
+
     # Test-only slowing of a refresh, so another application's tests can act on a refresh while it runs.
     test_only_refresh_entry_delay_seconds: float = Field(
         default=0.0,

@@ -12,7 +12,10 @@ from pathlib import Path
 from typing import Final
 
 from investment_analysis_engine.application.clients import Caller, administrator_caller, caller_of_token
+from investment_analysis_engine.application.engine_host import REQUEST_OPERATIONS, caller_of_credential
+from investment_analysis_engine.application.host_connection import CONNECTIONS_PATH
 from investment_analysis_engine.application.service_store import StoreCache
+from investment_analysis_engine.core.scopes import Scope
 from investment_analysis_engine.workspace.refresh_records import ORIGIN_API
 
 type Authenticator = Callable[[str], Caller | None]
@@ -56,9 +59,28 @@ def service_authenticator(credential: str, folder: Path) -> Authenticator:
         store = cache.current()
         if secrets.compare_digest(presented.encode("utf-8"), expected):
             return administrator_caller(store, CREDENTIAL_CALLER_NAME, operations=CREDENTIAL_OPERATIONS)
-        return caller_of_token(store, presented)
+        return caller_of_token(store, presented) or caller_of_credential(folder, store, presented)
 
     return authenticate
+
+
+def open_request_caller(folder: Path) -> Callable[[str, str], Caller | None]:
+    """Return who a request without a token stands for: a computer that asks to connect, for those two calls only."""
+    cache = StoreCache(folder)
+
+    def open_caller(method: str, path: str) -> Caller | None:
+        asks = method == "POST" and path == CONNECTIONS_PATH
+        reads = method == "GET" and path.startswith(f"{CONNECTIONS_PATH}/")
+        if not (asks or reads):
+            return None
+        return Caller(
+            user_id=cache.current().administrator().user_id,
+            scopes=frozenset({Scope.READ}),
+            name="asking computer",
+            operations=REQUEST_OPERATIONS,
+        )
+
+    return open_caller
 
 
 __all__ = [
@@ -66,5 +88,6 @@ __all__ = [
     "CREDENTIAL_OPERATIONS",
     "Authenticator",
     "launch_token_authenticator",
+    "open_request_caller",
     "service_authenticator",
 ]

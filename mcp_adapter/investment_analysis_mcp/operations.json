@@ -531,6 +531,68 @@
    "body_parameters": null,
    "input_schema": {
     "additionalProperties": false,
+    "properties": {
+     "backup_id": {
+      "description": "The backup's identifier, as the host's list of backups gives it.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "backup_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_host_backup",
+   "path": "/v1/host/backups/{backup_id}",
+   "path_parameters": [
+    "backup_id"
+   ],
+   "query_parameters": [],
+   "summary": "Send the database file of one backup this Engine host made. Only a confirmed computer's credential or the backup key opens it."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "request_id": {
+      "description": "The identifier the request's answer gave.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "request_id"
+    ],
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_host_connection",
+   "path": "/v1/host/connections/{request_id}",
+   "path_parameters": [
+    "request_id"
+   ],
+   "query_parameters": [],
+   "summary": "Report the outcome of a connection request. It needs no token. An allowed request answers with the computer's credential once."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "get_host_state",
+   "path": "/v1/host/state",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Report what travels with this Engine host's backups: the confirmed computers, the backup key and the service store, with the hashes of credentials and tokens and never one of them. Only a confirmed computer's credential or the backup key opens it."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
     "properties": {},
     "type": "object"
    },
@@ -1083,6 +1145,20 @@
    "path_parameters": [],
    "query_parameters": [],
    "summary": "List the applications registered for the user the token acts for, oldest first."
+  },
+  {
+   "body_parameters": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "method": "GET",
+   "name": "list_host_backups",
+   "path": "/v1/host/backups",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "List the backups this Engine host made, newest first, each with its SHA-256. Only a confirmed computer's credential or the backup key opens it."
   },
   {
    "body_parameters": null,
@@ -1643,6 +1719,31 @@
    ],
    "query_parameters": [],
    "summary": "Rename a watchlist. Saved runs keep the name it had when they ran."
+  },
+  {
+   "body_parameters": [
+    "computer_name"
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "computer_name": {
+      "description": "The name the asking computer shows. It is trimmed, must not be empty, may have up to 100 characters and no line breaks or other control characters.",
+      "title": "Computer Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "computer_name"
+    ],
+    "type": "object"
+   },
+   "method": "POST",
+   "name": "request_host_connection",
+   "path": "/v1/host/connections",
+   "path_parameters": [],
+   "query_parameters": [],
+   "summary": "Ask to connect a computer to this Engine host. It needs no token. The answer holds the number that both computers show; the user allows it with `ian host allow` on the Engine host. One request waits at a time."
   },
   {
    "body_parameters": [

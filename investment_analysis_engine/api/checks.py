@@ -48,18 +48,28 @@ class RequestChecks:
     token. A request that fails none of them is passed on, with its caller in the request state.
     """
 
-    def __init__(
-        self, app: ASGIApp, *, authenticate: Authenticator, port: int, allowed_origins: Callable[[], Collection[str]]
+    def __init__(  # noqa: PLR0913 - each argument is one part of what the checks need
+        self,
+        app: ASGIApp,
+        *,
+        authenticate: Authenticator,
+        port: int,
+        allowed_origins: Callable[[], Collection[str]],
+        open_caller: Callable[[str, str], Caller | None] = lambda _method, _path: None,
     ) -> None:
         """Keep the authenticator, the exact ``Host`` values of the loopback binding and the source of the origins.
 
         ``allowed_origins`` returns the normalized origins; it is called for each request that carries an ``Origin``,
-        so a service picks up a change to its list without a restart.
+        so a service picks up a change to its list without a restart. ``open_caller`` returns the caller of a request
+        that needs no token, by its method and path, or ``None``; it is asked only for a request with neither an
+        ``Origin``
+        nor an ``Authorization`` header.
         """
         self._app = app
         self._authenticate = authenticate
         self._hosts = frozenset({f"127.0.0.1:{port}", f"localhost:{port}"})
         self._origins = allowed_origins
+        self._open_caller = open_caller
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Check an HTTP request and pass it on, or answer it with a failure."""
@@ -102,6 +112,8 @@ class RequestChecks:
             await preflight(scope, receive, reply)
             return
         caller = self._caller(headers.get("authorization"))
+        if caller is None and origin is None and "authorization" not in headers:
+            caller = self._open_caller(scope["method"], scope["path"])
         if caller is None:
             response = failure_of(
                 FailureReasonCode.NOT_AUTHENTICATED,
