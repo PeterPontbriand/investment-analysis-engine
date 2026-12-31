@@ -8,7 +8,7 @@ This module routes every log record the application produces into one rotating l
 
 - **Asynchronous, Non-Blocking Architecture**: Thread-safe logging that routes records through a central memory queue to keep analytical execution flows fast.
 - **File-Only Output**: Writes log entries to `app.log` in the log folder (set `IAN_LOG_DIR` to move the folder) and never to the terminal.
-- **Enhanced Cross-Platform Rotation**: Subclasses `TimedRotatingFileHandler` to seamlessly enforce *both* time-based (e.g., daily) and size-based limits (`maxBytes`) without filename collisions.
+- **Rotation Shared by Several Processes**: The engine service and each command write to the same file. A lock in `app.lock` lets one process at a time rotate and write, and no process keeps `app.log` open between records, so Windows can rename it. The file rotates when a new day starts and when it reaches its size limit.
 - **Thread-Safe Log Compression**: Automatically compresses older logs into standard `.zip` files via background threads, strictly avoiding native Windows host file-locking crashes (`PermissionError`).
 - **Global Failure Interception**: Logs an uncaught exception as `CRITICAL` with its full traceback, from the command-line entry point and from secondary threads, and shows the standard traceback on standard error.
 - **Docker-Safe Graceful Exits**: Hooks directly into Python's `atexit` cycle to fully finish and zip pending log files when receiving container termination signals (`SIGTERM`).
