@@ -345,8 +345,16 @@ Goodwill, trademarks, patents and similar assets are subtracted in full. A compa
 
 - **Why:** This is Graham's own definition of book value. He did not count assets that cannot be measured with confidence.
 - **Rejected:** shareholders' equity as the company reports it, which many calculators use and which gives a higher Graham Number.
-- **Source:** Benjamin Graham, *The Interpretation of Financial Statements*, summarized in [Novel Investor's notes on the book](https://novelinvestor.com/notes/the-interpretation-of-financial-statements-by-benjamin-graham/): "Book Value = total assets – intangible assets – liabilities." [GuruFocus](https://www.gurufocus.com/news/180928/graham-number-and-warren-buffett-portfolio) also calculates its Graham Number from tangible book value.
+- **Source:** Benjamin Graham, [*The Interpretation of Financial Statements*](https://archive.org/details/interpretationof00grah), chapter 22, page 45: "In finding the net book value all the intangibles should be deducted." [GuruFocus](https://www.gurufocus.com/news/180928/graham-number-and-warren-buffett-portfolio) also calculates its Graham Number from tangible book value.
 - **Changed:** in the first release after 1.4.0. Earlier releases did not subtract these assets. A result saved by an earlier release keeps its number.
+
+### Organization expense and bond discount need no subtraction of their own
+
+Graham also leaves out two items that companies of his time could show as assets: the cost of setting up the company, and the part of a bond discount that is not yet written off. Under US accounting rules neither one is an asset today. The cost of setting up a company is an expense at once. A bond discount is shown as a reduction of the debt, and the debt is taken as the balance sheet shows it.
+
+- **Why:** The balance sheet no longer counts these items as assets, so there is no asset to leave out.
+- **Rejected:** adding the bond discount back to the debt.
+- **Source:** Benjamin Graham, [*The Interpretation of Financial Statements*](https://archive.org/details/interpretationof00grah), chapter 22, page 45: "Such deferred charges as organization expense and unamortized bond discount should also be excluded." The Journal of Accountancy describes the current rules for [startup costs](https://www.journalofaccountancy.com/issues/2015/nov/startup-costs-book-vs-tax-treatment.html) and for [debt discounts](https://www.journalofaccountancy.com/issues/2015/jun/fasb-presentation-of-debt-issuance-costs/). Taking the debt as the balance sheet shows it is a project choice.
 
 ### A report that states no goodwill or intangible assets has none to subtract
 
