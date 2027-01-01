@@ -61,7 +61,10 @@ def _replay_arguments(
     evidence = decode_evidence(run, codecs)
     selection = run.effective_config if run.effective_config is not None else run.requested_config
     inputs = ReplayInputs(
-        ticker=run.ticker, instrument_profile=run.instrument_profile, presentation_inputs=run.presentation_inputs
+        ticker=run.ticker,
+        instrument_profile=run.instrument_profile,
+        presentation_inputs=run.presentation_inputs,
+        method_version=run.method_version,
     )
     return inputs, evidence, selection
 

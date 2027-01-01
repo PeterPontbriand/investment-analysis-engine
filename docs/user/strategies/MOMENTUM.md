@@ -51,7 +51,7 @@ SMA_t(n) = mean(P[t-n+1 : t])
 
 The strategy calculates a short moving average and a long moving average over the historical `Close` series, then evaluates their relationship and whether that relationship changed on the latest observation.
 
-A crossover needs two consecutive valid SMA pairs. Having exactly enough prices for the long SMA establishes today's relationship but not a prior relationship; crossover is unavailable in that case. The RSI uses simple trailing averages of gains/losses, as specified in [Financial Math](../FINANCE_MATH.md#momentum-strategy).
+A crossover needs two consecutive valid SMA pairs. Having exactly enough prices for the long SMA establishes today's relationship but not a prior relationship; crossover is unavailable in that case. The RSI uses Wilder's smoothed averages of gains and losses, as specified in [Financial Math](../FINANCE_MATH.md#momentum-strategy).
 
 The result's technical evidence retains the data source's original retrieval time and cache origin. Historical daily labels are not verified exchange-close timestamps, and the data source's past adjusted-price vintages are not retained. Observation-date filtering alone is not a guarantee of historical knowability. Missing or nonfinite prices cause a failure with the affected field/date when known; the application does not remove bad rows or substitute an older close. The one exception is a newest day, at most five days old, that has no open, high, low or close yet. The application leaves that day out and writes a warning to the log.
 
@@ -114,7 +114,7 @@ Shows the current moving averages, their relationship, recent crossover informat
 ian momentum AAPL --details
 ```
 
-Explains the SMA windows, crossover requirement, simple-average RSI convention, price basis and observation coverage. It separates trend from a new crossover event and states the limits of historical date labels.
+Explains the SMA windows, crossover requirement, Wilder's RSI averages, price basis and observation coverage. It separates trend from a new crossover event and states the limits of historical date labels.
 
 ### `--diagnostics`
 
@@ -186,7 +186,7 @@ When comparing results, first confirm that both tools are calculating the same i
 
 ## What this strategy does not currently implement
 
-The current Momentum strategy is specifically an SMA/crossover analysis, reporting [RSI](../GLOSSARY.md#rsi) as a supporting indicator (see [above](#how-the-calculation-works) for its simple-average, not-Wilder-smoothing convention). It does not currently implement [MACD](../GLOSSARY.md#macd), Sharpe ratio, or a 12-month-minus-1-month momentum factor.
+The current Momentum strategy is specifically an SMA/crossover analysis, reporting [RSI](../GLOSSARY.md#rsi) as a supporting indicator (see [above](#how-the-calculation-works)). It does not currently implement [MACD](../GLOSSARY.md#macd), Sharpe ratio, or a 12-month-minus-1-month momentum factor.
 
 Those are separate analytical methods; they should not be inferred from the generic word “momentum.”
 
@@ -200,6 +200,50 @@ Nothing produced by this strategy is investment advice.
 <!-- help:exclude -->
 
 `watchlist add-selection momentum` accepts `--short-window`, `--long-window`, `--rsi-period`, `--as-of` and `--no-cache`. A window left out takes the value in the Momentum settings. `--no-cache` bypasses the historical price cache. See [Local Research Workspace](../WORKSPACE.md#strategies-and-their-watchlist-options) for the command that takes them.
+
+## Design decisions
+
+These are the choices that can change a trend, a crossover or an RSI or whether you get one. The choices that other strategies share are under [shared design decisions](../FINANCE_MATH.md#shared-design-decisions).
+
+### The trend compares the average prices of 50 and 200 days
+
+The trend is bullish when the 50-day average is above the 200-day average. You can choose other windows.
+
+- **Why:** These two windows are the most widely used ones for this comparison.
+- **Rejected:** a single average, or an average that gives recent days more weight.
+- **Source:** [StockCharts, "Trading using the golden cross"](https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/moving-average-trading-strategies/trading-using-the-golden-cross): "the most common setting for this pattern uses a 50-day moving average (the faster MA) against a 200-day moving average (the slower MA)." Using simple averages is a project choice.
+- **Limit:** Averages follow the price with a delay. In a market without direction, the trend can change often.
+
+### A trend and a crossover are two different things
+
+The trend says which average is higher now. A crossover says that this changed on the last day.
+
+- **Why:** A trend can be months old. Calling it a new signal would mislead.
+- **Rejected:** reporting every bullish trend as a buy signal.
+- **Source:** [StockCharts, "Trading using the golden cross"](https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/moving-average-trading-strategies/trading-using-the-golden-cross): the pattern appears when the short average "crosses above" the long one. Showing both facts apart is a project choice.
+
+### The RSI uses Wilder's own averages
+
+The first average is the simple average of the first 14 gains and losses. After that, each day changes the average by one fourteenth.
+
+- **Why:** J. Welles Wilder created the RSI in 1978, and this is how he calculates it.
+- **Rejected:** a simple average of the last 14 days, a later variant known as Cutler's RSI.
+- **Source:** [Wikipedia, "Relative strength index"](https://en.wikipedia.org/wiki/Relative_strength_index): "Wilder recommended a smoothing period of 14," with averages "initialized with a simple moving average."
+- **Changed:** in the first release after 1.5.0. Release 1.5.0 and earlier releases use Cutler's variant. A result saved by one of them keeps its number.
+- **Limit:** The number depends slightly on the first day of the price history.
+
+### The RSI does not change the trend
+
+- **Why:** It answers another question: how strong recent gains were compared with recent losses.
+- **Rejected:** combining both into one signal.
+- **Source:** No published source. This is a project choice.
+
+### Prices are adjusted for splits and dividends
+
+- **Why:** Without this, a split would look like a crash.
+- **Rejected:** the prices as they were quoted on each day.
+- **Source:** No published source. This is a project choice.
+- **Limit:** A data source changes old prices after a later split or dividend. An analysis at a past date therefore uses today's version of those prices.
 
 ## Related user documentation
 <!-- help:exclude -->

@@ -15,8 +15,8 @@ Method: simple moving-average crossover
 Configured windows: 2 / 3 daily observations
 Each SMA is the arithmetic mean of closing prices over its observation window.
 A crossover requires two consecutive valid SMA pairs; an existing trend alone is not a new crossover.
-RSI uses simple average gains and losses over 3 price changes (not Wilder smoothing).
-RSI is 50 for a flat window, 100 for gains only and 0 for losses only.
+RSI uses Wilder's smoothed average gains and losses with a period of 3 price changes.
+RSI is 50 for a flat price history, 100 for gains only and 0 for losses only.
 Price basis: latest adjusted historical Close value
 Data provider: fixture_market
 Data interval: 1d (daily)

@@ -300,17 +300,28 @@ def _metric_or_unavailable(value: float, required: int, actual: int, label: str)
     )
 
 
+def _wilder_average(changes: pd.Series[float], period: int) -> float:
+    """Return Wilder's smoothed average of at least ``period`` changes, as of the last one."""
+    first = pd.Series([float(changes.iloc[:period].mean())])
+    later = changes.iloc[period:].reset_index(drop=True)
+    return float(pd.concat([first, later], ignore_index=True).ewm(alpha=1 / period, adjust=False).mean().iloc[-1])
+
+
 def _calculate_rsi(close: pd.Series[float], period: int) -> MetricResult:
-    """Calculate a deterministic trailing RSI metric."""
+    """Calculate the RSI of the last close with Wilder's smoothed averages.
+
+    Each average starts as the simple mean of the first ``period`` changes. Every later change then moves it by
+    ``1 / period``: ``average = (average * (period - 1) + change) / period``.
+    """
     if len(close) <= period:
         return MetricResult.failure(
             MetricStatus.UNAVAILABLE,
             ReasonCode.INSUFFICIENT_HISTORY,
             f"RSI requires at least {period + 1} observations; {len(close)} were available.",
         )
-    changes = close.diff()
-    gains = float(changes.clip(lower=0).rolling(period).mean().iloc[-1])
-    losses = float((-changes.clip(upper=0)).rolling(period).mean().iloc[-1])
+    changes = close.diff().iloc[1:]
+    gains = _wilder_average(changes.clip(lower=0), period)
+    losses = _wilder_average(-changes.clip(upper=0), period)
     if not math.isfinite(gains) or not math.isfinite(losses):
         return MetricResult.failure(
             MetricStatus.UNAVAILABLE,

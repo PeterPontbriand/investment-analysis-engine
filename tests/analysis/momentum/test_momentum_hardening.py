@@ -106,3 +106,35 @@ def test_run_analysis_rejects_invalid_values_outside_latest_windows(invalid: flo
 
     assert_not_calculated(run, CalculationStatus.INPUT_UNAVAILABLE, code=None, reason_contains="finite")
     assert_no_series_resolved(run)
+
+
+def _rsi(closes: list[float], period: int) -> float | None:
+    metrics = compute_momentum_metrics(
+        df=pd.DataFrame({"Close": closes}),
+        config=MomentumConfig(short_window=2, long_window=3, rsi_period=period),
+        ticker="ACME",
+        timestamp=datetime(2026, 1, 20, tzinfo=UTC),
+    )
+    return metrics.rsi_14.value
+
+
+def test_the_rsi_uses_wilders_smoothed_averages() -> None:
+    """The changes are +2, -1, +3, -1 with a period of 2.
+
+    The average gain goes 1, 2, 1 and the average loss 0.5, 0.25, 0.625, so the RSI is 100 - 100 / 2.6. Simple
+    averages of the last two changes would give 75.
+    """
+    assert _rsi([10.0, 12.0, 11.0, 14.0, 13.0], 2) == pytest.approx(100 - 100 / 2.6)
+
+
+def test_the_first_rsi_is_that_of_the_simple_averages() -> None:
+    """With exactly one period of changes (+2, -1) nothing is smoothed yet: 100 - 100 / (1 + 1 / 0.5)."""
+    assert _rsi([10.0, 12.0, 11.0], 2) == pytest.approx(100 - 100 / 3)
+
+
+@pytest.mark.parametrize(
+    ("closes", "expected"), [([1.0, 2.0, 3.0, 4.0], 100.0), ([4.0, 3.0, 2.0, 1.0], 0.0), ([5.0, 5.0, 5.0, 5.0], 50.0)]
+)
+def test_the_rsi_of_a_one_way_or_flat_history(closes: list[float], expected: float) -> None:
+    """Only gains give 100, only losses 0, and no change at all 50."""
+    assert _rsi(closes, 2) == expected

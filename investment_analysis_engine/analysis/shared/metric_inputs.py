@@ -750,6 +750,56 @@ def resolve_balance_sheet_values(
     return MappingProxyType({name: outcome[name][anchor.year_end] for name in dict.fromkeys(fields)})
 
 
+_NO_PREFERRED_SHARES_CODES: Final = frozenset({ReasonCode.MISSING_FACT, ReasonCode.PROVIDER_NO_DATA})
+"""The reasons of an absent preferred amount that mean the filing shows no preferred shares."""
+
+
+def resolve_preferred_equity(
+    resolver: InputResolver, *, anchor: AnchorYearEnd, ticker: str, as_of: datetime | None, use_cache: bool
+) -> ResolvedInput | InputUnavailable | MetricInputsFailure | None:
+    """Return the preferred equity amount at the anchor year-end.
+
+    The amount is the larger of the liquidation preference and the balance sheet amount, with unpaid cumulative
+    dividends, as the filing states them.
+
+    Returns:
+        The amount; ``None`` when the filing shows no preferred shares; the reason when it shows preferred shares but
+        no amount at *t* can be relied on; or the provider failure.
+    """
+    resolution = resolver.resolve(
+        FinancialFactRequest(
+            FinancialSubjectKind.SECURITY,
+            ticker,
+            FinancialField.PREFERRED_EQUITY,
+            SEC_PROVIDER_ID,
+            basis="fiscal_year_end",
+            as_of=as_of,
+        ),
+        use_cache=use_cache,
+    )
+    if resolution.status is CalculationStatus.OK:
+        value = resolution.resolved_input
+        assert value is not None  # an ok resolution holds its input
+        period_end = value.observation_period_end
+        if period_end is None or period_end.date() != anchor.year_end:
+            return InputUnavailable(
+                ReasonCode.INCOMPATIBLE_PERIOD,
+                f"The preferred share amount is not dated {anchor.year_end.isoformat()}.",
+            )
+        return value
+    if resolution.status is not CalculationStatus.INPUT_UNAVAILABLE:
+        record = resolution.provider_failure
+        return MetricInputsFailure(
+            FinancialField.PREFERRED_EQUITY.value,
+            resolution.reason or "The provider's answer was rejected.",
+            None if record is None else record.for_input(FinancialField.PREFERRED_EQUITY.value),
+        )
+    code = resolution.reason_code or ReasonCode.MISSING_FACT
+    if code in _NO_PREFERRED_SHARES_CODES:
+        return None
+    return InputUnavailable(code, resolution.reason or "The preferred share amount is unavailable.")
+
+
 def resolve_annual_values_at(
     resolver: InputResolver,
     *,

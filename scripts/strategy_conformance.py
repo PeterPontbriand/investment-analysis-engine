@@ -1012,7 +1012,12 @@ def _workspace_probes(
             ),
             UnsupportedRunVersionError,
         )
-        inputs = ReplayInputs(ticker=entry.ticker, instrument_profile=None, presentation_inputs=None)
+        inputs = ReplayInputs(
+            ticker=entry.ticker,
+            instrument_profile=None,
+            presentation_inputs=None,
+            method_version=entry.descriptor.method_version,
+        )
         replay_options = ReplayOptions()
         _expect_undeclared(
             gaps,
@@ -2074,6 +2079,8 @@ def source_files() -> list[Path]:
 _STRATEGIES_PACKAGE = "investment_analysis_engine.strategies"
 _CATALOG_TEST = REPOSITORY_ROOT / "tests" / "evaluation" / "test_catalog.py"
 _GUIDE_LINKS = ("FINANCE_MATH.md#", "GLOSSARY.md")
+_DECISIONS_HEADING = "## Design decisions"
+_DECISION_LINES = ("- **Why:**", "- **Rejected:**", "- **Source:**")
 SETTINGS_FILE_NAME = "settings.toml"
 SETTINGS_MODEL_FILE_NAME = "settings.py"
 
@@ -2756,14 +2763,41 @@ def site_help_snapshot(names: StrategyNames, context: SiteContext = PRODUCTION) 
 
 
 def site_guide(names: StrategyNames, context: SiteContext = PRODUCTION) -> list[Gap]:
-    """Row 18: the user guide exists and links to the finance mathematics and the glossary."""
+    """Row 18: the user guide exists, links to the finance mathematics and the glossary, and has design decisions."""
     site_id = "guide"
     where = site_path(site_id, names, context)
     path = _root(context) / where
     if not path.is_file():
         return [Gap(site_id, where, f"no guide for alias {names.alias!r}: {where} does not exist")]
     text = path.read_text(encoding="utf-8")
-    return [Gap(site_id, where, f"{where} has no link to {link}") for link in _GUIDE_LINKS if link not in text]
+    gaps = [Gap(site_id, where, f"{where} has no link to {link}") for link in _GUIDE_LINKS if link not in text]
+    gaps.extend(Gap(site_id, where, f"{where} {message}") for message in design_decision_gaps(text))
+    return gaps
+
+
+def design_decision_gaps(guide: str) -> list[str]:
+    """Return what is missing from the "Design decisions" section of a strategy guide's text."""
+    lines = guide.splitlines()
+    if _DECISIONS_HEADING not in lines:
+        return [f"has no section {_DECISIONS_HEADING!r}"]
+    after = lines[lines.index(_DECISIONS_HEADING) + 1 :]
+    section = after[: next((number for number, line in enumerate(after) if line.startswith("## ")), len(after))]
+    decisions: dict[str, list[str]] = {}
+    title = ""
+    for line in section:
+        if line.startswith("### "):
+            title = line.removeprefix("### ")
+            decisions[title] = []
+        elif title:
+            decisions[title].append(line)
+    if not decisions:
+        return [f"has no decision under {_DECISIONS_HEADING!r}"]
+    return [
+        f"has no {wanted} line in the design decision {name!r}"
+        for name, body in decisions.items()
+        for wanted in _DECISION_LINES
+        if not any(line.startswith(wanted + " ") for line in body)
+    ]
 
 
 def served_term_ids(root: Path) -> frozenset[str]:
@@ -2819,7 +2853,10 @@ def _headline_term_gaps(item: StrategyDescriptor, stored: StoredRun | None) -> l
 
 
 def site_glossary_terms(names: StrategyNames, context: SiteContext = PRODUCTION) -> list[Gap]:
-    """The strategy, its headline cells, its selection fields and its code sets each name a served glossary term."""
+    """The strategy, its headline cells, its selection fields and its code sets each name a served glossary term.
+
+    The glossary also links to the design decisions of the strategy's guide, unless the context supplies its term.
+    """
     site_id = "glossary-terms"
     item = _declared(names, context)
     if item is None:
@@ -2827,6 +2864,9 @@ def site_glossary_terms(names: StrategyNames, context: SiteContext = PRODUCTION)
     where = site_path(site_id, names, context)
     known = served_term_ids(_root(context)) | context.terms
     messages = _term_gaps(item, known)
+    link = f"strategies/{names.guide}.md#design-decisions"
+    if item.term not in context.terms and link not in (_root(context) / USER_GLOSSARY).read_text(encoding="utf-8"):
+        messages.append(f"no entry of {USER_GLOSSARY} links to {link}")
     try:
         messages.extend(_headline_term_gaps(item, context.stored_run(item)))
     except UnfilledStubError as error:

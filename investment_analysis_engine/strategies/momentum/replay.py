@@ -52,6 +52,7 @@ def _presentation(inputs: ReplayInputs, evidence: MomentumRun, selection: Moment
         use_captured_spread=True,
         captured_sma_spread=captured_spread,
         captured_sma_spread_percent=captured_spread_percent,
+        method_version=inputs.method_version,
     )
 
 

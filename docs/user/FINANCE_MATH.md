@@ -106,7 +106,15 @@ crossover = signal[t] - signal[t-1]
 
 A crossover requires valid short and long SMAs at both `t` and `t-1`. At the first valid long-SMA observation, the current trend can be classified while crossover remains unavailable. Zero means no transition between two valid states.
 
-RSI uses the simple mean of gains and losses over the configured number of price changes, not Wilder smoothing: `100 - 100 / (1 + mean_gain / mean_loss)`. Rising-only changes produce 100, falling-only changes produce 0, and an entirely flat window produces 50. A period of `n` requires at least `n+1` prices. Invalid observations are rejected in both fetched and preloaded frames; they are not dropped or filled.
+RSI uses Wilder's smoothed averages of gains and losses, and every price in the history counts:
+
+```text
+average[n] = mean of the first n gains (or losses)
+average[t] = (average[t-1] × (n - 1) + gain[t] (or loss[t])) / n      for each later change
+RSI        = 100 - 100 / (1 + average_gain / average_loss)
+```
+
+A history that only rises produces 100, one that only falls produces 0, and an entirely flat one produces 50. A period of `n` requires at least `n+1` prices. Invalid observations are rejected in both fetched and preloaded frames; they are not dropped or filled.
 
 Interpretation:
 
@@ -503,7 +511,7 @@ See the [Piotroski F-Score Strategy Guide](strategies/PIOTROSKI.md).
 
 ## Altman Z-Score Strategy
 
-The strategy calculates the Altman Z-Score of one company at the fiscal year-end of its anchor annual filing (see [the anchor filing](#the-anchor-filing)). It follows two published models: the classic Z (Altman, 1968) for manufacturers and Z″ (Altman, Hartzell and Peck, 1995) for other non-financial issuers. The coefficients and cut-offs below are the published ones, checked against Altman's own texts (Altman 2000, Altman 2002 and Altman's 2017 slides). They are named constants of the strategy, not settings. Three points of the sources: the classic Z uses 0.999 for X5, and Altman also prints 1.0 in the decimal form, which he says does not change the scores; the Z″ distress cut-off 1.10 is printed in Altman 2002, while the safe cut-off 2.60 is derived as 5.85 − 3.25 from the cut-offs of the form with the emerging-market constant 3.25; and Altman's 1968 paper includes preferred stock in the market value of equity, which this strategy does not (see the shared market capitalization).
+The strategy calculates the Altman Z-Score of one company at the fiscal year-end of its anchor annual filing (see [the anchor filing](#the-anchor-filing)). It follows two published models: the classic Z (Altman, 1968) for manufacturers and Z″ (Altman, Hartzell and Peck, 1995) for other non-financial issuers. The coefficients and cut-offs below are the published ones, checked against Altman's own texts (Altman 2000, Altman 2002 and Altman's 2017 slides). They are named constants of the strategy, not settings. Two points of the sources: the classic Z uses 0.999 for X5, and Altman also prints 1.0 in the decimal form, which he says does not change the scores; the Z″ distress cut-off 1.10 is printed in Altman 2002, while the safe cut-off 2.60 is derived as 5.85 − 3.25 from the cut-offs of the form with the emerging-market constant 3.25. In the classic Z, the market value of equity covers preferred and common shares, as in Altman's paper.
 
 ### The ratios
 
@@ -511,12 +519,12 @@ The strategy calculates the Altman Z-Score of one company at the fiscal year-end
 X1 = (current_assets - current_liabilities) / total_assets
 X2 = retained_earnings / total_assets
 X3 = ebit / total_assets
-X4 = market_capitalization / total_liabilities          (classic Z)
+X4 = (market_capitalization + preferred_equity) / total_liabilities   (classic Z)
 X4 = total_equity / total_liabilities                   (Z'')
 X5 = sales / total_assets                               (classic Z only)
 ```
 
-Every balance-sheet value is taken at the anchor filing's fiscal year-end. EBIT is the operating income of that fiscal year and sales is its revenue. Working capital is current assets less current liabilities, not an invested-capital figure. Total equity includes the noncontrolling interest (`StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` in us-gaap, `Equity` in ifrs-full). Where a US GAAP filing does not tag it, it is stockholders' equity plus the noncontrolling interest, where one is tagged, but only when total liabilities, temporary equity and that sum equal total liabilities and equity exactly (see [Equity lines that a filing does not tag](#equity-lines-that-a-filing-does-not-tag)). Total liabilities follow the shared rule of the balance sheet: the tagged total, or total assets less total equity where the filing tags none. The market capitalization is the shared one (see [Market capitalization](#market-capitalization)): common shares only, so preferred shares are not added.
+Every balance-sheet value is taken at the anchor filing's fiscal year-end. EBIT is the operating income of that fiscal year and sales is its revenue. Working capital is current assets less current liabilities, not an invested-capital figure. Total equity includes the noncontrolling interest (`StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` in us-gaap, `Equity` in ifrs-full). Where a US GAAP filing does not tag it, it is stockholders' equity plus the noncontrolling interest, where one is tagged, but only when total liabilities, temporary equity and that sum equal total liabilities and equity exactly (see [Equity lines that a filing does not tag](#equity-lines-that-a-filing-does-not-tag)). Total liabilities follow the shared rule of the balance sheet: the tagged total, or total assets less total equity where the filing tags none. The market capitalization is the shared one (see [Market capitalization](#market-capitalization)), which covers common shares. `preferred_equity` is the preferred share amount that the annual report states at its fiscal year-end ([companies with preferred shares](#companies-with-preferred-shares)), because a filing gives no market price for preferred shares. It is zero when the filing shows no preferred shares. When the filing shows preferred shares but no amount that can be relied on, X4 counts common shares only and the result has a warning.
 
 ### The models
 

@@ -288,13 +288,13 @@ fails = "the application snapshot has no command row for the alias, or tests/exp
 
 [[site]]
 id = "guide"
-title = "User guide with FINANCE_MATH.md and GLOSSARY.md links"
-why = "Each strategy has an investor-facing guide, which the help bundle serves: its explanatory sections are interface-neutral, and command-line material goes in excluded sections (whole sections, or a final 'On the command line' subsection), which scripts/check_help_content.py and tests/scripts/test_served_content.py enforce. The help bundle is regenerated after a guide changes (uv run python -m scripts.generate_help)."
+title = "User guide with FINANCE_MATH.md and GLOSSARY.md links and a Design decisions section"
+why = "Each strategy has an investor-facing guide, which the help bundle serves. Its Design decisions section gives each choice behind the calculation with its reason, what was rejected and its source, and the strategy's glossary entry links to that section. Its explanatory sections are interface-neutral, and command-line material goes in excluded sections (whole sections, or a final 'On the command line' subsection), which scripts/check_help_content.py and tests/scripts/test_served_content.py enforce. The help bundle is regenerated after a guide changes (uv run python -m scripts.generate_help)."
 kind = "reviewed"
 path = "docs/user/strategies/{guide}.md"
 generated = false
 check = "site_guide"
-fails = "no guide for alias X"
+fails = "no guide for alias X, no Design decisions section, or a decision without its Why, Rejected or Source line"
 
 [[site]]
 id = "glossary-terms"
@@ -304,7 +304,7 @@ kind = "reviewed"
 path = "docs/user/GLOSSARY.md"
 generated = false
 check = "site_glossary_terms"
-fails = "the descriptor's term, a headline_terms or code_terms term or a selection field's x-term is missing, or names an entry that is not in the glossary's served sections, or a headline cell carries a term other than its headline_terms entry"
+fails = "the descriptor's term, a headline_terms or code_terms term or a selection field's x-term is missing, or names an entry that is not in the glossary's served sections, no entry links to the Design decisions section of the guide, or a headline cell carries a term other than its headline_terms entry"
 
 [[site]]
 id = "schema"

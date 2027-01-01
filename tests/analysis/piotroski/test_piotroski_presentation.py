@@ -219,7 +219,7 @@ def test_the_stored_evidence_decodes_to_the_same_result_and_replays_the_live_tex
     for mode in (PresentationMode.CONCISE, PresentationMode.DETAILS, PresentationMode.DIAGNOSTICS):
         live = render_piotroski(result, mode)
         stored = project_piotroski(
-            ReplayInputs(ticker="MNST", instrument_profile=None, presentation_inputs=None),
+            ReplayInputs(ticker="MNST", instrument_profile=None, presentation_inputs=None, method_version=1),
             restored,
             PiotroskiSelection(),
             ReplayOptions(mode=mode),
@@ -244,7 +244,7 @@ def test_a_replay_calls_no_provider_resolver_clock_or_calculator(monkeypatch: py
     ):
         monkeypatch.setattr(analyzer_module, name, refuse)
     text = project_piotroski(
-        ReplayInputs(ticker="AAPL", instrument_profile=None, presentation_inputs=None),
+        ReplayInputs(ticker="AAPL", instrument_profile=None, presentation_inputs=None, method_version=1),
         decode_piotroski(payload),
         PiotroskiSelection(),
         ReplayOptions(),

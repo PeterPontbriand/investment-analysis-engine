@@ -52,7 +52,9 @@ def test_the_descriptor_names_served_terms_a_schema_a_guide_and_a_command(
     schema = SCHEMA_DIRECTORY / f"{descriptor.alias}.schema.json"
     assert schema.read_bytes() == schema_text(descriptor.json_envelope).encode("utf-8")
     guide = REPOSITORY_ROOT / "docs" / "user" / "strategies" / f"{descriptor.alias.upper().replace('-', '_')}.md"
-    assert guide.is_file()
+    assert conformance.design_decision_gaps(guide.read_text(encoding="utf-8")) == []
+    glossary = (REPOSITORY_ROOT / "docs" / "user" / "GLOSSARY.md").read_text(encoding="utf-8")
+    assert f"strategies/{guide.name}#design-decisions" in glossary
     commands = typer.main.get_command(app).commands  # type: ignore[attr-defined]
     assert descriptor.alias in commands
 

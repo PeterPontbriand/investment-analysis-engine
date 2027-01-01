@@ -37,15 +37,18 @@ from investment_analysis_engine.data.security_unit import (
     SecurityUnitResolution,
     SecurityUnitResolutionReason,
 )
+from investment_analysis_engine.reporting.presentation import PresentationMode
+from investment_analysis_engine.reporting.replay_inputs import ReplayOptions
 from investment_analysis_engine.strategies.momentum.analyzer import MomentumMetrics, MomentumRun
 from investment_analysis_engine.strategies.momentum.selection import MomentumSelection
-from investment_analysis_engine.strategy_wiring import EVIDENCE_BY_KEY
+from investment_analysis_engine.strategy_wiring import EVIDENCE_BY_KEY, REPLAYS_BY_KEY
 from investment_analysis_engine.workspace.codecs import (
     InvalidStoredRunError,
     UnsupportedRunVersionError,
     decode_evidence,
 )
 from investment_analysis_engine.workspace.runs import AnalysisRun
+from investment_analysis_engine.workspace_documents.run_replay import project_run
 from tests._wiring import codecs_with_decode, encode_native
 
 STAMP = datetime(2026, 9, 10, 12, tzinfo=UTC)
@@ -154,6 +157,19 @@ def _run(evidence: MomentumRun | None = None) -> AnalysisRun:
         outcome=RunOutcome.COMPLETED,
         result_evidence=encode_native(evidence or _evidence()),
     )
+
+
+@pytest.mark.parametrize(
+    ("method_version", "told", "not_told"),
+    [(1, "not Wilder smoothing", "Wilder's smoothed"), (2, "Wilder's smoothed", "not Wilder smoothing")],
+)
+def test_a_stored_run_describes_the_rsi_it_was_computed_with(method_version: int, told: str, not_told: str) -> None:
+    run = _run().model_copy(update={"method_version": method_version})
+    text = project_run(
+        run, ReplayOptions(mode=PresentationMode.DETAILS), codecs=EVIDENCE_BY_KEY, replays=REPLAYS_BY_KEY
+    )
+    assert told in text
+    assert not_told not in text
 
 
 def test_full_typed_round_trip_through_json_envelope() -> None:

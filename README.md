@@ -24,19 +24,19 @@ A default [Graham Number](docs/user/GLOSSARY.md#graham-number) analysis resolves
 ian graham-number KO
 ```
 
-A representative result captured on 2026-09-11 at 11:18 UTC looks like this. It comes from a release that did not yet subtract goodwill and other intangible assets from book value, so the same company now has a lower number:
+The result looks like this. The company's figures come from its annual report for 2025. The price of 10.00 USD is made up for this example:
 
 ```text
-COCA COLA CO (KO) — Graham Number (maximum indicated price): 21.14 USD
-Latest available quote: 87.83 USD
+COCA COLA CO (KO) — Graham Number (maximum indicated price): 7.59 USD
+Latest available quote: 10.00 USD
 Quote retrieved: 2026-09-11 11:18 UTC
 Quote response age: 0 seconds
 Market observation time not supplied.
-Price relationship: 315.43% above the Graham Number
+Price relationship: 31.75% above the Graham Number
 
 Basis: 3-year average diluted EPS + latest eligible fiscal-year-end BVPS
 EPS (3-year average): 2.66 USD
-Book value per common share: 7.48 USD
+Book value per common share: 0.96 USD
 Sources / freshness: EPS — derived from SEC EDGAR (available 2026-02-20); BVPS — derived from SEC EDGAR (available 2026-02-20)
 Limitation: The Graham Number is a maximum indicated price / screening ceiling, not a complete intrinsic-value conclusion or investment recommendation.
 ```

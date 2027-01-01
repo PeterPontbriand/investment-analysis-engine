@@ -42,6 +42,7 @@ _READ_INPUTS: Final = (
             FinancialField.TOTAL_EQUITY,
             FinancialField.OPERATING_INCOME,
             FinancialField.SALES,
+            FinancialField.PREFERRED_EQUITY,
         )
     ),
     *_MARKET_INPUTS,

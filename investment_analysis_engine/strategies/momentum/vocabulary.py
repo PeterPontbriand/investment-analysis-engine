@@ -18,6 +18,8 @@ METHOD_ID: Final[MethodId] = "sma_crossover"
 
 ConfigSchemaVersion = Literal[2]
 CONFIG_SCHEMA_VERSION: Final[ConfigSchemaVersion] = 2
+METHOD_VERSION: Final = 2
+"""The version of the calculation. Version 2 calculates the RSI with Wilder's averages."""
 
 
 class PriceBasis(StrEnum):

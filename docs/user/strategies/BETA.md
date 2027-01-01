@@ -147,6 +147,63 @@ The defaults ship with the application and may be overridden key by key in the s
 
 `watchlist add-selection beta` accepts `--periods`, `--minimum-periods`, `--benchmark`, `--return-currency`, `--as-of` and `--no-cache`. A window value that you leave out takes the value in the Market beta settings, and the selection keeps it. A benchmark that you leave out is chosen from the settings each time the selection runs, because it depends on the return currency. See [Local Research Workspace](../WORKSPACE.md#strategies-and-their-watchlist-options) for the command that takes them.
 
+## Design decisions
+
+These are the choices that can change a beta or whether you get one. The choices that other strategies share are under [shared design decisions](../FINANCE_MATH.md#shared-design-decisions).
+
+### Beta is the slope of the line that fits the monthly returns best
+
+The line is fitted with [ordinary least squares](../FINANCE_MATH.md#market-beta-strategy), the usual method.
+
+- **Why:** This is the standard definition of beta.
+- **Rejected:** averaging the ratio of the two returns, which a single quiet month can distort.
+- **Source:** [Wikipedia, "Beta (finance)"](https://en.wikipedia.org/wiki/Beta_(finance)): beta is "defined by (and best obtained via) a linear regression" of the investment's returns on those of the market.
+
+### The returns are monthly, over five years
+
+You can choose a window from 24 to 120 months. At least 36 months are needed unless you choose otherwise.
+
+- **Why:** Monthly returns over several years are a common choice. They are less disturbed by the different trading hours and holidays of two markets than daily returns.
+- **Rejected:** daily or weekly returns.
+- **Source:** [Wikipedia, "Beta (finance)"](https://en.wikipedia.org/wiki/Beta_(finance)): the line can be fitted "on 1–5 years worth of daily, weekly or monthly stock returns." Sixty months and the minimum of 36 are project choices.
+- **Limit:** Research finds that daily returns predict future betas better than monthly returns do. See [Levi and Welch, "Best Practice for Cost-of-Capital Estimates", 2017](https://www.cambridge.org/core/services/aop-cambridge-core/content/view/AD8B94381E86DCD7F03A73E1DF472BF4/S0022109017000114a.pdf/best_practice_for_costofcapital_estimates.pdf).
+
+### Returns include dividends and are not reduced by a risk-free rate
+
+- **Why:** Dividends are part of what an investor earns. Subtracting a risk-free rate needs another data source and usually changes beta very little.
+- **Rejected:** price changes only, or returns above a risk-free rate.
+- **Source:** [McGraw-Hill, "How to estimate beta"](https://highered.mheducation.com/sites/dl/free/0077151569/977773/c09a_How_to_estimate_beta.pdf) describes both ways and says that the resulting betas are "generally very similar."
+
+### The adjusted beta moves the beta one third of the way toward 1
+
+Both numbers are shown. The adjusted beta is 0.67 times the beta, plus 0.33.
+
+- **Why:** Measured betas tend to move toward 1 over time. Marshall Blume described this in the 1970s. The two weights are a rounded form that data services use.
+- **Rejected:** showing only one of the two numbers, or estimating new weights.
+- **Source:** [Corporate Finance Institute, "Adjusted Beta"](https://corporatefinanceinstitute.com/resources/valuation/adjusted-beta/), for Blume's method and for the weights that Bloomberg uses.
+
+### The default benchmark is a fund that follows the broad stock market
+
+It is SPY for returns in US dollars and XIC.TO for returns in Canadian dollars. You can name another one.
+
+- **Why:** The price history of a fund includes its dividends. That of an index usually does not, and the returns would then not be comparable.
+- **Rejected:** an index as the default.
+- **Source:** [Wikipedia, "Beta (finance)"](https://en.wikipedia.org/wiki/Beta_(finance)) names the S&P 500 as the usual benchmark. SPY follows that index. Choosing these two funds is a project choice.
+
+### A missing month is left out and never filled in
+
+- **Why:** An estimated price would add a return that did not happen.
+- **Rejected:** using the last known price, or one return for two months.
+- **Source:** No published source. This is a project choice.
+
+### Prices in another currency are converted before the returns are calculated
+
+Only Canadian and US dollars are converted, with the daily rate of the Bank of Canada.
+
+- **Why:** You then see the movement that an investor in that currency had, including changes of the exchange rate.
+- **Rejected:** comparing returns in two different currencies.
+- **Source:** No published source. This is a project choice.
+
 ## Related documentation
 <!-- help:exclude -->
 

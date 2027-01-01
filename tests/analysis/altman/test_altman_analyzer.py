@@ -392,3 +392,50 @@ def test_an_effective_time_without_a_timezone_is_refused() -> None:
 def test_the_result_round_trips_through_the_codec(stem: str) -> None:
     result = run(stem, as_of=AS_OF)
     assert decode_altman(encode_altman(result)) == result
+
+
+def _with_preferred(concept: str, unit: str, value: int) -> StatementsFetcher:
+    """Return Duke's fetcher with one made-up preferred share fact at the fiscal year-end."""
+    fetcher = without_facts("duk", concepts=set())
+    document = fetcher.documents["/companyfacts/"]
+    assert isinstance(document, dict)
+    facts = document["facts"]["us-gaap"]
+    equity = facts["StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"]["units"]["USD"]
+    at_year_end = [row for row in equity if row["end"] == "2025-12-31" and row["accn"] == "0001326160-26-000014"]
+    facts[concept] = {"units": {unit: [{**at_year_end[0], "val": value}]}}
+    return fetcher
+
+
+def _manufacturer_with(fetcher: StatementsFetcher) -> AltmanResult:
+    adapter = adapter_of("duk", fetcher=fetcher, header=header_with_sic("duk", "2000"))
+    return run("duk", as_of=MANUFACTURER_AS_OF, adapter=adapter, market=IssuerMarketData())
+
+
+def test_a_manufacturers_preferred_shares_count_in_x4_at_the_amount_of_the_filing() -> None:
+    result = _manufacturer_with(_with_preferred("PreferredStockLiquidationPreferenceValue", "USD", 2_000_000_000))
+    assert result.altman is not None
+    liabilities = DUKE["assets"] - DUKE["equity"]
+    assert result.altman.variables[3].ratio.value == pytest.approx((SHARES * PRICE + 2_000_000_000) / liabilities)
+    assert result.warnings == ()
+    assert decode_altman(encode_altman(result)) == result
+
+
+def test_preferred_shares_without_a_usable_amount_are_left_out_with_a_warning() -> None:
+    result = _manufacturer_with(_with_preferred("PreferredStockSharesOutstanding", "shares", 40_000_000))
+    assert result.execution_status is CalculationStatus.OK
+    assert result.altman is not None
+    liabilities = DUKE["assets"] - DUKE["equity"]
+    assert result.altman.variables[3].ratio.value == pytest.approx(SHARES * PRICE / liabilities)
+    assert len(result.warnings) == 1
+    assert "slightly too low" in result.warnings[0]
+
+
+def test_a_stored_result_keeps_the_method_version_it_was_computed_with() -> None:
+    result = run("duk", as_of=AS_OF)
+    assert result.method_version == 2
+    older = replace(result, method_version=1)
+    restored = decode_altman(encode_altman(older))
+    assert restored == older
+    assert restored.method_version == 1
+    with pytest.raises(ValueError, match="method version"):
+        replace(result, method_version=3)

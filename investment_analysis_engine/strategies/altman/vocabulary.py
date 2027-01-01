@@ -19,8 +19,14 @@ METHOD_ID: Final[MethodId] = "altman"
 ConfigSchemaVersion = Literal[1]
 CONFIG_SCHEMA_VERSION: Final[ConfigSchemaVersion] = 1
 
-METHOD_VERSION: Final = 1
-"""The version of the method's semantics: the two models, their coefficients, their zones and the model selection."""
+METHOD_VERSION: Final = 2
+"""The version of the method's semantics: the two models, their coefficients, their zones and the model selection.
+
+Version 2 adds the preferred share amount to the market value of equity of the classic Z.
+"""
+
+OLDER_METHOD_VERSIONS: Final = (1,)
+"""Earlier versions of the calculation whose stored results are still read, as they were computed."""
 
 RESULT_SCHEMA_VERSION: Final = 2
 """The version of the stored result's shape."""

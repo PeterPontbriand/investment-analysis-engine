@@ -50,11 +50,13 @@ class ReplayInputs:
             copy inside the native evidence, which an analyzer may leave unset.
         presentation_inputs: Values the live presenter derives at render time and the run stored, such as
             Momentum's SMA spread; ``None`` when the run stored none.
+        method_version: The version of the calculation that made the run.
     """
 
     ticker: str
     instrument_profile: InstrumentProfile | None
     presentation_inputs: StrictJsonMapping | None
+    method_version: int
 
 
 ReplayProjector = Callable[[ReplayInputs, object, object, ReplayOptions], str]

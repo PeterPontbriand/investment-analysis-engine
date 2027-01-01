@@ -57,7 +57,7 @@ When the anchor filing is stale, because the next annual report was overdue at t
 
 At present the user must supply:
 
-- expected annual growth; and
+- expected annual growth over the next seven to ten years; and
 - the current AAA corporate-bond yield.
 
 The software and local AI model do not invent either value. No live AAA-yield series is currently integrated for this calculation.
@@ -298,6 +298,42 @@ Whenever the status is anything other than `ok`, the analysis also gives a reaso
 - [Security not applicable](../GLOSSARY.md#reason-security-not-applicable) (`instrument_kind_not_applicable`): the security is an ETF, and the method is a company-level valuation.
 - [Override only](../GLOSSARY.md#reason-override-only) (`override_only`): every input was supplied as an override and none came from a data source, so the analysis is not run.
 - [Invalid request](../GLOSSARY.md#reason-invalid-request) (`invalid_request`): the valuation P/E, which is the base P/E plus the growth multiplier times the expected growth, is zero or negative, or the value is too large to compute.
+
+## Design decisions
+
+These are the choices that can change a growth value or whether you get one. The choices that other strategies share are under [shared design decisions](../FINANCE_MATH.md#shared-design-decisions).
+
+### The formula is Graham's revised one, which includes the bond yield
+
+The [formula](../FINANCE_MATH.md#graham-growth-value-strategy) uses his numbers: 8.5 for a company that does not grow, two times the growth rate, and a bond yield of 4.4%.
+
+- **Why:** Graham added the bond yield in 1974, because a share is worth less when safe bonds pay more.
+- **Rejected:** his formula of 1962, which has no bond yield.
+- **Source:** [Stockopedia, "Benjamin Graham formula for growth stocks"](https://stockopedia.com/content/benjamin-graham-formula-for-growth-stocks-60732): "Intrinsic Value = EPS * (8.5 + 2g) * 4.4 / Y", where 8.5 was "Graham's effective base P/E for a no-growth company." [Wikipedia](https://en.wikipedia.org/wiki/Benjamin_Graham_formula) names Graham's article of 1974, "The Decade 1965-1974".
+
+### You supply the growth rate, and it covers the next seven to ten years
+
+The growth rate is never estimated, limited or adjusted for you. Enter the yearly growth that you expect over seven to ten years, not the growth of one good year.
+
+- **Why:** The result depends strongly on this number, so it must be a forecast that you chose.
+- **Rejected:** filling in past growth or an analyst's forecast.
+- **Source:** [Stockopedia, "Benjamin Graham formula for growth stocks"](https://stockopedia.com/content/benjamin-graham-formula-for-growth-stocks-60732): the growth rate is the one expected "over the next seven to ten years." [Wikipedia, "Benjamin Graham formula"](https://en.wikipedia.org/wiki/Benjamin_Graham_formula) quotes Graham's own warning about such forecasts: do not believe that they "have any high degree of reliability." Asking you for the number is a project choice.
+
+### You supply the current yield of AAA corporate bonds
+
+AAA is the highest credit rating. Use the same kind of yield each time, so that your results can be compared.
+
+- **Why:** No free and reliable source of this yield is connected to the application.
+- **Rejected:** using a government bond yield in its place.
+- **Source:** [Cavac, "Benjamin Graham formula"](https://cavac.at/cavacopedia/Benjamin%20Graham%20formula): "Graham did not specify the duration of the bonds". Asking you for the number is a project choice.
+
+### A company with a loss gets no growth value
+
+The same applies when the growth rate is so negative that the multiple of earnings is zero or less.
+
+- **Why:** The formula multiplies earnings. A loss would give a negative value, which has no meaning as a price.
+- **Rejected:** showing a negative value or zero.
+- **Source:** No published source. This is a project choice.
 
 ## Related user documentation
 <!-- help:exclude -->

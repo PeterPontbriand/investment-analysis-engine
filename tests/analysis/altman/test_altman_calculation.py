@@ -218,3 +218,43 @@ def test_inputs_hold_exactly_the_operands_of_the_model() -> None:
         replace(double_prime(1, 1, 1, 1), sales=fact("sales", 1))
     with pytest.raises(ValueError, match="exactly the operands"):
         replace(classic(1, 1, 1, 1, 1), sales=None)
+
+
+def _classic_x4(preferred: ResolvedInput | InputUnavailable | None, *, currency: str = "USD") -> AltmanScore:
+    """Score a manufacturer with a market capitalization of 60 and total liabilities of 100."""
+    inputs = classic(10, 20, 15, 60, 50)
+    return calculate_altman(
+        replace(inputs, market_capitalization=market_cap(60, currency=currency), preferred_equity=preferred)
+    )
+
+
+def test_preferred_shares_are_part_of_the_market_value_of_equity() -> None:
+    """X4 is (60 + 15) / 100, and both amounts are its operands."""
+    x4 = _classic_x4(fact("preferred_equity", 15)).variables[3]
+    assert x4.ratio.value == pytest.approx(0.75)
+    assert "preferred_equity" in [operand.name for operand in x4.operands]
+
+
+def test_without_preferred_shares_x4_is_the_market_capitalization_to_total_liabilities() -> None:
+    x4 = _classic_x4(None).variables[3]
+    assert x4.ratio.value == pytest.approx(0.60)
+    assert x4.diagnostics == ()
+
+
+def test_a_preferred_amount_that_cannot_be_relied_on_is_left_out_and_noted() -> None:
+    score = _classic_x4(InputUnavailable(ReasonCode.INCOMPATIBLE_SCOPE, "No amount."))
+    x4 = score.variables[3]
+    assert x4.ratio.value == pytest.approx(0.60)
+    assert score.score.status is MetricStatus.OK
+    assert x4.diagnostics == ("Preferred shares are not included in X4.",)
+
+
+def test_a_preferred_amount_in_another_currency_is_never_added() -> None:
+    score = _classic_x4(fact("preferred_equity", 15, currency="EUR"))
+    assert score.variables[3].ratio.status is not MetricStatus.OK
+    assert score.score.status is not MetricStatus.OK
+
+
+def test_double_prime_takes_no_preferred_amount() -> None:
+    with pytest.raises(ValueError, match="selected model"):
+        replace(double_prime(10, 20, 15, 80), preferred_equity=fact("preferred_equity", 15))

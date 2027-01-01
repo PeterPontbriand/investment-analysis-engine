@@ -118,7 +118,7 @@ The strategy scores only the latest annual report at the boundary. If that year'
 
 ## Industry class
 
-The industry class comes from the SIC code on the annual report the score rests on, as filed, never from the company's current code. The F-Score was designed for non-financial firms, so a financial issuer is scored with a warning: its gross-margin and current-ratio tests are typically unavailable. If the class cannot be established, the strategy still runs and a warning says why. The annual report can be stale: the next one is overdue at the as-of date and none is filed. In this case the score and its status do not change. A warning gives the fiscal year, the form and the latest date that the next report was due. The result also shows the anchor filing (see [anchor filing](../GLOSSARY.md#anchor-filing)). An ETF is not scored: the run is reported as not applicable.
+The industry class comes from the SIC code on the annual report the score rests on, as filed, never from the company's current code. Some tests do not fit a financial company, so a financial issuer is scored with a warning: its gross-margin and current-ratio tests are typically unavailable. If the class cannot be established, the strategy still runs and a warning says why. The annual report can be stale: the next one is overdue at the as-of date and none is filed. In this case the score and its status do not change. A warning gives the fiscal year, the form and the latest date that the next report was due. The result also shows the anchor filing (see [anchor filing](../GLOSSARY.md#anchor-filing)). An ETF is not scored: the run is reported as not applicable.
 
 ## Presentation modes
 <!-- help:exclude -->
@@ -144,6 +144,76 @@ All inputs come from SEC EDGAR structured filings: balance-sheet values at three
 <!-- help:exclude -->
 
 `watchlist add-selection piotroski` accepts only the options every strategy takes, `--as-of` and `--no-cache`: the method has no tunable choice. It always uses SEC EDGAR data, matching the direct `piotroski` command. See [Local Research Workspace](../WORKSPACE.md#strategies-and-their-watchlist-options) for the command that takes them.
+
+## Design decisions
+
+These are the choices that can change an F-Score or whether you get one. The choices that other strategies share are under [shared design decisions](../FINANCE_MATH.md#shared-design-decisions).
+
+### The score counts Piotroski's nine tests, and each test counts the same
+
+- **Why:** This is how Piotroski built the score. Nine simple signals are easy to check one by one.
+- **Rejected:** giving some tests more weight, or adding tests.
+- **Source:** [Joseph Piotroski, "Value Investing: The Use of Historical Financial Statement Information to Separate Winners from Losers", 2000](https://test2.ivey.uwo.ca/media/3775523/value_investing_the_use_of_historical_financial_statement_information.pdf), pages 7 to 9.
+- **Limit:** Piotroski studied companies with a low share price relative to their book value. For other companies, the score says less about future returns.
+
+### Income is the net income that the company reports
+
+Piotroski used income before extraordinary items. US accounting rules no longer have that category.
+
+- **Why:** Net income is the same figure for a company with no extraordinary items, and every company reports it.
+- **Rejected:** income from continuing operations, which many companies do not report.
+- **Source:** [Joseph Piotroski, "Value Investing: The Use of Historical Financial Statement Information to Separate Winners from Losers", 2000](https://test2.ivey.uwo.ca/media/3775523/value_investing_the_use_of_historical_financial_statement_information.pdf), page 7: "net income before extraordinary items." [The Journal of Accountancy](https://www.journalofaccountancy.com/news/2015/jan/gaap-extraordinary-items-201511630.html) reported in 2015 that a new standard "eliminates the concept of extraordinary items from GAAP."
+
+### Returns and turnover are divided by the assets at the start of the year
+
+- **Why:** It compares what a company earned with the assets that it had to work with.
+- **Rejected:** average assets over the year.
+- **Source:** [Joseph Piotroski, "Value Investing: The Use of Historical Financial Statement Information to Separate Winners from Losers", 2000](https://test2.ivey.uwo.ca/media/3775523/value_investing_the_use_of_historical_financial_statement_information.pdf), page 7: "scaled by beginning-of-the-year total assets." One table in the paper uses average assets for turnover. The application follows the paper's description of the method.
+
+### The debt test uses long-term debt, including the part due within a year
+
+The debt is divided by the average of the assets at the start and the end of the year. Short-term loans and leases are not counted.
+
+- **Why:** This is Piotroski's definition.
+- **Rejected:** total debt.
+- **Source:** [Joseph Piotroski, "Value Investing: The Use of Historical Financial Statement Information to Separate Winners from Losers", 2000](https://test2.ivey.uwo.ca/media/3775523/value_investing_the_use_of_historical_financial_statement_information.pdf), page 8: "the historical change in the ratio of total long-term debt to average total assets." The note to table 1 adds "the portion of long-term debt classified as current." Leaving out leases is a project choice.
+
+### A company with no long-term debt in both years passes the debt test
+
+- **Why:** The test looks for a company that depends more on debt than before. A company with none does not.
+- **Rejected:** a fail because the ratio did not go down.
+- **Source:** [Joseph Piotroski, "Value Investing: The Use of Historical Financial Statement Information to Separate Winners from Losers", 2000](https://test2.ivey.uwo.ca/media/3775523/value_investing_the_use_of_historical_financial_statement_information.pdf), page 8: the signal is one when the ratio "fell" and zero when it "rose." The rule for a company with no debt is a project choice.
+
+### The dilution test compares the number of shares
+
+Piotroski asks whether the company issued common shares. Here, a company passes when it has no more shares than a year before.
+
+- **Why:** Filings do not reliably separate a share sale from shares that employees receive. A test of all issued shares would fail most large companies every year.
+- **Rejected:** a fail for every company that reports money from issuing shares.
+- **Source:** [Joseph Piotroski, "Value Investing: The Use of Historical Financial Statement Information to Separate Winners from Losers", 2000](https://test2.ivey.uwo.ca/media/3775523/value_investing_the_use_of_historical_financial_statement_information.pdf), page 9: the signal is one "if the firm did not issue common equity." Comparing share counts is a project choice.
+- **Limit:** A company can sell new shares and still pass, when it buys back at least as many.
+
+### A figure that did not change earns no point
+
+The debt and dilution tests above have their own rules.
+
+- **Why:** Piotroski gives a point for an improvement, and no change is not one.
+- **Rejected:** allowing a small tolerance.
+- **Source:** [Joseph Piotroski, "Value Investing: The Use of Historical Financial Statement Information to Separate Winners from Losers", 2000](https://test2.ivey.uwo.ca/media/3775523/value_investing_the_use_of_historical_financial_statement_information.pdf), page 9: the liquidity signal is one "if the firm's liquidity improved, zero otherwise."
+
+### A score needs at least six of the nine tests
+
+A score from six to eight tests is called partial, and its maximum is the number of tests that could be decided.
+
+- **Why:** A missing figure is not a failed test. With fewer than six tests, the score says too little.
+- **Rejected:** counting a missing test as failed, or scaling a partial score up to nine.
+- **Source:** No published source. This is a project choice.
+
+### A bank or an insurer gets a score with a warning
+
+- **Why:** Most tests still have a meaning, but such a company usually reports no gross margin and no current ratio.
+- **Rejected:** refusing a score, or giving no warning.
+- **Source:** No published source. This is a project choice.
 
 ## Related documentation
 <!-- help:exclude -->

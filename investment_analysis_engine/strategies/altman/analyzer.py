@@ -44,11 +44,12 @@ from investment_analysis_engine.analysis.shared.metric_inputs import (
     resolve_balance_sheet_values,
     resolve_industry_class,
     resolve_market_cap_inputs,
+    resolve_preferred_equity,
 )
 from investment_analysis_engine.analysis.shared.operating_metrics import compute_ebit
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.failure_classification import provider_stopped_status_of_record
-from investment_analysis_engine.core.metric_result import ReasonCode
+from investment_analysis_engine.core.metric_result import MetricStatus, ReasonCode
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureRecord
 from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.data.financial.facts import FinancialField, InstantAbsence
@@ -64,6 +65,7 @@ from investment_analysis_engine.strategies.altman.vocabulary import (
     ANALYSIS_ID,
     METHOD_ID,
     METHOD_VERSION,
+    OLDER_METHOD_VERSIONS,
     RESULT_SCHEMA_VERSION,
     AltmanModel,
     AnalysisId,
@@ -85,6 +87,11 @@ _BALANCE_FIELDS: Final = (
 _FINANCIAL_REASON: Final = (
     "The Altman Z-Score does not apply to a financial issuer: the SIC code of its anchor filing is in the financial "
     "range, where working capital and liabilities do not carry the meaning the model needs."
+)
+
+_PREFERRED_LEFT_OUT: Final = (
+    "The company has preferred shares, but its annual report gives no amount for them that can be relied on. The score "
+    "counts common shares only, so it is slightly too low."
 )
 
 
@@ -134,6 +141,7 @@ class AltmanResult:
         input_failure: The provider failure that stopped the assembly; ``None`` otherwise.
         warnings: Warnings about the run, in order.
         diagnostics: Notes on how the inputs were assembled, in order.
+        method_version: The version of the calculation that made the result; a stored result keeps its own.
     """
 
     ticker: str
@@ -152,13 +160,15 @@ class AltmanResult:
     input_failure: MetricInputsFailure | None
     warnings: tuple[str, ...]
     diagnostics: tuple[str, ...]
+    method_version: int = METHOD_VERSION
     schema_version: int = field(init=False, default=RESULT_SCHEMA_VERSION)
     strategy_id: AnalysisId = field(init=False, default=ANALYSIS_ID)
     method_id: MethodId = field(init=False, default=METHOD_ID)
-    method_version: int = field(init=False, default=METHOD_VERSION)
 
     def __post_init__(self) -> None:
         """Require the fields of each status to agree: a reason exactly when not ok, a score exactly when it ran."""
+        if self.method_version not in (*OLDER_METHOD_VERSIONS, METHOD_VERSION):
+            raise ValueError("The method version is not one this strategy reads.")
         status = self.execution_status
         if (status is CalculationStatus.OK) != (self.reason_code is None):
             raise ValueError("A reason code is set exactly when the run is not ok.")
@@ -407,11 +417,19 @@ class AltmanAnalyzer(BaseAnalyzer[AltmanResult]):
 
         total_assets = held(FinancialField.TOTAL_ASSETS)
         market: MarketCapEvidence | InputUnavailable | None = None
+        preferred: Value | None = None
         if model is AltmanModel.Z:
             fetched = self._market_capitalization(anchor, ticker, context, total_assets)
             if isinstance(fetched, MetricInputsFailure):
                 return self._failure_result(fetched, ticker, context, filing)
             market = fetched
+            if isinstance(market, MarketCapEvidence) and market.result.status is MetricStatus.OK:
+                amount = resolve_preferred_equity(
+                    self._resolver, anchor=anchor, ticker=ticker, as_of=context.as_of, use_cache=context.use_cache
+                )
+                if isinstance(amount, MetricInputsFailure):
+                    return self._failure_result(amount, ticker, context, filing)
+                preferred = amount
         inputs = AltmanInputs(
             model=model,
             current_assets=held(FinancialField.CURRENT_ASSETS),
@@ -423,6 +441,7 @@ class AltmanAnalyzer(BaseAnalyzer[AltmanResult]):
             total_equity=held(FinancialField.TOTAL_EQUITY) if model is AltmanModel.Z_DOUBLE_PRIME else None,
             sales=yearly(FinancialField.SALES) if model is AltmanModel.Z else None,
             market_capitalization=market,
+            preferred_equity=preferred,
             year_end=anchor.year_end,
         )
         score = calculate_altman(inputs)
@@ -442,7 +461,10 @@ class AltmanAnalyzer(BaseAnalyzer[AltmanResult]):
             altman=score,
             market_capitalization=market if isinstance(market, MarketCapEvidence) else None,
             input_failure=None,
-            warnings=stale_anchor_warnings(filing, context.effective_as_of),
+            warnings=(
+                *stale_anchor_warnings(filing, context.effective_as_of),
+                *((_PREFERRED_LEFT_OUT,) if isinstance(preferred, InputUnavailable) else ()),
+            ),
             diagnostics=(f"Model {model.value} was selected for the industry class {industry_class.value}.",),
         )
 

@@ -49,6 +49,7 @@ from investment_analysis_engine.strategies.momentum.explanations import EXPLANAT
 from investment_analysis_engine.strategies.momentum.vocabulary import (
     ANALYSIS_ID,
     METHOD_ID,
+    METHOD_VERSION,
     CrossoverState,
     PriceBasis,
     TrendRelationship,
@@ -74,7 +75,8 @@ class MomentumPresentation:
     ``captured_sma_spread``/``captured_sma_spread_percent`` from the stored
     run's own presentation inputs instead, so replay never recomputes a
     financial value that a future formula change could silently alter for
-    historical records.
+    historical records. ``method_version`` is the version of the calculation that made the result: version 1 used
+    simple averages in the RSI.
     """
 
     ticker: str
@@ -97,6 +99,7 @@ class MomentumPresentation:
     use_captured_spread: bool = False
     captured_sma_spread: float | None = None
     captured_sma_spread_percent: float | None = None
+    method_version: int = METHOD_VERSION
 
     def __post_init__(self) -> None:
         """Project composed identity evidence when no legacy resolution was supplied."""
@@ -226,6 +229,20 @@ def _technical_detail_lines(p: MomentumPresentation) -> list[str]:
     ]
 
 
+def _rsi_detail_lines(p: MomentumPresentation) -> list[str]:
+    """Describe the RSI of the calculation that made the result."""
+    if p.method_version < METHOD_VERSION:
+        return [
+            f"RSI uses simple average gains and losses over {p.config.rsi_period} price changes "
+            "(not Wilder smoothing).",
+            "RSI is 50 for a flat window, 100 for gains only and 0 for losses only.",
+        ]
+    return [
+        f"RSI uses Wilder's smoothed average gains and losses with a period of {p.config.rsi_period} price changes.",
+        "RSI is 50 for a flat price history, 100 for gains only and 0 for losses only.",
+    ]
+
+
 def _detail_lines(p: MomentumPresentation) -> list[str]:
     context = p.market_data
     lines = [
@@ -236,8 +253,7 @@ def _detail_lines(p: MomentumPresentation) -> list[str]:
         f"Configured windows: {p.config.short_window} / {p.config.long_window} {_window_basis(context)}",
         "Each SMA is the arithmetic mean of closing prices over its observation window.",
         "A crossover requires two consecutive valid SMA pairs; an existing trend alone is not a new crossover.",
-        f"RSI uses simple average gains and losses over {p.config.rsi_period} price changes (not Wilder smoothing).",
-        "RSI is 50 for a flat window, 100 for gains only and 0 for losses only.",
+        *_rsi_detail_lines(p),
         f"Price basis: {_price_basis_detail(context)}",
         f"Data provider: {provider_display_name(context.provider_id if context else None)}",
         f"Data interval: {_interval_detail(context.observation_interval if context else None)}",

@@ -19,8 +19,8 @@ sources. It serves the [Strategy growth](../../MASTER_PLAN.md#strategy-growth) w
 | Order | Work | Status | Completed |
 | :--- | :--- | :--- | :--- |
 | 1 | [Plan record (DD.0)](#dd0-plan-record) | Complete | 2026-12-31 |
-| 2 | [Graham Number pilot (DD.1)](#dd1-graham-number-pilot) | In progress | |
-| 3 | [Every other strategy, and the checks (DD.2)](#dd2-every-other-strategy-and-the-checks) | Planned | |
+| 2 | [Graham Number pilot (DD.1)](#dd1-graham-number-pilot) | Complete | 2027-01-01 |
+| 3 | [Every other strategy, and the checks (DD.2)](#dd2-every-other-strategy-and-the-checks) | In progress | |
 | 4 | [Portfolio shows the section (DD.3)](#dd3-portfolio-shows-the-section) | Planned | |
 | 5 | [Assistant shows the section (DD.4)](#dd4-assistant-shows-the-section) | Planned | |
 
@@ -50,10 +50,11 @@ sources. It serves the [Strategy growth](../../MASTER_PLAN.md#strategy-growth) w
 
 - **Problem:** the other strategies have no section, and nothing keeps a section present.
 - **Decision:** DD9 and DD13. Check each calculation against its originator's rules first. A difference goes to the
-  project owner. Write the other sections, portfolio beta included. Add the rule, the test and the
-  generator's empty section.
-- **Scope:** the other strategy guides, the shared decisions, the glossary, the help bundle, `scripts/new_strategy.py`,
-  the test, and the rule in the [Strategy Development Guide](../../STRATEGY_DEVELOPMENT.md).
+  project owner. Write the other sections, portfolio beta included. Add the rule and the
+  check. The generator writes no guide, so the status command reports a missing section instead.
+- **Scope:** the other strategy guides, the shared decisions, the glossary, the help bundle, the guide check
+  of the status command, and the rule in the [Strategy Development Guide](../../STRATEGY_DEVELOPMENT.md). Two calculations
+  change: the RSI of Momentum and the classic Z of Altman.
 - **Branch:** `docs/dd-2-strategy-decisions`.
 - **Detail:** DD1 to DD10 in [Appendix A](#appendix-a-decisions-dd1-to-dd13). ⚠ no slice plan yet.
 

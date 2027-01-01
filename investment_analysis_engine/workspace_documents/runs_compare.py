@@ -469,7 +469,10 @@ def _document_facts(run: AnalysisRun, evidence: object, column: CompareColumn) -
         InvalidStoredRunError: If the strategy's document does not mark its headline cells.
     """
     inputs = ReplayInputs(
-        ticker=run.ticker, instrument_profile=run.instrument_profile, presentation_inputs=run.presentation_inputs
+        ticker=run.ticker,
+        instrument_profile=run.instrument_profile,
+        presentation_inputs=run.presentation_inputs,
+        method_version=run.method_version,
     )
     selection = run.effective_config if run.effective_config is not None else run.requested_config
     document = column.document(inputs, evidence, selection)

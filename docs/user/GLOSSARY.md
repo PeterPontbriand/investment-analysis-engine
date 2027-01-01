@@ -878,6 +878,8 @@ The moving-average windows are configurable. The strategy reports the state of t
 
 Related terms: [historical market data](#historical-market-data), [EMA](#ema).
 
+[How this strategy was designed](strategies/MOMENTUM.md#design-decisions)
+
 <a id="sma"></a>
 ### SMA (Simple Moving Average)
 The arithmetic mean of a price series over a rolling window.
@@ -908,7 +910,7 @@ The values are explained in [Bullish Trend](#trend-bullish), [Bearish Trend](#tr
 ### RSI (Relative Strength Index)
 An indicator from 0 to 100 that compares the size of recent price gains with recent losses.
 
-The Momentum strategy uses a simple trailing-average RSI, with a default period of 14 price changes; it does not use Wilder smoothing. See [Financial Math](FINANCE_MATH.md#momentum-strategy) for the formula and zero-loss/flat-window conventions.
+The Momentum strategy uses the averages of J. Welles Wilder, who created the RSI, with a default period of 14 price changes. See [Financial Math](FINANCE_MATH.md#momentum-strategy) for the formula and zero-loss/flat-window conventions.
 
 <a id="ema"></a>
 ### EMA (Exponential Moving Average)
@@ -1028,6 +1030,8 @@ It is independent of the Graham Number: a different strategy with a different fo
 
 Related terms: [Graham growth-value formula](#growth-value-formula), [growth multiplier](#growth-multiplier), [base P/E](#base-pe), [growth-estimation policy](#growth-estimation-policy), [AAA corporate bond yield](#aaa-corporate-bond-yield), [baseline AAA yield](#baseline-aaa-yield), [current AAA yield](#current-aaa-yield).
 
+[How this strategy was designed](strategies/GRAHAM_GROWTH.md#design-decisions)
+
 <a id="expected-growth-rate"></a>
 ### Expected Growth Rate
 The assumed annual earnings-growth rate used by the Graham Growth Value strategy, in percentage points: 6.5 means 6.5%. Its source and horizon must be reported.
@@ -1108,6 +1112,8 @@ A historical screen asking whether free cash flow and diluted EPS both grew at p
 It returns pass, fail or indeterminate, and it is not an investment recommendation. It reads the company's financial statements from SEC filings; see [SEC EDGAR ticker list](#sec-ticker-list).
 
 Related terms: [total-company FCF](#total-company-fcf), [FCF per diluted share](#fcf-per-diluted-share), [weighted-average diluted shares](#weighted-average-diluted-shares), [operating cash flow](#operating-cash-flow).
+
+[How this strategy was designed](strategies/FCF_GROWTH.md#design-decisions)
 
 <a id="total-company-fcf"></a>
 ### Total-Company FCF
@@ -1305,6 +1311,8 @@ It follows the Piotroski nine-test structure but substitutes the net change in s
 
 Related terms: [ROA](#roa), [current ratio](#current-ratio), [gross margin](#gross-margin), [asset turnover](#asset-turnover), [net dilution](#net-dilution).
 
+[How this strategy was designed](strategies/PIOTROSKI.md#design-decisions)
+
 <a id="f-score"></a>
 ### F-Score
 The number of the nine Piotroski tests passed, from 0 to 9.
@@ -1389,6 +1397,8 @@ The strategy picks one of two models from the company's [industry class](#indust
 
 Related terms: [working capital](#working-capital), [retained earnings](#retained-earnings), [EBIT](#ebit), [total liabilities](#total-liabilities), [market capitalization](#market-capitalization).
 
+[How this strategy was designed](strategies/ALTMAN.md#design-decisions)
+
 <a id="altman-z-score"></a>
 ### Altman Z-Score
 The number the Altman strategy gives for a company: a weighted sum of four or five ratios from its latest annual report. A lower score means more signs of financial distress.
@@ -1465,6 +1475,8 @@ A measure of how strongly an investment's monthly returns moved with a benchmark
 
 The strategy reads daily price histories only, so it also works for an ETF and for a company that files only in Canada. See [market beta](#market-beta), [adjusted beta](#adjusted-beta), [benchmark](#beta-benchmark), [window](#beta-periods) and [return currency](#return-currency).
 
+[How this strategy was designed](strategies/BETA.md#design-decisions)
+
 <a id="market-beta"></a>
 ### Market Beta
 How much an investment's monthly return moved, on average, for each unit of a benchmark's monthly return. A beta of 1.5 means one and a half times as much.
@@ -1504,6 +1516,8 @@ See [quote currency](#quote-currency). A price series in the other of the two cu
 A measure of how strongly your whole portfolio's monthly returns moved with a benchmark's returns in past months. It is not a forecast or an investment recommendation.
 
 The strategy values each holding in one return currency, weights the holdings by that value, and measures the portfolio's returns as if the weights had been the same in every month. A holding with no beta of its own is left out. See [portfolio beta](#portfolio-beta), [coverage](#portfolio-coverage), [left-out holdings](#portfolio-left-out-holding) and [common months](#portfolio-common-months).
+
+[How this strategy was designed](strategies/PORTFOLIO_BETA.md#design-decisions)
 
 <a id="portfolio-beta"></a>
 ### Portfolio Beta
