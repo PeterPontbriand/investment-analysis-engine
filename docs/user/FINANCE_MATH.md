@@ -744,6 +744,114 @@ IC = (current_assets - cash - short_term_investments)
 
 The critical inputs are current assets, current liabilities, net PP&E and cash. Short-term investments are zero when `not_tagged`. Short-term borrowings and the current portion of long-term debt follow the debt-component rule of total debt. Net PP&E is taken as reported, and goodwill and intangibles are excluded. An IC at or below zero is an `ok` value; a ratio that divides by it decides what that means.
 
+## Shared design decisions
+
+Several strategies use these choices. A strategy's guide links here.
+
+### An analysis at a past date uses only what was public then
+
+A filing counts from the day it was accepted, not from the end of its fiscal year.
+
+- **Why:** Otherwise a past analysis would know figures that no investor could have known.
+- **Rejected:** using figures as they are known today.
+- **Source:** No published source. This is a project choice.
+
+### All statement figures come from the newest annual report
+
+Every figure from financial statements must fit the fiscal year of that report, [the anchor filing](#the-anchor-filing). An older year is never used in its place.
+
+- **Why:** Figures from different years do not describe one state of the company.
+- **Rejected:** filling a gap with an older figure.
+- **Source:** No published source. This is a project choice.
+
+### An overdue annual report gives a warning, not a refusal
+
+The result stays, and the warning names the report and its due date. Market capitalization is not given in this case.
+
+- **Why:** The older figures are still what the company last reported, and you should know their age.
+- **Rejected:** refusing every result, or saying nothing.
+- **Source:** No published source. This is a project choice.
+
+### A missing required figure is never treated as zero
+
+The result says that it is unavailable, and why.
+
+- **Why:** A zero would look like a fact that the company reported.
+- **Rejected:** filling gaps with zero or an estimate.
+- **Source:** No published source. This is a project choice.
+
+### Earnings per share are diluted
+
+Diluted earnings per share count the shares that options and convertible securities could add.
+
+- **Why:** Reported diluted figures are the more cautious ones.
+- **Rejected:** basic earnings per share, or figures that a company adjusts itself.
+- **Source:** [Ben Branch, "The Essence of the Benjamin Graham Approach", AAII Journal, 2018](https://www.aaii.com/journal/article/the-essence-of-the-benjamin-graham-approach): "Fully diluted earnings prepared using generally accepted accounting principles (GAAP) are much less likely to mislead."
+
+### Per-share figures need one common share behind the ticker
+
+When a company has several listed tickers, the cover of its annual report must show that your ticker is its only common share.
+
+- **Why:** Earnings and book value per share belong to common shares, and a wrong match gives a wrong number.
+- **Rejected:** using the company's figures for any of its tickers.
+- **Source:** No published source. This is a project choice.
+
+### A result needs at least one figure from a data source
+
+When you supply every input yourself, the analysis is not run.
+
+- **Why:** Nothing would connect the result to the company that the ticker names.
+- **Rejected:** calculating from your inputs alone.
+- **Source:** No published source. This is a project choice.
+
+### Company valuation methods do not apply to a fund
+
+An exchange-traded fund gets no result.
+
+- **Why:** A fund has no earnings or book value of its own in the sense that the methods mean.
+- **Rejected:** combining the figures of the fund's holdings.
+- **Source:** No published source. This is a project choice.
+
+### The price relationship is measured against the calculated value
+
+See the [formula](#reference-value-price-comparison).
+
+- **Why:** It answers how far the price is below or above that value.
+- **Rejected:** measuring the difference against the price.
+- **Source:** No published source. This is a project choice.
+
+### A price is compared only when the share unit is verified
+
+The filing must show one class of ordinary common stock that matches the ticker. Otherwise the value is shown without a price relationship.
+
+- **Why:** A depositary receipt or a second class can stand for a different number of shares.
+- **Rejected:** assuming that one quoted unit is one share.
+- **Source:** No published source. This is a project choice.
+
+### The price is a recent quote, and a past date gets no comparison
+
+A quote is reused for at most five minutes by default.
+
+- **Why:** The data source of current quotes does not give a dependable quote for an earlier date.
+- **Rejected:** comparing a past value with today's price.
+- **Source:** No published source. This is a project choice.
+
+### A Canadian or US dollar quote is converted with the previous day's Bank of Canada rate
+
+Other currency pairs are not converted.
+
+- **Why:** A day's rate is published during that day, so only an earlier day's rate is certain to be known.
+- **Rejected:** using the same day's rate, or another source of rates.
+- **Source:** [Bank of Canada, daily exchange rates](https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/): rates are "published once each business day by 16:30 ET." Using the previous day's rate, and only for this currency pair, is a project choice.
+
+### An exchange rate more than seven days older than the quote is not used
+
+The price relationship is then not given, and the result says why.
+
+- **Why:** Seven days covers the usual gaps for weekends and holidays.
+- **Rejected:** using the newest rate of any age.
+- **Source:** No published source. This is a project choice.
+
 ## Source notes
 
 - Benjamin Graham, *The Intelligent Investor*, Chapter 14: defensive-investor limits on price relative to average earnings and book value, including the combined product limit of 22.5.

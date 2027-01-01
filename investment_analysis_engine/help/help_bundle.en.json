@@ -658,6 +658,90 @@
           "markdown": "```text\nIC = (current_assets - cash - short_term_investments)\n   - (current_liabilities - short_term_borrowings - current_portion_of_long_term_debt)\n   + net_ppe\n```\n\nThe critical inputs are current assets, current liabilities, net PP&E and cash. Short-term investments are zero when `not_tagged`. Short-term borrowings and the current portion of long-term debt follow the debt-component rule of total debt. Net PP&E is taken as reported, and goodwill and intangibles are excluded. An IC at or below zero is an `ok` value; a ratio that divides by it decides what that means."
         },
         {
+          "heading": "Shared design decisions",
+          "id": "shared-design-decisions",
+          "level": 2,
+          "markdown": "Several strategies use these choices. A strategy's guide links here."
+        },
+        {
+          "heading": "An analysis at a past date uses only what was public then",
+          "id": "an-analysis-at-a-past-date-uses-only-what-was-public-then",
+          "level": 3,
+          "markdown": "A filing counts from the day it was accepted, not from the end of its fiscal year.\n\n- **Why:** Otherwise a past analysis would know figures that no investor could have known.\n- **Rejected:** using figures as they are known today.\n- **Source:** No published source. This is a project choice."
+        },
+        {
+          "heading": "All statement figures come from the newest annual report",
+          "id": "all-statement-figures-come-from-the-newest-annual-report",
+          "level": 3,
+          "markdown": "Every figure from financial statements must fit the fiscal year of that report, [the anchor filing](help:documents/finance-math#the-anchor-filing). An older year is never used in its place.\n\n- **Why:** Figures from different years do not describe one state of the company.\n- **Rejected:** filling a gap with an older figure.\n- **Source:** No published source. This is a project choice."
+        },
+        {
+          "heading": "An overdue annual report gives a warning, not a refusal",
+          "id": "an-overdue-annual-report-gives-a-warning-not-a-refusal",
+          "level": 3,
+          "markdown": "The result stays, and the warning names the report and its due date. Market capitalization is not given in this case.\n\n- **Why:** The older figures are still what the company last reported, and you should know their age.\n- **Rejected:** refusing every result, or saying nothing.\n- **Source:** No published source. This is a project choice."
+        },
+        {
+          "heading": "A missing required figure is never treated as zero",
+          "id": "a-missing-required-figure-is-never-treated-as-zero",
+          "level": 3,
+          "markdown": "The result says that it is unavailable, and why.\n\n- **Why:** A zero would look like a fact that the company reported.\n- **Rejected:** filling gaps with zero or an estimate.\n- **Source:** No published source. This is a project choice."
+        },
+        {
+          "heading": "Earnings per share are diluted",
+          "id": "earnings-per-share-are-diluted",
+          "level": 3,
+          "markdown": "Diluted earnings per share count the shares that options and convertible securities could add.\n\n- **Why:** Reported diluted figures are the more cautious ones.\n- **Rejected:** basic earnings per share, or figures that a company adjusts itself.\n- **Source:** [Ben Branch, \"The Essence of the Benjamin Graham Approach\", AAII Journal, 2018](https://www.aaii.com/journal/article/the-essence-of-the-benjamin-graham-approach): \"Fully diluted earnings prepared using generally accepted accounting principles (GAAP) are much less likely to mislead.\""
+        },
+        {
+          "heading": "Per-share figures need one common share behind the ticker",
+          "id": "per-share-figures-need-one-common-share-behind-the-ticker",
+          "level": 3,
+          "markdown": "When a company has several listed tickers, the cover of its annual report must show that your ticker is its only common share.\n\n- **Why:** Earnings and book value per share belong to common shares, and a wrong match gives a wrong number.\n- **Rejected:** using the company's figures for any of its tickers.\n- **Source:** No published source. This is a project choice."
+        },
+        {
+          "heading": "A result needs at least one figure from a data source",
+          "id": "a-result-needs-at-least-one-figure-from-a-data-source",
+          "level": 3,
+          "markdown": "When you supply every input yourself, the analysis is not run.\n\n- **Why:** Nothing would connect the result to the company that the ticker names.\n- **Rejected:** calculating from your inputs alone.\n- **Source:** No published source. This is a project choice."
+        },
+        {
+          "heading": "Company valuation methods do not apply to a fund",
+          "id": "company-valuation-methods-do-not-apply-to-a-fund",
+          "level": 3,
+          "markdown": "An exchange-traded fund gets no result.\n\n- **Why:** A fund has no earnings or book value of its own in the sense that the methods mean.\n- **Rejected:** combining the figures of the fund's holdings.\n- **Source:** No published source. This is a project choice."
+        },
+        {
+          "heading": "The price relationship is measured against the calculated value",
+          "id": "the-price-relationship-is-measured-against-the-calculated-value",
+          "level": 3,
+          "markdown": "See the [formula](help:documents/finance-math#reference-value-price-comparison).\n\n- **Why:** It answers how far the price is below or above that value.\n- **Rejected:** measuring the difference against the price.\n- **Source:** No published source. This is a project choice."
+        },
+        {
+          "heading": "A price is compared only when the share unit is verified",
+          "id": "a-price-is-compared-only-when-the-share-unit-is-verified",
+          "level": 3,
+          "markdown": "The filing must show one class of ordinary common stock that matches the ticker. Otherwise the value is shown without a price relationship.\n\n- **Why:** A depositary receipt or a second class can stand for a different number of shares.\n- **Rejected:** assuming that one quoted unit is one share.\n- **Source:** No published source. This is a project choice."
+        },
+        {
+          "heading": "The price is a recent quote, and a past date gets no comparison",
+          "id": "the-price-is-a-recent-quote-and-a-past-date-gets-no-comparison",
+          "level": 3,
+          "markdown": "A quote is reused for at most five minutes by default.\n\n- **Why:** The data source of current quotes does not give a dependable quote for an earlier date.\n- **Rejected:** comparing a past value with today's price.\n- **Source:** No published source. This is a project choice."
+        },
+        {
+          "heading": "A Canadian or US dollar quote is converted with the previous day's Bank of Canada rate",
+          "id": "a-canadian-or-us-dollar-quote-is-converted-with-the-previous-days-bank-of-canada-rate",
+          "level": 3,
+          "markdown": "Other currency pairs are not converted.\n\n- **Why:** A day's rate is published during that day, so only an earlier day's rate is certain to be known.\n- **Rejected:** using the same day's rate, or another source of rates.\n- **Source:** [Bank of Canada, daily exchange rates](https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/): rates are \"published once each business day by 16:30 ET.\" Using the previous day's rate, and only for this currency pair, is a project choice."
+        },
+        {
+          "heading": "An exchange rate more than seven days older than the quote is not used",
+          "id": "an-exchange-rate-more-than-seven-days-older-than-the-quote-is-not-used",
+          "level": 3,
+          "markdown": "The price relationship is then not given, and the result says why.\n\n- **Why:** Seven days covers the usual gaps for weekends and holidays.\n- **Rejected:** using the newest rate of any age.\n- **Source:** No published source. This is a project choice."
+        },
+        {
           "heading": "Source notes",
           "id": "source-notes",
           "level": 2,
@@ -920,6 +1004,72 @@
           "id": "reason-codes",
           "level": 2,
           "markdown": "Whenever the status is anything other than `ok`, the analysis also gives a reason code and a message that says the same thing in words. A script or the desktop app can act on the code; the message is for reading. A successful analysis has no code. These are the codes this strategy can give, with when each happens:\n\n- [Missing input](help:terms/reason-missing-input) (`missing_fact`): the data source has no value for earnings per share or book value per share, or for the anchor filing.\n- [Not available as of](help:terms/reason-not-available-as-of) (`not_available_as_of`): a value exists, but it was not public at the as-of date, or the data source gave no date when it became public.\n- [Insufficient history](help:terms/reason-insufficient-history) (`insufficient_history`): fewer than three fiscal years of earnings are available and none was left out for a reason of its own.\n- [Earlier basis](help:terms/reason-earlier-basis) (`earlier_basis`): the earnings of the older years are on a different basis from the newest, so they are not combined.\n- [Ambiguous fact](help:terms/reason-ambiguous-fact) (`ambiguous_fact`): the filings give two values for one fiscal year, or share counts that cannot be used.\n- [Incompatible inputs](help:terms/reason-incompatible-inputs) (`incompatible_period`, `incompatible_currency`, `incompatible_units` or `incompatible_scope`): an input is not for the anchor filing's fiscal year, the book value inputs are not for one period end, not in one currency or in shares, or carry preferred shares; or the earnings years differ in currency, units or scope.\n- [Data source error](help:terms/status-provider-error) (`provider_error`): the data source could not be reached or its answer was rejected.\n- [Security not applicable](help:terms/reason-security-not-applicable) (`instrument_kind_not_applicable`): the security is an ETF, and the method is a company-level valuation.\n- [Override only](help:terms/reason-override-only) (`override_only`): every input was supplied as an override and none came from a data source, so the analysis is not run.\n- [Invalid request](help:terms/reason-invalid-request) (`invalid_request`): the product of the earnings and book value is too large to compute.\n- [Nonpositive input](help:terms/reason-nonpositive-input) (`nonpositive_input`): earnings per share or book value per share is zero or negative, so the Graham Number does not apply to this company."
+        },
+        {
+          "heading": "Design decisions",
+          "id": "design-decisions",
+          "level": 2,
+          "markdown": "These are the choices that can change a Graham Number or whether you get one. The choices that other strategies share are under [shared design decisions](help:documents/finance-math#shared-design-decisions)."
+        },
+        {
+          "heading": "The price limit combines a P/E of 15 and a price-to-book ratio of 1.5",
+          "id": "the-price-limit-combines-a-pe-of-15-and-a-price-to-book-ratio-of-15",
+          "level": 3,
+          "markdown": "The [formula](help:documents/finance-math#graham-number-strategy) solves the combined limit, 22.5, for the price.\n\n- **Why:** These are Graham's two price limits for a defensive investor, and he allows a higher value of one when the other is lower, as long as their product stays within 22.5.\n- **Rejected:** two separate limits, each of which a stock must pass on its own.\n- **Source:** Benjamin Graham, *The Intelligent Investor*, chapter 14. The book itself was not read for this page. Read instead: [Robert Abbott's review of chapter 14](https://www.gurufocus.com/news/704217), which quotes it: the multiplier times the ratio of price to book value \"should not exceed 22.5.\""
+        },
+        {
+          "heading": "Only Graham's two price limits are applied",
+          "id": "only-grahams-two-price-limits-are-applied",
+          "level": 3,
+          "markdown": "The result is a price ceiling. It does not say that a stock passes Graham's other tests for a defensive investor, such as company size, financial strength and dividend record.\n\n- **Why:** The other tests are separate screens. Mixing them into one price would hide which test a stock failed.\n- **Rejected:** calling the result an intrinsic value, or a full defensive-investor screen.\n- **Source:** Benjamin Graham, *The Intelligent Investor*, chapter 14. The book itself was not read for this page. Read instead: [Robert Abbott's review of chapter 14](https://www.gurufocus.com/news/704217), which quotes it among the chapter's other tests. Applying only the two price limits is a project choice."
+        },
+        {
+          "heading": "Earnings are the average of the last three fiscal years",
+          "id": "earnings-are-the-average-of-the-last-three-fiscal-years",
+          "level": 3,
+          "markdown": "The three fiscal years must follow one another, with none missing.\n\n- **Why:** One unusual year then moves the result less.\n- **Rejected:** the latest year, or the last twelve months.\n- **Source:** Benjamin Graham, *The Intelligent Investor*, chapter 14. The book itself was not read for this page. Read instead: [Robert Abbott's review of chapter 14](https://www.gurufocus.com/news/704217), which quotes it: price no more than 15 times \"average earnings of the previous three years.\" Requiring three consecutive years is a project choice."
+        },
+        {
+          "heading": "Book value keeps goodwill and other intangible assets",
+          "id": "book-value-keeps-goodwill-and-other-intangible-assets",
+          "level": 3,
+          "markdown": "Book value is taken from shareholders' equity as the company reports it. Goodwill and other intangible assets are not subtracted. **This differs from Graham's definition**, which subtracts them, so a company with large intangible assets gets a higher Graham Number here than under that definition.\n\n- **Why:** This is the figure as reported, and the application does not silently replace it with tangible book value. Whether to change this is not yet decided.\n- **Rejected:** tangible book value, which subtracts intangible assets.\n- **Source:** [Notes on Graham's *The Interpretation of Financial Statements*](https://novelinvestor.com/notes/the-interpretation-of-financial-statements-by-benjamin-graham/): \"Book Value = total assets – intangible assets – liabilities.\" The book itself was not read for this page."
+        },
+        {
+          "heading": "Preferred equity is subtracted from shareholders' equity",
+          "id": "preferred-equity-is-subtracted-from-shareholders-equity",
+          "level": 3,
+          "markdown": "Book value per share counts only what belongs to common shares. See [companies with preferred shares](help:documents/finance-math#companies-with-preferred-shares).\n\n- **Why:** Preferred holders are paid before common holders.\n- **Rejected:** dividing all shareholders' equity by the common shares.\n- **Source:** [AccountingTools, book value per share](https://www.accountingtools.com/articles/book-value-per-share): \"subtract preferred stock from stockholders' equity.\""
+        },
+        {
+          "heading": "The preferred amount is the larger of the liquidation preference and the balance sheet amount",
+          "id": "the-preferred-amount-is-the-larger-of-the-liquidation-preference-and-the-balance-sheet-amount",
+          "level": 3,
+          "markdown": "When the annual report shows preferred shares but gives no amount that can be relied on, there is no book value. Unpaid cumulative preferred dividends are not subtracted.\n\n- **Why:** The larger amount does not overstate what is left for common shares. A missing amount is not treated as zero.\n- **Rejected:** always using the balance sheet amount, which can be only the par value.\n- **Source:** No published source. This is a project choice."
+        },
+        {
+          "heading": "Missing equity lines are used only when the filing's own figures add up exactly",
+          "id": "missing-equity-lines-are-used-only-when-the-filings-own-figures-add-up-exactly",
+          "level": 3,
+          "markdown": "This covers a filing that does not show preferred shares at all, and one that tags only one of its equity totals. See [equity lines that a filing does not tag](help:documents/finance-math#equity-lines-that-a-filing-does-not-tag).\n\n- **Why:** An exact sum is evidence. A guess or a rounding tolerance could hide preferred shares or a part that others own.\n- **Rejected:** assuming zero, or allowing a small difference.\n- **Source:** No published source. This is a project choice."
+        },
+        {
+          "heading": "Book value is divided by the shares at the year-end",
+          "id": "book-value-is-divided-by-the-shares-at-the-year-end",
+          "level": 3,
+          "markdown": "The number of common shares is the one at the same date as the balance sheet.\n\n- **Why:** Both figures then describe the same day.\n- **Rejected:** the average number of shares over the year, which [some definitions use](https://www.accountingtools.com/articles/book-value-per-share).\n- **Source:** No published source. This is a project choice."
+        },
+        {
+          "heading": "A company that reports under IFRS gets a book value only when its share classes can be separated",
+          "id": "a-company-that-reports-under-ifrs-gets-a-book-value-only-when-its-share-classes-can-be-separated",
+          "level": 3,
+          "markdown": "When the report does not state capital by class in a way that adds up, there is no book value. See [book value per common share](help:documents/finance-math#book-value-per-common-share).\n\n- **Why:** A class of shares that is not stated cannot be taken as zero.\n- **Rejected:** treating all share capital as common.\n- **Source:** No published source. This is a project choice."
+        },
+        {
+          "heading": "Zero or negative earnings or book value means the method does not apply",
+          "id": "zero-or-negative-earnings-or-book-value-means-the-method-does-not-apply",
+          "level": 3,
+          "markdown": "No number is shown.\n\n- **Why:** The square root of a negative product has no meaning, and a loss-making company does not meet the limits that the formula comes from.\n- **Rejected:** showing zero, or using the absolute value.\n- **Source:** No published source. This is a project choice."
         }
       ],
       "title": "Graham Number Strategy Guide"
@@ -2388,7 +2538,7 @@
       "name": "Factor 22.5"
     },
     "graham-number-strategy": {
-      "body": "It is independent of Graham Growth Value: a different strategy with a different formula, not an alternative method of the same one. It reads the company's financial statements from SEC filings; see [SEC EDGAR ticker list](help:terms/sec-ticker-list).\n\nRelated terms: [Graham Number factor](help:terms/graham-number-factor), [defensive investor](help:terms/defensive-investor).",
+      "body": "It is independent of Graham Growth Value: a different strategy with a different formula, not an alternative method of the same one. It reads the company's financial statements from SEC filings; see [SEC EDGAR ticker list](help:terms/sec-ticker-list).\n\nRelated terms: [Graham Number factor](help:terms/graham-number-factor), [defensive investor](help:terms/defensive-investor).\n\n[How this strategy was designed](help:documents/graham-number#design-decisions)",
       "definition": "A screening strategy that combines positive earnings per share and book value per share to estimate a conservative maximum indicated price.",
       "group": "graham-number-strategy-terms",
       "name": "Graham Number Strategy"

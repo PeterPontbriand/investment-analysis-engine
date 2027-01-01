@@ -980,6 +980,8 @@ It is independent of Graham Growth Value: a different strategy with a different 
 
 Related terms: [Graham Number factor](#graham-number-factor), [defensive investor](#defensive-investor).
 
+[How this strategy was designed](strategies/GRAHAM_NUMBER.md#design-decisions)
+
 <a id="graham-number"></a>
 ### Graham Number
 The square root of 22.5 times EPS times BVPS, a price ceiling that expresses Graham's defensive limits of P/E 15 and P/B 1.5.

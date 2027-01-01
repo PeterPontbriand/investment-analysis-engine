@@ -307,6 +307,90 @@ Whenever the status is anything other than `ok`, the analysis also gives a reaso
 - [Invalid request](../GLOSSARY.md#reason-invalid-request) (`invalid_request`): the product of the earnings and book value is too large to compute.
 - [Nonpositive input](../GLOSSARY.md#reason-nonpositive-input) (`nonpositive_input`): earnings per share or book value per share is zero or negative, so the Graham Number does not apply to this company.
 
+## Design decisions
+
+These are the choices that can change a Graham Number or whether you get one. The choices that other strategies share are under [shared design decisions](../FINANCE_MATH.md#shared-design-decisions).
+
+### The price limit combines a P/E of 15 and a price-to-book ratio of 1.5
+
+The [formula](../FINANCE_MATH.md#graham-number-strategy) solves the combined limit, 22.5, for the price.
+
+- **Why:** These are Graham's two price limits for a defensive investor, and he allows a higher value of one when the other is lower, as long as their product stays within 22.5.
+- **Rejected:** two separate limits, each of which a stock must pass on its own.
+- **Source:** Benjamin Graham, *The Intelligent Investor*, chapter 14. The book itself was not read for this page. Read instead: [Robert Abbott's review of chapter 14](https://www.gurufocus.com/news/704217), which quotes it: the multiplier times the ratio of price to book value "should not exceed 22.5."
+
+### Only Graham's two price limits are applied
+
+The result is a price ceiling. It does not say that a stock passes Graham's other tests for a defensive investor, such as company size, financial strength and dividend record.
+
+- **Why:** The other tests are separate screens. Mixing them into one price would hide which test a stock failed.
+- **Rejected:** calling the result an intrinsic value, or a full defensive-investor screen.
+- **Source:** Benjamin Graham, *The Intelligent Investor*, chapter 14. The book itself was not read for this page. Read instead: [Robert Abbott's review of chapter 14](https://www.gurufocus.com/news/704217), which quotes it among the chapter's other tests. Applying only the two price limits is a project choice.
+
+### Earnings are the average of the last three fiscal years
+
+The three fiscal years must follow one another, with none missing.
+
+- **Why:** One unusual year then moves the result less.
+- **Rejected:** the latest year, or the last twelve months.
+- **Source:** Benjamin Graham, *The Intelligent Investor*, chapter 14. The book itself was not read for this page. Read instead: [Robert Abbott's review of chapter 14](https://www.gurufocus.com/news/704217), which quotes it: price no more than 15 times "average earnings of the previous three years." Requiring three consecutive years is a project choice.
+
+### Book value keeps goodwill and other intangible assets
+
+Book value is taken from shareholders' equity as the company reports it. Goodwill and other intangible assets are not subtracted. **This differs from Graham's definition**, which subtracts them, so a company with large intangible assets gets a higher Graham Number here than under that definition.
+
+- **Why:** This is the figure as reported, and the application does not silently replace it with tangible book value. Whether to change this is not yet decided.
+- **Rejected:** tangible book value, which subtracts intangible assets.
+- **Source:** [Notes on Graham's *The Interpretation of Financial Statements*](https://novelinvestor.com/notes/the-interpretation-of-financial-statements-by-benjamin-graham/): "Book Value = total assets – intangible assets – liabilities." The book itself was not read for this page.
+
+### Preferred equity is subtracted from shareholders' equity
+
+Book value per share counts only what belongs to common shares. See [companies with preferred shares](../FINANCE_MATH.md#companies-with-preferred-shares).
+
+- **Why:** Preferred holders are paid before common holders.
+- **Rejected:** dividing all shareholders' equity by the common shares.
+- **Source:** [AccountingTools, book value per share](https://www.accountingtools.com/articles/book-value-per-share): "subtract preferred stock from stockholders' equity."
+
+### The preferred amount is the larger of the liquidation preference and the balance sheet amount
+
+When the annual report shows preferred shares but gives no amount that can be relied on, there is no book value. Unpaid cumulative preferred dividends are not subtracted.
+
+- **Why:** The larger amount does not overstate what is left for common shares. A missing amount is not treated as zero.
+- **Rejected:** always using the balance sheet amount, which can be only the par value.
+- **Source:** No published source. This is a project choice.
+
+### Missing equity lines are used only when the filing's own figures add up exactly
+
+This covers a filing that does not show preferred shares at all, and one that tags only one of its equity totals. See [equity lines that a filing does not tag](../FINANCE_MATH.md#equity-lines-that-a-filing-does-not-tag).
+
+- **Why:** An exact sum is evidence. A guess or a rounding tolerance could hide preferred shares or a part that others own.
+- **Rejected:** assuming zero, or allowing a small difference.
+- **Source:** No published source. This is a project choice.
+
+### Book value is divided by the shares at the year-end
+
+The number of common shares is the one at the same date as the balance sheet.
+
+- **Why:** Both figures then describe the same day.
+- **Rejected:** the average number of shares over the year, which [some definitions use](https://www.accountingtools.com/articles/book-value-per-share).
+- **Source:** No published source. This is a project choice.
+
+### A company that reports under IFRS gets a book value only when its share classes can be separated
+
+When the report does not state capital by class in a way that adds up, there is no book value. See [book value per common share](../FINANCE_MATH.md#book-value-per-common-share).
+
+- **Why:** A class of shares that is not stated cannot be taken as zero.
+- **Rejected:** treating all share capital as common.
+- **Source:** No published source. This is a project choice.
+
+### Zero or negative earnings or book value means the method does not apply
+
+No number is shown.
+
+- **Why:** The square root of a negative product has no meaning, and a loss-making company does not meet the limits that the formula comes from.
+- **Rejected:** showing zero, or using the absolute value.
+- **Source:** No published source. This is a project choice.
+
 ## Related user documentation
 <!-- help:exclude -->
 
