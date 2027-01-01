@@ -179,7 +179,7 @@ def test_a_run_stored_before_the_rsi_method_setting_is_read_and_says_it_used_cut
     stored = _run().model_dump(mode="json")
     stored["requested_config"]["config_schema_version"] = 2
     del stored["requested_config"]["rsi_method"]
-    run = AnalysisRun.model_validate_json(json.dumps(stored))
+    run = AnalysisRun.model_validate_json(json.dumps(stored, ensure_ascii=False))
     assert run.config_schema_version == 2
     document = project_run_document(run, codecs=EVIDENCE_BY_KEY, documents=DOCUMENTS_BY_KEY)
     assert isinstance(document, MomentumDocument)
