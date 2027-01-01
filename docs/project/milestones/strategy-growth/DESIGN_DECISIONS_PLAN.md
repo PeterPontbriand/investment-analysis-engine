@@ -17,7 +17,7 @@ sources. It serves the [Strategy growth](../../MASTER_PLAN.md#strategy-growth) w
 | Order | Work | Status | Completed |
 | :--- | :--- | :--- | :--- |
 | 1 | [Plan record (DD.0)](#dd0-plan-record) | Complete | 2026-12-31 |
-| 2 | [Graham Number pilot (DD.1)](#dd1-graham-number-pilot) | Next | |
+| 2 | [Graham Number pilot (DD.1)](#dd1-graham-number-pilot) | In progress | |
 | 3 | [Every other strategy, and the checks (DD.2)](#dd2-every-other-strategy-and-the-checks) | Planned | |
 | 4 | [Portfolio shows the section (DD.3)](#dd3-portfolio-shows-the-section) | Planned | |
 | 5 | [Assistant shows the section (DD.4)](#dd4-assistant-shows-the-section) | Planned | |
