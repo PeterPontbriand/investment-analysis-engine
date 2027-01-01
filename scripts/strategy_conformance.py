@@ -142,6 +142,7 @@ DESCRIPTOR_FIELDS: dict[str, object] = {
     "headline_terms": Mapping[str, str],
     "code_terms": Mapping[str, Mapping[str, str]],
     "term": str,
+    "older_method_versions": tuple[int, ...],
 }
 """The documented descriptor fields and their types; a change here is a reviewed change to the contract."""
 
@@ -766,6 +767,8 @@ def _round_trip_entry_gaps(entry: StoredRun, codecs: Mapping[tuple[str, str], Ev
         gaps.append(f"{item.label}: the behavior's decode does not return the result its encode stored")
     if entry.decode(codecs) != entry.result:
         gaps.append(f"{item.label}: decode_evidence does not return the result execute stored")
+    if any(version >= item.method_version for version in item.older_method_versions):
+        gaps.append(f"{item.label}: an older method version is not below the current version {item.method_version}")
     return gaps
 
 

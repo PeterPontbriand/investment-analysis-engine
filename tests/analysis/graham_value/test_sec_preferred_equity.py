@@ -7,22 +7,27 @@ JPMorgan Chase's figures are those of the 2026-12-05 capture of SEC Company Fact
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any
 
 import pytest
 
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
-from investment_analysis_engine.data.financial.facts import FinancialField
-from investment_analysis_engine.data.financial.provenance import ResolvedInput
+from investment_analysis_engine.data.financial.cache import InMemoryResolvedInputCache
+from investment_analysis_engine.data.financial.facts import FinancialFactRequest, FinancialField
+from investment_analysis_engine.data.financial.provenance import FinancialSubjectKind, ResolvedInput
 from investment_analysis_engine.data.financial.resolution_trace import ResolutionOutcome
+from investment_analysis_engine.data.financial.resolver import InputResolver
+from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PROVIDER_ID
 from investment_analysis_engine.reporting.input_provenance import investor_input_lines
-from tests.analysis.graham_value.test_sec_bvps_hardening import _resolve_bvps
+from tests.analysis.graham_value.test_sec_bvps_hardening import NOW, _adapter, _resolve_bvps
 from tests.analysis.graham_value.test_sec_equity_lines_preferred import JPM, _observation, _payload
 
 LIQUIDATION = "PreferredStockLiquidationPreferenceValue"
 WITH_PAID_IN = "PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount"
 PLAIN = "PreferredStockValue"
+ARREARS = "PreferredStockAmountOfPreferredDividendsInArrears"
 WITH_PAID_IN_GROSS = "PreferredStockIncludingAdditionalPaidInCapital"
 NOT_ESTABLISHED = (
     "The company has preferred shares, and the amount of preferred equity could not be established from the annual "
@@ -51,8 +56,9 @@ def _amount_component(lines: Mapping[str, float], *, count: float | None = 40.0)
     assert result.status is CalculationStatus.OK, result.reason
     assert result.resolved_input is not None
     assert result.resolved_input.lineage is not None
-    equity, amount, shares = result.resolved_input.lineage.components
+    equity, amount, intangibles, shares = result.resolved_input.lineage.components
     assert amount.field_name == FinancialField.PREFERRED_EQUITY.value
+    assert intangibles.value == 0
     assert result.resolved_input.value == pytest.approx((equity.value - amount.value) / shares.value)
     return amount
 
@@ -168,3 +174,70 @@ def test_the_evidence_names_which_amount_was_subtracted() -> None:
     assert result.resolved_input is not None
     text = "\n".join(investor_input_lines("Book value per share", result.resolved_input))
     assert "Preferred equity, liquidation preference (" in text
+
+
+def _with_arrears(*observations: dict[str, Any]) -> dict[str, Any]:
+    payload = _payload({"StockholdersEquity": 10_000, LIQUIDATION: 1_200}, shares=100.0)
+    payload["facts"]["us-gaap"][ARREARS] = {"units": {"USD": list(observations)}}
+    return payload
+
+
+@pytest.mark.parametrize("start", [None, "2024-10-01"])
+def test_unpaid_preferred_dividends_are_subtracted_too(start: str | None) -> None:
+    observation = _observation(300) if start is None else {**_observation(300), "start": start}
+
+    result = _resolve_bvps("BANK", _with_arrears(observation))
+
+    assert result.resolved_input is not None
+    assert result.resolved_input.value == pytest.approx((10_000 - 1_200 - 300) / 100)
+    assert result.resolved_input.lineage is not None
+    amount = result.resolved_input.lineage.components[1]
+    assert amount.value == 1_500
+    assert amount.provider_field == f"derived:us-gaap:{LIQUIDATION}+us-gaap:{ARREARS}"
+    assert "preferred_dividends_in_arrears=300" in amount.notes
+    text = "\n".join(investor_input_lines("Book value per share", result.resolved_input))
+    assert "Preferred equity, liquidation preference and unpaid dividends (" in text
+
+
+def test_the_largest_stated_amount_of_unpaid_dividends_is_used() -> None:
+    result = _resolve_bvps("BANK", _with_arrears(_observation(100), {**_observation(300), "start": "2024-10-01"}))
+
+    assert result.resolved_input is not None
+    assert result.resolved_input.value == pytest.approx((10_000 - 1_500) / 100)
+
+
+@pytest.mark.parametrize("change", [{"accn": "0000000000-20-000001"}, {"end": "2001-12-31"}])
+def test_unpaid_dividends_of_another_report_or_date_are_ignored(change: dict[str, str]) -> None:
+    result = _resolve_bvps("BANK", _with_arrears({**_observation(300), **change}))
+
+    assert result.resolved_input is not None
+    assert result.resolved_input.value == pytest.approx((10_000 - 1_200) / 100)
+
+
+def test_a_negative_amount_of_unpaid_dividends_gives_no_book_value() -> None:
+    result = _resolve_bvps("BANK", _with_arrears(_observation(-300)))
+
+    assert result.status is CalculationStatus.INPUT_UNAVAILABLE
+    assert result.reason_code is ReasonCode.INCOMPATIBLE_SCOPE
+    assert result.reason == NOT_ESTABLISHED
+
+
+def test_a_cached_preferred_amount_from_before_the_unpaid_dividends_is_not_reused() -> None:
+    cache = InMemoryResolvedInputCache(clock=lambda: NOW)
+    resolver = InputResolver(_adapter("BANK", _with_arrears(_observation(300))), cache=cache, clock=lambda: NOW)
+    request = FinancialFactRequest(
+        subject_kind=FinancialSubjectKind.SECURITY,
+        subject_id="BANK",
+        field_name=FinancialField.PREFERRED_EQUITY,
+        provider_id=SEC_PROVIDER_ID,
+        basis="fiscal_year_end",
+    )
+    current = resolver.resolve(request, use_cache=True).resolved_input
+    assert current is not None
+    earlier = replace(current, value=1_200.0, notes=(f"amount_used={LIQUIDATION}",))
+    cache.put(resolver._build_cache_key(request), earlier)  # noqa: SLF001 - the entry an earlier version stored
+
+    again = resolver.resolve(request, use_cache=True).resolved_input
+
+    assert again is not None
+    assert again.value == 1_500

@@ -692,6 +692,8 @@ When it comes from SEC EDGAR data, it is derived from eligible fiscal-year-end b
 
 Sometimes the equity of a company is only common stock, retained earnings and similar lines, and the lines add up exactly to total equity. In this case the company has no preferred stock, so the application calculates book value per share.
 
+In the Graham Number, goodwill and other intangible assets are subtracted too, because Benjamin Graham did not count them. That figure is [tangible book value](#tangible-book-value) per share.
+
 When a company has preferred stock, the application subtracts its amount, as stated in the annual report, from total equity before it divides by the common shares.
 
 For a company that reports under [IFRS](#ifrs), book value per share is its ordinary shareholders' equity: total equity less non-controlling interests, less the preference shares and other equity instruments the filing states, divided by the ordinary shares outstanding. It is calculated only when the filing's share capital by class and its other equity lines add up exactly to total equity.
@@ -728,7 +730,7 @@ It may differ greatly from market value and may not capture internally generated
 ### Tangible Book Value / Tangible BVPS
 Book value after subtracting goodwill and other intangible assets, in total or per share.
 
-It is a distinct variation and must never be silently substituted for ordinary book value or BVPS.
+It is lower than ordinary book value for a company that has such assets, and it can be negative. The [Graham Number](#graham-number) uses it.
 
 <a id="cagr"></a>
 ### CAGR (Compound Annual Growth Rate)
@@ -980,6 +982,8 @@ It is independent of Graham Growth Value: a different strategy with a different 
 
 Related terms: [Graham Number factor](#graham-number-factor), [defensive investor](#defensive-investor).
 
+[How this strategy was designed](strategies/GRAHAM_NUMBER.md#design-decisions)
+
 <a id="graham-number"></a>
 ### Graham Number
 The square root of 22.5 times EPS times BVPS, a price ceiling that expresses Graham's defensive limits of P/E 15 and P/B 1.5.
@@ -989,6 +993,8 @@ It is a commonly used algebraic expression of those combined limits:
 ```text
 sqrt(22.5 × EPS × BVPS)
 ```
+
+BVPS here leaves out goodwill and other intangible assets, as Graham did. See [tangible book value](#tangible-book-value).
 
 The result is a maximum indicated price or screening ceiling when EPS and BVPS are positive. It does not by itself prove that a company satisfies Graham's other defensive-investor criteria or that the stock is a suitable investment.
 

@@ -44,12 +44,16 @@ Earnings per share belong to common shares. The SEC's ticker list does not say w
 The implemented convention is:
 
 ```text
-BVPS = common shareholders' equity / period-end common shares outstanding
+BVPS = (common shareholders' equity - goodwill and other intangible assets) / period-end common shares outstanding
 ```
+
+This is [tangible book value](../GLOSSARY.md#tangible-book-value) per share, because Benjamin Graham did not count intangible assets in book value.
 
 When using [SEC](../GLOSSARY.md#sec) [EDGAR](../GLOSSARY.md#edgar) data, this application derives BVPS conservatively from eligible fiscal-year-end accounting facts rather than pretending that EDGAR provides one universal BVPS field.
 
-When a US company has preferred shares, their amount is subtracted from stockholders' equity, because that part of the equity does not belong to common shareholders. The amount comes from the same annual report: the larger of the liquidation preference and the balance sheet amount. When the report shows preferred shares but gives no amount that can be relied on, there is no book value and the result says so. Unpaid cumulative preferred dividends are not subtracted. See [companies with preferred shares](../FINANCE_MATH.md#companies-with-preferred-shares).
+[Goodwill and other intangible assets](../FINANCE_MATH.md#goodwill-and-other-intangible-assets) come from the same annual report. When the report states none, nothing is subtracted and the result says so.
+
+When a US company has preferred shares, their amount is subtracted from stockholders' equity, because that part of the equity does not belong to common shareholders. The amount comes from the same annual report: the larger of the liquidation preference and the balance sheet amount. When the report shows preferred shares but gives no amount that can be relied on, there is no book value and the result says so. Unpaid cumulative preferred dividends that the report states for the company as a whole are subtracted too. See [companies with preferred shares](../FINANCE_MATH.md#companies-with-preferred-shares).
 
 Some US companies tag only total equity, which includes the part of subsidiaries that others own. The calculation then subtracts the noncontrolling interest that the same filing states, a stated zero included. Without a stated figure there is no book value. See [Financial Math & Data Conventions](../FINANCE_MATH.md#equity-lines-that-a-filing-does-not-tag).
 
@@ -67,7 +71,7 @@ When the anchor filing is stale, because the next annual report was overdue at t
 
 ### Applicability
 
-Positive EPS and BVPS are required. If either is non-positive, the method reports that it is not applicable rather than forcing a zero, complex number, or misleading price estimate.
+Positive EPS and BVPS are required. A company with large goodwill can report positive equity and still have a negative BVPS here. If either is non-positive, the method reports that it is not applicable rather than forcing a zero, complex number, or misleading price estimate.
 
 ### Current-price comparison
 
@@ -258,7 +262,7 @@ Ask:
 - period-end shares outstanding or another share count?
 - ordinary book value or tangible book value?
 
-This application uses a documented common-equity/period-end-share convention and does not silently substitute tangible book value.
+This application uses tangible book value, following Graham: goodwill and other intangible assets are subtracted. Many calculators use reported book value instead, and show a higher Graham Number for a company that has such assets.
 
 ### Publication timing
 
@@ -300,12 +304,122 @@ Whenever the status is anything other than `ok`, the analysis also gives a reaso
 - [Insufficient history](../GLOSSARY.md#reason-insufficient-history) (`insufficient_history`): fewer than three fiscal years of earnings are available and none was left out for a reason of its own.
 - [Earlier basis](../GLOSSARY.md#reason-earlier-basis) (`earlier_basis`): the earnings of the older years are on a different basis from the newest, so they are not combined.
 - [Ambiguous fact](../GLOSSARY.md#reason-ambiguous-fact) (`ambiguous_fact`): the filings give two values for one fiscal year, or share counts that cannot be used.
-- [Incompatible inputs](../GLOSSARY.md#reason-incompatible-inputs) (`incompatible_period`, `incompatible_currency`, `incompatible_units` or `incompatible_scope`): an input is not for the anchor filing's fiscal year, the book value inputs are not for one period end, not in one currency or in shares, or carry preferred shares; or the earnings years differ in currency, units or scope.
+- [Incompatible inputs](../GLOSSARY.md#reason-incompatible-inputs) (`incompatible_period`, `incompatible_currency`, `incompatible_units` or `incompatible_scope`): an input is not for the anchor filing's fiscal year, the book value inputs are not for one period end, not in one currency or in shares, or include preferred shares or intangible assets whose amount cannot be established; or the earnings years differ in currency, units or scope.
 - [Data source error](../GLOSSARY.md#status-provider-error) (`provider_error`): the data source could not be reached or its answer was rejected.
 - [Security not applicable](../GLOSSARY.md#reason-security-not-applicable) (`instrument_kind_not_applicable`): the security is an ETF, and the method is a company-level valuation.
 - [Override only](../GLOSSARY.md#reason-override-only) (`override_only`): every input was supplied as an override and none came from a data source, so the analysis is not run.
 - [Invalid request](../GLOSSARY.md#reason-invalid-request) (`invalid_request`): the product of the earnings and book value is too large to compute.
-- [Nonpositive input](../GLOSSARY.md#reason-nonpositive-input) (`nonpositive_input`): earnings per share or book value per share is zero or negative, so the Graham Number does not apply to this company.
+- [Nonpositive input](../GLOSSARY.md#reason-nonpositive-input) (`nonpositive_input`): earnings per share, or book value per share after intangible assets are subtracted, is zero or negative, so the Graham Number does not apply to this company.
+
+## Design decisions
+
+These are the choices that can change a Graham Number or whether you get one. The choices that other strategies share are under [shared design decisions](../FINANCE_MATH.md#shared-design-decisions).
+
+### The price limit combines a P/E of 15 and a price-to-book ratio of 1.5
+
+The [formula](../FINANCE_MATH.md#graham-number-strategy) solves the combined limit, 22.5, for the price.
+
+- **Why:** These are Graham's two price limits for a defensive investor, and he allows a higher value of one when the other is lower, as long as their product stays within 22.5.
+- **Rejected:** two separate limits, each of which a stock must pass on its own.
+- **Source:** Benjamin Graham, *The Intelligent Investor*, chapter 14, quoted in [Robert Abbott's review of chapter 14](https://www.gurufocus.com/news/704217): the multiplier times the ratio of price to book value "should not exceed 22.5."
+
+### Only Graham's two price limits are applied
+
+The result is a price ceiling. It does not say that a stock passes Graham's other tests for a defensive investor, such as company size, financial strength and dividend record.
+
+- **Why:** The other tests are separate screens. Mixing them into one price would hide which test a stock failed.
+- **Rejected:** calling the result an intrinsic value, or a full defensive-investor screen.
+- **Source:** Benjamin Graham, *The Intelligent Investor*, chapter 14, described in [Robert Abbott's review of chapter 14](https://www.gurufocus.com/news/704217), which goes through all of the tests.
+
+### Earnings are the average of the last three fiscal years
+
+The three fiscal years must follow one another, with none missing.
+
+- **Why:** One unusual year then moves the result less.
+- **Rejected:** the latest year, or the last twelve months.
+- **Source:** Benjamin Graham, *The Intelligent Investor*, chapter 14, quoted in [Robert Abbott's review of chapter 14](https://www.gurufocus.com/news/704217): price no more than 15 times "average earnings of the previous three years." Requiring three consecutive years is a project choice.
+
+### Goodwill and other intangible assets are subtracted from book value
+
+Goodwill, trademarks, patents and similar assets are subtracted in full. A company that has grown by buying others can therefore have a much lower Graham Number than its reported equity suggests, or none.
+
+- **Why:** This is Graham's own definition of book value. He did not count assets that cannot be measured with confidence.
+- **Rejected:** shareholders' equity as the company reports it, which many calculators use and which gives a higher Graham Number.
+- **Source:** Benjamin Graham, [*The Interpretation of Financial Statements*](https://archive.org/details/interpretationof00grah), chapter 20, page 41: book value is found by adding up all the assets "(excluding intangibles)"; and chapter 22, page 45: "In finding the net book value all the intangibles should be deducted." [GuruFocus](https://www.gurufocus.com/news/180928/graham-number-and-warren-buffett-portfolio) also calculates its Graham Number from tangible book value.
+- **Changed:** in the first release after 1.5.0. Release 1.5.0 and earlier releases do not subtract these assets. A result saved by one of them keeps its number.
+
+### Organization expense and bond discount need no subtraction of their own
+
+Graham also leaves out two items that companies of his time could show as assets: the cost of setting up the company, and the part of a bond discount that is not yet written off. Under US accounting rules neither one is an asset today. The cost of setting up a company is an expense at once. A bond discount is shown as a reduction of the debt, and the debt is taken as the balance sheet shows it.
+
+- **Why:** The balance sheet no longer counts these items as assets, so there is no asset to leave out.
+- **Rejected:** adding the bond discount back to the debt.
+- **Source:** Benjamin Graham, [*The Interpretation of Financial Statements*](https://archive.org/details/interpretationof00grah), chapter 22, page 45: "Such deferred charges as organization expense and unamortized bond discount should also be excluded." The Journal of Accountancy describes the current rules for [startup costs](https://www.journalofaccountancy.com/issues/2015/nov/startup-costs-book-vs-tax-treatment.html) and for [debt discounts](https://www.journalofaccountancy.com/issues/2015/jun/fasb-presentation-of-debt-issuance-costs/). Taking the debt as the balance sheet shows it is a project choice.
+
+### A report that states no goodwill or intangible assets has none to subtract
+
+The result then shows zero and says that the annual report states none. When a report states two different amounts for one item, there is no book value. Deferred taxes related to these assets are not added back.
+
+- **Why:** US accounting rules give goodwill its own line on the balance sheet. The SEC requires each class of intangible assets above five percent of total assets to be stated. What a report leaves out is therefore small.
+- **Rejected:** giving no Graham Number to any company that reports no goodwill.
+- **Source:** [Accounting standard ASC 350-20-45-1, in Deloitte's guide](https://dart.deloitte.com/USDART/home/codification/assets/asc350-20/goodwill/chapter-5-presentation-disclosure-requirements/5-2-presentation-disclosure-requirements-for): goodwill "shall be presented as a separate line item." [SEC Regulation S-X, section 210.5-02, item 15](https://www.law.cornell.edu/cfr/text/17/210.5-02): "State separately each class of such assets which is in excess of five percent of the total assets."
+
+### Preferred equity is subtracted from shareholders' equity
+
+Book value per share counts only what belongs to common shares. See [companies with preferred shares](../FINANCE_MATH.md#companies-with-preferred-shares).
+
+- **Why:** Preferred holders are paid before common holders.
+- **Rejected:** dividing all shareholders' equity by the common shares.
+- **Source:** Benjamin Graham, [*The Interpretation of Financial Statements*](https://archive.org/details/interpretationof00grah), chapter 20, page 41: book value per share is found by adding up all the assets "(excluding intangibles), subtracting all liabilities and stock issues ahead of the common, and then dividing by the number of shares."
+
+### The preferred amount is the larger of the liquidation preference and the balance sheet amount
+
+When the annual report shows preferred shares but gives no amount that can be relied on, there is no book value.
+
+- **Why:** Graham's simplest rule is to value preferred shares at the highest of three amounts: par value, call price or market price. The liquidation preference is the amount that an annual report states for what preferred holders are owed. The report does not give a market value for the preferred shares of the whole company, and it rarely gives a total call price.
+- **Rejected:** always using the balance sheet amount, which can be only the par value. Graham's other method, which values a preferred stock with a high dividend from that dividend, is also not used.
+- **Source:** Benjamin Graham, [*The Interpretation of Financial Statements*](https://archive.org/details/interpretationof00grah), chapter 20, page 41: "The simplest rule to follow is to value stocks with preference claims at the highest of their par value, call price, or market price." Using the two amounts that annual reports state is a project choice.
+
+### Unpaid preferred dividends are subtracted
+
+Some preferred shares have cumulative dividends: when the company skips a payment, it still owes it. The amount owed is subtracted together with the preferred shares.
+
+- **Why:** Common holders receive nothing until this debt to the preferred holders is paid.
+- **Rejected:** leaving the amount out.
+- **Source:** Benjamin Graham, [*The Interpretation of Financial Statements*](https://archive.org/details/interpretationof00grah), chapter 20, page 41: "Where there are preferred dividend arrears, these should be deducted as well in arriving at the book value for common."
+- **Limit:** The amount is subtracted when a US company states it for the company as a whole. An amount that a report states only for each series of preferred shares is not found, and neither is the amount of a company that reports under IFRS. Book value is then too high by that amount.
+
+### Missing equity lines are used only when the filing's own figures add up exactly
+
+This covers a filing that does not show preferred shares at all, and one that tags only one of its equity totals. See [equity lines that a filing does not tag](../FINANCE_MATH.md#equity-lines-that-a-filing-does-not-tag).
+
+- **Why:** An exact sum is evidence. A guess or a rounding tolerance could hide preferred shares or a part that others own.
+- **Rejected:** assuming zero, or allowing a small difference.
+- **Source:** No published source. This is a project choice.
+
+### Book value is divided by the shares at the year-end
+
+The number of common shares is the one at the same date as the balance sheet.
+
+- **Why:** Both figures then describe the same day.
+- **Rejected:** the average number of shares over the year, which [some definitions use](https://www.accountingtools.com/articles/book-value-per-share).
+- **Source:** No published source. This is a project choice.
+
+### A company that reports under IFRS gets a book value only when its share classes can be separated
+
+When the report does not state capital by class in a way that adds up, there is no book value. See [book value per common share](../FINANCE_MATH.md#book-value-per-common-share).
+
+- **Why:** A class of shares that is not stated cannot be taken as zero.
+- **Rejected:** treating all share capital as common.
+- **Source:** No published source. This is a project choice.
+
+### Zero or negative earnings or book value means the method does not apply
+
+No number is shown.
+
+- **Why:** The square root of a negative product has no meaning, and a loss-making company does not meet the limits that the formula comes from.
+- **Rejected:** showing zero, or using the absolute value.
+- **Source:** No published source. This is a project choice.
 
 ## Related user documentation
 <!-- help:exclude -->

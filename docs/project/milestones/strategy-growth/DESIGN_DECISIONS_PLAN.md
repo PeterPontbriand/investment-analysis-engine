@@ -7,17 +7,19 @@ sources. It serves the [Strategy growth](../../MASTER_PLAN.md#strategy-growth) w
 
 - **What it is:** a "Design decisions" section in each strategy guide, linked from the end of the strategy's glossary
   entry. A competent user or reviewer can judge the design without reading code or repository documents.
-- **What it is not:** a change to a calculation, to a result, to a stored shape or to the local HTTP API's shape. No
+- **What it is not:** a change to a stored shape or to the local HTTP API's shape. A calculation changes only where it
+  departs from the strategy's originator and the project owner approves the change. No
   decision is attached to a result, and no decision carries a review status.
 - **Rules it follows:** `AGENTS.md`, its interface text rules for the served text, and the decisions DD1 to DD13 in
-  [Appendix A](#appendix-a-decisions-dd1-to-dd13).
+  [Appendix A](#appendix-a-decisions-dd1-to-dd13). A strategy that carries an originator's name follows the
+  originator's decisions ([Appendix B](#appendix-b-decisions-of-2027-01-01)).
 
 ## Sequence and status
 
 | Order | Work | Status | Completed |
 | :--- | :--- | :--- | :--- |
 | 1 | [Plan record (DD.0)](#dd0-plan-record) | Complete | 2026-12-31 |
-| 2 | [Graham Number pilot (DD.1)](#dd1-graham-number-pilot) | Next | |
+| 2 | [Graham Number pilot (DD.1)](#dd1-graham-number-pilot) | In progress | |
 | 3 | [Every other strategy, and the checks (DD.2)](#dd2-every-other-strategy-and-the-checks) | Planned | |
 | 4 | [Portfolio shows the section (DD.3)](#dd3-portfolio-shows-the-section) | Planned | |
 | 5 | [Assistant shows the section (DD.4)](#dd4-assistant-shows-the-section) | Planned | |
@@ -38,14 +40,17 @@ sources. It serves the [Strategy growth](../../MASTER_PLAN.md#strategy-growth) w
 - **Decision:** DD13. Write the Graham Number section, the shared decisions that it uses, and the glossary link. The
   project owner reads them in the Desktop application.
 - **Scope:** `docs/user/strategies/GRAHAM_NUMBER.md`, `docs/user/FINANCE_MATH.md`, `docs/user/GLOSSARY.md` and the
-  generated help bundle. No code.
+  generated help bundle. The Graham Number's book value per share now subtracts goodwill and other intangible assets:
+  the shared SEC reading, the derivation, the method version and the tests.
 - **Branch:** `docs/dd-1-graham-number-decisions`.
-- **Detail:** DD1 to DD8 and DD10 in [Appendix A](#appendix-a-decisions-dd1-to-dd13). ⚠ no slice plan yet.
+- **Detail:** DD1 to DD8 and DD10 in [Appendix A](#appendix-a-decisions-dd1-to-dd13), and
+  [Appendix B](#appendix-b-decisions-of-2027-01-01). ⚠ no slice plan yet.
 
 ### DD.2 every other strategy, and the checks
 
 - **Problem:** the other strategies have no section, and nothing keeps a section present.
-- **Decision:** DD9 and DD13. Write the other sections, portfolio beta included. Add the rule, the test and the
+- **Decision:** DD9 and DD13. Check each calculation against its originator's rules first. A difference goes to the
+  project owner. Write the other sections, portfolio beta included. Add the rule, the test and the
   generator's empty section.
 - **Scope:** the other strategy guides, the shared decisions, the glossary, the help bundle, `scripts/new_strategy.py`,
   the test, and the rule in the [Strategy Development Guide](../../STRATEGY_DEVELOPMENT.md).
@@ -118,3 +123,16 @@ An example of one decision, for a rule with no published source:
 > **An exchange rate more than 7 calendar days old is not used.** The price comparison then gives no result and says
 > why. *Why:* the longest normal gap between published rates is about 4 days. *Rejected:* use the latest rate of any
 > age. *Source:* no published source. This is a project choice.
+
+## Appendix B. Decisions of 2027-01-01
+
+Made by the project owner while reading the Graham Number pilot.
+
+- A strategy that carries the name of its originator follows the originator's decisions. The project does not override
+  them, because the applications are an educational tool.
+- The Graham Number subtracts goodwill and other intangible assets from book value, as Graham defined it. The change is
+  part of DD.1 and does not wait for an issue (this replaces DD8's order of work for this case).
+- The Graham Number also subtracts unpaid cumulative preferred dividends, as Graham's page on book value says
+  (*The Interpretation of Financial Statements*, chapter 20, page 41).
+- A source line names the page that was read and what it is. It does not say that a book was not read (this replaces
+  the last part of DD6).

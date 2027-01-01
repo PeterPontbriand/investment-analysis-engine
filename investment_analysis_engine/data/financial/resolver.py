@@ -22,6 +22,7 @@ from investment_analysis_engine.data.financial.facts import (
     ANNUAL_PERIOD_FIELDS,
     FINANCIAL_FIELD_LABELS,
     INSTANT_SERIES_FIELDS,
+    PREFERRED_ARREARS_NOTE,
     UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE,
     AnnualSeriesFacts,
     AnnualSeriesProvider,
@@ -37,6 +38,7 @@ from investment_analysis_engine.data.financial.facts import (
     ProviderAmountSource,
     ProviderFact,
     ProviderShareSource,
+    UnestablishedIntangibleAmountError,
     UnestablishedPreferredAmountError,
     UnprovenCommonShareError,
     UnsupportedMappingError,
@@ -871,7 +873,8 @@ class InputResolver:
         The derived path requires parent stockholders' equity, period-end common
         shares outstanding, and either same-period zero preferred-share evidence or
         a same-period preferred equity amount to subtract. The resolver itself never
-        interprets missing preferred-share data as zero.
+        interprets missing preferred-share data as zero. Every derived path also
+        subtracts the same-period goodwill and other intangible assets.
         """
         if request.field_name is not FinancialField.BVPS:
             reason = f"resolve_bvps requires a BVPS request (received {request.field_name.value})."
@@ -1348,76 +1351,30 @@ class InputResolver:
         *,
         use_cache: bool,
     ) -> InputResolutionResult:
-        """Derive BVPS as ``(equity - preference capital) / ordinary shares`` from reconciled IFRS evidence."""
-        now = self._clock()
+        """Derive BVPS from reconciled IFRS evidence: owners' equity less preference capital and intangible assets."""
         equity = equity_result.resolved_input
         capital = capital_result.resolved_input
         shares = shares_result.resolved_input
         assert equity is not None
         assert capital is not None
         assert shares is not None
-        components = (equity, capital, shares)
         failure = _bvps_capital_alignment_failure(equity, capital, shares)
         if failure is not None:
-            code, message = failure
-            return InputResolutionResult(
-                status=CalculationStatus.INPUT_UNAVAILABLE,
-                reason=message,
-                reason_code=code,
-                resolution_trace=_derivation_outcome_trace(
-                    trace, FinancialField.BVPS.value, ResolutionOutcome.UNAVAILABLE, message, now=now
-                ),
-            )
-        value = (equity.value - capital.value) / shares.value
-        if not math.isfinite(value):
-            reason = "BVPS derivation produced a non-finite value."
-            return InputResolutionResult(
-                status=CalculationStatus.PROVIDER_ERROR,
-                reason=reason,
-                provider_failure=_rejected_answer(request),
-                resolution_trace=_derivation_outcome_trace(
-                    trace, FinancialField.BVPS.value, ResolutionOutcome.ERROR, reason, now=now
-                ),
-            )
-        available_ats = [component.available_at for component in components if component.available_at is not None]
-        retrieved_ats = [component.retrieved_at for component in components if component.retrieved_at is not None]
-        derived = ResolvedInput(
-            field_name=FinancialField.BVPS.value,
-            value=value,
-            source_kind=SourceKind.DERIVED,
-            resolved_at=now,
-            basis=request.basis,
-            units=FinancialUnit.CURRENCY_PER_SHARE.value,
-            currency=equity.currency,
-            provider_id=request.provider_id,
-            observation_period_end=equity.observation_period_end,
-            available_at=max(available_ats) if len(available_ats) == len(components) else None,
-            as_of=request.as_of,
-            retrieved_at=max(retrieved_ats) if retrieved_ats else None,
-            lineage=ComponentLineage(
-                transformation="(owners_equity - preference_capital) / ordinary_shares_outstanding",
-                components=components,
-            ),
+            return _bvps_unavailable(*failure, trace, now=self._clock())
+        return self._bvps_less_intangibles(
+            request,
+            equity,
+            capital,
+            shares,
+            trace,
+            deducted=capital.value,
+            transformation="(owners_equity - preference_capital - intangible_assets) / ordinary_shares_outstanding",
             notes=(
-                "measurement_basis=ordinary equity per period-end ordinary share",
+                "measurement_basis=tangible ordinary equity per period-end ordinary share",
                 "preference share capital and other equity instruments deducted from owners' equity; "
                 "the filing's class and component amounts reconcile exactly",
-                "no independent split normalization applied; source filing share/EPS "
-                "restatement semantics are retained",
             ),
-        )
-        if use_cache and self._cache is not None:
-            self._cache.put(self._build_derived_cache_key(request), derived)
-        return InputResolutionResult(
-            status=CalculationStatus.OK,
-            resolved_input=derived,
-            resolution_trace=_derivation_outcome_trace(
-                trace,
-                FinancialField.BVPS.value,
-                ResolutionOutcome.SUCCESS,
-                "Derived book value per share from ordinary equity and ordinary shares.",
-                now=now,
-            ),
+            use_cache=use_cache,
         )
 
     def _derive_bvps_from_components(  # noqa: PLR0911
@@ -1550,69 +1507,24 @@ class InputResolver:
         *,
         use_cache: bool,
     ) -> InputResolutionResult:
-        """Derive BVPS as stockholders' equity per common share, the preferred share count being zero."""
-        now = self._clock()
-        value = equity.value / shares.value
-        if not math.isfinite(value):
-            reason = "BVPS derivation produced a non-finite value."
-            return InputResolutionResult(
-                status=CalculationStatus.PROVIDER_ERROR,
-                reason=reason,
-                provider_failure=_rejected_answer(request),
-                resolution_trace=_derivation_outcome_trace(
-                    trace,
-                    FinancialField.BVPS.value,
-                    ResolutionOutcome.ERROR,
-                    reason,
-                    now=now,
-                ),
-            )
-
-        components = (equity, preferred, shares)
-        available_ats = [component.available_at for component in components if component.available_at is not None]
-        available_at = max(available_ats) if len(available_ats) == len(components) else None
-        retrieved_ats = [component.retrieved_at for component in components if component.retrieved_at is not None]
-        retrieved_at = max(retrieved_ats) if retrieved_ats else None
-        resolved_at = now
-        lineage = ComponentLineage(
-            transformation=("stockholders_equity / common_shares_outstanding; zero preferred-share evidence guard"),
-            components=components,
-        )
-        derived = ResolvedInput(
-            field_name=FinancialField.BVPS.value,
-            value=value,
-            source_kind=SourceKind.DERIVED,
-            resolved_at=resolved_at,
-            basis=request.basis,
-            units=FinancialUnit.CURRENCY_PER_SHARE.value,
-            currency=equity.currency,
-            provider_id=request.provider_id,
-            observation_period_end=equity.observation_period_end,
-            available_at=available_at,
-            as_of=request.as_of,
-            retrieved_at=retrieved_at,
-            lineage=lineage,
+        """Derive BVPS from stockholders' equity less intangible assets, the preferred share count being zero."""
+        return self._bvps_less_intangibles(
+            request,
+            equity,
+            preferred,
+            shares,
+            trace,
+            deducted=0.0,
+            transformation=(
+                "(stockholders_equity - intangible_assets) / common_shares_outstanding; "
+                "zero preferred-share evidence guard"
+            ),
             notes=(
-                "measurement_basis=common equity per period-end common share",
+                "measurement_basis=tangible common equity per period-end common share",
                 "stockholders_equity accepted as common equity only because same-period "
                 "preferred-share evidence resolved to zero",
-                "no independent split normalization applied; source filing share/EPS "
-                "restatement semantics are retained",
             ),
-        )
-
-        if use_cache and self._cache is not None:
-            self._cache.put(self._build_cache_key(request), derived)
-        return InputResolutionResult(
-            status=CalculationStatus.OK,
-            resolved_input=derived,
-            resolution_trace=_derivation_outcome_trace(
-                trace,
-                FinancialField.BVPS.value,
-                ResolutionOutcome.SUCCESS,
-                "Derived BVPS from compatible same-period components with a zero preferred-share evidence guard.",
-                now=now,
-            ),
+            use_cache=use_cache,
         )
 
     def _bvps_after_preferred_equity(  # noqa: PLR0913
@@ -1625,8 +1537,7 @@ class InputResolver:
         *,
         use_cache: bool,
     ) -> InputResolutionResult:
-        """Derive BVPS as stockholders' equity less preferred equity, per common share."""
-        now = self._clock()
+        """Derive BVPS from stockholders' equity less preferred equity and intangible assets."""
         equity = equity_result.resolved_input
         amount = amount_result.resolved_input
         shares = shares_result.resolved_input
@@ -1636,8 +1547,56 @@ class InputResolver:
 
         alignment_failure = _bvps_preferred_equity_alignment_failure(equity, amount, shares)
         if alignment_failure is not None:
-            return _bvps_unavailable(*alignment_failure, trace, now=now)
-        value = (equity.value - amount.value) / shares.value
+            return _bvps_unavailable(*alignment_failure, trace, now=self._clock())
+        return self._bvps_less_intangibles(
+            request,
+            equity,
+            amount,
+            shares,
+            trace,
+            deducted=amount.value,
+            transformation="(stockholders_equity - preferred_equity - intangible_assets) / common_shares_outstanding",
+            notes=(
+                "measurement_basis=tangible common equity per period-end common share",
+                "preferred equity deducted from stockholders' equity, with the unpaid cumulative preferred dividends "
+                "that the filing states for the whole company",
+            ),
+            use_cache=use_cache,
+        )
+
+    def _bvps_less_intangibles(  # noqa: PLR0913
+        self,
+        request: FinancialFactRequest,
+        equity: ResolvedInput,
+        preferred: ResolvedInput,
+        shares: ResolvedInput,
+        trace: ResolutionTrace,
+        *,
+        deducted: float,
+        transformation: str,
+        notes: tuple[str, ...],
+        use_cache: bool,
+    ) -> InputResolutionResult:
+        """Subtract goodwill and other intangible assets and divide by the share count: the end of every BVPS path.
+
+        ``preferred`` is the evidence about preferred shares and ``deducted`` the amount it takes from equity. The
+        three components already fit together. Missing intangible assets are never read as zero here: the provider
+        answers zero, with its evidence, when the filing states none.
+        """
+        now = self._clock()
+        intangible_result = self.resolve(
+            _bvps_component_request(request, FinancialField.INTANGIBLE_ASSETS), use_cache=use_cache
+        )
+        trace = trace.extend(intangible_result.resolution_trace)
+        if intangible_result.status is not CalculationStatus.OK:
+            return _bvps_component_failure("intangible_assets", intangible_result, trace, now=now)
+        intangibles = intangible_result.resolved_input
+        assert intangibles is not None
+        failure = _bvps_intangibles_alignment_failure(equity, intangibles)
+        if failure is not None:
+            return _bvps_unavailable(*failure, trace, now=now)
+
+        value = (equity.value - deducted - intangibles.value) / shares.value
         if not math.isfinite(value):
             reason = "BVPS derivation produced a non-finite value."
             return InputResolutionResult(
@@ -1649,7 +1608,7 @@ class InputResolver:
                 ),
             )
 
-        components = (equity, amount, shares)
+        components = (equity, preferred, intangibles, shares)
         available_ats = [component.available_at for component in components if component.available_at is not None]
         retrieved_ats = [component.retrieved_at for component in components if component.retrieved_at is not None]
         derived = ResolvedInput(
@@ -1665,14 +1624,10 @@ class InputResolver:
             available_at=max(available_ats) if len(available_ats) == len(components) else None,
             as_of=request.as_of,
             retrieved_at=max(retrieved_ats) if retrieved_ats else None,
-            lineage=ComponentLineage(
-                transformation="(stockholders_equity - preferred_equity) / common_shares_outstanding",
-                components=components,
-            ),
+            lineage=ComponentLineage(transformation=transformation, components=components),
             notes=(
-                "measurement_basis=common equity per period-end common share",
-                "preferred equity deducted from stockholders' equity; unpaid cumulative preferred dividends are "
-                "not adjusted for",
+                *notes,
+                "goodwill and other intangible assets deducted in full; related deferred taxes are not added back",
                 "no independent split normalization applied; source filing share/EPS "
                 "restatement semantics are retained",
             ),
@@ -1686,7 +1641,7 @@ class InputResolver:
                 trace,
                 FinancialField.BVPS.value,
                 ResolutionOutcome.SUCCESS,
-                "Derived book value per share from stockholders' equity less preferred equity.",
+                "Derived tangible book value per share from compatible same-period components.",
                 now=now,
             ),
         )
@@ -1892,6 +1847,8 @@ class InputResolver:
         """
         if financial_quality_error(stored, input_id=str(key), now=self._clock(), as_of=request.as_of):
             return None
+        if _is_earlier_book_value_measure(stored):
+            return None
         if request.field_name is FinancialField.CURRENT_PRICE and request.as_of is None:
             timing = evaluate_quote_freshness(stored, now=self._clock(), policy=self._quote_freshness_policy)
             if (
@@ -1959,7 +1916,11 @@ class InputResolver:
                     )
                 ),
             )
-        except (UnprovenCommonShareError, UnestablishedPreferredAmountError) as exc:
+        except (
+            UnprovenCommonShareError,
+            UnestablishedPreferredAmountError,
+            UnestablishedIntangibleAmountError,
+        ) as exc:
             reason = str(exc)
             return InputResolutionResult(
                 status=CalculationStatus.INPUT_UNAVAILABLE,
@@ -2376,6 +2337,21 @@ def _rejected_answer(request: FinancialFactRequest) -> ProviderFailureRecord:
     return ProviderFailureRecord(kind=ProviderFailureKind.UNEXPECTED_RESPONSE, provider_id=request.provider_id)
 
 
+def _is_earlier_book_value_measure(stored: ResolvedInput) -> bool:
+    """Return whether a cached input was saved under an earlier book value rule, so it is another measure.
+
+    Earlier rules did not subtract intangible assets, and did not add unpaid dividends to preferred equity.
+    """
+    if stored.field_name == FinancialField.PREFERRED_EQUITY.value:
+        return not any(note.startswith(PREFERRED_ARREARS_NOTE) for note in stored.notes)
+    return (
+        stored.field_name == FinancialField.BVPS.value
+        and stored.source_kind is SourceKind.DERIVED
+        and stored.lineage is not None
+        and all(item.field_name != FinancialField.INTANGIBLE_ASSETS.value for item in stored.lineage.components)
+    )
+
+
 def _bvps_component_request(request: FinancialFactRequest, field_name: FinancialField) -> FinancialFactRequest:
     """Build a fiscal-year-end component request inheriting the BVPS analysis boundary."""
     return FinancialFactRequest(
@@ -2396,6 +2372,7 @@ _BVPS_COMPONENT_LABELS: Final[Mapping[str, str]] = MappingProxyType(
         "preference_capital": "Preference capital and other equity instruments",
         "preferred_equity": "The preferred equity amount",
         "ordinary_shares_outstanding": "The ordinary share count",
+        "intangible_assets": "The amount of goodwill and other intangible assets",
     }
 )
 
@@ -2469,6 +2446,22 @@ def _bvps_preferred_equity_alignment_failure(  # noqa: PLR0911
         return (ReasonCode.AMBIGUOUS_FACT, "The reported preferred equity is negative.")
     if shares.value <= 0:
         return (ReasonCode.AMBIGUOUS_FACT, "The reported common share count is not greater than zero.")
+    return None
+
+
+def _bvps_intangibles_alignment_failure(
+    equity: ResolvedInput,
+    intangibles: ResolvedInput,
+) -> tuple[ReasonCode, str] | None:
+    """Return the code and message when the intangible assets cannot be subtracted from equity, else ``None``."""
+    if intangibles.observation_period_end != equity.observation_period_end:
+        return (ReasonCode.INCOMPATIBLE_PERIOD, "Equity and intangible assets are not for one reporting-period end.")
+    if intangibles.currency != equity.currency:
+        return (ReasonCode.INCOMPATIBLE_CURRENCY, "Equity and intangible assets are not in one currency.")
+    if intangibles.units != FinancialUnit.CURRENCY.value:
+        return (ReasonCode.INCOMPATIBLE_UNITS, "The intangible assets are not a currency amount.")
+    if intangibles.value < 0:
+        return (ReasonCode.AMBIGUOUS_FACT, "The reported intangible assets are negative.")
     return None
 
 

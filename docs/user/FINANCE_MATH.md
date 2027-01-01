@@ -164,10 +164,12 @@ The Graham Number has no other EPS basis: it always uses the three-year average,
 ### Book value per common share
 
 ```text
-BVPS = common shareholders' equity / period-end common shares outstanding
+BVPS = (common shareholders' equity - goodwill and other intangible assets) / period-end common shares outstanding
 
 common shareholders' equity = stockholders' equity - preferred equity
 ```
+
+This is tangible book value per share, because Benjamin Graham did not count intangible assets in book value. Only the Graham Number uses it.
 
 A BVPS reported by a data source is usable only when its definition is understood. The SEC EDGAR calculation derives fiscal-year-end BVPS from compatible accounting evidence when a safe direct value is unavailable.
 
@@ -184,9 +186,23 @@ The balance sheet amount that includes additional paid-in capital is accepted as
 
 The calculation subtracts the larger of the liquidation preference and the accepted balance sheet amount, or the one that is available. The result names the amount that was used. When the filing shows preferred shares and neither amount is available, or the filing states two different values for one amount, there is no book value and the result says that the preferred amount could not be established.
 
-Unpaid cumulative preferred dividends are not subtracted. Where a company owes them, common shareholders' equity is lower than the figure shown.
+Unpaid cumulative preferred dividends are added to the preferred equity amount, so they are subtracted too. They come from the same annual report, for the same date. Only an amount for the company as a whole is found. When a report states the unpaid dividends of each series of preferred shares and no total, they are not subtracted, and common shareholders' equity is lower than the figure shown. A stated liquidation preference can already include unpaid dividends. They are then subtracted twice, and the book value is lower than it should be.
 
 This applies to filings tagged in US GAAP. IFRS filers have their own rule, described below.
+
+#### Goodwill and other intangible assets
+
+The amount comes from the same annual report as stockholders' equity, for the same date and in the same currency. A filing can state the same assets more than once, so each asset is counted once:
+
+- Goodwill plus a complete amount of the other intangible assets is used when the filing states both. A complete amount is the total of the other intangible assets, or the assets that are amortized plus those that are not. When both are stated, the larger one is used.
+- Otherwise the line that includes goodwill is used, unless the separate amounts add up to more.
+- When there is no such line, the amounts that the filing does state are used.
+
+When the filing states none of these amounts, nothing is subtracted, and the evidence says that the zero is inferred. US accounting rules give goodwill a balance sheet line of its own, and the SEC requires each class of intangible assets above five percent of total assets to be stated. An asset that a company reports only under a name of its own is not recognized, and is not subtracted.
+
+When the filing states two different values for one amount, or a negative one, there is no book value and the result says that the amount could not be established. Related deferred taxes are not added back. The part of goodwill that belongs to other owners of a subsidiary is not separated. Software that a company reports as equipment, and mortgage servicing rights with a line of their own, are not subtracted.
+
+An IFRS filing is read the same way, from its lines for goodwill, for other intangible assets, and for both together.
 
 #### Equity lines that a filing does not tag
 
@@ -208,9 +224,7 @@ An IFRS filer's book value per share is the ordinary shareholders' equity per or
 - All share capital is total equity less the components. The calculation subtracts the capital of the ordinary class from it. What is left is the preference shares and other equity instruments. This remainder is zero or equals the capital of exactly one stated class. A combined class, or a class that already contains its series such as limited recourse capital notes, is therefore never counted twice.
 - The ordinary share count is the one stated for the ordinary class at the balance-sheet date; an undimensioned count and the cover-page count are never used.
 
-Book value per share is then (total equity less non-controlling interests, less the preference share capital and other equity instruments) divided by the ordinary shares outstanding. A class that is not stated is never taken as zero: a filing that does not state its capital by class, such as Nutrien's, gives no value. Toronto-Dominion Bank at 2025-10-31 gives (127,827 - 11,621) million CAD over 1,689.496 million shares, 68.78 CAD; Royal Bank of Canada gives (139,092 - 11,675) million CAD over 1,400.114 million shares, 91.00 CAD.
-
-Tangible BVPS is a different measure and is not silently substituted.
+Book value per share is then (total equity less non-controlling interests, less the preference share capital and other equity instruments, less goodwill and other intangible assets) divided by the ordinary shares outstanding. A class that is not stated is never taken as zero: a filing that does not state its capital by class, such as Nutrien's, gives no value. Before intangible assets are subtracted, Toronto-Dominion Bank at 2025-10-31 has (127,827 - 11,621) million CAD over 1,689.496 million shares, 68.78 CAD; Royal Bank of Canada has (139,092 - 11,675) million CAD over 1,400.114 million shares, 91.00 CAD.
 
 ### Fiscal year of the inputs
 
@@ -743,6 +757,114 @@ IC = (current_assets - cash - short_term_investments)
 ```
 
 The critical inputs are current assets, current liabilities, net PP&E and cash. Short-term investments are zero when `not_tagged`. Short-term borrowings and the current portion of long-term debt follow the debt-component rule of total debt. Net PP&E is taken as reported, and goodwill and intangibles are excluded. An IC at or below zero is an `ok` value; a ratio that divides by it decides what that means.
+
+## Shared design decisions
+
+Several strategies use these choices. A strategy's guide links here.
+
+### An analysis at a past date uses only what was public then
+
+A filing counts from the day it was accepted, not from the end of its fiscal year.
+
+- **Why:** Otherwise a past analysis would know figures that no investor could have known.
+- **Rejected:** using figures as they are known today.
+- **Source:** No published source. This is a project choice.
+
+### All statement figures come from the newest annual report
+
+Every figure from financial statements must fit the fiscal year of that report, [the anchor filing](#the-anchor-filing). An older year is never used in its place.
+
+- **Why:** Figures from different years do not describe one state of the company.
+- **Rejected:** filling a gap with an older figure.
+- **Source:** No published source. This is a project choice.
+
+### An overdue annual report gives a warning, not a refusal
+
+The result stays, and the warning names the report and its due date. Market capitalization is not given in this case.
+
+- **Why:** The older figures are still what the company last reported, and you should know their age.
+- **Rejected:** refusing every result, or saying nothing.
+- **Source:** No published source. This is a project choice.
+
+### A missing required figure is never treated as zero
+
+The result says that it is unavailable, and why.
+
+- **Why:** A zero would look like a fact that the company reported.
+- **Rejected:** filling gaps with zero or an estimate.
+- **Source:** No published source. This is a project choice.
+
+### Earnings per share are diluted
+
+Diluted earnings per share count the shares that options and convertible securities could add.
+
+- **Why:** Reported diluted figures are the more cautious ones.
+- **Rejected:** basic earnings per share, or figures that a company adjusts itself.
+- **Source:** [Ben Branch, "The Essence of the Benjamin Graham Approach", AAII Journal, 2018](https://www.aaii.com/journal/article/the-essence-of-the-benjamin-graham-approach): "Fully diluted earnings prepared using generally accepted accounting principles (GAAP) are much less likely to mislead."
+
+### Per-share figures need one common share behind the ticker
+
+When a company has several listed tickers, the cover of its annual report must show that your ticker is its only common share.
+
+- **Why:** Earnings and book value per share belong to common shares, and a wrong match gives a wrong number.
+- **Rejected:** using the company's figures for any of its tickers.
+- **Source:** No published source. This is a project choice.
+
+### A result needs at least one figure from a data source
+
+When you supply every input yourself, the analysis is not run.
+
+- **Why:** Nothing would connect the result to the company that the ticker names.
+- **Rejected:** calculating from your inputs alone.
+- **Source:** No published source. This is a project choice.
+
+### Company valuation methods do not apply to a fund
+
+An exchange-traded fund gets no result.
+
+- **Why:** A fund has no earnings or book value of its own in the sense that the methods mean.
+- **Rejected:** combining the figures of the fund's holdings.
+- **Source:** No published source. This is a project choice.
+
+### The price relationship is measured against the calculated value
+
+See the [formula](#reference-value-price-comparison).
+
+- **Why:** It answers how far the price is below or above that value.
+- **Rejected:** measuring the difference against the price.
+- **Source:** No published source. This is a project choice.
+
+### A price is compared only when the share unit is verified
+
+The filing must show one class of ordinary common stock that matches the ticker. Otherwise the value is shown without a price relationship.
+
+- **Why:** A depositary receipt or a second class can stand for a different number of shares.
+- **Rejected:** assuming that one quoted unit is one share.
+- **Source:** No published source. This is a project choice.
+
+### The price is a recent quote, and a past date gets no comparison
+
+A quote is reused for at most five minutes by default.
+
+- **Why:** The data source of current quotes does not give a dependable quote for an earlier date.
+- **Rejected:** comparing a past value with today's price.
+- **Source:** No published source. This is a project choice.
+
+### A Canadian or US dollar quote is converted with the previous day's Bank of Canada rate
+
+Other currency pairs are not converted.
+
+- **Why:** A day's rate is published during that day, so only an earlier day's rate is certain to be known.
+- **Rejected:** using the same day's rate, or another source of rates.
+- **Source:** [Bank of Canada, daily exchange rates](https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/): rates are "published once each business day by 16:30 ET." Using the previous day's rate, and only for this currency pair, is a project choice.
+
+### An exchange rate more than seven days older than the quote is not used
+
+The price relationship is then not given, and the result says why.
+
+- **Why:** Seven days covers the usual gaps for weekends and holidays.
+- **Rejected:** using the newest rate of any age.
+- **Source:** No published source. This is a project choice.
 
 ## Source notes
 

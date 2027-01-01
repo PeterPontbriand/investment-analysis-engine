@@ -46,7 +46,7 @@
   "explanation": {
     "needs": "The Graham Number needs earnings per share: the average of diluted earnings per share over the last three fiscal years.",
     "found": "Earnings per share for SYNTH is zero or negative.",
-    "why_no_number": "The Graham Number is the square root of 22.5 times earnings per share times book value per share, so both must be positive. A company with losses or negative equity is outside what the method values.",
+    "why_no_number": "The Graham Number is the square root of 22.5 times earnings per share times book value per share, so both must be positive. A company with losses is outside what the method values, and so is one whose equity is negative once goodwill and other intangible assets are subtracted.",
     "you_can": "Nothing to do: this describes the company's own figures, not missing data.",
     "term": "unavailable-by-design"
   },

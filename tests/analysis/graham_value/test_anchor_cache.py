@@ -60,6 +60,7 @@ class ComponentProvider(ScriptedProvider):
             FinancialField.STOCKHOLDERS_EQUITY: (100.0, FinancialUnit.CURRENCY, "USD"),
             FinancialField.COMMON_SHARES_OUTSTANDING: (10.0, FinancialUnit.SHARES, None),
             FinancialField.PREFERRED_SHARES_OUTSTANDING: (0.0, FinancialUnit.SHARES, None),
+            FinancialField.INTANGIBLE_ASSETS: (20.0, FinancialUnit.CURRENCY, "USD"),
         }
         if request.field_name in components:
             self.fact_requests.append(request)

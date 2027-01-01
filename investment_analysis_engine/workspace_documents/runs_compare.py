@@ -340,14 +340,14 @@ def _versions_supported(row: Mapping[str, Any], codec: EvidenceCodec) -> bool:
     """
     stored = (
         row["config_schema_version"],
-        row["method_version"],
         row["result_schema_version"],
         row["evidence_codec_version"],
         row["projection_version"],
     )
-    return row["run_schema_version"] in SUPPORTED_RUN_SCHEMA_VERSIONS and stored == (
+    if row["run_schema_version"] not in SUPPORTED_RUN_SCHEMA_VERSIONS:
+        return False
+    return row["method_version"] in codec.readable_method_versions and stored == (
         codec.config_schema_version,
-        codec.method_version,
         codec.result_schema_version,
         codec.evidence_codec_version,
         PROJECTION_VERSION,

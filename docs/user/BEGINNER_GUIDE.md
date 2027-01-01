@@ -58,7 +58,7 @@ Reported annual diluted earnings per share, plus accounting and share informatio
 
 In the standard Graham Number path, this application uses reported diluted EPS from three completed fiscal years to form an average. "Diluted" means the share calculation also allows for certain shares that could be created, for example through employee options.
 
-This application derives BVPS from year-end accounting facts that meet the method's data rules. These include common shareholders' equity (the accounting value left for common owners after liabilities and other claims) and shares outstanding.
+This application derives BVPS from year-end accounting facts that meet the method's data rules. These include common shareholders' equity (the accounting value left for common owners after liabilities and other claims), goodwill and other intangible assets, which are subtracted, and shares outstanding.
 
 The method combines the average EPS and BVPS to produce a [maximum indicated price](GLOSSARY.md#maximum-indicated-price), or screening ceiling (a price limit indicated by this formula). If this application has a current share price for the same kind of share and currency as the financial figures, the result can show how they compare.
 

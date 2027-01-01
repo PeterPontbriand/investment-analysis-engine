@@ -396,7 +396,7 @@ The generator writes the form with no configuration. When the strategy gets a pa
 A saved run records the versions of its configuration, method, result schema and evidence codec, and the reader accepts a run only when each one matches the strategy's current value. A change to any of them can therefore make that strategy's old runs unreadable. The assistant and the evaluator keep references to old runs, so for every shape released since `v1.0.0` the rule is:
 
 - **A change to the stored shape** of the configuration, the result or the evidence keeps a reader for the old shape. The reader maps the old shape to the current one when it reads, and no stored run is rewritten. A test stores a run in the old shape and reads it.
-- **A change to the calculation** (the method version) keeps old runs as they were computed. The run shows the method version that made it. It is never recomputed.
+- **A change to the calculation** (the method version) keeps old runs as they were computed. The run shows the method version that made it. It is never recomputed. When the stored shape is the same, list the earlier version in the descriptor's `older_method_versions`, and its runs stay readable.
 - **A change that cannot keep an old reader** (for example, the old evidence lacks something the new presentation needs) says so in its decision list and names what the user loses. The old run stays readable through the run record call (`GET /v1/runs/{id}/record`), which [SVC.3a](milestones/v0.2/service/SVC_CONTRACT_AND_SLICE_PLAN.md#svc3a--durable-saved-runs-and-stable-references) added.
 
 A run that a pre-release older than `v1.0.0` stored may be refused by version.

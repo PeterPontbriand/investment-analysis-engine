@@ -53,7 +53,8 @@ def test_valuation_field_members() -> None:
     assert FinancialField.PREFERENCE_CAPITAL.value == "preference_capital"
     assert FinancialField.ORDINARY_SHARES_OUTSTANDING.value == "ordinary_shares_outstanding"
     assert FinancialField.PREFERRED_EQUITY.value == "preferred_equity"
-    assert len(list(FinancialField)) == 38
+    assert FinancialField.INTANGIBLE_ASSETS.value == "intangible_assets"
+    assert len(list(FinancialField)) == 39
 
 
 def test_valuation_unit_members() -> None:

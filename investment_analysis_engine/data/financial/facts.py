@@ -106,6 +106,7 @@ def _expected_unit(field_name: FinancialField) -> FinancialUnit:
             FinancialField.STOCKHOLDERS_EQUITY,
             FinancialField.PREFERENCE_CAPITAL,
             FinancialField.PREFERRED_EQUITY,
+            FinancialField.INTANGIBLE_ASSETS,
             FinancialField.OPERATING_CASH_FLOW,
             FinancialField.CAPITAL_EXPENDITURES,
         )
@@ -150,6 +151,7 @@ class FinancialField(StrEnum):
     COMMON_SHARES_OUTSTANDING = "common_shares_outstanding"
     PREFERRED_SHARES_OUTSTANDING = "preferred_shares_outstanding"
     PREFERRED_EQUITY = "preferred_equity"
+    INTANGIBLE_ASSETS = "intangible_assets"
     OPERATING_CASH_FLOW = "operating_cash_flow"
     CAPITAL_EXPENDITURES = "capital_expenditures"
     WEIGHTED_AVERAGE_DILUTED_SHARES = "weighted_average_diluted_shares"
@@ -192,6 +194,7 @@ FINANCIAL_FIELD_LABELS: Final[Mapping[FinancialField, str]] = MappingProxyType(
         FinancialField.COMMON_SHARES_OUTSTANDING: "common shares outstanding",
         FinancialField.PREFERRED_SHARES_OUTSTANDING: "preferred shares outstanding",
         FinancialField.PREFERRED_EQUITY: "preferred equity",
+        FinancialField.INTANGIBLE_ASSETS: "goodwill and other intangible assets",
         FinancialField.OPERATING_CASH_FLOW: "operating cash flow",
         FinancialField.CAPITAL_EXPENDITURES: "capital expenditures",
         FinancialField.WEIGHTED_AVERAGE_DILUTED_SHARES: "weighted average diluted shares",
@@ -380,10 +383,26 @@ class UnprovenCommonShareError(Exception):
     """
 
 
+PREFERRED_ARREARS_NOTE = "preferred_dividends_in_arrears="
+"""The start of the evidence note that gives the unpaid cumulative dividends inside a preferred equity amount."""
+
 UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE: Final = (
     "The company has preferred shares, and the amount of preferred equity could not be established from the annual "
     "report."
 )
+
+
+UNESTABLISHED_INTANGIBLE_AMOUNT_MESSAGE: Final = (
+    "The amount of goodwill and other intangible assets could not be established from the annual report."
+)
+
+
+class UnestablishedIntangibleAmountError(Exception):
+    """A provider has amounts for goodwill or other intangible assets that conflict or cannot be used.
+
+    Like ``UnestablishedPreferredAmountError``, it is not a provider failure: a resolver reports an unavailable input
+    with the reason code ``incompatible_scope``.
+    """
 
 
 class UnestablishedPreferredAmountError(Exception):

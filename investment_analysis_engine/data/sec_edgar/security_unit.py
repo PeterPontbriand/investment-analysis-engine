@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from html.parser import HTMLParser
 
+from investment_analysis_engine.data.financial.facts import FinancialField
 from investment_analysis_engine.data.financial.provenance import ResolvedInput, SourceKind
 
 MAPPING_ID = "sec_domestic_single_common_class_v1"
@@ -358,10 +359,14 @@ def parse_unit_document(markup: str, *, cik: str, ticker: str) -> ParsedUnitDocu
 
 
 def source_leaves(inputs: tuple[ResolvedInput, ...]) -> tuple[ResolvedInput, ...]:
-    """Recover original source leaves, including cached adapter derivations."""
+    """Recover original source leaves, including cached adapter derivations.
+
+    Goodwill and other intangible assets are left out: they are an amount of the whole company, from the filing whose
+    stockholders' equity is checked, so they say nothing about the share unit.
+    """
     leaves: list[ResolvedInput] = []
     for value in inputs:
-        if value.source_kind is SourceKind.OVERRIDE:
+        if value.source_kind is SourceKind.OVERRIDE or value.field_name == FinancialField.INTANGIBLE_ASSETS.value:
             continue
         if value.lineage is not None:
             leaves.extend(source_leaves(value.lineage.components))

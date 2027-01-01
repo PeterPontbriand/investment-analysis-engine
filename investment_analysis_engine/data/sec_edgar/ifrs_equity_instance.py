@@ -18,6 +18,7 @@ from typing import Protocol
 
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.sec_edgar.filing_document import FilingReaderPolicy, read_bounded
+from investment_analysis_engine.data.sec_edgar.intangible_assets import IFRS_INTANGIBLES
 
 _IFRS_NAMESPACE_MARKER = "/ifrs-full"
 _DEI_NAMESPACE_MARKER = "xbrl.sec.gov/dei"
@@ -68,6 +69,7 @@ class IfrsEquityEvidence:
         non_ordinary_capital: Share capital of every class except ordinary, net of treasury shares.
         ordinary_shares: Ordinary shares outstanding at the balance-sheet date.
         lines: The named lines the reading used, in order, for provenance.
+        intangibles: The amounts stated for goodwill and other intangible assets, by concept; empty when none is.
     """
 
     period_end: str
@@ -76,6 +78,7 @@ class IfrsEquityEvidence:
     non_ordinary_capital: Decimal
     ordinary_shares: Decimal
     lines: tuple[tuple[str, Decimal], ...]
+    intangibles: tuple[tuple[str, Decimal], ...]
 
 
 class _Refused(Exception):  # noqa: N818 - control flow inside this module only
@@ -216,6 +219,19 @@ def _net_class_capitals(facts: list[_Fact], currency: str) -> dict[str, Decimal]
     return result
 
 
+def _stated_intangibles(facts: list[_Fact], currency: str) -> tuple[tuple[str, Decimal], ...]:
+    """Return the undimensioned amounts stated for goodwill and other intangible assets, by concept."""
+    found: list[tuple[str, Decimal]] = []
+    for concept in IFRS_INTANGIBLES.names:
+        amount = _currency_amount(facts, concept, ())
+        if amount is None:
+            continue
+        if amount[0] != currency:
+            raise _Refused(IfrsEquityRefusal.CONFLICTING)
+        found.append((concept, amount[1]))
+    return tuple(found)
+
+
 def _read(instance: bytes) -> IfrsEquityEvidence:  # noqa: PLR0912
     if _DOCTYPE.search(instance) is not None:
         raise _Refused(IfrsEquityRefusal.UNREADABLE)
@@ -275,7 +291,9 @@ def _read(instance: bytes) -> IfrsEquityEvidence:  # noqa: PLR0912
     lines.append(("OrdinaryShareCapital", ordinary))
     if matched:
         lines.append((f"NonOrdinaryShareCapital[{matched[0]}]", non_ordinary))
-    return IfrsEquityEvidence(period_end, currency, owners_equity, non_ordinary, count, tuple(lines))
+    return IfrsEquityEvidence(
+        period_end, currency, owners_equity, non_ordinary, count, tuple(lines), _stated_intangibles(facts, currency)
+    )
 
 
 def parse_ifrs_equity(instance: bytes) -> IfrsEquityEvidence | IfrsEquityRefusal:

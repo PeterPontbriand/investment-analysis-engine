@@ -62,11 +62,18 @@ def investor_input_lines(label: str, value: ResolvedInput | None) -> list[str]:
         if parent.lineage is None:
             return
         for item in parent.lineage.components:
-            name = item.field_name.removeprefix("us-gaap:").replace("_", " ")
+            name = item.field_name.removeprefix("us-gaap:").removeprefix("ifrs-full:").replace("_", " ")
             name = {
                 "eps": "Diluted EPS",
                 "CommonStockSharesIssued": "Common shares issued",
                 "TreasuryStockCommonShares": "Treasury shares",
+                "intangible assets": "Goodwill and other intangible assets",
+                "IntangibleAssetsNetExcludingGoodwill": "Other intangible assets",
+                "IntangibleAssetsOtherThanGoodwill": "Other intangible assets",
+                "OtherIntangibleAssetsNet": "Other intangible assets",
+                "FiniteLivedIntangibleAssetsNet": "Intangible assets that are amortized",
+                "IndefiniteLivedIntangibleAssetsExcludingGoodwill": "Intangible assets that are not amortized",
+                "IndefiniteLivedTrademarks": "Trademarks that are not amortized",
                 "preference capital": "Preference capital and other equity instruments",
             }.get(name, name.capitalize())
             if item.field_name == "preferred_equity":
@@ -82,6 +89,10 @@ def investor_input_lines(label: str, value: ResolvedInput | None) -> list[str]:
                     "  Preferred shares are treated as zero under the application's evidence guard; "
                     "not an explicitly reported zero."
                 )
+            if item.field_name == "intangible_assets" and (item.provider_field or "").startswith("inferred:"):
+                lines.append(
+                    "  The annual report states no goodwill or other intangible assets, so nothing is subtracted."
+                )
             components(item)
 
     components(value)
@@ -90,8 +101,9 @@ def investor_input_lines(label: str, value: ResolvedInput | None) -> list[str]:
 
 def _preferred_equity_label(value: ResolvedInput) -> str:
     """Name the preferred equity row, saying which of the two filed amounts it is."""
-    liquidation = (value.provider_field or "").endswith("LiquidationPreferenceValue")
-    return f"Preferred equity, {'liquidation preference' if liquidation else 'balance sheet amount'}"
+    source = value.provider_field or ""
+    amount = "liquidation preference" if "LiquidationPreferenceValue" in source else "balance sheet amount"
+    return f"Preferred equity, {amount}{' and unpaid dividends' if 'DividendsInArrears' in source else ''}"
 
 
 def input_source_label(value: ResolvedInput) -> str:
