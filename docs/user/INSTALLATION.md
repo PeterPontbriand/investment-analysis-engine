@@ -16,7 +16,9 @@ To read, change or run the source code, see [Developer Setup](../project/DEVELOP
 
 The Investment Analysis Suite Manager is the recommended way to install the Engine. Get it from the [download page](https://peterpontbriand.github.io/investment-analysis-suite/), which has all the instructions.
 
-To see results quickly, install the Desktop app as well and open its sample workspace. [The sample and Try it](https://github.com/PeterPontbriand/investment-analysis-desktop/blob/main/docs/user/USING_THE_DESKTOP_APP.md#the-sample-and-try-it) explains how.
+To see results quickly, install the Desktop app as well and open its sample workspace. [The sample and the sample tour](https://github.com/PeterPontbriand/investment-analysis-desktop/blob/main/docs/user/USING_THE_DESKTOP_APP.md#the-sample-and-the-sample-tour) explains how.
+
+After the installation, the Suite Manager also looks after the Engine. Its **Apps** screen starts, stops and restarts the Engine. Its **Settings** screen holds the start at sign-in, your SEC identity, your backups and the removal of your data, and the connected applications. Its **Help** screen makes the diagnostic report and shows the log files.
 
 The rest of this section is for people who want to install the Engine from a terminal, without the Suite Manager.
 
@@ -159,7 +161,7 @@ ian user set --name "Your Name" --email your-email@example.com
 ian user show
 ```
 
-The name and email are kept in the settings folder (see [Where the application keeps its files](#where-the-application-keeps-its-files)), and the next request to the SEC uses them; a running `ian serve` or engine service needs no restart. The desktop application and the local HTTP API set the same name and email.
+The name and email are kept in the settings folder (see [Where the application keeps its files](#where-the-application-keeps-its-files)), and the next request to the SEC uses them; a running `ian serve` or engine service needs no restart. The Suite Manager, the Desktop app and the local HTTP API set the same name and email.
 
 On the command line, `SEC_USER_AGENT` comes first when it is set, in the terminal or in the `.env` file below; then your name and email. The local HTTP API and the desktop application never read `SEC_USER_AGENT`: they use only your name and email.
 
