@@ -39,6 +39,8 @@ ian momentum AAPL \
     --long-window 30
 ```
 
+`--rsi-method cutler` calculates the RSI with [Cutler's method](../GLOSSARY.md#rsi-cutler) instead of [Wilder's](../GLOSSARY.md#rsi-wilder), which is the default.
+
 The settings file is `strategies/momentum.toml` in your settings folder. See [Strategy settings files](../INSTALLATION.md#strategy-settings-files).
 
 ## How the calculation works
@@ -51,7 +53,7 @@ SMA_t(n) = mean(P[t-n+1 : t])
 
 The strategy calculates a short moving average and a long moving average over the historical `Close` series, then evaluates their relationship and whether that relationship changed on the latest observation.
 
-A crossover needs two consecutive valid SMA pairs. Having exactly enough prices for the long SMA establishes today's relationship but not a prior relationship; crossover is unavailable in that case. The RSI uses Wilder's smoothed averages of gains and losses, as specified in [Financial Math](../FINANCE_MATH.md#momentum-strategy).
+A crossover needs two consecutive valid SMA pairs. Having exactly enough prices for the long SMA establishes today's relationship but not a prior relationship; crossover is unavailable in that case. The RSI uses Wilder's smoothed averages of gains and losses, unless you choose Cutler's simple averages, as specified in [Financial Math](../FINANCE_MATH.md#momentum-strategy).
 
 The result's technical evidence retains the data source's original retrieval time and cache origin. Historical daily labels are not verified exchange-close timestamps, and the data source's past adjusted-price vintages are not retained. Observation-date filtering alone is not a guarantee of historical knowability. Missing or nonfinite prices cause a failure with the affected field/date when known; the application does not remove bad rows or substitute an older close. The one exception is a newest day, at most five days old, that has no open, high, low or close yet. The application leaves that day out and writes a warning to the log.
 
@@ -114,7 +116,7 @@ Shows the current moving averages, their relationship, recent crossover informat
 ian momentum AAPL --details
 ```
 
-Explains the SMA windows, crossover requirement, Wilder's RSI averages, price basis and observation coverage. It separates trend from a new crossover event and states the limits of historical date labels.
+Explains the SMA windows, crossover requirement, the RSI averages in use, price basis and observation coverage. It separates trend from a new crossover event and states the limits of historical date labels.
 
 ### `--diagnostics`
 
@@ -176,6 +178,7 @@ Momentum currently obtains historical market-price data from Yahoo Finance throu
 Common causes include:
 
 - different short/long windows;
+- a different [RSI method](../GLOSSARY.md#rsi-method);
 - a different price field, such as adjusted close instead of close;
 - different trading-day coverage;
 - missing-price handling;
@@ -199,7 +202,7 @@ Nothing produced by this strategy is investment advice.
 ## Watchlist options
 <!-- help:exclude -->
 
-`watchlist add-selection momentum` accepts `--short-window`, `--long-window`, `--rsi-period`, `--as-of` and `--no-cache`. A window left out takes the value in the Momentum settings. `--no-cache` bypasses the historical price cache. See [Local Research Workspace](../WORKSPACE.md#strategies-and-their-watchlist-options) for the command that takes them.
+`watchlist add-selection momentum` accepts `--short-window`, `--long-window`, `--rsi-period`, `--rsi-method`, `--as-of` and `--no-cache`. A window left out takes the value in the Momentum settings. `--no-cache` bypasses the historical price cache. See [Local Research Workspace](../WORKSPACE.md#strategies-and-their-watchlist-options) for the command that takes them.
 
 ## Design decisions
 
@@ -222,14 +225,14 @@ The trend says which average is higher now. A crossover says that this changed o
 - **Rejected:** reporting every bullish trend as a buy signal.
 - **Source:** [StockCharts, "Trading using the golden cross"](https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/moving-average-trading-strategies/trading-using-the-golden-cross): the pattern appears when the short average "crosses above" the long one. Showing both facts apart is a project choice.
 
-### The RSI uses Wilder's own averages
+### The RSI uses Wilder's own averages, unless you choose Cutler's
 
-The first average is the simple average of the first 14 gains and losses. After that, each day changes the average by one fourteenth.
+The first average is the simple average of the first 14 gains and losses. After that, each day changes the average by one fourteenth. You can choose [Cutler's RSI](../GLOSSARY.md#rsi-cutler) instead, and the result says which method it used.
 
 - **Why:** J. Welles Wilder created the RSI in 1978, and this is how he calculates it.
-- **Rejected:** a simple average of the last 14 days, a later variant known as Cutler's RSI.
+- **Rejected:** Cutler's RSI as the default. It is a later variant that uses a simple average of the last 14 days.
 - **Source:** [Wikipedia, "Relative strength index"](https://en.wikipedia.org/wiki/Relative_strength_index): "Wilder recommended a smoothing period of 14," with averages "initialized with a simple moving average."
-- **Changed:** in the first release after 1.5.0. Release 1.5.0 and earlier releases use Cutler's variant. A result saved by one of them keeps its number.
+- **Changed:** in the first release after 1.5.0. Release 1.5.0 and earlier releases always use Cutler's method. A result saved by one of them keeps its number. A watchlist entry saved by one of them now uses Wilder's method.
 - **Limit:** The number depends slightly on the first day of the price history.
 
 ### The RSI does not change the trend

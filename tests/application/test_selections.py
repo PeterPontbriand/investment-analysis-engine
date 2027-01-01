@@ -231,8 +231,8 @@ def test_graham_growth_defaults_its_eps_basis_in_the_model() -> None:
     built = build_selection(CONTEXT, GRAHAM_GROWTH.method_id, GROWTH)
 
     assert isinstance(built, GrahamGrowthSelection)
-    assert built.eps_basis == "three_year_average"
-    assert GrahamGrowthSelection.model_fields["eps_basis"].get_default() == "three_year_average"
+    assert built.eps_basis == "fiscal_year"
+    assert GrahamGrowthSelection.model_fields["eps_basis"].get_default() == "fiscal_year"
 
 
 def test_a_nested_field_error_names_the_field_by_its_dotted_name() -> None:

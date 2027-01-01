@@ -23,7 +23,7 @@ from tests._momentum_runs import assert_no_series_resolved, assert_not_calculate
 FIRST_BAR = datetime(2026, 1, 1, 12, tzinfo=UTC)
 EXECUTED_AT = datetime(2026, 2, 1, tzinfo=UTC)
 ONE_SECOND = timedelta(seconds=1)
-CONFIG = MomentumConfig(short_window=2, long_window=5, rsi_period=2)
+CONFIG = MomentumConfig(short_window=2, long_window=5, rsi_period=2, rsi_method="wilder")
 
 
 def _run(closes: list[float], *, as_of: datetime | None) -> MomentumRun:

@@ -298,7 +298,7 @@ def _momentum_presentation() -> MomentumPresentation:
         effective_as_of=metrics.timestamp,
         execution_status=CalculationStatus.OK,
         metrics=metrics,
-        config=MomentumConfig(short_window=20, long_window=50, rsi_period=14),
+        config=MomentumConfig(short_window=20, long_window=50, rsi_period=14, rsi_method="wilder"),
         market_data=context,
     )
 

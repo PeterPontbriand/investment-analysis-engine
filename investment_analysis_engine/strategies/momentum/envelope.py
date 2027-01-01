@@ -25,11 +25,12 @@ from investment_analysis_engine.strategies.momentum.vocabulary import (
     AnalysisId,
     CrossoverState,
     MethodId,
+    MomentumRSIMethod,
     PriceBasis,
     TrendRelationship,
 )
 
-DOCUMENT_SCHEMA_VERSION: Final = 16
+DOCUMENT_SCHEMA_VERSION: Final = 17
 
 
 class MomentumResultPart(DocumentPart):
@@ -77,6 +78,9 @@ class MomentumParametersPart(DocumentPart):
     short_window: int = Field(description="The number of trading days of the short moving average.")
     long_window: int = Field(description="The number of trading days of the long moving average.")
     rsi_period: int = Field(description="The number of trading days of the relative strength index.")
+    rsi_method: MomentumRSIMethod = Field(
+        description="How the relative strength index averaged gains and losses: Wilder's method or Cutler's."
+    )
 
 
 class MomentumSourcePart(DocumentPart):

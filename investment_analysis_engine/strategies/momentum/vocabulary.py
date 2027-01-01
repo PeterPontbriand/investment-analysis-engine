@@ -16,10 +16,21 @@ MethodId = Literal["sma_crossover"]
 ANALYSIS_ID: Final[AnalysisId] = "momentum"
 METHOD_ID: Final[MethodId] = "sma_crossover"
 
-ConfigSchemaVersion = Literal[2]
-CONFIG_SCHEMA_VERSION: Final[ConfigSchemaVersion] = 2
+ConfigSchemaVersion = Literal[3]
+CONFIG_SCHEMA_VERSION: Final[ConfigSchemaVersion] = 3
+OLDER_CONFIG_SCHEMA_VERSIONS: Final = (2,)
+"""The earlier settings shapes the selection reads. Version 2 had no RSI method."""
 METHOD_VERSION: Final = 2
-"""The version of the calculation. Version 2 calculates the RSI with Wilder's averages."""
+"""The version of the calculation. Version 2 calculates the RSI with the method the settings name.
+
+Version 1 always used Cutler's method, and its settings did not say so.
+"""
+
+type MomentumRSIMethod = Literal["wilder", "cutler"]
+"""How the gains and losses of the RSI are averaged."""
+
+DEFAULT_RSI_METHOD: Final[MomentumRSIMethod] = "wilder"
+METHOD_VERSION_1_RSI_METHOD: Final[MomentumRSIMethod] = "cutler"
 
 
 class PriceBasis(StrEnum):
@@ -53,8 +64,18 @@ HEADLINE_TERMS: Final[Mapping[str, str]] = MappingProxyType(
 )
 """The glossary term that explains the label of each headline cell, by the cell's key."""
 
+RSI_METHOD_TERMS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "wilder": "rsi-wilder",
+        "cutler": "rsi-cutler",
+    }
+)
+"""The glossary term of each RSI method; every component name of the code set shares it."""
+
 CODE_TERMS: Final[Mapping[str, Mapping[str, str]]] = MappingProxyType(
     {
+        "MomentumRSIMethod": RSI_METHOD_TERMS,
+        "MomentumSelection.MomentumRSIMethod": RSI_METHOD_TERMS,
         "PriceBasis": MappingProxyType(
             {
                 PriceBasis.LATEST_ADJUSTED_HISTORICAL_CLOSE.value: "price-basis",

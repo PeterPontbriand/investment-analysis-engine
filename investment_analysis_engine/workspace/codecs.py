@@ -55,7 +55,8 @@ class EvidenceCodec:
     ``encode`` raises for an object that is not exactly the strategy's result type. ``decode`` receives the
     stored payload and the run envelope's ticker, and raises ``ValueError`` when the evidence is about
     another ticker. ``older_method_versions`` are earlier versions of the calculation whose stored shape is unchanged:
-    their runs are shown as they were computed.
+    their runs are shown as they were computed. ``older_config_schema_versions`` are earlier settings shapes that the
+    strategy's selection reads as the current one.
     """
 
     label: str
@@ -66,11 +67,17 @@ class EvidenceCodec:
     encode: Callable[[object], StrictJsonMapping]
     decode: Callable[[StrictJsonMapping, str], NativeEvidence]
     older_method_versions: tuple[int, ...] = ()
+    older_config_schema_versions: tuple[int, ...] = ()
 
     @property
     def readable_method_versions(self) -> tuple[int, ...]:
         """Return every method version whose runs this codec reads, the oldest first."""
         return (*self.older_method_versions, self.method_version)
+
+    @property
+    def readable_config_schema_versions(self) -> tuple[int, ...]:
+        """Return every settings version whose runs this codec reads, the oldest first."""
+        return (*self.older_config_schema_versions, self.config_schema_version)
 
 
 def stored_versions(values: Mapping[str, Any]) -> RunVersionNumbers:
@@ -92,7 +99,7 @@ def version_facts(stored: RunVersionNumbers, codec: EvidenceCodec | None) -> Run
         read=RunVersionsRead(
             run_schema_version=SUPPORTED_RUN_SCHEMA_VERSIONS,
             projection_version=(PROJECTION_VERSION,),
-            config_schema_version=None if codec is None else (codec.config_schema_version,),
+            config_schema_version=None if codec is None else codec.readable_config_schema_versions,
             method_version=None if codec is None else codec.readable_method_versions,
             result_schema_version=None if codec is None else (codec.result_schema_version,),
             evidence_codec_version=None if codec is None else (codec.evidence_codec_version,),
@@ -129,8 +136,8 @@ def decode_evidence(run: AnalysisRun, codecs: Mapping[tuple[str, str], EvidenceC
         )
         != (int, int, int)
         or run.method_version not in codec.readable_method_versions
-        or (run.config_schema_version, run.result_schema_version)
-        != (codec.config_schema_version, codec.result_schema_version)
+        or run.config_schema_version not in codec.readable_config_schema_versions
+        or run.result_schema_version != codec.result_schema_version
     ):
         raise UnsupportedRunVersionError(
             "Unsupported Analysis Run method or version.",

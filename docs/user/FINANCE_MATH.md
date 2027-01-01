@@ -106,7 +106,7 @@ crossover = signal[t] - signal[t-1]
 
 A crossover requires valid short and long SMAs at both `t` and `t-1`. At the first valid long-SMA observation, the current trend can be classified while crossover remains unavailable. Zero means no transition between two valid states.
 
-RSI uses Wilder's smoothed averages of gains and losses, and every price in the history counts:
+By default, RSI uses Wilder's smoothed averages of gains and losses, and every price in the history counts:
 
 ```text
 average[n] = mean of the first n gains (or losses)
@@ -114,7 +114,13 @@ average[t] = (average[t-1] × (n - 1) + gain[t] (or loss[t])) / n      for each 
 RSI        = 100 - 100 / (1 + average_gain / average_loss)
 ```
 
-A history that only rises produces 100, one that only falls produces 0, and an entirely flat one produces 50. A period of `n` requires at least `n+1` prices. Invalid observations are rejected in both fetched and preloaded frames; they are not dropped or filled.
+With [Cutler's method](GLOSSARY.md#rsi-cutler), only the last `n` changes count, and the formula of the RSI is the same:
+
+```text
+average[t] = mean of the last n gains (or losses)
+```
+
+A history that only rises produces 100, one that only falls produces 0, and an entirely flat one produces 50. For Cutler's method, this applies to the last `n` changes. A period of `n` requires at least `n+1` prices. Invalid observations are rejected in both fetched and preloaded frames; they are not dropped or filled.
 
 Interpretation:
 
@@ -251,7 +257,7 @@ See the [Graham Number Strategy Guide](strategies/GRAHAM_NUMBER.md).
 ## Graham Growth Value Strategy
 
 ```text
-growth value = normalized EPS
+growth value = EPS
     × (base P/E + growth multiplier × g)
     × baseline AAA yield / current AAA yield
 ```
@@ -266,8 +272,8 @@ baseline AAA yield = 4.4
 
 Where:
 
-- `normalized EPS` is the earnings value supplied on an explicitly documented basis;
-- `g` is expected annual growth in **percentage points** (`6.5` means 6.5%, not `0.065`);
+- `EPS` is the diluted earnings per share of the latest completed fiscal year, or the three-year average when that is chosen (see [EPS basis](#eps-basis));
+- `g` is the expected annual growth over the next seven to ten years in **percentage points** (`6.5` means 6.5%, not `0.065`);
 - `baseline AAA yield` is a historical formula constant, also in percentage points; and
 - `current AAA yield` is the user-supplied current AAA corporate-bond yield, in percentage points.
 
@@ -276,7 +282,7 @@ This is a forecast-dependent growth-stock estimate. It is not the Graham Number.
 ### EPS basis
 
 - Graham Number always uses three-year-average diluted EPS; it has no EPS-basis option.
-- Graham Growth uses three-year-average diluted EPS by default, for every data source. An explicit single completed fiscal-year EPS basis is also supported for reviewed workflows.
+- Graham Growth uses the diluted EPS of the latest completed fiscal year by default, for every data source. The three-year average is an option.
 
 An unsupported basis is rejected rather than silently transformed into a different calculation.
 

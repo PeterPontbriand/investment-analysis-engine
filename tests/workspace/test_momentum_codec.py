@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from uuid import UUID
 
 import pytest
+from pydantic import ValidationError
 
 from investment_analysis_engine.analysis.run_models import RunOutcome
 from investment_analysis_engine.core.analysis_status import CalculationStatus
@@ -40,15 +41,16 @@ from investment_analysis_engine.data.security_unit import (
 from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import ReplayOptions
 from investment_analysis_engine.strategies.momentum.analyzer import MomentumMetrics, MomentumRun
+from investment_analysis_engine.strategies.momentum.envelope import MomentumDocument
 from investment_analysis_engine.strategies.momentum.selection import MomentumSelection
-from investment_analysis_engine.strategy_wiring import EVIDENCE_BY_KEY, REPLAYS_BY_KEY
+from investment_analysis_engine.strategy_wiring import DOCUMENTS_BY_KEY, EVIDENCE_BY_KEY, REPLAYS_BY_KEY
 from investment_analysis_engine.workspace.codecs import (
     InvalidStoredRunError,
     UnsupportedRunVersionError,
     decode_evidence,
 )
 from investment_analysis_engine.workspace.runs import AnalysisRun
-from investment_analysis_engine.workspace_documents.run_replay import project_run
+from investment_analysis_engine.workspace_documents.run_replay import project_run, project_run_document
 from tests._wiring import codecs_with_decode, encode_native
 
 STAMP = datetime(2026, 9, 10, 12, tzinfo=UTC)
@@ -161,7 +163,7 @@ def _run(evidence: MomentumRun | None = None) -> AnalysisRun:
 
 @pytest.mark.parametrize(
     ("method_version", "told", "not_told"),
-    [(1, "not Wilder smoothing", "Wilder's smoothed"), (2, "Wilder's smoothed", "not Wilder smoothing")],
+    [(1, "RSI uses Cutler's method", "RSI uses Wilder's"), (2, "RSI uses Wilder's", "Cutler")],
 )
 def test_a_stored_run_describes_the_rsi_it_was_computed_with(method_version: int, told: str, not_told: str) -> None:
     run = _run().model_copy(update={"method_version": method_version})
@@ -170,6 +172,23 @@ def test_a_stored_run_describes_the_rsi_it_was_computed_with(method_version: int
     )
     assert told in text
     assert not_told not in text
+
+
+def test_a_run_stored_before_the_rsi_method_setting_is_read_and_says_it_used_cutlers_method() -> None:
+    """The settings of version 2 had no RSI method, and method version 1 always used simple averages."""
+    stored = _run().model_dump(mode="json")
+    stored["requested_config"]["config_schema_version"] = 2
+    del stored["requested_config"]["rsi_method"]
+    run = AnalysisRun.model_validate_json(json.dumps(stored))
+    assert run.config_schema_version == 2
+    document = project_run_document(run, codecs=EVIDENCE_BY_KEY, documents=DOCUMENTS_BY_KEY)
+    assert isinstance(document, MomentumDocument)
+    assert document.parameters.rsi_method == "cutler"
+
+
+def test_a_run_of_an_unknown_settings_version_is_refused() -> None:
+    with pytest.raises(ValidationError, match="must match requested_config"):
+        AnalysisRun.model_validate({**_run().model_dump(), "config_schema_version": 1})
 
 
 def test_full_typed_round_trip_through_json_envelope() -> None:

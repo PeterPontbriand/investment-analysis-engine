@@ -616,7 +616,7 @@ TTM EPS is a current-looking accounting measure but is not the same as one compl
 ### Three-Year-Average EPS
 The arithmetic mean of EPS from three completed fiscal years.
 
-It is the standard Graham Number earnings basis, and the Graham Growth Value strategy's basis when it uses SEC EDGAR earnings data, reflecting Graham's defensive-investor emphasis on average earnings over the preceding three years.
+It is the Graham Number's earnings basis, and an option of the Graham Growth Value strategy for a company whose last year was unusual, reflecting Graham's defensive-investor emphasis on average earnings over the preceding three years.
 
 <a id="normalized-eps"></a>
 ### Normalized EPS / Normal Earnings
@@ -910,7 +910,27 @@ The values are explained in [Bullish Trend](#trend-bullish), [Bearish Trend](#tr
 ### RSI (Relative Strength Index)
 An indicator from 0 to 100 that compares the size of recent price gains with recent losses.
 
-The Momentum strategy uses the averages of J. Welles Wilder, who created the RSI, with a default period of 14 price changes. See [Financial Math](FINANCE_MATH.md#momentum-strategy) for the formula and zero-loss/flat-window conventions.
+The Momentum strategy uses a default period of 14 price changes. The [RSI method](#rsi-method) says how it averages the gains and losses. See [Financial Math](FINANCE_MATH.md#momentum-strategy) for the formula and zero-loss/flat-window conventions.
+
+<a id="rsi-method"></a>
+### RSI Method
+How the RSI averages gains and losses. You can choose between two methods.
+
+Both give a number from 0 to 100, but the numbers can differ by several points on the same day. Compare two RSI values only when they use the same method and the same period.
+
+The values are explained in [Wilder's RSI](#rsi-wilder), [Cutler's RSI](#rsi-cutler).
+
+<a id="rsi-wilder"></a>
+### Wilder's RSI
+The original form of the RSI, as Welles Wilder published it in 1978. It is the default of the Momentum strategy.
+
+Each day changes the average gain and the average loss a little, so older price changes keep a small effect that fades with time. See [RSI Method](#rsi-method) for the other choice.
+
+<a id="rsi-cutler"></a>
+### Cutler's RSI
+A variant of the RSI that uses simple averages. Only the price changes of the last period count, and each counts the same.
+
+The number can jump when a large price change leaves the period. See [RSI Method](#rsi-method) for the other choice.
 
 <a id="ema"></a>
 ### EMA (Exponential Moving Average)
@@ -1089,15 +1109,15 @@ The initial conventional value is 2.0.
 
 <a id="eps-basis"></a>
 ### EPS Basis
-Which earnings figure a valuation uses: the three-year average, or the earnings of one completed fiscal year.
+Which earnings figure a valuation uses: the earnings of the latest completed fiscal year, or the three-year average.
 
-The three-year average smooths a single unusual year. The fiscal-year basis uses one year's earnings as reported.
+The fiscal-year basis uses one year's earnings as reported, and it is the default of the Graham Growth Value strategy. The three-year average smooths a single unusual year.
 
 The values are explained in [Three-Year-Average EPS](#three-year-average-eps), [Fiscal-Year EPS](#fiscal-year-eps).
 
 <a id="fiscal-year-eps"></a>
 ### Fiscal-Year EPS
-The earnings per share of one completed fiscal year, as reported, used instead of a three-year average.
+The earnings per share of the latest completed fiscal year, as reported.
 
 See [EPS Basis](#eps-basis) for the whole set of values.
 

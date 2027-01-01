@@ -6,7 +6,11 @@ from dataclasses import dataclass
 
 from investment_analysis_engine.strategies._shared.tool import tool_context
 from investment_analysis_engine.strategies.graham_growth.analyzer import GrahamGrowthAnalyzer
-from investment_analysis_engine.strategies.graham_growth.config import GrahamGrowthConfig, GrahamGrowthEPSBasis
+from investment_analysis_engine.strategies.graham_growth.config import (
+    DEFAULT_EPS_BASIS,
+    GrahamGrowthConfig,
+    GrahamGrowthEPSBasis,
+)
 from investment_analysis_engine.strategies.graham_growth.service import GrahamGrowthAnalysis
 from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import (
     AnalysisToolArguments,
@@ -19,7 +23,7 @@ from investment_analysis_engine.tool_dispatch.tool_runtime import ToolRuntime
 class GrahamGrowthValueToolArguments(AnalysisToolArguments):
     """Validated arguments for Graham growth-value analysis."""
 
-    eps_basis: GrahamGrowthEPSBasis = "three_year_average"
+    eps_basis: GrahamGrowthEPSBasis = DEFAULT_EPS_BASIS
     expected_growth: FiniteFloat
     current_aaa_yield: PositiveFiniteFloat
     eps_override: FiniteFloat | None = None

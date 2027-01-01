@@ -118,7 +118,7 @@ def _momentum(identity: SecurityIdentityResolution, *, ticker: str = "ACME") -> 
             crossover_signal=1.0,
             timestamp=NOW,
         ),
-        config=MomentumConfig(short_window=20, long_window=50, rsi_period=14),
+        config=MomentumConfig(short_window=20, long_window=50, rsi_period=14, rsi_method="wilder"),
         identity_resolution=identity,
     )
 
@@ -194,7 +194,7 @@ def test_json_contracts_expose_same_snapshot_and_deliberate_versions() -> None:
         json.loads(render_fcf_earnings_growth(fcf_result, PresentationMode.JSON, identity)),
     )
 
-    assert [document["schema_version"] for document in documents] == [16, 17, 17, 19]
+    assert [document["schema_version"] for document in documents] == [17, 17, 17, 19]
     for document in documents:
         snapshot = document["security_identity"]
         assert snapshot["ticker"] == "ACME"

@@ -67,7 +67,7 @@ def test_the_table_of_a_stored_refresh_equals_the_reviewed_layout(isolated_cli_s
         "",
         "         Momentum                      Graham Number                       Graham Growth",
         "Ticker   Trend     RSI    Outcome      Max price      Margin  Outcome      Value          Margin  Outcome",
-        "SYNTH    Bullish   100.0  completed    36.69 USD      —       completed    66.28 USD      —       completed",
+        "SYNTH    Bullish   100.0  completed    36.69 USD      —       completed    86.10 USD      —       completed",
         "MISSING  —         100.0  unavailable  —              —       unavailable  no stored run  —       —",
         "ERROR    —         —      failed       —              —       failed       —              —       failed",
         "",

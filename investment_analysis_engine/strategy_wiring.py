@@ -887,6 +887,7 @@ def evidence_codecs(descriptors: tuple[StrategyDescriptor, ...]) -> tuple[Eviden
         EvidenceCodec(
             label=descriptor.label,
             config_schema_version=descriptor.config_schema_version,
+            older_config_schema_versions=descriptor.behavior.selection_type.older_config_schema_versions,
             method_version=descriptor.method_version,
             result_schema_version=descriptor.result_schema_version,
             evidence_codec_version=descriptor.evidence_codec_version,

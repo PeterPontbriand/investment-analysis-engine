@@ -17,6 +17,7 @@ _LABELS = {
     "short_window": "Short window",
     "long_window": "Long window",
     "rsi_period": "RSI period",
+    "rsi_method": "RSI method",
     "bvps_override": "Book value per share override",
     "eps_override": "Earnings per share override",
     "quote_override": "Share price override",

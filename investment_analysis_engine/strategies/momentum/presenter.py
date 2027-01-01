@@ -49,7 +49,6 @@ from investment_analysis_engine.strategies.momentum.explanations import EXPLANAT
 from investment_analysis_engine.strategies.momentum.vocabulary import (
     ANALYSIS_ID,
     METHOD_ID,
-    METHOD_VERSION,
     CrossoverState,
     PriceBasis,
     TrendRelationship,
@@ -75,8 +74,7 @@ class MomentumPresentation:
     ``captured_sma_spread``/``captured_sma_spread_percent`` from the stored
     run's own presentation inputs instead, so replay never recomputes a
     financial value that a future formula change could silently alter for
-    historical records. ``method_version`` is the version of the calculation that made the result: version 1 used
-    simple averages in the RSI.
+    historical records.
     """
 
     ticker: str
@@ -99,7 +97,6 @@ class MomentumPresentation:
     use_captured_spread: bool = False
     captured_sma_spread: float | None = None
     captured_sma_spread_percent: float | None = None
-    method_version: int = METHOD_VERSION
 
     def __post_init__(self) -> None:
         """Project composed identity evidence when no legacy resolution was supplied."""
@@ -231,10 +228,10 @@ def _technical_detail_lines(p: MomentumPresentation) -> list[str]:
 
 def _rsi_detail_lines(p: MomentumPresentation) -> list[str]:
     """Describe the RSI of the calculation that made the result."""
-    if p.method_version < METHOD_VERSION:
+    if p.config.rsi_method == "cutler":
         return [
-            f"RSI uses simple average gains and losses over {p.config.rsi_period} price changes "
-            "(not Wilder smoothing).",
+            f"RSI uses Cutler's method: simple average gains and losses over {p.config.rsi_period} price changes "
+            "(not Wilder's smoothing).",
             "RSI is 50 for a flat window, 100 for gains only and 0 for losses only.",
         ]
     return [
@@ -558,7 +555,10 @@ def build_momentum_document(p: MomentumPresentation) -> MomentumDocument:
         explanation=_explanation(p),
         result=None if metrics is None else _result_part(p, metrics, spread, spread_percent),
         parameters=MomentumParametersPart(
-            short_window=p.config.short_window, long_window=p.config.long_window, rsi_period=p.config.rsi_period
+            short_window=p.config.short_window,
+            long_window=p.config.long_window,
+            rsi_period=p.config.rsi_period,
+            rsi_method=p.config.rsi_method,
         ),
         source=MomentumSourcePart(
             provider=context.provider_id if context is not None else None,

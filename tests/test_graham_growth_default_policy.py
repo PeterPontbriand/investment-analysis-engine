@@ -34,7 +34,7 @@ def _growth_args(*extra: str) -> list[str]:
     ]
 
 
-def test_growth_default_routes_sec_three_year_average_and_yahoo_quote() -> None:
+def test_growth_default_routes_sec_fiscal_year_earnings_and_yahoo_quote() -> None:
     outcome = AnalysisOutcome(
         document=_Document(), analysis_run_id=None, outcome=RunOutcome.COMPLETED, text_renderer=lambda _mode: "ok"
     )
@@ -47,7 +47,7 @@ def test_growth_default_routes_sec_three_year_average_and_yahoo_quote() -> None:
     assert result.output.strip() == "ok"
     selection = mock_run.call_args.args[1]
     assert isinstance(selection, GrahamGrowthSelection)
-    assert selection.eps_basis == "three_year_average"
+    assert selection.eps_basis == "fiscal_year"
 
 
 def test_growth_rejects_ttm_with_sec_before_provider_access() -> None:

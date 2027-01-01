@@ -26,7 +26,7 @@ from tests._momentum_runs import assert_no_series_resolved, assert_not_calculate
 START = "2026-01-01"
 VARIANT = "1d:adjusted"
 EXECUTED_AT = datetime(2026, 3, 1, tzinfo=UTC)
-CONFIG = MomentumConfig(short_window=2, long_window=5, rsi_period=2)
+CONFIG = MomentumConfig(short_window=2, long_window=5, rsi_period=2, rsi_method="wilder")
 BAR_COUNT = 20
 BOUNDARY_DAY = 10  # the bar dated 2026-01-11
 BOUNDARY = datetime.combine(date(2026, 1, 11), time.max, tzinfo=UTC)  # a date-only boundary

@@ -521,6 +521,10 @@
           "title": "Long Window",
           "type": "integer"
         },
+        "rsi_method": {
+          "$ref": "#/$defs/MomentumRSIMethod",
+          "description": "How the relative strength index averaged gains and losses: Wilder's method or Cutler's."
+        },
         "rsi_period": {
           "description": "The number of trading days of the relative strength index.",
           "title": "Rsi Period",
@@ -535,10 +539,18 @@
       "required": [
         "short_window",
         "long_window",
-        "rsi_period"
+        "rsi_period",
+        "rsi_method"
       ],
       "title": "MomentumParametersPart",
       "type": "object"
+    },
+    "MomentumRSIMethod": {
+      "enum": [
+        "wilder",
+        "cutler"
+      ],
+      "type": "string"
     },
     "MomentumResultPart": {
       "additionalProperties": false,

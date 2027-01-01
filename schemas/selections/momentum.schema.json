@@ -1,6 +1,15 @@
 {
+  "$defs": {
+    "MomentumRSIMethod": {
+      "enum": [
+        "wilder",
+        "cutler"
+      ],
+      "type": "string"
+    }
+  },
   "additionalProperties": false,
-  "description": "Immutable snapshot of the effective Momentum configuration.\n\nThe canonical analysis/method identifiers are fixed to the contract matrix values\n(``momentum`` / ``sma_crossover``) and cannot be overridden or made to disagree\nwith one another. Window and RSI values are materialized from explicit inputs or\nthe current configured policy at creation time; later settings changes do not\naffect an existing selection. ``as_of`` and ``use_cache`` are persisted with the\nselection, so a saved or refreshed run reuses the boundary and cache choice it was\ncreated with.",
+  "description": "Immutable snapshot of the effective Momentum configuration.\n\nThe canonical analysis/method identifiers are fixed to the contract matrix values\n(``momentum`` / ``sma_crossover``) and cannot be overridden or made to disagree\nwith one another. Window and RSI values are materialized from explicit inputs or\nthe current configured policy at creation time; later settings changes do not\naffect an existing selection. ``as_of`` and ``use_cache`` are persisted with the\nselection, so a saved or refreshed run reuses the boundary and cache choice it was\ncreated with.\n\nA selection stored with settings version 2 had no RSI method. It is read as the current version, with the\ndefault RSI method.",
   "properties": {
     "as_of": {
       "anyOf": [
@@ -27,6 +36,13 @@
       "title": "Long window",
       "type": "integer",
       "x-term": "sma-windows"
+    },
+    "rsi_method": {
+      "$ref": "#/$defs/MomentumRSIMethod",
+      "default": "wilder",
+      "description": "How the relative strength index averages gains and losses: Wilder's original method, or Cutler's simple averages.",
+      "title": "RSI method",
+      "x-term": "rsi-method"
     },
     "rsi_period": {
       "description": "Number of trading days the relative strength index looks back over.",

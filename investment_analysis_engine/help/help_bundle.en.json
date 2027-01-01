@@ -475,7 +475,7 @@
           "heading": "Simple moving average",
           "id": "simple-moving-average",
           "level": 3,
-          "markdown": "For a window of `n` observations:\n\n```text\nSMA_t(n) = mean(P[t-n+1 : t])\n```\n\nThe current implementation calculates:\n\n```text\nshort_sma = rolling_mean(Close, short_window)\nlong_sma  = rolling_mean(Close, long_window)\nsignal    = 1 if short_sma > long_sma else 0\ncrossover = signal[t] - signal[t-1]\n```\n\nA crossover requires valid short and long SMAs at both `t` and `t-1`. At the first valid long-SMA observation, the current trend can be classified while crossover remains unavailable. Zero means no transition between two valid states.\n\nRSI uses Wilder's smoothed averages of gains and losses, and every price in the history counts:\n\n```text\naverage[n] = mean of the first n gains (or losses)\naverage[t] = (average[t-1] × (n - 1) + gain[t] (or loss[t])) / n      for each later change\nRSI        = 100 - 100 / (1 + average_gain / average_loss)\n```\n\nA history that only rises produces 100, one that only falls produces 0, and an entirely flat one produces 50. A period of `n` requires at least `n+1` prices. Invalid observations are rejected in both fetched and preloaded frames; they are not dropped or filled.\n\nInterpretation:\n\n- `signal == 1` → short SMA above long SMA → bullish price-momentum state;\n- otherwise → bearish state under the configured rule;\n- positive crossover → transition into the bullish relationship;\n- negative crossover → transition out of the bullish relationship;\n- insufficient history → unavailable moving averages / unknown state rather than invented zeroes.\n\nMachine-readable JSON uses `null` for unavailable numeric outputs rather than non-standard `NaN`.\n\nHistorical observations are truncated to `bar_timestamp <= as_of` before any metric is calculated. With an `as_of` date, a bar dated on or after the day on which the data source gave the history is also left out (see [finished closes](help:documents/finance-math#finished-closes)). The short SMA, long SMA, and RSI use typed metric results: insufficient history produces `status = unavailable`, `reason_code = insufficient_history`, and no numeric value. The short window, the long window and the RSI period are each configurable.\n\nSee the [Momentum Strategy Guide](help:documents/momentum)."
+          "markdown": "For a window of `n` observations:\n\n```text\nSMA_t(n) = mean(P[t-n+1 : t])\n```\n\nThe current implementation calculates:\n\n```text\nshort_sma = rolling_mean(Close, short_window)\nlong_sma  = rolling_mean(Close, long_window)\nsignal    = 1 if short_sma > long_sma else 0\ncrossover = signal[t] - signal[t-1]\n```\n\nA crossover requires valid short and long SMAs at both `t` and `t-1`. At the first valid long-SMA observation, the current trend can be classified while crossover remains unavailable. Zero means no transition between two valid states.\n\nBy default, RSI uses Wilder's smoothed averages of gains and losses, and every price in the history counts:\n\n```text\naverage[n] = mean of the first n gains (or losses)\naverage[t] = (average[t-1] × (n - 1) + gain[t] (or loss[t])) / n      for each later change\nRSI        = 100 - 100 / (1 + average_gain / average_loss)\n```\n\nWith [Cutler's method](help:terms/rsi-cutler), only the last `n` changes count, and the formula of the RSI is the same:\n\n```text\naverage[t] = mean of the last n gains (or losses)\n```\n\nA history that only rises produces 100, one that only falls produces 0, and an entirely flat one produces 50. For Cutler's method, this applies to the last `n` changes. A period of `n` requires at least `n+1` prices. Invalid observations are rejected in both fetched and preloaded frames; they are not dropped or filled.\n\nInterpretation:\n\n- `signal == 1` → short SMA above long SMA → bullish price-momentum state;\n- otherwise → bearish state under the configured rule;\n- positive crossover → transition into the bullish relationship;\n- negative crossover → transition out of the bullish relationship;\n- insufficient history → unavailable moving averages / unknown state rather than invented zeroes.\n\nMachine-readable JSON uses `null` for unavailable numeric outputs rather than non-standard `NaN`.\n\nHistorical observations are truncated to `bar_timestamp <= as_of` before any metric is calculated. With an `as_of` date, a bar dated on or after the day on which the data source gave the history is also left out (see [finished closes](help:documents/finance-math#finished-closes)). The short SMA, long SMA, and RSI use typed metric results: insufficient history produces `status = unavailable`, `reason_code = insufficient_history`, and no numeric value. The short window, the long window and the RSI period are each configurable.\n\nSee the [Momentum Strategy Guide](help:documents/momentum)."
         },
         {
           "heading": "Graham Number Strategy",
@@ -535,13 +535,13 @@
           "heading": "Graham Growth Value Strategy",
           "id": "graham-growth-value-strategy",
           "level": 2,
-          "markdown": "```text\ngrowth value = normalized EPS\n    × (base P/E + growth multiplier × g)\n    × baseline AAA yield / current AAA yield\n```\n\nCurrent conventional constants:\n\n```text\nbase P/E = 8.5\ngrowth multiplier = 2.0\nbaseline AAA yield = 4.4\n```\n\nWhere:\n\n- `normalized EPS` is the earnings value supplied on an explicitly documented basis;\n- `g` is expected annual growth in **percentage points** (`6.5` means 6.5%, not `0.065`);\n- `baseline AAA yield` is a historical formula constant, also in percentage points; and\n- `current AAA yield` is the user-supplied current AAA corporate-bond yield, in percentage points.\n\nThis is a forecast-dependent growth-stock estimate. It is not the Graham Number."
+          "markdown": "```text\ngrowth value = EPS\n    × (base P/E + growth multiplier × g)\n    × baseline AAA yield / current AAA yield\n```\n\nCurrent conventional constants:\n\n```text\nbase P/E = 8.5\ngrowth multiplier = 2.0\nbaseline AAA yield = 4.4\n```\n\nWhere:\n\n- `EPS` is the diluted earnings per share of the latest completed fiscal year, or the three-year average when that is chosen (see [EPS basis](help:documents/finance-math#eps-basis));\n- `g` is the expected annual growth over the next seven to ten years in **percentage points** (`6.5` means 6.5%, not `0.065`);\n- `baseline AAA yield` is a historical formula constant, also in percentage points; and\n- `current AAA yield` is the user-supplied current AAA corporate-bond yield, in percentage points.\n\nThis is a forecast-dependent growth-stock estimate. It is not the Graham Number."
         },
         {
           "heading": "EPS basis",
           "id": "eps-basis",
           "level": 3,
-          "markdown": "- Graham Number always uses three-year-average diluted EPS; it has no EPS-basis option.\n- Graham Growth uses three-year-average diluted EPS by default, for every data source. An explicit single completed fiscal-year EPS basis is also supported for reviewed workflows.\n\nAn unsupported basis is rejected rather than silently transformed into a different calculation."
+          "markdown": "- Graham Number always uses three-year-average diluted EPS; it has no EPS-basis option.\n- Graham Growth uses the diluted EPS of the latest completed fiscal year by default, for every data source. The three-year average is an option.\n\nAn unsupported basis is rejected rather than silently transformed into a different calculation."
         },
         {
           "heading": "Per-share figures of a company with several tickers",
@@ -925,13 +925,13 @@
           "heading": "Graham Growth Value",
           "id": "graham-growth-value",
           "level": 2,
-          "markdown": "The implemented convention is:\n\n```text\ngrowth value = normalized EPS\n    × (base P/E + growth multiplier × expected growth)\n    × baseline AAA yield / current AAA yield\n```\n\nCurrent configurable conventional constants are:\n\n```text\nbase P/E = 8.5\ngrowth multiplier = 2.0\nbaseline AAA yield = 4.4\n```\n\nThey ship with the application and may be overridden key by key in the strategy's settings file, which is read each time an analysis runs; the keys are `base_pe`, `growth_multiplier` and `baseline_aaa_yield`.\n\nExpected growth and both yields are expressed in **percentage points**. For example, an expected growth of 5 means 5%, not `0.05`.\n\nThis method is forecast-dependent. It is not the Graham Number and should not be interpreted as a universally precise intrinsic value."
+          "markdown": "The implemented convention is:\n\n```text\ngrowth value = EPS\n    × (base P/E + growth multiplier × expected growth)\n    × baseline AAA yield / current AAA yield\n```\n\nCurrent configurable conventional constants are:\n\n```text\nbase P/E = 8.5\ngrowth multiplier = 2.0\nbaseline AAA yield = 4.4\n```\n\nThey ship with the application and may be overridden key by key in the strategy's settings file, which is read each time an analysis runs; the keys are `base_pe`, `growth_multiplier` and `baseline_aaa_yield`.\n\nExpected growth and both yields are expressed in **percentage points**. For example, an expected growth of 5 means 5%, not `0.05`.\n\nThis method is forecast-dependent. It is not the Graham Number and should not be interpreted as a universally precise intrinsic value."
         },
         {
           "heading": "The fiscal year of the earnings",
           "id": "the-fiscal-year-of-the-earnings",
           "level": 3,
-          "markdown": "The earnings come from the [anchor filing](help:terms/anchor-filing), the newest annual report filed by the analysis date. The newest fiscal year of the earnings must end on that report's fiscal year-end, on exactly that date. When it ends on another day, the growth value is unavailable and says which dates differ. The analysis never steps back to an older year to produce a number.\n\nWith the three-year average, the three earnings years must also be consecutive fiscal years. When one is missing, the growth value is unavailable and names the missing year. Sometimes a [stock split](help:terms/reason-earlier-basis) or conflicting filings leave years out of the series, and for that reason fewer than three years are left. In this case the message names each year left out and why. The JSON lists them in `left_out_years`.\n\nA value saved from an earlier run is not reused when it is for an older fiscal year: the data source is asked again, once, and keeps the answer. An EPS you supply yourself has no year and is not checked, and then no filing is read and no anchor filing is reported.\n\nWhen the anchor filing is stale, because the next annual report was overdue at the analysis date and none had been filed, the status does not change. The result names the filing and the date the next report was due, and a warning says so; it is the first warning shown."
+          "markdown": "The earnings come from the [anchor filing](help:terms/anchor-filing), the newest annual report filed by the analysis date. The newest fiscal year of the earnings must end on that report's fiscal year-end, on exactly that date. When it ends on another day, the growth value is unavailable and says which dates differ. The analysis never steps back to an older year to produce a number.\n\nWhen you choose the three-year average, the three earnings years must also be consecutive fiscal years. When one is missing, the growth value is unavailable and names the missing year. Sometimes a [stock split](help:terms/reason-earlier-basis) or conflicting filings leave years out of the series, and for that reason fewer than three years are left. In this case the message names each year left out and why. The JSON lists them in `left_out_years`.\n\nA value saved from an earlier run is not reused when it is for an older fiscal year: the data source is asked again, once, and keeps the answer. An EPS you supply yourself has no year and is not checked, and then no filing is read and no anchor filing is reported.\n\nWhen the anchor filing is stale, because the next annual report was overdue at the analysis date and none had been filed, the status does not change. The result names the filing and the date the next report was due, and a warning says so; it is the first warning shown."
         },
         {
           "heading": "Required user-supplied values",
@@ -991,7 +991,7 @@
           "heading": "EPS basis",
           "id": "eps-basis",
           "level": 3,
-          "markdown": "Ask:\n\n- three completed fiscal years averaged together, a trailing twelve months, or a single completed fiscal year?\n- basic EPS or diluted EPS?\n- were stock-split adjustments handled consistently?\n- which exact fiscal periods were used?\n\nThe EPS basis is `three_year_average` (the default, for every data source) or `fiscal_year` for reviewed workflows. `fiscal_year` is a single completed fiscal year's diluted EPS and is a Graham Growth Value-only basis: the Graham Number has only the three-year average. See [Financial Math](help:documents/finance-math#eps-basis) for the authoritative formula-level statement. An unsupported basis is rejected, never silently transformed into a different basis."
+          "markdown": "Ask:\n\n- a single completed fiscal year, a trailing twelve months, or three completed fiscal years averaged together?\n- basic EPS or diluted EPS?\n- were stock-split adjustments handled consistently?\n- which exact fiscal periods were used?\n\nThe EPS basis is `fiscal_year` (the default, for every data source) or `three_year_average`. `fiscal_year` is the diluted EPS of the latest completed fiscal year and is a Graham Growth Value-only basis: the Graham Number has only the three-year average. See [Financial Math](help:documents/finance-math#eps-basis) for the authoritative formula-level statement. An unsupported basis is rejected, never silently transformed into a different basis."
         },
         {
           "heading": "Publication timing",
@@ -1042,10 +1042,16 @@
           "markdown": "The [formula](help:documents/finance-math#graham-growth-value-strategy) uses his numbers: 8.5 for a company that does not grow, two times the growth rate, and a bond yield of 4.4%.\n\n- **Why:** Graham added the bond yield in 1974, because a share is worth less when safe bonds pay more.\n- **Rejected:** his formula of 1962, which has no bond yield.\n- **Source:** [Stockopedia, \"Benjamin Graham formula for growth stocks\"](https://stockopedia.com/content/benjamin-graham-formula-for-growth-stocks-60732): \"Intrinsic Value = EPS * (8.5 + 2g) * 4.4 / Y\", where 8.5 was \"Graham's effective base P/E for a no-growth company.\" [Wikipedia](https://en.wikipedia.org/wiki/Benjamin_Graham_formula) names Graham's article of 1974, \"The Decade 1965-1974\"."
         },
         {
+          "heading": "The earnings are those of the latest fiscal year",
+          "id": "the-earnings-are-those-of-the-latest-fiscal-year",
+          "level": 3,
+          "markdown": "You can choose the average of the last three years instead. That suits a company whose last year was unusual.\n\n- **Why:** Graham's formula starts from what the company earns now, and the growth rate covers the years after that.\n- **Rejected:** the three-year average as the default. For a company that grows, it is lower than its current earnings.\n- **Source:** Benjamin Graham, *The Intelligent Investor*, 2006 edition, chapter 11, page 295: the formula multiplies \"Current (Normal) Earnings.\" On the same page, Graham applies it to General Motors with its earnings of one year, 1963. Using the last annual report, and not the last twelve months, is a project choice.\n- **Changed:** in the first release after 1.5.0. Release 1.5.0 and earlier releases use the three-year average unless you choose one year. A saved analysis or watchlist keeps the earnings it was set up with.\n- **Limit:** One unusual year counts in full. Check the last annual report for large one-time gains or losses."
+        },
+        {
           "heading": "You supply the growth rate, and it covers the next seven to ten years",
           "id": "you-supply-the-growth-rate-and-it-covers-the-next-seven-to-ten-years",
           "level": 3,
-          "markdown": "The growth rate is never estimated, limited or adjusted for you. Enter the yearly growth that you expect over seven to ten years, not the growth of one good year.\n\n- **Why:** The result depends strongly on this number, so it must be a forecast that you chose.\n- **Rejected:** filling in past growth or an analyst's forecast.\n- **Source:** [Stockopedia, \"Benjamin Graham formula for growth stocks\"](https://stockopedia.com/content/benjamin-graham-formula-for-growth-stocks-60732): the growth rate is the one expected \"over the next seven to ten years.\" [Wikipedia, \"Benjamin Graham formula\"](https://en.wikipedia.org/wiki/Benjamin_Graham_formula) quotes Graham's own warning about such forecasts: do not believe that they \"have any high degree of reliability.\" Asking you for the number is a project choice."
+          "markdown": "The growth rate is never estimated, limited or adjusted for you. Enter the yearly growth that you expect over seven to ten years, not the growth of one good year.\n\n- **Why:** The result depends strongly on this number, so it must be a forecast that you chose.\n- **Rejected:** filling in past growth or an analyst's forecast.\n- **Source:** Benjamin Graham, *The Intelligent Investor*, 2006 edition, chapter 11, page 295: the growth rate \"should be that expected over the next seven to ten years.\" [Wikipedia, \"Benjamin Graham formula\"](https://en.wikipedia.org/wiki/Benjamin_Graham_formula) quotes Graham's own warning about such forecasts: do not believe that they \"have any high degree of reliability.\" Asking you for the number is a project choice."
         },
         {
           "heading": "You supply the current yield of AAA corporate bonds",
@@ -1303,7 +1309,7 @@
           "heading": "How the calculation works",
           "id": "how-the-calculation-works",
           "level": 2,
-          "markdown": "For a window of `n` observations:\n\n```text\nSMA_t(n) = mean(P[t-n+1 : t])\n```\n\nThe strategy calculates a short moving average and a long moving average over the historical `Close` series, then evaluates their relationship and whether that relationship changed on the latest observation.\n\nA crossover needs two consecutive valid SMA pairs. Having exactly enough prices for the long SMA establishes today's relationship but not a prior relationship; crossover is unavailable in that case. The RSI uses Wilder's smoothed averages of gains and losses, as specified in [Financial Math](help:documents/finance-math#momentum-strategy).\n\nThe result's technical evidence retains the data source's original retrieval time and cache origin. Historical daily labels are not verified exchange-close timestamps, and the data source's past adjusted-price vintages are not retained. Observation-date filtering alone is not a guarantee of historical knowability. Missing or nonfinite prices cause a failure with the affected field/date when known; the application does not remove bad rows or substitute an older close. The one exception is a newest day, at most five days old, that has no open, high, low or close yet. The application leaves that day out and writes a warning to the log.\n\nIn investor terms:\n\n- short SMA above long SMA → bullish price-momentum state;\n- short SMA not above long SMA → bearish price-momentum state under the current rule;\n- transition into the bullish relationship → bullish crossover;\n- transition out of the bullish relationship → bearish crossover.\n\nSee [Financial Math](help:documents/finance-math#momentum-strategy) for the exact deterministic convention."
+          "markdown": "For a window of `n` observations:\n\n```text\nSMA_t(n) = mean(P[t-n+1 : t])\n```\n\nThe strategy calculates a short moving average and a long moving average over the historical `Close` series, then evaluates their relationship and whether that relationship changed on the latest observation.\n\nA crossover needs two consecutive valid SMA pairs. Having exactly enough prices for the long SMA establishes today's relationship but not a prior relationship; crossover is unavailable in that case. The RSI uses Wilder's smoothed averages of gains and losses, unless you choose Cutler's simple averages, as specified in [Financial Math](help:documents/finance-math#momentum-strategy).\n\nThe result's technical evidence retains the data source's original retrieval time and cache origin. Historical daily labels are not verified exchange-close timestamps, and the data source's past adjusted-price vintages are not retained. Observation-date filtering alone is not a guarantee of historical knowability. Missing or nonfinite prices cause a failure with the affected field/date when known; the application does not remove bad rows or substitute an older close. The one exception is a newest day, at most five days old, that has no open, high, low or close yet. The application leaves that day out and writes a warning to the log.\n\nIn investor terms:\n\n- short SMA above long SMA → bullish price-momentum state;\n- short SMA not above long SMA → bearish price-momentum state under the current rule;\n- transition into the bullish relationship → bullish crossover;\n- transition out of the bullish relationship → bearish crossover.\n\nSee [Financial Math](help:documents/finance-math#momentum-strategy) for the exact deterministic convention."
         },
         {
           "heading": "Point-in-time analysis and cache control",
@@ -1333,7 +1339,7 @@
           "heading": "Why another momentum calculation may disagree",
           "id": "why-another-momentum-calculation-may-disagree",
           "level": 2,
-          "markdown": "Common causes include:\n\n- different short/long windows;\n- a different price field, such as adjusted close instead of close;\n- different trading-day coverage;\n- missing-price handling;\n- different crossover definitions/reporting rules; and\n- different market-data revisions or data source histories.\n\nWhen comparing results, first confirm that both tools are calculating the same indicator over the same price series and dates."
+          "markdown": "Common causes include:\n\n- different short/long windows;\n- a different [RSI method](help:terms/rsi-method);\n- a different price field, such as adjusted close instead of close;\n- different trading-day coverage;\n- missing-price handling;\n- different crossover definitions/reporting rules; and\n- different market-data revisions or data source histories.\n\nWhen comparing results, first confirm that both tools are calculating the same indicator over the same price series and dates."
         },
         {
           "heading": "What this strategy does not currently implement",
@@ -1366,10 +1372,10 @@
           "markdown": "The trend says which average is higher now. A crossover says that this changed on the last day.\n\n- **Why:** A trend can be months old. Calling it a new signal would mislead.\n- **Rejected:** reporting every bullish trend as a buy signal.\n- **Source:** [StockCharts, \"Trading using the golden cross\"](https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/moving-average-trading-strategies/trading-using-the-golden-cross): the pattern appears when the short average \"crosses above\" the long one. Showing both facts apart is a project choice."
         },
         {
-          "heading": "The RSI uses Wilder's own averages",
-          "id": "the-rsi-uses-wilders-own-averages",
+          "heading": "The RSI uses Wilder's own averages, unless you choose Cutler's",
+          "id": "the-rsi-uses-wilders-own-averages-unless-you-choose-cutlers",
           "level": 3,
-          "markdown": "The first average is the simple average of the first 14 gains and losses. After that, each day changes the average by one fourteenth.\n\n- **Why:** J. Welles Wilder created the RSI in 1978, and this is how he calculates it.\n- **Rejected:** a simple average of the last 14 days, a later variant known as Cutler's RSI.\n- **Source:** [Wikipedia, \"Relative strength index\"](https://en.wikipedia.org/wiki/Relative_strength_index): \"Wilder recommended a smoothing period of 14,\" with averages \"initialized with a simple moving average.\"\n- **Changed:** in the first release after 1.5.0. Release 1.5.0 and earlier releases use Cutler's variant. A result saved by one of them keeps its number.\n- **Limit:** The number depends slightly on the first day of the price history."
+          "markdown": "The first average is the simple average of the first 14 gains and losses. After that, each day changes the average by one fourteenth. You can choose [Cutler's RSI](help:terms/rsi-cutler) instead, and the result says which method it used.\n\n- **Why:** J. Welles Wilder created the RSI in 1978, and this is how he calculates it.\n- **Rejected:** Cutler's RSI as the default. It is a later variant that uses a simple average of the last 14 days.\n- **Source:** [Wikipedia, \"Relative strength index\"](https://en.wikipedia.org/wiki/Relative_strength_index): \"Wilder recommended a smoothing period of 14,\" with averages \"initialized with a simple moving average.\"\n- **Changed:** in the first release after 1.5.0. Release 1.5.0 and earlier releases always use Cutler's method. A result saved by one of them keeps its number. A watchlist entry saved by one of them now uses Wilder's method.\n- **Limit:** The number depends slightly on the first day of the price history."
         },
         {
           "heading": "The RSI does not change the trend",
@@ -1866,6 +1872,9 @@
         "crossover",
         "momentum-states",
         "rsi",
+        "rsi-method",
+        "rsi-wilder",
+        "rsi-cutler",
         "ema",
         "macd",
         "price-basis",
@@ -2562,8 +2571,8 @@
       "name": "EPS (Earnings Per Share)"
     },
     "eps-basis": {
-      "body": "The three-year average smooths a single unusual year. The fiscal-year basis uses one year's earnings as reported.\n\nThe values are explained in [Three-Year-Average EPS](help:terms/three-year-average-eps), [Fiscal-Year EPS](help:terms/fiscal-year-eps).",
-      "definition": "Which earnings figure a valuation uses: the three-year average, or the earnings of one completed fiscal year.",
+      "body": "The fiscal-year basis uses one year's earnings as reported, and it is the default of the Graham Growth Value strategy. The three-year average smooths a single unusual year.\n\nThe values are explained in [Three-Year-Average EPS](help:terms/three-year-average-eps), [Fiscal-Year EPS](help:terms/fiscal-year-eps).",
+      "definition": "Which earnings figure a valuation uses: the earnings of the latest completed fiscal year, or the three-year average.",
       "group": "graham-growth-value-strategy-terms",
       "name": "EPS Basis"
     },
@@ -2803,7 +2812,7 @@
     },
     "fiscal-year-eps": {
       "body": "See [EPS Basis](help:terms/eps-basis) for the whole set of values.",
-      "definition": "The earnings per share of one completed fiscal year, as reported, used instead of a three-year average.",
+      "definition": "The earnings per share of the latest completed fiscal year, as reported.",
       "group": "graham-growth-value-strategy-terms",
       "name": "Fiscal-Year EPS"
     },
@@ -3774,10 +3783,28 @@
       "name": "ROA (Return on Assets)"
     },
     "rsi": {
-      "body": "The Momentum strategy uses the averages of J. Welles Wilder, who created the RSI, with a default period of 14 price changes. See [Financial Math](help:documents/finance-math#momentum-strategy) for the formula and zero-loss/flat-window conventions.",
+      "body": "The Momentum strategy uses a default period of 14 price changes. The [RSI method](help:terms/rsi-method) says how it averages the gains and losses. See [Financial Math](help:documents/finance-math#momentum-strategy) for the formula and zero-loss/flat-window conventions.",
       "definition": "An indicator from 0 to 100 that compares the size of recent price gains with recent losses.",
       "group": "momentum-strategy-terms",
       "name": "RSI (Relative Strength Index)"
+    },
+    "rsi-cutler": {
+      "body": "The number can jump when a large price change leaves the period. See [RSI Method](help:terms/rsi-method) for the other choice.",
+      "definition": "A variant of the RSI that uses simple averages. Only the price changes of the last period count, and each counts the same.",
+      "group": "momentum-strategy-terms",
+      "name": "Cutler's RSI"
+    },
+    "rsi-method": {
+      "body": "Both give a number from 0 to 100, but the numbers can differ by several points on the same day. Compare two RSI values only when they use the same method and the same period.\n\nThe values are explained in [Wilder's RSI](help:terms/rsi-wilder), [Cutler's RSI](help:terms/rsi-cutler).",
+      "definition": "How the RSI averages gains and losses. You can choose between two methods.",
+      "group": "momentum-strategy-terms",
+      "name": "RSI Method"
+    },
+    "rsi-wilder": {
+      "body": "Each day changes the average gain and the average loss a little, so older price changes keep a small effect that fades with time. See [RSI Method](help:terms/rsi-method) for the other choice.",
+      "definition": "The original form of the RSI, as Welles Wilder published it in 1978. It is the default of the Momentum strategy.",
+      "group": "momentum-strategy-terms",
+      "name": "Wilder's RSI"
     },
     "sample-workspace": {
       "body": "The sample is a snapshot of real figures. The project prepared it on a past date and supplies it with the application. It opens at once, with no network connection. Its figures are those of that day, not today's. Your own workspace is never touched by it. Each sample workspace starts from a fresh copy, so every one begins the same way. You may have several, each with its own name.\n\nRelated terms: [watchlist](help:terms/watchlist), [analysis run](help:terms/analysis-run).",
@@ -4014,7 +4041,7 @@
       "name": "Test Result"
     },
     "three-year-average-eps": {
-      "body": "It is the standard Graham Number earnings basis, and the Graham Growth Value strategy's basis when it uses SEC EDGAR earnings data, reflecting Graham's defensive-investor emphasis on average earnings over the preceding three years.",
+      "body": "It is the Graham Number's earnings basis, and an option of the Graham Growth Value strategy for a company whose last year was unusual, reflecting Graham's defensive-investor emphasis on average earnings over the preceding three years.",
       "definition": "The arithmetic mean of EPS from three completed fiscal years.",
       "group": "company-financial-measures",
       "name": "Three-Year-Average EPS"

@@ -159,14 +159,14 @@ class AnalysisRun(_FrozenModel):
         if (
             self.analysis_id != requested.analysis_id
             or self.method_id != requested.method_id
-            or self.config_schema_version != requested.config_schema_version
+            or not requested.reads_config_schema_version(self.config_schema_version, requested.config_schema_version)
         ):
             raise ValueError("analysis/method identifiers and version must match requested_config.")
         effective = self.effective_config
         if effective is not None and (
             self.analysis_id != effective.analysis_id
             or self.method_id != effective.method_id
-            or self.config_schema_version != effective.config_schema_version
+            or not effective.reads_config_schema_version(self.config_schema_version, effective.config_schema_version)
         ):
             raise ValueError("analysis/method identifiers and version must match effective_config.")
 

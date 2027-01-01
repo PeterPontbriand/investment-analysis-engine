@@ -191,7 +191,7 @@ def test_watchlist_add_selection_momentum_persists_as_of_and_no_cache() -> None:
     selection = payload["items"][0]["selection"]
     assert selection["as_of"] == "2026-08-01"
     assert selection["use_cache"] is False
-    assert selection["config_schema_version"] == 2
+    assert selection["config_schema_version"] == 3
 
 
 def test_watchlist_add_selection_rejects_invalid_momentum_windows() -> None:

@@ -24,7 +24,7 @@ ian graham-growth KO \
 The implemented convention is:
 
 ```text
-growth value = normalized EPS
+growth value = EPS
     × (base P/E + growth multiplier × expected growth)
     × baseline AAA yield / current AAA yield
 ```
@@ -47,7 +47,7 @@ This method is forecast-dependent. It is not the Graham Number and should not be
 
 The earnings come from the [anchor filing](../GLOSSARY.md#anchor-filing), the newest annual report filed by the analysis date. The newest fiscal year of the earnings must end on that report's fiscal year-end, on exactly that date. When it ends on another day, the growth value is unavailable and says which dates differ. The analysis never steps back to an older year to produce a number.
 
-With the three-year average, the three earnings years must also be consecutive fiscal years. When one is missing, the growth value is unavailable and names the missing year. Sometimes a [stock split](../GLOSSARY.md#reason-earlier-basis) or conflicting filings leave years out of the series, and for that reason fewer than three years are left. In this case the message names each year left out and why. The JSON lists them in `left_out_years`.
+When you choose the three-year average, the three earnings years must also be consecutive fiscal years. When one is missing, the growth value is unavailable and names the missing year. Sometimes a [stock split](../GLOSSARY.md#reason-earlier-basis) or conflicting filings leave years out of the series, and for that reason fewer than three years are left. In this case the message names each year left out and why. The JSON lists them in `left_out_years`.
 
 A value saved from an earlier run is not reused when it is for an older fiscal year: the data source is asked again, once, and keeps the answer. An EPS you supply yourself has no year and is not checked, and then no filing is read and no anchor filing is reported.
 
@@ -241,12 +241,12 @@ Before treating a difference as a bug, compare the conventions.
 
 Ask:
 
-- three completed fiscal years averaged together, a trailing twelve months, or a single completed fiscal year?
+- a single completed fiscal year, a trailing twelve months, or three completed fiscal years averaged together?
 - basic EPS or diluted EPS?
 - were stock-split adjustments handled consistently?
 - which exact fiscal periods were used?
 
-The EPS basis is `three_year_average` (the default, for every data source) or `fiscal_year` for reviewed workflows. `fiscal_year` is a single completed fiscal year's diluted EPS and is a Graham Growth Value-only basis: the Graham Number has only the three-year average. See [Financial Math](../FINANCE_MATH.md#eps-basis) for the authoritative formula-level statement. An unsupported basis is rejected, never silently transformed into a different basis.
+The EPS basis is `fiscal_year` (the default, for every data source) or `three_year_average`. `fiscal_year` is the diluted EPS of the latest completed fiscal year and is a Graham Growth Value-only basis: the Graham Number has only the three-year average. See [Financial Math](../FINANCE_MATH.md#eps-basis) for the authoritative formula-level statement. An unsupported basis is rejected, never silently transformed into a different basis.
 
 #### On the command line
 <!-- help:exclude -->
@@ -311,13 +311,23 @@ The [formula](../FINANCE_MATH.md#graham-growth-value-strategy) uses his numbers:
 - **Rejected:** his formula of 1962, which has no bond yield.
 - **Source:** [Stockopedia, "Benjamin Graham formula for growth stocks"](https://stockopedia.com/content/benjamin-graham-formula-for-growth-stocks-60732): "Intrinsic Value = EPS * (8.5 + 2g) * 4.4 / Y", where 8.5 was "Graham's effective base P/E for a no-growth company." [Wikipedia](https://en.wikipedia.org/wiki/Benjamin_Graham_formula) names Graham's article of 1974, "The Decade 1965-1974".
 
+### The earnings are those of the latest fiscal year
+
+You can choose the average of the last three years instead. That suits a company whose last year was unusual.
+
+- **Why:** Graham's formula starts from what the company earns now, and the growth rate covers the years after that.
+- **Rejected:** the three-year average as the default. For a company that grows, it is lower than its current earnings.
+- **Source:** Benjamin Graham, *The Intelligent Investor*, 2006 edition, chapter 11, page 295: the formula multiplies "Current (Normal) Earnings." On the same page, Graham applies it to General Motors with its earnings of one year, 1963. Using the last annual report, and not the last twelve months, is a project choice.
+- **Changed:** in the first release after 1.5.0. Release 1.5.0 and earlier releases use the three-year average unless you choose one year. A saved analysis or watchlist keeps the earnings it was set up with.
+- **Limit:** One unusual year counts in full. Check the last annual report for large one-time gains or losses.
+
 ### You supply the growth rate, and it covers the next seven to ten years
 
 The growth rate is never estimated, limited or adjusted for you. Enter the yearly growth that you expect over seven to ten years, not the growth of one good year.
 
 - **Why:** The result depends strongly on this number, so it must be a forecast that you chose.
 - **Rejected:** filling in past growth or an analyst's forecast.
-- **Source:** [Stockopedia, "Benjamin Graham formula for growth stocks"](https://stockopedia.com/content/benjamin-graham-formula-for-growth-stocks-60732): the growth rate is the one expected "over the next seven to ten years." [Wikipedia, "Benjamin Graham formula"](https://en.wikipedia.org/wiki/Benjamin_Graham_formula) quotes Graham's own warning about such forecasts: do not believe that they "have any high degree of reliability." Asking you for the number is a project choice.
+- **Source:** Benjamin Graham, *The Intelligent Investor*, 2006 edition, chapter 11, page 295: the growth rate "should be that expected over the next seven to ten years." [Wikipedia, "Benjamin Graham formula"](https://en.wikipedia.org/wiki/Benjamin_Graham_formula) quotes Graham's own warning about such forecasts: do not believe that they "have any high degree of reliability." Asking you for the number is a project choice.
 
 ### You supply the current yield of AAA corporate bonds
 

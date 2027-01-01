@@ -13,10 +13,9 @@ ISO-8601 timestamp
 reads and writes
 --eps -e <float> Explicit EPS override
 --eps-basis <str> EPS basis; defaults to
-three_year_average (also
-accepts an explicit
-fiscal_year basis for
-reviewed workflows)
+fiscal_year, the latest
+completed fiscal year (also
+accepts three_year_average)
 * --expected-growth,--expec… -g <float> Expected annual growth in
 percentage points (growth
 method; explicit user

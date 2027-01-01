@@ -34,8 +34,8 @@ class GrahamGrowthSelection(FrozenSelection):
     )
     eps_basis: GrahamGrowthSelectionEPSBasis = Field(
         title="EPS basis",
-        default="three_year_average",
-        description="Which earnings figure to use: the three-year average, or one completed fiscal year.",
+        default="fiscal_year",
+        description="Which earnings figure to use: the latest completed fiscal year, or the three-year average.",
         json_schema_extra={"x-term": "eps-basis"},
     )
     eps_override: StrictFloat | None = Field(

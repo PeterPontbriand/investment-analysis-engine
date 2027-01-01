@@ -34,13 +34,13 @@
     "security_unit_evidence": null,
     "provenance": null
   },
-  "reason_code": "insufficient_history",
-  "reason": "Earnings per share is unavailable: Insufficient eligible fiscal-year EPS observations: found 0 distinct period(s), need 3.",
+  "reason_code": "missing_fact",
+  "reason": "Earnings per share is unavailable: SEC EDGAR gave no earnings per share for this company.",
   "explanation": {
     "needs": "Graham's growth formula starts from earnings per share, on the basis set in the strategy's settings.",
-    "found": "The earnings per share that SEC EDGAR gave for MISSING covers less time than the method needs.",
-    "why_no_number": "A shorter history would measure something other than what the method is defined on.",
-    "you_can": "Choose a later analysis date, or a setting that needs less history where the strategy has one.",
+    "found": "SEC EDGAR gave no earnings per share for MISSING that this analysis can use.",
+    "why_no_number": "A missing value is never replaced by zero or an estimate: a guessed figure would give a result that looks precise but is not.",
+    "you_can": "If you know the figure, enter earnings per share as an override and run the analysis again.",
     "term": "unavailable-by-design"
   },
   "result": {
@@ -73,37 +73,25 @@
       "field_name": "eps",
       "stage": "override",
       "outcome": "not_used",
-      "message": "No explicit EPS override was supplied."
+      "message": "No explicit override was supplied."
     },
     {
       "field_name": "eps",
       "stage": "cache",
       "outcome": "not_used",
-      "message": "Cache use was disabled for the derived EPS resolution."
+      "message": "Cache use was disabled for this resolution."
     },
     {
       "field_name": "eps",
       "stage": "provider",
       "outcome": "attempted",
-      "message": "Requested completed fiscal-year EPS observations from the configured provider."
+      "message": "Requested eps from provider 'sec_edgar'."
     },
     {
       "field_name": "eps",
       "stage": "provider",
-      "outcome": "success",
-      "message": "Provider returned 0 fiscal-year EPS candidate(s)."
-    },
-    {
-      "field_name": "eps",
-      "stage": "derivation",
-      "outcome": "attempted",
-      "message": "Selecting three compatible, temporally eligible fiscal-year EPS observations."
-    },
-    {
-      "field_name": "eps",
-      "stage": "derivation",
       "outcome": "unavailable",
-      "message": "Insufficient eligible fiscal-year EPS observations: found 0 distinct period(s), need 3."
+      "message": "SEC EDGAR gave no earnings per share for this company."
     },
     {
       "field_name": "security_identity",

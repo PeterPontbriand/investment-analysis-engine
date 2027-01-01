@@ -15,8 +15,8 @@ def test_growth_basis_is_kept(basis: str) -> None:
     assert config.eps_basis == basis
 
 
-def test_growth_basis_defaults_to_the_three_year_average_and_is_never_none() -> None:
-    assert GrahamGrowthConfig(expected_growth=5.0, aaa_yield_override=4.5).eps_basis == "three_year_average"
+def test_growth_basis_defaults_to_the_latest_fiscal_year_and_is_never_none() -> None:
+    assert GrahamGrowthConfig(expected_growth=5.0, aaa_yield_override=4.5).eps_basis == "fiscal_year"
     with pytest.raises(ValidationError, match="eps_basis"):
         GrahamGrowthConfig.model_validate({"eps_basis": None, "expected_growth": 5.0, "aaa_yield_override": 4.5})
 

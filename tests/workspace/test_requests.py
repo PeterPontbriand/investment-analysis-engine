@@ -42,7 +42,7 @@ def _momentum(**overrides: Any) -> MomentumSelection:
 def test_fixed_identifiers_and_schema_version() -> None:
     momentum = _momentum()
     assert momentum.analysis_id == "momentum"
-    assert (momentum.method_id, momentum.config_schema_version) == ("sma_crossover", 2)
+    assert (momentum.method_id, momentum.config_schema_version) == ("sma_crossover", 3)
 
     graham = GrahamNumberSelection()
     assert graham.analysis_id == "graham_number"
@@ -290,7 +290,7 @@ def test_growth_conversion_preserves_assumptions(growth: float) -> None:
     selection = GrahamGrowthSelection(expected_growth=growth, aaa_yield_override=4.5)
     expected = GrahamGrowthConfig(expected_growth=growth, aaa_yield_override=4.5)
     assert selection.to_graham_growth_config() == expected
-    assert selection.eps_basis == "three_year_average"
+    assert selection.eps_basis == "fiscal_year"
 
 
 @pytest.mark.parametrize("field", ["bvps_override", "calculation_policy", "policy"])

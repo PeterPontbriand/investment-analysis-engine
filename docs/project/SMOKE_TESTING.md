@@ -92,6 +92,7 @@ A3. Exercise custom SMA and RSI periods with detailed market-data context:
 
 ```powershell
 ian momentum MSFT --short-window 10 --long-window 30 --rsi-period 14 --details
+ian momentum MSFT --rsi-method cutler --details
 ```
 
 A4. Inspect Momentum diagnostics for a defensive consumer company:

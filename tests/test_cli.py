@@ -365,7 +365,7 @@ def test_cli_momentum_json_uses_null_not_nan_and_semantic_state(mock_run: MagicM
     assert result.exit_code == 1
     assert "NaN" not in result.output
     payload = json.loads(result.stdout)
-    assert payload["schema_version"] == 16
+    assert payload["schema_version"] == 17
     assert payload["status"] == "input_unavailable"
     assert payload["reason_code"] == "insufficient_history"
     assert payload["result"]["short_sma"] is None
@@ -860,7 +860,7 @@ def test_cli_graham_transitional_growth_flag_aliases_remain_supported(
     assert "Graham Growth Value" in result.output
 
 
-def test_cli_graham_growth_eps_override_inherits_three_year_average_basis(
+def test_cli_graham_growth_eps_override_inherits_the_fiscal_year_basis(
     growth_fixture_resolver: GrahamGrowthInputResolver,
 ) -> None:
     with patch(
@@ -885,7 +885,7 @@ def test_cli_graham_growth_eps_override_inherits_three_year_average_basis(
     assert result.exit_code == 0
     payload = json.loads(result.output)
     assert payload["inputs"]["eps"]["source_kind"] == "override"
-    assert payload["inputs"]["eps"]["basis"] == "three_year_average"
+    assert payload["inputs"]["eps"]["basis"] == "fiscal_year"
 
 
 @pytest.fixture

@@ -1,6 +1,7 @@
 """Shared base for the workspace selection snapshots."""
 
 from collections.abc import Mapping, Sequence
+from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -39,6 +40,14 @@ class FrozenSelection(BaseModel):
     """Shared strictness for workspace selection snapshots."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
+
+    older_config_schema_versions: ClassVar[tuple[int, ...]] = ()
+    """The earlier settings versions this class reads. A selection of one of them becomes one of the current version."""
+
+    @classmethod
+    def reads_config_schema_version(cls, stored: int, current: int) -> bool:
+        """Return whether a selection stored with settings version ``stored`` is read as version ``current``."""
+        return stored == current or stored in cls.older_config_schema_versions
 
     @field_validator("config_schema_version", mode="before", check_fields=False)
     @classmethod

@@ -30,7 +30,7 @@ from tests._momentum_runs import assert_no_series_resolved, assert_not_calculate
 
 EXECUTED_AT = datetime(2026, 9, 1, tzinfo=UTC)
 CLOSES = [100.0, 101.0, 102.0, 103.0, 104.0]
-CONFIG = MomentumConfig(short_window=2, long_window=3, rsi_period=3)
+CONFIG = MomentumConfig(short_window=2, long_window=3, rsi_period=3, rsi_method="wilder")
 DAYS = [date(2026, 8, day) for day in range(10, 15)]
 
 
@@ -133,7 +133,9 @@ def test_python_date_index_with_an_as_of_boundary_keeps_its_own_dates() -> None:
         as_of=datetime.combine(date(2026, 8, 13), time.max, tzinfo=UTC), executed_at=EXECUTED_AT, use_cache=True
     )
 
-    run = analyzer.run_analysis("ACME", context, MomentumConfig(short_window=2, long_window=3, rsi_period=2))
+    run = analyzer.run_analysis(
+        "ACME", context, MomentumConfig(short_window=2, long_window=3, rsi_period=2, rsi_method="wilder")
+    )
 
     assert [item.observed_at.date() for item in run.price_inputs if item.observed_at is not None] == DAYS[:4]
     assert run.market_data.data_as_of == DAYS[3]
