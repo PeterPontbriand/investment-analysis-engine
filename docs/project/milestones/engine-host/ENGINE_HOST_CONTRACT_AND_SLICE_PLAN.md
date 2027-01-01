@@ -34,11 +34,12 @@ This plan replaces the deferred slice [SVC.9, Remote access](../v0.2/service/SVC
 | 5 | [HOST.2c Remove the Engine's pairing and network port](#host2c--remove-the-engines-pairing-and-network-port) | Complete | 2026-12-30 |
 | 6 | [HOST.4a The connection between two Engines](#host4a--the-connection-between-two-engines) | Complete | 2026-12-30 |
 | 7 | [HOST.4b The connection target and forwarding](#host4b--the-connection-target-and-forwarding) | Complete | 2026-12-31 |
-| 8 | [HOST.5 Designation, promotion and leaving](#host5--designation-promotion-and-leaving) | Next | |
-| 9 | [HOST.7 The Suite and the apps](#host7--the-suite-and-the-apps) | Planned | |
-| 10 | [HOST.6 Discovery on the network](#host6--discovery-on-the-network) | Deferred | |
+| 8 | [HOST.5a Moving the role](#host5a--moving-the-role) | Next | |
+| 9 | [HOST.5b A replaced host and leaving](#host5b--a-replaced-host-and-leaving) | Planned | |
+| 10 | [HOST.7 The Suite and the apps](#host7--the-suite-and-the-apps) | Planned | |
+| 11 | [HOST.6 Discovery on the network](#host6--discovery-on-the-network) | Deferred | |
 
-HOST.4a, HOST.4b and HOST.5 use the Suite link, a separate service that pairs computers and carries requests between them
+HOST.4a, HOST.4b, HOST.5a and HOST.5b use the Suite link, a separate service that pairs computers and carries requests between them
 ([Revision 10](#revision-10-the-suite-link-takes-the-connection-lk13-to-lk15)). HOST.6 moves to the link. The units from HOST.2 to HOST.5 run one after the other. Each unit leaves the Engine working for a user who never designates an Engine
 host (PI39).
 
@@ -112,14 +113,22 @@ host (PI39).
 - **Branch:** `feat/host-4b-forwarding`.
 - **Detail:** the [spec](specs/host-4b.md).
 
-### HOST.5 — Designation, promotion and leaving
+### HOST.5a — Moving the role
 
-- **Problem:** no computer can become the Engine host, and the role cannot move after a failure.
-- **Decision:** PI11, PI13, PI18, PI36, PI37, PI40, PI43 and PI44.
-- **Scope:** the role and the failover counter; `ian host promote`; the first designation; the search for newer
-  backups; the late-backup rule; stopping and leaving.
-- **Branch:** `feat/host-5-promotion`.
-- **Detail:** ⚠ no slice plan yet.
+- **Problem:** no other computer can take over as Engine host.
+- **Decision:** HP1 to HP6 and HP8 to HP10, which settle PI11, PI13, PI36, PI37, PI40 and PI44 for the Suite link.
+- **Scope:** the failover counter; connected computers offering their backup copies; promotion after a failure; the
+  planned move, and the computers that follow it; one host only.
+- **Branch:** `feat/host-5a-move-role`.
+- **Detail:** [Appendix A, Revision 13](#revision-13-moving-the-engine-host-hp1-to-hp12); ⚠ no slice plan yet.
+
+### HOST.5b — A replaced host and leaving
+
+- **Problem:** an old host that returns still acts as the host, and a connected computer cannot leave.
+- **Decision:** HP7 and HP11.
+- **Scope:** the replaced host holds still; `ian host leave`.
+- **Branch:** `feat/host-5b-replaced-host`.
+- **Detail:** [Appendix A, Revision 13](#revision-13-moving-the-engine-host-hp1-to-hp12); ⚠ no slice plan yet.
 
 ### HOST.6 — Discovery on the network
 
@@ -545,3 +554,55 @@ The project owner approved these on 2026-12-31. They settle what HOST.4b does.
 - **FW5. The PC's own schedules pause while it uses a host.** They run again after it switches back.
 - **FW6. One two-computer check** covers HOST.4a and HOST.4b.
 
+### Revision 13: moving the Engine host (HP1 to HP12)
+
+The project owner approved these on 2027-01-01. They settle HOST.5. Where they differ from an earlier decision, they
+win. HP8 narrows PI27, and HP9 narrows PI40. A *connected computer* is one that the Engine host confirmed.
+
+The owner's rule: other computers follow by themselves only when the move of the host is deliberate. After an
+unexpected failure, no computer touches anything until it is expressly told to, after an investigation.
+
+- **HP1. One counter, no new role.** Each promotion adds 1 to the failover counter. The Engine records the counter and
+  the database's identity with each backup. There is no separate `standby` role, because every connected computer
+  already copies backups.
+- **HP2. Connected computers offer their backup copies.** Each connected computer shares its Engine on the link. Only
+  the shared backup key (HL9) opens it, and only to read backups of the host's data. It never offers the computer's
+  own local data.
+- **HP3. Promotion when the host is gone.** The user runs `ian host promote` on a connected computer. It asks each
+  paired computer for its newest backup of the host's data, names the computers that did not answer and asks whether
+  to continue. It fetches the newest backup (highest counter, then latest time), checks it, shows its time, backs up
+  this computer's data and restores it. It then serves as host, and its apps use that data. A computer that never
+  connected has no copy. There, `promote` starts a new host with that computer's own data.
+- **HP4. What the new host takes over.** The old host's user, name and email, workspaces and connected computers. It
+  keeps its own registered apps, so no app registers again. Settings files, strategy settings included, do not travel.
+- **HP5. No silent substitute.** If the newest backup needs a newer Engine, promotion stops and asks the user to
+  update. If no computer has a copy, promotion stops. It never picks an older backup or an empty database by itself.
+  The user can name an older backup explicitly.
+- **HP6. A planned move loses nothing.** The user runs `ian host stop` on the old host, then `ian host promote` on the
+  new one. `stop` makes a final backup and keeps offering it, and it refuses while a refresh or an analysis runs.
+  `promote` still refuses while the old host is serving. No command stops a host from another computer.
+- **HP7. A replaced old host holds still.** This applies when the role moved without it, for example after a failure.
+  A host asks the paired computers for their counter before it shares its Engine, and again every 10 minutes. A
+  connected computer also sends its counter with each request. If the counter is higher than its own, the old host
+  stops serving other computers, pauses its schedules and shows in `ian host status` which computer replaced it. It
+  changes no data and makes no backup until the user tells it to. Its own apps stay on its own, now older, data until
+  the user runs `ian host use NAME` or `ian host use --this-computer`. Either command backs up its data first. The
+  Engine never merges that data. Opening it in a separate workspace (PI11) is not built. Two known limits: after a
+  network split both computers can serve until they see each other, and until HOST.7 the apps on the old host do not
+  show that its data is old.
+- **HP8. Computers follow a deliberate move only.** After a planned move (HP6), the other computers, the old host
+  included, follow by themselves. Each one follows only after the new host confirms that it restored the final backup
+  that `ian host stop` made. A computer that is switched off follows when it next starts. After a failure nothing
+  follows: the user runs `ian host use NAME` on each computer. A computer that was connected needs no new number, and
+  `ian host status` names the computer that took over.
+- **HP9. The first host starts with its current data only.** A backup file or an empty database come from
+  `ian db restore` or `ian db erase` before `promote`, so there are no extra options. The Engine backs up the data
+  before it starts serving (PI44).
+- **HP10. Only one host.** `promote` refuses if a paired computer that answers is already a host. An unconnected
+  computer has no credential, so the host gets one new call with no token. It answers only that the computer is a
+  host, and its counter.
+- **HP11. Leaving.** `ian host leave` on a connected computer deletes its credential and backup key, stops offering
+  copies and returns to its own data. It keeps the copied backups. On the host, `ian host stop` already covers
+  leaving.
+- **HP12. Two units, commands only.** HOST.5a has HP1 to HP6 and HP8 to HP10. HOST.5b has HP7 and HP11. One check on
+  two computers follows both units. No release offers HP3 until HP7 is also in it. No new dependency is needed.
