@@ -22,6 +22,7 @@ from investment_analysis_engine.data.financial.facts import (
     ANNUAL_PERIOD_FIELDS,
     FINANCIAL_FIELD_LABELS,
     INSTANT_SERIES_FIELDS,
+    PREFERRED_ARREARS_NOTE,
     UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE,
     AnnualSeriesFacts,
     AnnualSeriesProvider,
@@ -1557,8 +1558,8 @@ class InputResolver:
             transformation="(stockholders_equity - preferred_equity - intangible_assets) / common_shares_outstanding",
             notes=(
                 "measurement_basis=tangible common equity per period-end common share",
-                "preferred equity deducted from stockholders' equity; unpaid cumulative preferred dividends are "
-                "not adjusted for",
+                "preferred equity deducted from stockholders' equity, with the unpaid cumulative preferred dividends "
+                "that the filing states for the whole company",
             ),
             use_cache=use_cache,
         )
@@ -1846,7 +1847,7 @@ class InputResolver:
         """
         if financial_quality_error(stored, input_id=str(key), now=self._clock(), as_of=request.as_of):
             return None
-        if _is_book_value_before_intangibles(stored):
+        if _is_earlier_book_value_measure(stored):
             return None
         if request.field_name is FinancialField.CURRENT_PRICE and request.as_of is None:
             timing = evaluate_quote_freshness(stored, now=self._clock(), policy=self._quote_freshness_policy)
@@ -2336,8 +2337,13 @@ def _rejected_answer(request: FinancialFactRequest) -> ProviderFailureRecord:
     return ProviderFailureRecord(kind=ProviderFailureKind.UNEXPECTED_RESPONSE, provider_id=request.provider_id)
 
 
-def _is_book_value_before_intangibles(stored: ResolvedInput) -> bool:
-    """Return whether a cached BVPS was derived before intangible assets were subtracted, so it is another measure."""
+def _is_earlier_book_value_measure(stored: ResolvedInput) -> bool:
+    """Return whether a cached input was saved under an earlier book value rule, so it is another measure.
+
+    Earlier rules did not subtract intangible assets, and did not add unpaid dividends to preferred equity.
+    """
+    if stored.field_name == FinancialField.PREFERRED_EQUITY.value:
+        return not any(note.startswith(PREFERRED_ARREARS_NOTE) for note in stored.notes)
     return (
         stored.field_name == FinancialField.BVPS.value
         and stored.source_kind is SourceKind.DERIVED

@@ -53,7 +53,7 @@ When using [SEC](../GLOSSARY.md#sec) [EDGAR](../GLOSSARY.md#edgar) data, this ap
 
 [Goodwill and other intangible assets](../FINANCE_MATH.md#goodwill-and-other-intangible-assets) come from the same annual report. When the report states none, nothing is subtracted and the result says so.
 
-When a US company has preferred shares, their amount is subtracted from stockholders' equity, because that part of the equity does not belong to common shareholders. The amount comes from the same annual report: the larger of the liquidation preference and the balance sheet amount. When the report shows preferred shares but gives no amount that can be relied on, there is no book value and the result says so. Unpaid cumulative preferred dividends are not subtracted. See [companies with preferred shares](../FINANCE_MATH.md#companies-with-preferred-shares).
+When a US company has preferred shares, their amount is subtracted from stockholders' equity, because that part of the equity does not belong to common shareholders. The amount comes from the same annual report: the larger of the liquidation preference and the balance sheet amount. When the report shows preferred shares but gives no amount that can be relied on, there is no book value and the result says so. Unpaid cumulative preferred dividends that the report states for the company as a whole are subtracted too. See [companies with preferred shares](../FINANCE_MATH.md#companies-with-preferred-shares).
 
 Some US companies tag only total equity, which includes the part of subsidiaries that others own. The calculation then subtracts the noncontrolling interest that the same filing states, a stated zero included. Without a stated figure there is no book value. See [Financial Math & Data Conventions](../FINANCE_MATH.md#equity-lines-that-a-filing-does-not-tag).
 
@@ -345,7 +345,7 @@ Goodwill, trademarks, patents and similar assets are subtracted in full. A compa
 
 - **Why:** This is Graham's own definition of book value. He did not count assets that cannot be measured with confidence.
 - **Rejected:** shareholders' equity as the company reports it, which many calculators use and which gives a higher Graham Number.
-- **Source:** Benjamin Graham, [*The Interpretation of Financial Statements*](https://archive.org/details/interpretationof00grah), chapter 22, page 45: "In finding the net book value all the intangibles should be deducted." [GuruFocus](https://www.gurufocus.com/news/180928/graham-number-and-warren-buffett-portfolio) also calculates its Graham Number from tangible book value.
+- **Source:** Benjamin Graham, [*The Interpretation of Financial Statements*](https://archive.org/details/interpretationof00grah), chapter 20, page 41: book value is found by adding up all the assets "(excluding intangibles)"; and chapter 22, page 45: "In finding the net book value all the intangibles should be deducted." [GuruFocus](https://www.gurufocus.com/news/180928/graham-number-and-warren-buffett-portfolio) also calculates its Graham Number from tangible book value.
 - **Changed:** in the first release after 1.4.0. Earlier releases did not subtract these assets. A result saved by an earlier release keeps its number.
 
 ### Organization expense and bond discount need no subtraction of their own
@@ -370,15 +370,24 @@ Book value per share counts only what belongs to common shares. See [companies w
 
 - **Why:** Preferred holders are paid before common holders.
 - **Rejected:** dividing all shareholders' equity by the common shares.
-- **Source:** [AccountingTools, book value per share](https://www.accountingtools.com/articles/book-value-per-share): "subtract preferred stock from stockholders' equity."
+- **Source:** Benjamin Graham, [*The Interpretation of Financial Statements*](https://archive.org/details/interpretationof00grah), chapter 20, page 41: book value per share is found by adding up all the assets "(excluding intangibles), subtracting all liabilities and stock issues ahead of the common, and then dividing by the number of shares."
 
 ### The preferred amount is the larger of the liquidation preference and the balance sheet amount
 
-When the annual report shows preferred shares but gives no amount that can be relied on, there is no book value. Unpaid cumulative preferred dividends are not subtracted.
+When the annual report shows preferred shares but gives no amount that can be relied on, there is no book value.
 
-- **Why:** The larger amount does not overstate what is left for common shares. A missing amount is not treated as zero.
-- **Rejected:** always using the balance sheet amount, which can be only the par value.
-- **Source:** No published source. This is a project choice.
+- **Why:** Graham's simplest rule is to value preferred shares at the highest of three amounts: par value, call price or market price. The liquidation preference is the amount that an annual report states for what preferred holders are owed. The report does not give a market value for the preferred shares of the whole company, and it rarely gives a total call price.
+- **Rejected:** always using the balance sheet amount, which can be only the par value. Graham's other method, which values a preferred stock with a high dividend from that dividend, is also not used.
+- **Source:** Benjamin Graham, [*The Interpretation of Financial Statements*](https://archive.org/details/interpretationof00grah), chapter 20, page 41: "The simplest rule to follow is to value stocks with preference claims at the highest of their par value, call price, or market price." Using the two amounts that annual reports state is a project choice.
+
+### Unpaid preferred dividends are subtracted
+
+Some preferred shares have cumulative dividends: when the company skips a payment, it still owes it. The amount owed is subtracted together with the preferred shares.
+
+- **Why:** Common holders receive nothing until this debt to the preferred holders is paid.
+- **Rejected:** leaving the amount out.
+- **Source:** Benjamin Graham, [*The Interpretation of Financial Statements*](https://archive.org/details/interpretationof00grah), chapter 20, page 41: "Where there are preferred dividend arrears, these should be deducted as well in arriving at the book value for common."
+- **Limit:** The amount is subtracted when a US company states it for the company as a whole. An amount that a report states only for each series of preferred shares is not found, and neither is the amount of a company that reports under IFRS. Book value is then too high by that amount.
 
 ### Missing equity lines are used only when the filing's own figures add up exactly
 

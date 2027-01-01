@@ -22,6 +22,7 @@ from investment_analysis_engine.data.base_client import DataFetchError
 from investment_analysis_engine.data.financial.facts import (
     ANNUAL_PERIOD_FIELDS,
     COVER_PAGE_BASIS,
+    PREFERRED_ARREARS_NOTE,
     UNESTABLISHED_INTANGIBLE_AMOUNT_MESSAGE,
     UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE,
     AnnualSeriesFacts,
@@ -220,6 +221,8 @@ _PREFERRED_AMOUNT_CONCEPTS = (
     *_PREFERRED_WITH_PAID_IN_CONCEPTS,
     _PREFERRED_PLAIN_CONCEPT,
 )
+# Cumulative preferred dividends not paid yet. Company Facts gives only an amount for the whole company.
+_PREFERRED_ARREARS_CONCEPT = "PreferredStockAmountOfPreferredDividendsInArrears"
 _PREFERRED_SHARE_COUNT_CONCEPTS = ("PreferredStockSharesOutstanding", "PreferredStockSharesIssued")
 _PREFERRED_NEUTRAL_CONCEPTS = frozenset({"PreferredStockSharesAuthorized", "PreferredStockParOrStatedValuePerShare"})
 _NO_INTANGIBLES_FIELD = "inferred:sec-filing:no-goodwill-or-intangible-assets-stated"
@@ -3565,7 +3568,7 @@ def _preferred_equity_facts(
 
     The amount is the larger of the liquidation preference and the balance sheet amount, or the one that the filing
     states. The balance sheet amount is the one that includes paid-in capital, or else the plain preferred stock amount
-    where the equity lines prove that it is whole.
+    where the equity lines prove that it is whole. Unpaid cumulative dividends that the filing states are added.
 
     Returns no fact when the filing shows no preferred share at the balance-sheet date.
 
@@ -3624,23 +3627,57 @@ def _preferred_equity_facts(
 
     # The liquidation preference is listed first, so it names the amount when the two are equal.
     used = max(amounts, key=lambda name: amounts[name])
+    arrears = _stated_dividends_in_arrears(
+        namespace.get(_PREFERRED_ARREARS_CONCEPT), accession=accession, period_end=period_end
+    )
+    provider_field = f"us-gaap:{used}"
+    if arrears:
+        provider_field = f"derived:{provider_field}+us-gaap:{_PREFERRED_ARREARS_CONCEPT}"
     return (
         replace(
             anchor,
             field_name=FinancialField.PREFERRED_EQUITY,
-            value=float(amounts[used]),
-            provider_field=f"us-gaap:{used}",
+            value=float(amounts[used] + arrears),
+            provider_field=provider_field,
             source_facts=(),
             source_transformation=None,
             notes=(
                 f"accession={accession}",
                 "stated_amounts=" + "; ".join(f"{name}={value}" for name, value in amounts.items()),
                 f"amount_used={used}",
+                f"{PREFERRED_ARREARS_NOTE}{arrears}",
                 "preferred equity is the larger of the stated liquidation preference and balance sheet amounts",
             ),
             provider_fact_id=f"{accession}:us-gaap:{used}:{anchor.currency}:{period_end.date().isoformat()}",
         ),
     )
+
+
+def _stated_dividends_in_arrears(concept: object, *, accession: str, period_end: datetime) -> Decimal:
+    """Return the unpaid cumulative preferred dividends at the balance-sheet date, zero when the filing states none.
+
+    Filers state the amount with a period that ends on the balance-sheet date or with that date alone. The largest one
+    is read, so the book value is never overstated by the choice.
+
+    Raises:
+        UnestablishedPreferredAmountError: The filing states an amount that cannot be used.
+    """
+    units = concept.get("units") if isinstance(concept, Mapping) else None
+    observations = units.get("USD") if isinstance(units, Mapping) else None
+    if not isinstance(observations, Sequence) or isinstance(observations, (str, bytes)):
+        return Decimal(0)
+    largest = Decimal(0)
+    for observation in observations:
+        if not isinstance(observation, Mapping) or observation.get("accn") != accession:
+            continue
+        end = observation.get("end")
+        if not isinstance(end, str) or _parse_date_end(end) != period_end:
+            continue
+        value = observation.get("val")
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) or value < 0:
+            raise UnestablishedPreferredAmountError(UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE)
+        largest = max(largest, Decimal(str(value)))
+    return largest
 
 
 @dataclass(frozen=True)

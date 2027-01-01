@@ -101,8 +101,9 @@ def investor_input_lines(label: str, value: ResolvedInput | None) -> list[str]:
 
 def _preferred_equity_label(value: ResolvedInput) -> str:
     """Name the preferred equity row, saying which of the two filed amounts it is."""
-    liquidation = (value.provider_field or "").endswith("LiquidationPreferenceValue")
-    return f"Preferred equity, {'liquidation preference' if liquidation else 'balance sheet amount'}"
+    source = value.provider_field or ""
+    amount = "liquidation preference" if "LiquidationPreferenceValue" in source else "balance sheet amount"
+    return f"Preferred equity, {amount}{' and unpaid dividends' if 'DividendsInArrears' in source else ''}"
 
 
 def input_source_label(value: ResolvedInput) -> str:

@@ -383,6 +383,9 @@ class UnprovenCommonShareError(Exception):
     """
 
 
+PREFERRED_ARREARS_NOTE = "preferred_dividends_in_arrears="
+"""The start of the evidence note that gives the unpaid cumulative dividends inside a preferred equity amount."""
+
 UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE: Final = (
     "The company has preferred shares, and the amount of preferred equity could not be established from the annual "
     "report."

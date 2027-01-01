@@ -186,7 +186,7 @@ The balance sheet amount that includes additional paid-in capital is accepted as
 
 The calculation subtracts the larger of the liquidation preference and the accepted balance sheet amount, or the one that is available. The result names the amount that was used. When the filing shows preferred shares and neither amount is available, or the filing states two different values for one amount, there is no book value and the result says that the preferred amount could not be established.
 
-Unpaid cumulative preferred dividends are not subtracted. Where a company owes them, common shareholders' equity is lower than the figure shown.
+Unpaid cumulative preferred dividends are added to the preferred equity amount, so they are subtracted too. They come from the same annual report, for the same date. Only an amount for the company as a whole is found. When a report states the unpaid dividends of each series of preferred shares and no total, they are not subtracted, and common shareholders' equity is lower than the figure shown. A stated liquidation preference can already include unpaid dividends. They are then subtracted twice, and the book value is lower than it should be.
 
 This applies to filings tagged in US GAAP. IFRS filers have their own rule, described below.
 

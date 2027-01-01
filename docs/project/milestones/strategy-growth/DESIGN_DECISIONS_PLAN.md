@@ -132,5 +132,7 @@ Made by the project owner while reading the Graham Number pilot.
   them, because the applications are an educational tool.
 - The Graham Number subtracts goodwill and other intangible assets from book value, as Graham defined it. The change is
   part of DD.1 and does not wait for an issue (this replaces DD8's order of work for this case).
+- The Graham Number also subtracts unpaid cumulative preferred dividends, as Graham's page on book value says
+  (*The Interpretation of Financial Statements*, chapter 20, page 41).
 - A source line names the page that was read and what it is. It does not say that a book was not read (this replaces
   the last part of DD6).
