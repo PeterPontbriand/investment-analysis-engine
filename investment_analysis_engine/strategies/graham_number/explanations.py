@@ -32,10 +32,12 @@ _BVPS_PARTS: Final = frozenset(
         "preferred_equity",
         "preference_capital",
         "ordinary_shares_outstanding",
+        "intangible_assets",
     }
 )
 _PREFERRED_SHARES: Final = "preferred_shares_outstanding"
 _PREFERRED_EQUITY: Final = "preferred_equity"
+_INTANGIBLES: Final = "intangible_assets"
 _NO_INPUT_CODES: Final = frozenset({ReasonCode.INSTRUMENT_KIND_NOT_APPLICABLE, ReasonCode.OVERRIDE_ONLY})
 _FILING_INPUT_CODES: Final = (
     ReasonCode.MISSING_FACT,
@@ -76,7 +78,7 @@ EXPLANATIONS: Final = StrategyExplanations(
                 label="book value per share",
                 needs=(
                     "The Graham Number needs book value per share: stockholders' equity, less any preferred stock, "
-                    "divided by the common share count."
+                    "goodwill and other intangible assets, divided by the common share count."
                 ),
                 you_can=_INPUT_YOU_CAN.format(what="book value per share"),
                 source_id="sec_edgar",
@@ -106,6 +108,17 @@ EXPLANATIONS: Final = StrategyExplanations(
                 ),
                 you_can=None,
             ),
+            (BVPS, _INTANGIBLES, ReasonCode.INCOMPATIBLE_SCOPE): CaseTexts(
+                found=(
+                    "The annual report of {company} gives amounts for goodwill or other intangible assets that this "
+                    "application cannot use."
+                ),
+                why_no_number=(
+                    "The Graham Number subtracts goodwill and other intangible assets from book value. A wrong amount "
+                    "would give a wrong value, so the Graham Number is not calculated."
+                ),
+                you_can=None,
+            ),
             (BVPS, None, ReasonCode.UNSUPPORTED_MAPPING): CaseTexts(
                 found=(
                     "{company} reports under IFRS, and this application can read its book value per share only when "
@@ -122,8 +135,8 @@ EXPLANATIONS: Final = StrategyExplanations(
                 found=None,
                 why_no_number=(
                     "The Graham Number is the square root of 22.5 times earnings per share times book value per "
-                    "share, so both must be positive. A company with losses or negative equity is outside what the "
-                    "method values."
+                    "share, so both must be positive. A company with losses is outside what the method values, and so "
+                    "is one whose equity is negative once goodwill and other intangible assets are subtracted."
                 ),
                 you_can=None,
             ),

@@ -227,9 +227,11 @@ def test_bvps_fallback_trace_preserves_direct_failure_component_paths_and_deriva
         units=FinancialUnit.SHARES,
         basis="fiscal_year_end",
     )
+    intangibles = replace(equity, field_name=FinancialField.INTANGIBLE_ASSETS, value=30.0)
     provider = RecordingProvider(
         {
             FinancialField.STOCKHOLDERS_EQUITY: (equity,),
+            FinancialField.INTANGIBLE_ASSETS: (intangibles,),
             FinancialField.PREFERRED_SHARES_OUTSTANDING: (preferred,),
             FinancialField.COMMON_SHARES_OUTSTANDING: (common,),
         }
@@ -240,7 +242,7 @@ def test_bvps_fallback_trace_preserves_direct_failure_component_paths_and_deriva
 
     assert result.status is CalculationStatus.OK
     assert result.resolved_input is not None
-    assert result.resolved_input.value == pytest.approx(10.0)
+    assert result.resolved_input.value == pytest.approx((100.0 - 30.0) / 10.0)
 
     signatures = _event_signature(result.resolution_trace)
     assert ("bvps", "provider", "unavailable") in signatures
@@ -248,6 +250,7 @@ def test_bvps_fallback_trace_preserves_direct_failure_component_paths_and_deriva
     assert ("stockholders_equity", "provider", "success") in signatures
     assert ("preferred_shares_outstanding", "provider", "success") in signatures
     assert ("common_shares_outstanding", "provider", "success") in signatures
+    assert ("intangible_assets", "provider", "success") in signatures
     assert signatures[-1] == ("bvps", "derivation", "success")
 
 

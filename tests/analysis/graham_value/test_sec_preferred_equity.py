@@ -51,8 +51,9 @@ def _amount_component(lines: Mapping[str, float], *, count: float | None = 40.0)
     assert result.status is CalculationStatus.OK, result.reason
     assert result.resolved_input is not None
     assert result.resolved_input.lineage is not None
-    equity, amount, shares = result.resolved_input.lineage.components
+    equity, amount, intangibles, shares = result.resolved_input.lineage.components
     assert amount.field_name == FinancialField.PREFERRED_EQUITY.value
+    assert intangibles.value == 0
     assert result.resolved_input.value == pytest.approx((equity.value - amount.value) / shares.value)
     return amount
 

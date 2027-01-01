@@ -8,6 +8,7 @@ import pytest
 
 from investment_analysis_engine.analysis.run_models import RunOutcome
 from investment_analysis_engine.analysis.shared.financial_resolution import PriceComparison
+from investment_analysis_engine.application.runs import _compare_columns
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.data.financial.provenance import ComponentLineage, ResolvedInput, SourceKind
@@ -41,6 +42,7 @@ from investment_analysis_engine.workspace.codecs import (
     decode_evidence,
 )
 from investment_analysis_engine.workspace.runs import AnalysisRun
+from investment_analysis_engine.workspace_documents.runs_compare import run_is_readable
 from tests._wiring import codecs_with_decode, encode_native
 
 STAMP = datetime(2026, 9, 10, 12, tzinfo=UTC)
@@ -132,7 +134,7 @@ def _run(analysis: GrahamNumberAnalysis | None = None) -> AnalysisRun:
         requested_config=GrahamNumberSelection(),
         started_at=STAMP,
         completed_at=STAMP,
-        method_version=2,
+        method_version=3,
         result_schema_version=5,
         evidence_codec_version=6,
         outcome=RunOutcome.COMPLETED,
@@ -329,7 +331,17 @@ def test_failed_assembly_requires_reason_and_consistent_result() -> None:
         decode_evidence(run, EVIDENCE_BY_KEY)
 
 
-@pytest.mark.parametrize(("method_version", "evidence_codec_version"), [(1, 6), (2, 5), (1, 5)])
+def test_a_run_from_before_intangible_assets_were_subtracted_is_read_as_it_was_computed() -> None:
+    run = _run().model_copy(update={"method_version": 2})
+
+    assert decode_evidence(run, EVIDENCE_BY_KEY) == _analysis()
+    row = run.model_dump()
+    column = next(item for item in _compare_columns() if item.method_id == "graham_number")
+    assert run_is_readable(row, column)
+    assert not run_is_readable({**row, "method_version": 1}, column)
+
+
+@pytest.mark.parametrize(("method_version", "evidence_codec_version"), [(1, 6), (2, 5), (3, 5), (1, 5)])
 def test_a_run_stored_under_the_versions_before_the_anchor_years_is_refused_by_version_never_misread(
     method_version: int, evidence_codec_version: int
 ) -> None:

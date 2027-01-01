@@ -231,7 +231,13 @@ def _number_detail_lines(p: GrahamNumberPresentation) -> list[str]:
     if p.assembly.eps is not None and p.assembly.eps.basis == "three_year_average":
         lines.append("Average EPS is the arithmetic mean of the three annual diluted EPS values.")
     if p.assembly.bvps is not None and p.assembly.bvps.lineage is not None:
-        lines.append("Book value per common share = common equity / period-end common shares outstanding.")
+        tangible = any(item.field_name == "intangible_assets" for item in p.assembly.bvps.lineage.components)
+        lines.append(
+            "Book value per common share = (common equity - goodwill and other intangible assets) / "
+            "period-end common shares outstanding."
+            if tangible
+            else "Book value per common share = common equity / period-end common shares outstanding."
+        )
     lines.extend(
         [
             "Graham Number = sqrt(22.5 × selected EPS × book value per share).",

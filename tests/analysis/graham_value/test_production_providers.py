@@ -420,6 +420,7 @@ def test_resolver_derives_bvps_only_with_explicit_zero_preferred_share_guard() -
     assert {component.field_name for component in result.resolved_input.lineage.components} == {
         FinancialField.STOCKHOLDERS_EQUITY.value,
         FinancialField.PREFERRED_SHARES_OUTSTANDING.value,
+        FinancialField.INTANGIBLE_ASSETS.value,
         FinancialField.COMMON_SHARES_OUTSTANDING.value,
     }
 

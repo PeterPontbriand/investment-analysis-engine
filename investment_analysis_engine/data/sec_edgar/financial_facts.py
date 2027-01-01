@@ -22,6 +22,7 @@ from investment_analysis_engine.data.base_client import DataFetchError
 from investment_analysis_engine.data.financial.facts import (
     ANNUAL_PERIOD_FIELDS,
     COVER_PAGE_BASIS,
+    UNESTABLISHED_INTANGIBLE_AMOUNT_MESSAGE,
     UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE,
     AnnualSeriesFacts,
     FactsNotAvailableAsOf,
@@ -36,6 +37,7 @@ from investment_analysis_engine.data.financial.facts import (
     ProviderAmountSource,
     ProviderFact,
     ProviderShareSource,
+    UnestablishedIntangibleAmountError,
     UnestablishedPreferredAmountError,
     UnprovenCommonShareError,
     UnsupportedMappingError,
@@ -108,6 +110,12 @@ from investment_analysis_engine.data.sec_edgar.instant_series import (
     InstantSource,
     select_instant_series,
 )
+from investment_analysis_engine.data.sec_edgar.intangible_assets import (
+    IFRS_INTANGIBLES,
+    US_GAAP_INTANGIBLES,
+    IntangibleConcepts,
+    intangible_parts,
+)
 from investment_analysis_engine.data.sec_edgar.security_unit import (
     LINKED_LISTING_MAPPING_ID,
     MAPPING_ID,
@@ -160,7 +168,12 @@ _IFRS_FULL = "ifrs-full"
 _IFRS_UNMAPPED_BALANCE_SHEET_FIELDS = frozenset({FinancialField.PREFERRED_SHARES_OUTSTANDING})
 # The fields served from the instance of an IFRS filer's anchor filing.
 _IFRS_INSTANCE_FIELDS = frozenset(
-    {FinancialField.STOCKHOLDERS_EQUITY, FinancialField.PREFERENCE_CAPITAL, FinancialField.ORDINARY_SHARES_OUTSTANDING}
+    {
+        FinancialField.STOCKHOLDERS_EQUITY,
+        FinancialField.PREFERENCE_CAPITAL,
+        FinancialField.ORDINARY_SHARES_OUTSTANDING,
+        FinancialField.INTANGIBLE_ASSETS,
+    }
 )
 SEC_IFRS_OWNERS_EQUITY_FIELD = "ifrs-full:EquityAttributableToOwnersOfParent"
 SEC_IFRS_NON_ORDINARY_CAPITAL_FIELD = "derived:sec-filing-instance:ifrs-non-ordinary-share-capital"
@@ -209,6 +222,7 @@ _PREFERRED_AMOUNT_CONCEPTS = (
 )
 _PREFERRED_SHARE_COUNT_CONCEPTS = ("PreferredStockSharesOutstanding", "PreferredStockSharesIssued")
 _PREFERRED_NEUTRAL_CONCEPTS = frozenset({"PreferredStockSharesAuthorized", "PreferredStockParOrStatedValuePerShare"})
+_NO_INTANGIBLES_FIELD = "inferred:sec-filing:no-goodwill-or-intangible-assets-stated"
 _COMPANY_TICKERS_URL = "https://www.sec.gov/files/company_tickers_exchange.json"
 _COMPANY_FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
 _SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik}.json"
@@ -1502,6 +1516,15 @@ class SecEdgarFinancialFactsAdapter:
                     now=effective_as_of,
                 )
 
+            if request.field_name is FinancialField.INTANGIBLE_ASSETS:
+                return _intangible_asset_facts(
+                    company_facts,
+                    request=request,
+                    acceptance_by_accession=acceptance_by_accession,
+                    retrieved_at=provider_now,
+                    now=effective_as_of,
+                )
+
             candidates = _balance_sheet_fact_candidates(
                 company_facts,
                 request=request,
@@ -1528,7 +1551,7 @@ class SecEdgarFinancialFactsAdapter:
             (
                 request.field_name in _BALANCE_SHEET_FIELDS
                 or request.field_name in _IFRS_ONLY_FIELDS
-                or request.field_name is FinancialField.PREFERRED_EQUITY
+                or request.field_name in {FinancialField.PREFERRED_EQUITY, FinancialField.INTANGIBLE_ASSETS}
             )
             and request.basis == "fiscal_year_end"
             and request.observation_count == 1
@@ -1544,9 +1567,9 @@ class SecEdgarFinancialFactsAdapter:
         retrieved_at: datetime,
         boundary: datetime,
     ) -> tuple[ProviderFact, ...] | None:
-        """Serve owners' equity, preference capital and the ordinary share count from the anchor filing's instance.
+        """Serve the balance-sheet inputs of book value from the anchor filing's instance.
 
-        Returns ``None`` when the field is not one of the three.
+        Returns ``None`` when the field is not one of them.
 
         Raises:
             UnsupportedMappingError: The instance does not reconcile.
@@ -1567,6 +1590,16 @@ class SecEdgarFinancialFactsAdapter:
             raise UnsupportedMappingError(field_name, _IFRS_FULL)
         if available_at > boundary:
             raise FactsNotAvailableAsOf("The annual report's data was not public at the analysis date.")
+        if field_name is FinancialField.INTANGIBLE_ASSETS:
+            return (
+                _intangible_asset_fact(
+                    request,
+                    stated=dict(evidence.intangibles),
+                    concepts=IFRS_INTANGIBLES,
+                    namespace=_IFRS_FULL,
+                    filing=_FilingInstant(accession, evidence.currency, retrieved_at, period_end, available_at),
+                ),
+            )
         value, units, provider_field, currency = {
             FinancialField.STOCKHOLDERS_EQUITY: (
                 evidence.owners_equity,
@@ -3607,6 +3640,144 @@ def _preferred_equity_facts(
             ),
             provider_fact_id=f"{accession}:us-gaap:{used}:{anchor.currency}:{period_end.date().isoformat()}",
         ),
+    )
+
+
+@dataclass(frozen=True)
+class _FilingInstant:
+    """The filing, currency and dates that every amount of one balance-sheet reading shares."""
+
+    accession: str
+    currency: str
+    retrieved_at: datetime
+    period_end: datetime
+    available_at: datetime
+
+
+def _intangible_asset_facts(
+    payload: object,
+    *,
+    request: FinancialFactRequest,
+    acceptance_by_accession: Mapping[str, datetime],
+    retrieved_at: datetime,
+    now: datetime,
+) -> tuple[ProviderFact, ...]:
+    """Return goodwill and other intangible assets from the filing that gives stockholders' equity.
+
+    Returns no fact when that filing cannot be named.
+
+    Raises:
+        UnestablishedIntangibleAmountError: The filing states an amount that conflicts or cannot be used.
+    """
+    if not isinstance(payload, Mapping):
+        msg = "SEC Company Facts payload is not an object."
+        raise ValueError(msg)
+    equity_request = replace(request, field_name=FinancialField.STOCKHOLDERS_EQUITY)
+    selected_equity = _select_latest_balance_sheet_fact(
+        _balance_sheet_fact_candidates(
+            payload,
+            request=equity_request,
+            acceptance_by_accession=acceptance_by_accession,
+            retrieved_at=retrieved_at,
+        ),
+        request=equity_request,
+        now=now,
+    )
+    facts = payload.get("facts")
+    namespace = facts.get(_US_GAAP) if isinstance(facts, Mapping) else None
+    if len(selected_equity) != 1 or not isinstance(namespace, Mapping):
+        return ()
+    anchor = selected_equity[0]
+    accession = _note_value(anchor.notes, "accession")
+    period_end, available_at, currency = anchor.observation_period_end, anchor.available_at, anchor.currency
+    if accession is None or period_end is None or available_at is None or currency is None:
+        return ()
+
+    stated: dict[str, Decimal] = {}
+    for name in US_GAAP_INTANGIBLES.names:
+        value = _equity_line_value(
+            namespace.get(name),
+            accession=accession,
+            period_end=period_end,
+            boundary=request.as_of or now,
+            unit=currency,
+        )
+        if isinstance(value, _UnusableLine):
+            raise UnestablishedIntangibleAmountError(UNESTABLISHED_INTANGIBLE_AMOUNT_MESSAGE)
+        if value is not None:
+            stated[name] = value
+    return (
+        _intangible_asset_fact(
+            request,
+            stated=stated,
+            concepts=US_GAAP_INTANGIBLES,
+            namespace=_US_GAAP,
+            filing=_FilingInstant(accession, currency, anchor.retrieved_at, period_end, available_at),
+        ),
+    )
+
+
+def _intangible_asset_fact(
+    request: FinancialFactRequest,
+    *,
+    stated: Mapping[str, Decimal],
+    concepts: IntangibleConcepts,
+    namespace: str,
+    filing: _FilingInstant,
+) -> ProviderFact:
+    """Build the amount of goodwill and other intangible assets from what one filing states.
+
+    A filing that states none gives zero. Goodwill is a required line of the balance sheet and a class of intangible
+    assets above five percent of total assets must be stated, so an annual report without either has none to subtract,
+    or only a small amount. The fact says that the zero is inferred.
+
+    Raises:
+        UnestablishedIntangibleAmountError: A stated amount is negative.
+    """
+    if any(amount < 0 for amount in stated.values()):
+        raise UnestablishedIntangibleAmountError(UNESTABLISHED_INTANGIBLE_AMOUNT_MESSAGE)
+    parts = intangible_parts(stated, concepts)
+    fields = [f"{namespace}:{name}" for name, _ in parts]
+    day = filing.period_end.date().isoformat()
+    sources: tuple[ProviderAmountSource, ...] = ()
+    if len(parts) > 1:
+        sources = tuple(
+            ProviderAmountSource(
+                subject_id=request.subject_id,
+                provider_id=SEC_PROVIDER_ID,
+                provider_field=name,
+                value=float(amount),
+                currency=filing.currency,
+                retrieved_at=filing.retrieved_at,
+                observation_period_end=filing.period_end,
+                available_at=filing.available_at,
+                provider_fact_id=f"{filing.accession}:{name}:{filing.currency}:{day}",
+            )
+            for name, (_, amount) in zip(fields, parts, strict=True)
+        )
+    provider_field = ("derived:" if sources else "") + "+".join(fields) if fields else _NO_INTANGIBLES_FIELD
+    notes = [f"accession={filing.accession}"]
+    if stated:
+        notes.append("stated_amounts=" + "; ".join(f"{name}={amount}" for name, amount in stated.items()))
+    else:
+        notes.append("evidence=the annual report states no goodwill or other intangible assets; not an explicit zero")
+    return ProviderFact(
+        subject_kind=FinancialSubjectKind.SECURITY,
+        subject_id=request.subject_id,
+        field_name=FinancialField.INTANGIBLE_ASSETS,
+        value=float(sum((amount for _, amount in parts), Decimal(0))),
+        units=FinancialUnit.CURRENCY,
+        provider_id=SEC_PROVIDER_ID,
+        provider_field=provider_field,
+        retrieved_at=filing.retrieved_at,
+        basis="fiscal_year_end",
+        currency=filing.currency,
+        observation_period_end=filing.period_end,
+        available_at=filing.available_at,
+        source_facts=sources,
+        source_transformation="goodwill + other intangible assets" if sources else None,
+        notes=tuple(notes),
+        provider_fact_id=f"{filing.accession}:{provider_field}:{filing.currency}:{day}",
     )
 
 

@@ -24,7 +24,7 @@ A default [Graham Number](docs/user/GLOSSARY.md#graham-number) analysis resolves
 ian graham-number KO
 ```
 
-A representative result captured on 2026-09-11 at 11:18 UTC looks like this:
+A representative result captured on 2026-09-11 at 11:18 UTC looks like this. It comes from a release that did not yet subtract goodwill and other intangible assets from book value, so the same company now has a lower number:
 
 ```text
 COCA COLA CO (KO) — Graham Number (maximum indicated price): 21.14 USD

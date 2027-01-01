@@ -164,10 +164,12 @@ The Graham Number has no other EPS basis: it always uses the three-year average,
 ### Book value per common share
 
 ```text
-BVPS = common shareholders' equity / period-end common shares outstanding
+BVPS = (common shareholders' equity - goodwill and other intangible assets) / period-end common shares outstanding
 
 common shareholders' equity = stockholders' equity - preferred equity
 ```
+
+This is tangible book value per share, because Benjamin Graham did not count intangible assets in book value. Only the Graham Number uses it.
 
 A BVPS reported by a data source is usable only when its definition is understood. The SEC EDGAR calculation derives fiscal-year-end BVPS from compatible accounting evidence when a safe direct value is unavailable.
 
@@ -187,6 +189,20 @@ The calculation subtracts the larger of the liquidation preference and the accep
 Unpaid cumulative preferred dividends are not subtracted. Where a company owes them, common shareholders' equity is lower than the figure shown.
 
 This applies to filings tagged in US GAAP. IFRS filers have their own rule, described below.
+
+#### Goodwill and other intangible assets
+
+The amount comes from the same annual report as stockholders' equity, for the same date and in the same currency. A filing can state the same assets more than once, so each asset is counted once:
+
+- Goodwill plus a complete amount of the other intangible assets is used when the filing states both. A complete amount is the total of the other intangible assets, or the assets that are amortized plus those that are not. When both are stated, the larger one is used.
+- Otherwise the line that includes goodwill is used, unless the separate amounts add up to more.
+- When there is no such line, the amounts that the filing does state are used.
+
+When the filing states none of these amounts, nothing is subtracted, and the evidence says that the zero is inferred. US accounting rules give goodwill a balance sheet line of its own, and the SEC requires each class of intangible assets above five percent of total assets to be stated. An asset that a company reports only under a name of its own is not recognized, and is not subtracted.
+
+When the filing states two different values for one amount, or a negative one, there is no book value and the result says that the amount could not be established. Related deferred taxes are not added back. The part of goodwill that belongs to other owners of a subsidiary is not separated. Software that a company reports as equipment, and mortgage servicing rights with a line of their own, are not subtracted.
+
+An IFRS filing is read the same way, from its lines for goodwill, for other intangible assets, and for both together.
 
 #### Equity lines that a filing does not tag
 
@@ -208,9 +224,7 @@ An IFRS filer's book value per share is the ordinary shareholders' equity per or
 - All share capital is total equity less the components. The calculation subtracts the capital of the ordinary class from it. What is left is the preference shares and other equity instruments. This remainder is zero or equals the capital of exactly one stated class. A combined class, or a class that already contains its series such as limited recourse capital notes, is therefore never counted twice.
 - The ordinary share count is the one stated for the ordinary class at the balance-sheet date; an undimensioned count and the cover-page count are never used.
 
-Book value per share is then (total equity less non-controlling interests, less the preference share capital and other equity instruments) divided by the ordinary shares outstanding. A class that is not stated is never taken as zero: a filing that does not state its capital by class, such as Nutrien's, gives no value. Toronto-Dominion Bank at 2025-10-31 gives (127,827 - 11,621) million CAD over 1,689.496 million shares, 68.78 CAD; Royal Bank of Canada gives (139,092 - 11,675) million CAD over 1,400.114 million shares, 91.00 CAD.
-
-Tangible BVPS is a different measure and is not silently substituted.
+Book value per share is then (total equity less non-controlling interests, less the preference share capital and other equity instruments, less goodwill and other intangible assets) divided by the ordinary shares outstanding. A class that is not stated is never taken as zero: a filing that does not state its capital by class, such as Nutrien's, gives no value. Before intangible assets are subtracted, Toronto-Dominion Bank at 2025-10-31 has (127,827 - 11,621) million CAD over 1,689.496 million shares, 68.78 CAD; Royal Bank of Canada has (139,092 - 11,675) million CAD over 1,400.114 million shares, 91.00 CAD.
 
 ### Fiscal year of the inputs
 

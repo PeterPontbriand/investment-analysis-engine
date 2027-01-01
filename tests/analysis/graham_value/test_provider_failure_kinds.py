@@ -171,7 +171,7 @@ def test_a_failure_kind_requires_a_provider_error_status() -> None:
 
 
 def _component_fact(field: FinancialField, value: float, **kwargs: Any) -> ProviderFact:
-    currency = "USD" if field is FinancialField.STOCKHOLDERS_EQUITY else None
+    currency = "USD" if field in (FinancialField.STOCKHOLDERS_EQUITY, FinancialField.INTANGIBLE_ASSETS) else None
     units = FinancialUnit.CURRENCY if currency else FinancialUnit.SHARES
     return ProviderFact(
         subject_kind=FinancialSubjectKind.SECURITY,
@@ -208,6 +208,7 @@ def _components(equity: float, shares: float) -> dict[FinancialField, Any]:
         FinancialField.PREFERRED_SHARES_OUTSTANDING: (
             _component_fact(FinancialField.PREFERRED_SHARES_OUTSTANDING, 0.0),
         ),
+        FinancialField.INTANGIBLE_ASSETS: (_component_fact(FinancialField.INTANGIBLE_ASSETS, 0.0),),
     }
 
 
@@ -215,6 +216,7 @@ _BVPS_LABELS = {
     FinancialField.STOCKHOLDERS_EQUITY: "Stockholders' equity",
     FinancialField.COMMON_SHARES_OUTSTANDING: "The common share count",
     FinancialField.PREFERRED_SHARES_OUTSTANDING: "The preferred share count",
+    FinancialField.INTANGIBLE_ASSETS: "The amount of goodwill and other intangible assets",
 }
 
 

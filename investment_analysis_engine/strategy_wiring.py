@@ -416,6 +416,7 @@ class StrategyDescriptor:
     selection_settings_fields: tuple[str, ...]
     headline_terms: Mapping[str, str] = field(hash=False)
     code_terms: Mapping[str, Mapping[str, str]] = field(hash=False)
+    older_method_versions: tuple[int, ...] = ()
 
 
 MOMENTUM_BEHAVIOR: Final = StrategyBehavior[MomentumSelection, MomentumRun, MomentumToolDependencies](
@@ -510,7 +511,8 @@ GRAHAM_NUMBER: Final = StrategyDescriptor(
     tool_arguments=GrahamNumberToolArguments,
     behavior=GRAHAM_NUMBER_BEHAVIOR,
     config_schema_version=GRAHAM_NUMBER_CONFIG_SCHEMA_VERSION,
-    method_version=2,
+    method_version=3,
+    older_method_versions=(2,),
     result_schema_version=5,
     evidence_codec_version=6,
     json_envelope=GrahamNumberDocument,
@@ -888,6 +890,7 @@ def evidence_codecs(descriptors: tuple[StrategyDescriptor, ...]) -> tuple[Eviden
             evidence_codec_version=descriptor.evidence_codec_version,
             encode=descriptor.behavior.encode_object,
             decode=descriptor.behavior.decode_for,
+            older_method_versions=descriptor.older_method_versions,
         )
         for descriptor in descriptors
     )

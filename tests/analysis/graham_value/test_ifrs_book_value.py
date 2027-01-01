@@ -14,12 +14,13 @@ import pytest
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
+from investment_analysis_engine.data.financial.cache import InMemoryResolvedInputCache
 from investment_analysis_engine.data.financial.facts import (
     FinancialFactRequest,
     FinancialField,
     FinancialProviderError,
 )
-from investment_analysis_engine.data.financial.provenance import FinancialSubjectKind
+from investment_analysis_engine.data.financial.provenance import FinancialSubjectKind, SourceKind
 from investment_analysis_engine.data.financial.resolver import InputResolver
 from investment_analysis_engine.data.sec_edgar.filing_document import FilingReaderPolicy
 from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PROVIDER_ID, SecEdgarFinancialFactsAdapter
@@ -52,7 +53,9 @@ def _json_fetcher(
     raise AssertionError(f"Unexpected SEC URL: {url}")
 
 
-def _resolve(instance: Instance, *, as_of: datetime | None = None) -> tuple[Any, list[str]]:
+def _resolve(
+    instance: Instance, *, as_of: datetime | None = None, cache: InMemoryResolvedInputCache | None = None
+) -> tuple[Any, list[str]]:
     requested: list[str] = []
     adapter = SecEdgarFinancialFactsAdapter(
         json_fetcher=_json_fetcher,
@@ -68,7 +71,8 @@ def _resolve(instance: Instance, *, as_of: datetime | None = None) -> tuple[Any,
         as_of=as_of,
     )
     with adapter.analysis_scope(subject_id="NTR", provider_id=SEC_PROVIDER_ID, as_of=as_of):
-        return InputResolver(adapter, clock=lambda: NOW).resolve_bvps(request, use_cache=False), requested
+        resolver = InputResolver(adapter, cache=cache, clock=lambda: NOW)
+        return resolver.resolve_bvps(request, use_cache=cache is not None), requested
 
 
 @pytest.mark.parametrize(
@@ -83,11 +87,54 @@ def test_a_reconciling_ifrs_filer_gets_book_value_per_ordinary_share(instance: I
     bvps = result.resolved_input
     assert round(bvps.value, 2) == expected
     assert bvps.currency == "CAD"
-    assert bvps.lineage.transformation == "(owners_equity - preference_capital) / ordinary_shares_outstanding"
+    assert bvps.lineage.transformation == (
+        "(owners_equity - preference_capital - intangible_assets) / ordinary_shares_outstanding"
+    )
     names = [component.field_name for component in bvps.lineage.components]
-    assert names == ["stockholders_equity", "preference_capital", "ordinary_shares_outstanding"]
+    assert names == ["stockholders_equity", "preference_capital", "intangible_assets", "ordinary_shares_outstanding"]
     assert all(component.available_at is not None for component in bvps.lineage.components)
-    assert len(requested) == 2  # the index and the instance, read once for the three components
+    assert len(requested) == 2  # the index and the instance, read once for every component
+
+
+@pytest.mark.parametrize(
+    ("stated", "subtracted"),
+    [
+        ({"Goodwill": 19_000, "IntangibleAssetsOtherThanGoodwill": 3_000}, 22_000),
+        ({"Goodwill": 19_000, "IntangibleAssetsAndGoodwill": 22_000}, 22_000),
+        ({"IntangibleAssetsOtherThanGoodwill": 3_000}, 3_000),
+    ],
+    ids=["separate lines", "one line with goodwill", "no goodwill"],
+)
+def test_an_ifrs_filers_goodwill_and_intangible_assets_are_subtracted(stated: dict[str, int], subtracted: int) -> None:
+    """The intangible amounts are made up; the equity figures are TD's."""
+    instance = td(_PERIOD)
+    for concept, millions in stated.items():
+        instance.money(concept, millions * 1_000_000)
+
+    result, _ = _resolve(instance)
+
+    equity, capital, intangibles, shares = result.resolved_input.lineage.components
+    assert intangibles.value == subtracted * 1_000_000
+    assert intangibles.currency == "CAD"
+    expected = (equity.value - capital.value - intangibles.value) / shares.value
+    assert result.resolved_input.value == pytest.approx(expected)
+
+
+def test_intangible_assets_in_another_currency_give_no_ifrs_book_value() -> None:
+    result, _ = _resolve(td(_PERIOD).money("Goodwill", 1_000_000, unit="usd"))
+
+    assert result.status is CalculationStatus.INPUT_UNAVAILABLE
+
+
+def test_an_ifrs_book_value_is_saved_and_reused_from_the_cache() -> None:
+    cache = InMemoryResolvedInputCache(clock=lambda: NOW)
+
+    first, _ = _resolve(td(_PERIOD), cache=cache)
+    second, _ = _resolve(td(_PERIOD), cache=cache)
+
+    assert first.resolved_input.source_kind is SourceKind.DERIVED
+    assert second.resolved_input.source_kind is SourceKind.CACHE
+    assert second.resolved_input.value == first.resolved_input.value
 
 
 def test_a_filer_that_does_not_state_its_capital_by_class_stays_unsupported() -> None:
