@@ -38,16 +38,20 @@ _NUMERIC = frozenset(
 )
 
 
+_COVER = frozenset({"Security12bTitle", "Security12gTitle", "TradingSymbol", "SecurityExchangeName"})
+
+
 class UnitMappingError(ValueError):
     """An unsupported or inconsistent evidence shape, never an inferred ratio."""
 
 
-@dataclass
+@dataclass(slots=True)
 class _Node:
     tag: str
     attrs: dict[str, str]
     namespaces: dict[str, str]
     parts: list[str | _Node] = field(default_factory=list)
+    keep: bool = False
 
     def text(self) -> str:
         return "".join(part if isinstance(part, str) else part.text() for part in self.parts)
@@ -61,23 +65,36 @@ class _Node:
 
 
 class _DocumentParser(HTMLParser):
-    """Capture contexts and facts without evaluating external resources."""
+    """Capture contexts and facts without evaluating external resources.
+
+    A large filer's report holds hundreds of thousands of elements, so only what the checks read is kept: each context,
+    unit, checked financial fact and cover fact, with its content. Every other element is held only while it is open,
+    to check that the markup is balanced.
+    """
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.root = _Node("root", {}, {})
         self.stack = [self.root]
+        self.found: list[_Node] = []
+        """The contexts, units and checked facts, in document order."""
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = {key: value or "" for key, value in attrs}
-        namespaces = dict(self.stack[-1].namespaces)
-        namespaces.update(
-            {key.partition(":")[2]: value for key, value in attributes.items() if key.startswith("xmlns:")}
-        )
+        parent = self.stack[-1]
+        namespaces = parent.namespaces
+        declared = {key.partition(":")[2]: value for key, value in attributes.items() if key.startswith("xmlns:")}
         if "xmlns" in attributes:
-            namespaces[""] = attributes["xmlns"]
+            declared[""] = attributes["xmlns"]
+        if declared:
+            namespaces = {**namespaces, **declared}
         node = _Node(tag, attributes, namespaces)
-        self.stack[-1].parts.append(node)
+        wanted = _is_checked(node)
+        node.keep = parent.keep or wanted
+        if wanted:
+            self.found.append(node)
+        if parent.keep:
+            parent.parts.append(node)
         if tag not in _VOID:
             self.stack.append(node)
 
@@ -93,7 +110,19 @@ class _DocumentParser(HTMLParser):
             raise UnitMappingError("Unbalanced filing markup.")
 
     def handle_data(self, data: str) -> None:
-        self.stack[-1].parts.append(data)
+        if self.stack[-1].keep:
+            self.stack[-1].parts.append(data)
+
+
+def _is_checked(node: _Node) -> bool:
+    """Return whether the unit checks read this element: a context, a unit, a financial fact or a cover fact."""
+    uri, local = node.name()
+    if uri == "http://www.xbrl.org/2003/instance" and local in ("context", "unit"):
+        return True
+    if "name" not in node.attrs or not _family(uri, "ix"):
+        return False
+    namespace, concept = node.name(node.attrs["name"])
+    return (concept in _NUMERIC and _family(namespace, "us-gaap")) or (concept in _COVER and _family(namespace, "dei"))
 
 
 def _family(uri: str, family: str) -> bool:
@@ -243,7 +272,7 @@ def parse_unit_document(markup: str, *, cik: str, ticker: str) -> ParsedUnitDocu
     parser.close()
     if len(parser.stack) != 1:
         raise UnitMappingError("Truncated filing markup.")
-    nodes = parser.root.descendants()
+    nodes = parser.found
     contexts: dict[str, _Context] = {}
     units: dict[str, tuple[str, ...]] = {}
     uri = "http://www.xbrl.org/2003/instance"
@@ -292,12 +321,7 @@ def parse_unit_document(markup: str, *, cik: str, ticker: str) -> ParsedUnitDocu
         namespace, concept = node.name(node.attrs["name"])
         if _family(namespace, "us-gaap") and concept in _NUMERIC:
             financial.append(node)
-        if _family(namespace, "dei") and concept in (
-            "Security12bTitle",
-            "Security12gTitle",
-            "TradingSymbol",
-            "SecurityExchangeName",
-        ):
+        if _family(namespace, "dei") and concept in _COVER:
             context_id = node.attrs.get("contextref", "")
             fields = titles.setdefault(context_id, {})
             text = _fact_text(node)
