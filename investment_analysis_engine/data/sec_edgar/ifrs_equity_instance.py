@@ -346,7 +346,7 @@ def fetch_instance_text(
         accept="application/json" if index else "application/xml",
         headers=headers,
         timeout_seconds=policy.timeout_seconds if index else policy.instance_timeout_seconds,
-        max_bytes=policy.max_document_bytes if index else policy.max_instance_bytes,
+        max_bytes=policy.max_index_bytes if index else policy.max_instance_bytes,
         not_found=not_found,
         provider_id=provider_id,
     )

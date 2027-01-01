@@ -625,7 +625,7 @@ class SecEdgarFinancialFactsAdapter:
         namespaces = accession_taxonomies.get(latest_accession, frozenset()) if latest_accession else frozenset()
         taxonomy = next(iter(namespaces)) if len(namespaces) == 1 else None
         without_facts_message = _anchor_without_facts_message(
-            latest_accession, accession_taxonomies, eligible_accessions, filings
+            latest_accession, accession_taxonomies, company_facts_raw, filings, effective_as_of
         )
         return SecEdgarAnalysisSnapshot(
             subject_id=ticker,
@@ -2426,22 +2426,50 @@ def _anchor_accession(
     return next((accession for accession in same_year if accession in accessions_with_facts), same_year[0])
 
 
+def _holds_annual_facts(payload: object, boundary: date) -> bool:
+    """Return whether Company Facts holds a us-gaap or ifrs-full fact of an annual report filed by ``boundary``."""
+    facts = payload.get("facts") if isinstance(payload, Mapping) else None
+    if not isinstance(facts, Mapping):
+        return False
+    latest = boundary.isoformat()
+    for namespace in ("us-gaap", "ifrs-full"):
+        concepts = facts.get(namespace)
+        if not isinstance(concepts, Mapping):
+            continue
+        for concept in concepts.values():
+            units = concept.get("units") if isinstance(concept, Mapping) else None
+            if not isinstance(units, Mapping):
+                continue
+            for observations in units.values():
+                if not isinstance(observations, Sequence) or isinstance(observations, (str, bytes)):
+                    continue
+                for observation in observations:
+                    if not isinstance(observation, Mapping) or observation.get("form") not in _COMPLETED_ANNUAL_FORMS:
+                        continue
+                    filed = observation.get("filed")
+                    if isinstance(filed, str) and filed <= latest:
+                        return True
+    return False
+
+
 def _anchor_without_facts_message(
     anchor: str | None,
     accession_taxonomies: Mapping[str, frozenset[str]],
-    eligible_accessions: Sequence[str],
+    company_facts: object,
     filings: _FilingColumns,
+    boundary: datetime,
 ) -> str | None:
     """Return the message for a newest annual report that Company Facts does not hold yet, or ``None``.
 
-    It applies when no filing of the anchor's fiscal year has facts while an earlier annual filing does: the newest
-    report has not reached SEC's structured data, which closes by itself in days, and an earlier year's facts are not
-    used in its place. A filer none of whose annual filings has facts gets no message: nothing says the facts are
-    coming, so the plain absence of the field is reported.
+    It applies when no filing of the anchor's fiscal year has facts while an earlier annual report does: the newest
+    report has not reached SEC's structured data, and an earlier year's facts are not used in its place. The earlier
+    report is found in Company Facts itself, because a company that files very often has pushed it off the recent
+    block of its submissions data. A filer none of whose annual reports has facts gets no message: nothing says the
+    facts are coming, so the plain absence of the field is reported.
     """
     if anchor is None or anchor in accession_taxonomies:
         return None
-    if not any(accession in accession_taxonomies for accession in eligible_accessions):
+    if not _holds_annual_facts(company_facts, boundary.date()):
         return None
     form = filings.forms.get(anchor, "annual report")
     filed = filings.filing_dates.get(anchor)

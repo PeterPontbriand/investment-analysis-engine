@@ -16,10 +16,15 @@ from investment_analysis_engine.data.provider_failure import call_library
 
 @dataclass(frozen=True)
 class FilingReaderPolicy:
-    """Limit optional unit verification to four moderately sized annual filings."""
+    """Limit optional unit verification to four annual filings.
 
-    timeout_seconds: float = 20.0
-    max_document_bytes: int = 8 * 1024 * 1024
+    A large bank's annual report is tens of megabytes of markup, so a document may be as large as an XBRL instance.
+    A filing's index listing stays small.
+    """
+
+    timeout_seconds: float = 90.0
+    max_document_bytes: int = 96 * 1024 * 1024
+    max_index_bytes: int = 8 * 1024 * 1024
     max_documents: int = 4
     instance_timeout_seconds: float = 90.0
     max_instance_bytes: int = 96 * 1024 * 1024
@@ -28,7 +33,7 @@ class FilingReaderPolicy:
         """Reject unbounded or invalid transport settings."""
         if not math.isfinite(self.timeout_seconds) or self.timeout_seconds <= 0:
             raise ValueError("Filing timeout must be finite and positive.")
-        if self.max_document_bytes <= 0 or self.max_documents <= 0:
+        if self.max_document_bytes <= 0 or self.max_index_bytes <= 0 or self.max_documents <= 0:
             raise ValueError("Filing size and document limits must be positive.")
         if not math.isfinite(self.instance_timeout_seconds) or self.instance_timeout_seconds <= 0:
             raise ValueError("Filing instance timeout must be finite and positive.")

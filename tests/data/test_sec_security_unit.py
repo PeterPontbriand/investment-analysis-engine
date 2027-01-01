@@ -617,3 +617,21 @@ def test_the_profile_keeps_a_linked_listing_resolution_for_the_same_filer() -> N
     assert resolution.evidence is not None
     assert completed.security_unit_resolution is resolution
     assert completed.security_unit_evidence is resolution.evidence
+
+
+def test_a_document_over_eight_megabytes_is_read_within_the_default_limit() -> None:
+    assert FilingReaderPolicy().max_document_bytes == 96 * 1024 * 1024
+    assert FilingReaderPolicy().max_index_bytes == 8 * 1024 * 1024
+
+
+def test_the_reader_keeps_only_what_it_checks_and_finds_facts_nested_in_a_text_block() -> None:
+    plain = parse_unit_document(filing_markup(), cik="0000021344", ticker="KO")
+    padding = "<table>" + "<tr><td>unrelated text</td></tr>" * 50 + "</table>"
+    wrapped = filing_markup().replace(
+        "<i:nonFraction", f'{padding}<i:nonNumeric name="g:PolicyTextBlock" contextRef="y2025"><i:nonFraction', 1
+    )
+    wrapped = wrapped.replace("</i:nonFraction>", "</i:nonFraction></i:nonNumeric>", 1)
+    parsed = parse_unit_document(wrapped, cik="0000021344", ticker="KO")
+    assert parsed.class_title == plain.class_title
+    assert len(parsed.facts) == len(plain.facts)
+    assert all(not isinstance(part, str) or "unrelated" not in part for fact in parsed.facts for part in fact.parts)
