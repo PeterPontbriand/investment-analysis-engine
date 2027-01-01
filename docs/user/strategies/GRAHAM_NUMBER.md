@@ -346,7 +346,7 @@ Goodwill, trademarks, patents and similar assets are subtracted in full. A compa
 - **Why:** This is Graham's own definition of book value. He did not count assets that cannot be measured with confidence.
 - **Rejected:** shareholders' equity as the company reports it, which many calculators use and which gives a higher Graham Number.
 - **Source:** Benjamin Graham, [*The Interpretation of Financial Statements*](https://archive.org/details/interpretationof00grah), chapter 20, page 41: book value is found by adding up all the assets "(excluding intangibles)"; and chapter 22, page 45: "In finding the net book value all the intangibles should be deducted." [GuruFocus](https://www.gurufocus.com/news/180928/graham-number-and-warren-buffett-portfolio) also calculates its Graham Number from tangible book value.
-- **Changed:** on 2027-01-01. Releases from before that date do not subtract these assets. A result saved by one of them keeps its number.
+- **Changed:** in the first release after 1.5.0. Release 1.5.0 and earlier releases do not subtract these assets. A result saved by one of them keeps its number.
 
 ### Organization expense and bond discount need no subtraction of their own
 
