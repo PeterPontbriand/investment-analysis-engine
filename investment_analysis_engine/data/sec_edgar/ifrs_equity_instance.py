@@ -29,6 +29,11 @@ _DEI_NAMESPACE_MARKER = "xbrl.sec.gov/dei"
 _CLASSES_AXIS = "ClassesOfShareCapitalAxis"
 _COMPONENTS_AXIS = "ComponentsOfEquityAxis"
 _ORDINARY_CLASS = "OrdinarySharesMember"
+# Classes that are the ordinary shares themselves, or a holding of them. Filers spell "depositary" both ways.
+_ORDINARY_ONLY_CLASSES = frozenset(
+    {_ORDINARY_CLASS, "AmericanDepositarySharesMember", "AmericanDepositorySharesMember"}
+)
+_PREFERRED_CONCEPT = re.compile(r"Preference|Preferred")
 _SHARE_UNITS = frozenset({"shares", "xbrli:shares"})
 _ISSUED = "IssuedCapitalMember"
 _TREASURY = "TreasurySharesMember"
@@ -67,6 +72,7 @@ class IfrsEquityEvidence:
         ordinary_shares: Ordinary shares outstanding at the balance-sheet date.
         lines: The named lines the reading used, in order, for provenance.
         intangibles: The amounts stated for goodwill and other intangible assets, by concept; empty when none is.
+        one_class: Whether the company has one share class, shown by its par value, and states no amount by class.
     """
 
     period_end: str
@@ -76,6 +82,7 @@ class IfrsEquityEvidence:
     ordinary_shares: Decimal
     lines: tuple[tuple[str, Decimal], ...]
     intangibles: tuple[tuple[str, Decimal], ...]
+    one_class: bool = False
 
 
 class _Refused(Exception):  # noqa: N818 - control flow inside this module only
@@ -190,6 +197,71 @@ def _stated_intangibles(facts: list[InstanceFact], currency: str) -> tuple[tuple
     return tuple(found)
 
 
+def _names_another_class(root: ET.Element, period_end: str) -> bool:
+    """Return whether the instance names a share class besides ordinary shares, or states preferred shares."""
+    members = (
+        local_name((element.text or "").strip())
+        for element in root.iter()
+        if local_name(element.tag) == "explicitMember" and local_name(element.get("dimension", "")) == _CLASSES_AXIS
+    )
+    return any(member not in _ORDINARY_ONLY_CLASSES for member in members) or any(
+        fact.value != 0 and _PREFERRED_CONCEPT.search(fact.concept)
+        for fact in facts_at(root, instant=period_end, namespace_marker="")
+    )
+
+
+def _one_fact(facts: list[InstanceFact], concept: str, dimensions: tuple[tuple[str, str], ...]) -> InstanceFact | None:
+    return next((fact for fact in facts if fact.concept == concept and fact.dimensions == dimensions), None)
+
+
+def _par_value(root: ET.Element, period_end: str, currency: str) -> Decimal | None:
+    """Return the one par value stated for the company or its ordinary shares, in the reading's currency."""
+    values = {
+        fact.value
+        for fact in facts_at(root, instant=period_end, namespace_marker=_IFRS_NAMESPACE_MARKER)
+        if fact.concept == "ParValuePerShare"
+        and fact.dimensions in {(), ((_CLASSES_AXIS, _ORDINARY_CLASS),)}
+        and currency_of(fact.unit) == currency
+    }
+    return values.pop() if len(values) == 1 else None
+
+
+def _one_class_count(
+    root: ET.Element, period_end: str, facts: list[InstanceFact], currency: str, components: dict[str, Decimal]
+) -> tuple[Decimal, Decimal, Decimal]:
+    """Return the share count, share capital and par value of a company that has one share class.
+
+    A company with one class states its capital without a class. All of these must hold, or the capital stays
+    unreadable: no other class and no preferred shares are named; the stated share capital equals the capital
+    component; no treasury shares are held; the shares outstanding equal the shares issued and paid; and the share
+    capital equals the par value times the shares, within the rounding the filing states. The last one shows that no
+    second class is part of the share capital.
+    """
+    capital = _one_fact(facts, "IssuedCapital", ())
+    component = components.get(_ISSUED)
+    issued = _one_fact(facts, "NumberOfSharesIssuedAndFullyPaid", ())
+    count = _share_count(facts, "NumberOfSharesOutstanding", ((_COMPONENTS_AXIS, _ISSUED),))
+    par = _par_value(root, period_end, currency)
+    if (
+        _names_another_class(root, period_end)
+        or capital is None
+        or capital.unit != f"iso4217:{currency}"
+        or capital.value != component
+        or components.get(_TREASURY, Decimal(0)) != 0
+        or _OUTSTANDING in components
+        or issued is None
+        or count is None
+        or par is None
+        or issued.unit not in _SHARE_UNITS
+        or count != issued.value
+        or count <= 0
+        or count != count.to_integral_value()
+        or abs(par * count - capital.value) > (par * issued.rounding + capital.rounding) / 2
+    ):
+        raise _Refused(IfrsEquityRefusal.CAPITAL_NOT_BY_CLASS)
+    return count, capital.value, par
+
+
 def _read(instance: bytes) -> IfrsEquityEvidence:  # noqa: PLR0912
     root = parse_instance(instance)
     if root is None:
@@ -209,18 +281,36 @@ def _read(instance: bytes) -> IfrsEquityEvidence:  # noqa: PLR0912
         axis, member = fact.dimensions[0]
         if axis != _COMPONENTS_AXIS or member == _OWNERS:
             continue
-        if member in {_ISSUED, _TREASURY, _OUTSTANDING}:
-            raise _Refused(IfrsEquityRefusal.CAPITAL_NOT_BY_CLASS)
         components[member] = fact.value
+    unclassed = bool(components.keys() & _CAPITAL_COMPONENTS)  # share capital stated without its class
     noncontrolling = components.get(_NONCONTROLLING, Decimal(0))
     owners_equity = total_equity - noncontrolling
     stated_owners = _currency_amount(facts, "EquityAttributableToOwnersOfParent", ())
     owners_component = _currency_amount(facts, "Equity", ((_COMPONENTS_AXIS, _OWNERS),))
     for stated in (stated_owners, owners_component):
         if stated is not None and (stated[0] != currency or stated[1] != owners_equity):
-            raise _Refused(IfrsEquityRefusal.OWNERS_MISMATCH)
+            raise _Refused(IfrsEquityRefusal.CAPITAL_NOT_BY_CLASS if unclassed else IfrsEquityRefusal.OWNERS_MISMATCH)
 
     classes = _net_class_capitals(facts, currency)
+    if unclassed:
+        if classes:
+            raise _Refused(IfrsEquityRefusal.CAPITAL_NOT_BY_CLASS)
+        held, capital, par = _one_class_count(root, period_end, facts, currency, components)
+        return IfrsEquityEvidence(
+            period_end,
+            currency,
+            owners_equity,
+            Decimal(0),
+            held,
+            (
+                ("Equity", total_equity),
+                (f"Equity[{_NONCONTROLLING}]", noncontrolling),
+                ("IssuedCapital", capital),
+                ("ParValuePerShare", par),
+            ),
+            _stated_intangibles(facts, currency),
+            one_class=True,
+        )
     ordinary = classes.get(_ORDINARY_CLASS)
     if ordinary is None:
         raise _Refused(IfrsEquityRefusal.ORDINARY_NOT_STATED)

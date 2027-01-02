@@ -10,7 +10,7 @@ It is not a catalogue of every financial indicator this application may someday 
 
 This application uses different sources for different kinds of information:
 
-- **SEC EDGAR** — completed annual company financial facts, for every strategy that reads company statements. Reviewed [US GAAP](GLOSSARY.md#us-gaap) duration concepts accept `10-K`/`20-F`/`40-F` annual forms. An [IFRS](GLOSSARY.md#ifrs) figure is read only where its concept is reviewed; any other is unavailable with `unsupported_mapping`. An IFRS filer's book value per share is supported only when the filing [states its share capital by class](#book-value-per-common-share).
+- **SEC EDGAR** — completed annual company financial facts, for every strategy that reads company statements. Reviewed [US GAAP](GLOSSARY.md#us-gaap) duration concepts accept `10-K`/`20-F`/`40-F` annual forms. An [IFRS](GLOSSARY.md#ifrs) figure is read only where its concept is reviewed; any other is unavailable with `unsupported_mapping`. An IFRS filer's book value per share is supported only when the filing [states its share capital by class](#book-value-per-common-share), or has one share class and states its par value.
 - **Yahoo Finance data via [`yfinance`](https://ranaroussi.github.io/yfinance/)** — historical market prices and current quotes. `yfinance` is an independent open-source library and is not affiliated with, endorsed by, or vetted by Yahoo.
 - **Bank of Canada** — the daily average rate that converts between Canadian and US dollars.
 - **AAA corporate-bond yield** — currently supplied explicitly by the user for Graham Growth Value; no automatic live series is integrated.
@@ -330,7 +330,20 @@ An IFRS filer's book value per share is the ordinary shareholders' equity per or
 - All share capital is total equity less the components. The calculation subtracts the capital of the ordinary class from it. What is left is the preference shares and other equity instruments. This remainder is zero or equals the capital of exactly one stated class. A combined class, or a class that already contains its series such as limited recourse capital notes, is therefore never counted twice.
 - The ordinary share count is the one stated for the ordinary class at the balance-sheet date; an undimensioned count and the cover-page count are never used.
 
-Book value per share is then (total equity less non-controlling interests, less the preference share capital and other equity instruments, less goodwill and other intangible assets) divided by the ordinary shares outstanding. A class that is not stated is never taken as zero: a filing that does not state its capital by class, such as Nutrien's, gives no value. Before intangible assets are subtracted, Toronto-Dominion Bank at 2025-10-31 has (127,827 - 11,621) million CAD over 1,689.496 million shares, 68.78 CAD; Royal Bank of Canada has (139,092 - 11,675) million CAD over 1,400.114 million shares, 91.00 CAD.
+Book value per share is then (total equity less non-controlling interests, less the preference share capital and other equity instruments, less goodwill and other intangible assets) divided by the ordinary shares outstanding. A class that is not stated is never taken as zero: a filing that does not state its capital by class gives no value, except for a company with one share class as described below. Before intangible assets are subtracted, Toronto-Dominion Bank at 2025-10-31 has (127,827 - 11,621) million CAD over 1,689.496 million shares, 68.78 CAD; Royal Bank of Canada has (139,092 - 11,675) million CAD over 1,400.114 million shares, 91.00 CAD.
+
+A company with one share class, such as TSMC, states its share capital without a class. All of these must then hold:
+
+- The filing names no share class other than ordinary shares and depositary shares, and states no preferred shares.
+- The stated share capital equals the share capital in the equity components.
+- The company holds no treasury shares.
+- The shares outstanding equal the shares issued and paid.
+- The share capital equals the par value times the shares, within the rounding that the filing states. This shows that
+  no second class is part of the share capital.
+
+Book value per share is then total equity less non-controlling interests, goodwill and other intangible assets, divided
+by the ordinary shares outstanding. It is per ordinary share. A filing without a par value, such as Nutrien's, gives no
+value.
 
 ### Fiscal year of the inputs
 

@@ -299,3 +299,63 @@ def test_a_convenience_translation_of_total_equity_is_left_out() -> None:
 
     assert result.currency == "CAD"
     assert result.owners_equity == 125_173 * ifrs_instance._M
+
+
+def _one_class_filer(
+    *, par: str | None = "10", issued: int = 25_932_500_000, extra: tuple[str, str] | None = None
+) -> Instance:
+    """A company with one share class that states its capital without a class (synthetic round figures)."""
+    instance = Instance()
+    instance.money("Equity", 5_400_000_000_000)
+    instance.money("EquityAttributableToOwnersOfParent", 5_360_000_000_000)
+    instance.money("Equity", 40_000_000_000, (ifrs_instance._CMP, "ifrs-full:NoncontrollingInterestsMember"))
+    instance.money("Equity", 259_325_300_000, (ifrs_instance._CMP, ifrs_instance._ISSUED))
+    instance.money("Equity", 0, (ifrs_instance._CMP, ifrs_instance._TREASURY))
+    instance.money("Equity", 5_000_000_000_000, (ifrs_instance._CMP, "ifrs-full:RetainedEarningsMember"))
+    ref = instance._context(())
+    instance.raw(
+        f'<ifrs-full:IssuedCapital contextRef="{ref}" unitRef="cad" decimals="-5">259325300000'
+        "</ifrs-full:IssuedCapital>"
+        f'<ifrs-full:NumberOfSharesIssuedAndFullyPaid contextRef="{ref}" unitRef="shares" decimals="-5">{issued}'
+        "</ifrs-full:NumberOfSharesIssuedAndFullyPaid>"
+    )
+    if par is not None:
+        instance.raw(
+            '<unit id="cadps"><divide><unitNumerator><measure>iso4217:CAD</measure></unitNumerator>'
+            "<unitDenominator><measure>xbrli:shares</measure></unitDenominator></divide></unit>"
+            f'<ifrs-full:ParValuePerShare contextRef="{ref}" unitRef="cadps">{par}</ifrs-full:ParValuePerShare>'
+        )
+    instance.shares("NumberOfSharesOutstanding", issued, (ifrs_instance._CMP, ifrs_instance._ISSUED))
+    instance.shares(
+        "NumberOfSharesOutstanding", 5_313_600_000, (ifrs_instance._CLS, "ifrs-full:AmericanDepositorySharesMember")
+    )
+    instance.shares(
+        "NumberOfSharesOutstanding", 1_062_700_000, (ifrs_instance._CLS, "tsm:AmericanDepositarySharesMember")
+    )
+    if extra is not None:
+        concept, member = extra
+        instance.money(concept, 1_000, *([(ifrs_instance._CLS, member)] if member else []))
+    return instance
+
+
+def test_a_company_with_one_share_class_gives_owners_equity_over_its_shares() -> None:
+    result = _evidence(_one_class_filer())
+
+    assert result.one_class
+    assert result.owners_equity == 5_360_000_000_000
+    assert result.non_ordinary_capital == 0
+    assert result.ordinary_shares == 25_932_500_000
+    assert ("ParValuePerShare", Decimal(10)) in result.lines
+
+
+@pytest.mark.parametrize(
+    "instance",
+    [
+        pytest.param(_one_class_filer(par=None), id="no par value"),
+        pytest.param(_one_class_filer(par="5"), id="par value times shares is not the share capital"),
+        pytest.param(_one_class_filer(extra=("Equity", ifrs_instance._PREF)), id="a preference class is named"),
+        pytest.param(_one_class_filer(extra=("PreferenceShares", "")), id="preferred shares are stated"),
+    ],
+)
+def test_capital_without_a_class_stays_unreadable_without_proof_of_one_class(instance: Instance) -> None:
+    assert parse_ifrs_equity(instance.render()) is IfrsEquityRefusal.CAPITAL_NOT_BY_CLASS
