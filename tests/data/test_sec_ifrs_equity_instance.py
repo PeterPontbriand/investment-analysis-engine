@@ -288,3 +288,14 @@ def test_a_positive_treasury_amount_is_not_used_when_the_class_states_its_outsta
     result = parse_ifrs_equity(document)
     assert isinstance(result, IfrsEquityEvidence)
     assert result.non_ordinary_capital == 12_201 * ifrs_instance._M
+
+
+def test_a_convenience_translation_of_total_equity_is_left_out() -> None:
+    instance = td()
+    instance.raw('<ifrs-full:Revenue contextRef="d" unitRef="cad">1</ifrs-full:Revenue>')
+    instance.money("Equity", 90_000 * ifrs_instance._M, unit="usd")
+
+    result = _evidence(instance)
+
+    assert result.currency == "CAD"
+    assert result.owners_equity == 125_173 * ifrs_instance._M

@@ -460,6 +460,12 @@
           "markdown": "SEC publishes the figures of most filings as structured data, called Company Facts. Some annual reports are missing\nfrom it for months, mostly reports of companies that use IFRS (international accounting standards). The report itself\ncarries the same figures in an XBRL data file. When Company Facts holds no figures of the newest fiscal year, the\napplication reads that file:\n\n- It takes only figures stated for the company as a whole, under the `us-gaap` or `ifrs-full` concepts. These are the\n  figures that Company Facts holds.\n- Every strategy then reads them under its usual rules. Older years come from Company Facts.\n- A result that uses them has this warning: `Some figures were read from the company's annual report, because SEC's\n  structured data does not have it yet.`\n- The application does not use the file when it is missing, is larger than 96 MB, is not the only data file of the\n  filing, names another company or period, or states no total assets. A figure that the file states twice with\n  different values is left out. The result then says that the newest annual report is not yet in SEC's structured\n  data. It does not use an earlier year in its place.\n- The database keeps the figures read from a filing, so one read serves later runs."
         },
         {
+          "heading": "Filings that state two currencies",
+          "id": "filings-that-state-two-currencies",
+          "level": 3,
+          "markdown": "A company that reports in its own currency may also state the latest year in US dollars, at one exchange rate (a\nconvenience translation). In one filing, the application takes the currency stated for more periods as the reporting\ncurrency. It leaves out an amount in another currency where the filing states the same amount in the reporting currency.\nWhen two currencies cover the same number of periods, nothing is left out, and the two values are refused as different\nvalues. Results stay in the reporting currency.\n\nPer-share figures of a company that files form 20-F have this warning: `Figures are per ordinary share. The listed\nshare may stand for more than one.` Such a company often lists depositary shares, and the application has not checked\nhow many ordinary shares one stands for."
+        },
+        {
           "heading": "Missing data",
           "id": "missing-data",
           "level": 3,
