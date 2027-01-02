@@ -268,9 +268,9 @@ def test_instance_read_uses_the_larger_instance_limits_and_the_index_the_documen
         fetch_instance_text(
             base + "a_htm.xml", headers={}, policy=policy, not_found=ProviderFailureKind.NO_DATA, provider_id="p"
         )
-    assert seen[0][1:] == (policy.timeout_seconds, policy.max_document_bytes)
+    assert seen[0][1:] == (policy.timeout_seconds, policy.max_index_bytes)
     assert seen[1][1:] == (policy.instance_timeout_seconds, policy.max_instance_bytes)
-    assert policy.max_instance_bytes > policy.max_document_bytes
+    assert policy.max_instance_bytes > policy.max_index_bytes
 
 
 def test_a_share_unit_written_without_a_prefix_is_read() -> None:

@@ -147,3 +147,19 @@ def test_a_filer_whose_reports_never_carry_facts_gets_the_plain_absence_and_no_m
     assert snapshot.anchor_without_facts_message is None
     with adapter.analysis_scope(subject_id="JPM", provider_id=SEC_PROVIDER_ID, as_of=as_of):
         assert adapter.fetch_annual_series(_request(), effective_as_of=NOW).facts == ()
+
+
+def test_a_newest_report_is_explained_when_the_earlier_reports_have_left_the_recent_filings() -> None:
+    # A company that files very often: only the newest annual report is still in the recent block.
+    adapter = _adapter(_submissions(_FILINGS[-1]), _facts(*_SERIES[:3]))
+    as_of = datetime(2025, 6, 30, tzinfo=UTC)
+    snapshot = adapter.create_analysis_snapshot(subject_id="JPM", as_of=as_of)
+    assert snapshot.latest_annual_accession == _ORIGINAL_2024
+    assert snapshot.anchor_without_facts_message is not None
+    assert "filed 2025-02-15" in snapshot.anchor_without_facts_message
+
+
+def test_facts_of_a_report_filed_after_the_boundary_do_not_count_as_an_earlier_report() -> None:
+    adapter = _adapter(_submissions(_FILINGS[0]), _facts(_SERIES[3]))
+    snapshot = adapter.create_analysis_snapshot(subject_id="JPM", as_of=datetime(2022, 6, 30, tzinfo=UTC))
+    assert snapshot.anchor_without_facts_message is None
