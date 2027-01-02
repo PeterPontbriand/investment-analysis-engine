@@ -9,6 +9,7 @@ from pydantic import Field, model_validator
 from investment_analysis_engine.strategies._shared.tool import tool_context
 from investment_analysis_engine.strategies.momentum.analyzer import MomentumAnalyzer, MomentumConfig, MomentumRun
 from investment_analysis_engine.strategies.momentum.settings import MomentumSettings
+from investment_analysis_engine.strategies.momentum.vocabulary import DEFAULT_RSI_METHOD, MomentumRSIMethod
 from investment_analysis_engine.tool_dispatch.analysis_tool_arguments import AnalysisToolArguments
 from investment_analysis_engine.tool_dispatch.tool_runtime import ToolRuntime
 
@@ -21,6 +22,7 @@ class MomentumToolArguments(AnalysisToolArguments):
     short_window: int | None = Field(default=None, gt=0, description=_OMIT_TO_USE_CONFIGURED)
     long_window: int | None = Field(default=None, gt=0, description=_OMIT_TO_USE_CONFIGURED)
     rsi_period: int | None = Field(default=None, gt=0, description=_OMIT_TO_USE_CONFIGURED)
+    rsi_method: MomentumRSIMethod = DEFAULT_RSI_METHOD
 
     @model_validator(mode="after")
     def require_ordered_windows(self) -> MomentumToolArguments:
@@ -54,6 +56,7 @@ class MomentumToolHandler:
             short_window=configured.short_window if arguments.short_window is None else arguments.short_window,
             long_window=configured.long_window if arguments.long_window is None else arguments.long_window,
             rsi_period=configured.rsi_period if arguments.rsi_period is None else arguments.rsi_period,
+            rsi_method=arguments.rsi_method,
         )
         context = tool_context(self._runtime, arguments)
         return self._dependencies.analyzer.run_analysis(ticker=arguments.ticker, config=config, context=context)

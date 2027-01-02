@@ -19,11 +19,13 @@ from pathlib import Path
 
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.sec_edgar.filing_document import FilingReaderPolicy
-from investment_analysis_engine.data.sec_edgar.financial_facts import SecEdgarFinancialFactsAdapter
-from investment_analysis_engine.data.sec_edgar.ifrs_equity_instance import (
+from investment_analysis_engine.data.sec_edgar.filing_instance import (
     fetch_instance_text,
     filing_folder_url,
     instance_file_name,
+)
+from investment_analysis_engine.data.sec_edgar.financial_facts import SecEdgarFinancialFactsAdapter
+from investment_analysis_engine.data.sec_edgar.ifrs_equity_instance import (
     parse_ifrs_equity,
 )
 

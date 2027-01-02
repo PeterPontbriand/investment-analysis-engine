@@ -244,10 +244,11 @@ def test_graham_number_price_cell(  # noqa: PLR0913, PLR0917
 @pytest.mark.parametrize(
     ("case_name", "status", "value", "code"),
     [
-        ("graham-growth-success", CalculationStatus.OK, 58.4874074074074, None),
-        ("graham-growth-negative-growth", CalculationStatus.OK, 14.226666666666667, None),
+        ("graham-growth-success", CalculationStatus.OK, 4.2 * 18.5 * 4.4 / 4.5, None),
+        ("graham-growth-three-year-average", CalculationStatus.OK, 58.4874074074074, None),
+        ("graham-growth-negative-growth", CalculationStatus.OK, 4.2 * 4.5 * 4.4 / 4.5, None),
         ("graham-growth-etf", CalculationStatus.NOT_APPLICABLE, None, ReasonCode.INSTRUMENT_KIND_NOT_APPLICABLE),
-        ("graham-growth-missing-input", CalculationStatus.INPUT_UNAVAILABLE, None, ReasonCode.INSUFFICIENT_HISTORY),
+        ("graham-growth-missing-input", CalculationStatus.INPUT_UNAVAILABLE, None, ReasonCode.MISSING_FACT),
         ("graham-growth-provider-error", CalculationStatus.PROVIDER_ERROR, None, ReasonCode.PROVIDER_ERROR),
     ],
 )

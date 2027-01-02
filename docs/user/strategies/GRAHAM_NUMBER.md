@@ -374,7 +374,7 @@ Book value per share counts only what belongs to common shares. See [companies w
 
 ### The preferred amount is the larger of the liquidation preference and the balance sheet amount
 
-When the annual report shows preferred shares but gives no amount that can be relied on, there is no book value.
+When the annual report states the amounts for each class of preferred shares, they are added together. When it shows preferred shares but gives no amount that can be relied on, there is no book value.
 
 - **Why:** Graham's simplest rule is to value preferred shares at the highest of three amounts: par value, call price or market price. The liquidation preference is the amount that an annual report states for what preferred holders are owed. The report does not give a market value for the preferred shares of the whole company, and it rarely gives a total call price.
 - **Rejected:** always using the balance sheet amount, which can be only the par value. Graham's other method, which values a preferred stock with a high dividend from that dividend, is also not used.

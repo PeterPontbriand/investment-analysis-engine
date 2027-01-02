@@ -66,7 +66,7 @@ _LABELS: Final = {
     "x5": "Sales to total assets",
 }
 _X4_LABELS: Final = {
-    AltmanModel.Z: "Market capitalization to total liabilities",
+    AltmanModel.Z: "Market value of equity to total liabilities",
     AltmanModel.Z_DOUBLE_PRIME: "Book equity including noncontrolling interest to total liabilities",
 }
 
@@ -89,6 +89,8 @@ class AltmanInputs:
         total_equity: Total equity including the noncontrolling interest at the fiscal year-end (Z'' only).
         sales: Sales of the fiscal year (classic Z only).
         market_capitalization: The shared market capitalization evidence (classic Z only).
+        preferred_equity: The preferred share amount of the annual report, added to the market capitalization; ``None``
+            when the company has no preferred shares. An unavailable amount is left out (classic Z only).
         year_end: The fiscal year-end, when known; it names the operands in the messages.
     """
 
@@ -102,6 +104,7 @@ class AltmanInputs:
     total_equity: Value | None = None
     sales: Value | None = None
     market_capitalization: MarketCapEvidence | InputUnavailable | None = None
+    preferred_equity: Value | None = None
     year_end: date | None = None
 
     def __post_init__(self) -> None:
@@ -109,7 +112,12 @@ class AltmanInputs:
         if self.model is AltmanModel.Z:
             ok = self.sales is not None and self.market_capitalization is not None and self.total_equity is None
         else:
-            ok = self.total_equity is not None and self.sales is None and self.market_capitalization is None
+            ok = (
+                self.total_equity is not None
+                and self.sales is None
+                and self.market_capitalization is None
+                and self.preferred_equity is None
+            )
         if not ok:
             raise ValueError("The inputs hold exactly the operands of the selected model.")
 
@@ -239,6 +247,31 @@ def _market_cap_figure(inputs: AltmanInputs, evidence: MarketCapEvidence | Input
     return _Figure(label, Fraction(result.value), operands, frozenset({evidence.filing_currency}))
 
 
+def _market_value_of_equity(inputs: AltmanInputs) -> _Figure | _Gap:
+    """Return the market capitalization plus the preferred share amount, or the market capitalization's gap.
+
+    Altman's market value of equity covers common and preferred shares. A filing gives no market price for preferred
+    shares, so the amount it states stands for it.
+    """
+    assert inputs.market_capitalization is not None  # the inputs hold the operands of the model
+    common = _market_cap_figure(inputs, inputs.market_capitalization)
+    preferred = inputs.preferred_equity
+    if isinstance(common, _Gap) or preferred is None:
+        return common
+    if isinstance(preferred, InputUnavailable):
+        return replace(common, diagnostics=(*common.diagnostics, "Preferred shares are not included in X4."))
+    return _Figure(
+        _subject(inputs, "Market value of equity"),
+        common.value + Fraction(preferred.value),
+        (*common.operands, Operand("preferred_equity", preferred)),
+        common.currencies | {preferred.currency},
+        (
+            *common.diagnostics,
+            "Market value of equity is the market capitalization plus the preferred share amount of the annual report.",
+        ),
+    )
+
+
 def _working_capital(inputs: AltmanInputs) -> _Figure | _Gap:
     """Return current assets minus current liabilities, or the first gap of the two."""
     assets = _figure(inputs, "current_assets", "Current assets", inputs.current_assets)
@@ -350,9 +383,8 @@ def _variables(inputs: AltmanInputs) -> tuple[_Computed, ...]:
         _variable("x3", _LABELS["x3"], ebit, assets),
     ]
     if inputs.model is AltmanModel.Z:
-        assert inputs.market_capitalization is not None  # the inputs hold the operands of the model
-        assert inputs.sales is not None
-        top = _market_cap_figure(inputs, inputs.market_capitalization)
+        assert inputs.sales is not None  # the inputs hold the operands of the model
+        top = _market_value_of_equity(inputs)
         variables.append(_variable("x4", _X4_LABELS[AltmanModel.Z], top, liabilities))
         variables.append(_variable("x5", _LABELS["x5"], _figure(inputs, "sales", "Sales", inputs.sales), assets))
     else:

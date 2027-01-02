@@ -35,7 +35,7 @@ from investment_analysis_engine.strategies.momentum.analyzer import (
 from tests._momentum_runs import assert_no_series_resolved, assert_not_calculated
 
 EXECUTED_AT = datetime(2026, 2, 1, tzinfo=UTC)
-CONFIG = MomentumConfig(short_window=2, long_window=5, rsi_period=2)
+CONFIG = MomentumConfig(short_window=2, long_window=5, rsi_period=2, rsi_method="wilder")
 SECRET = "yfinance 429 for https://example.invalid/?token=abc123"
 
 
@@ -255,7 +255,7 @@ def test_row_9_a_blank_ticker_raises(ticker: str) -> None:
 
 def test_row_9_an_invalid_config_raises() -> None:
     with pytest.raises(ValueError, match="smaller than Long window"):
-        MomentumConfig(short_window=5, long_window=5, rsi_period=2)
+        MomentumConfig(short_window=5, long_window=5, rsi_period=2, rsi_method="wilder")
 
 
 def test_row_10_the_pure_calculator_still_raises_for_an_empty_frame_and_a_non_finite_close() -> None:

@@ -82,31 +82,25 @@
       "field_name": "eps",
       "stage": "override",
       "outcome": "not_used",
-      "message": "No explicit EPS override was supplied."
+      "message": "No explicit override was supplied."
     },
     {
       "field_name": "eps",
       "stage": "cache",
       "outcome": "not_used",
-      "message": "Cache use was disabled for the derived EPS resolution."
+      "message": "Cache use was disabled for this resolution."
     },
     {
       "field_name": "eps",
       "stage": "provider",
       "outcome": "attempted",
-      "message": "Requested completed fiscal-year EPS observations from the configured provider."
-    },
-    {
-      "field_name": "eps",
-      "stage": "provider",
-      "outcome": "success",
-      "message": "Provider returned 1 fiscal-year EPS candidate(s)."
+      "message": "Requested eps from provider 'sec_edgar'."
     },
     {
       "field_name": "eps",
       "stage": "provider",
       "outcome": "rejected",
-      "message": "Rejected provider candidate before composition: Provider fact basis ('mismatched_basis') is not 'fiscal_year'."
+      "message": "Provider fact basis ('mismatched_basis') does not match request ('fiscal_year')."
     },
     {
       "field_name": "security_identity",

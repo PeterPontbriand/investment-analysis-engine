@@ -35,10 +35,7 @@ EPS_BASIS_OPTION = Annotated[
     str | None,
     typer.Option(
         "--eps-basis",
-        help=(
-            "EPS basis; defaults to three_year_average (also accepts an explicit "
-            "fiscal_year basis for reviewed workflows)"
-        ),
+        help=("EPS basis; defaults to fiscal_year, the latest completed fiscal year (also accepts three_year_average)"),
     ),
 ]
 EXPECTED_GROWTH_OPTION = Annotated[

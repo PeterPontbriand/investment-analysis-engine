@@ -234,6 +234,12 @@ CASES: tuple[Case, ...] = (
     Case("graham-number-missing-quote", "graham-number", _with_ticker("graham-number", "MISSING_QUOTE"), 0),
     Case("graham-number-nonpositive-eps", "graham-number", _arguments("graham-number", "--eps", "-1"), 0),
     Case("graham-growth-success", "graham-growth", _arguments("graham-growth"), 0),
+    Case(
+        "graham-growth-three-year-average",
+        "graham-growth",
+        _arguments("graham-growth", "--eps-basis", "three_year_average"),
+        0,
+    ),
     Case("graham-growth-profile", "graham-growth", _arguments("graham-growth"), 0, yahoo=_ProfiledYahoo),
     Case("graham-growth-etf", "graham-growth", _arguments("graham-growth"), 0, yahoo=_EtfYahoo),
     Case("graham-growth-missing-input", "graham-growth", _with_ticker("graham-growth", "MISSING"), 1),

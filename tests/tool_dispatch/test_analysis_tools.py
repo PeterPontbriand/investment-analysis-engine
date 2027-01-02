@@ -371,7 +371,7 @@ def test_momentum_tool_fills_every_omitted_argument_from_its_settings() -> None:
     handler(ticker="MOM")
 
     config = analyzer.run_analysis.call_args.kwargs["config"]
-    assert config == MomentumConfig(short_window=4, long_window=9, rsi_period=6)
+    assert config == MomentumConfig(short_window=4, long_window=9, rsi_period=6, rsi_method="wilder")
 
 
 def test_momentum_tool_explicit_arguments_win_over_its_settings() -> None:
@@ -380,7 +380,7 @@ def test_momentum_tool_explicit_arguments_win_over_its_settings() -> None:
     handler(ticker="MOM", short_window=2, rsi_period=3)
 
     config = analyzer.run_analysis.call_args.kwargs["config"]
-    assert config == MomentumConfig(short_window=2, long_window=9, rsi_period=3)
+    assert config == MomentumConfig(short_window=2, long_window=9, rsi_period=3, rsi_method="wilder")
 
 
 def test_momentum_tool_validates_a_given_window_against_the_configured_other_one() -> None:

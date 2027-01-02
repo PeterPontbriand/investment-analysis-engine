@@ -202,9 +202,11 @@ class TestFixtureProviderContract:
         with pytest.raises(FinancialProviderError):
             provider.fetch_facts(request, effective_as_of=NOW)
 
-    @pytest.mark.parametrize("basis", ["unsupported_basis", "fiscal_year"])
-    def test_unsupported_eps_basis_returns_empty(self, basis: str) -> None:
-        """A single-observation EPS request (not observation_count=3) returns empty."""
+    @pytest.mark.parametrize(("basis", "values"), [("unsupported_basis", []), ("fiscal_year", [4.2])])
+    def test_a_single_year_eps_request_returns_the_newest_fiscal_year_only(
+        self, basis: str, values: list[float]
+    ) -> None:
+        """A single-observation EPS request returns the newest public year, and nothing for another basis."""
         provider = FixtureFinancialFactsProvider()
         request = FinancialFactRequest(
             subject_kind=FinancialSubjectKind.SECURITY,
@@ -214,7 +216,7 @@ class TestFixtureProviderContract:
             basis=basis,
         )
         facts = provider.fetch_facts(request, effective_as_of=NOW)
-        assert facts == ()
+        assert [fact.value for fact in facts] == values
 
     def test_three_year_eps_returns_three_facts(self) -> None:
         """EPS with observation_count=3 returns three fiscal-year facts."""

@@ -64,7 +64,7 @@ def test_momentum_config_has_no_defaults() -> None:
 
 def test_momentum_config_rejects_non_positive_windows() -> None:
     with pytest.raises(ValueError, match="greater than 0"):
-        MomentumConfig(short_window=0, long_window=5, rsi_period=14)
+        MomentumConfig(short_window=0, long_window=5, rsi_period=14, rsi_method="wilder")
 
 
 @patch("investment_analysis_engine.data.yfinance.client.read_history")
@@ -82,7 +82,7 @@ def test_fetch_market_data_handles_multiindex_flattening(mock_download: MagicMoc
 def test_analyze_momentum_bullish(bullish_dataframe: pd.DataFrame) -> None:
     metrics = compute_momentum_metrics(
         df=bullish_dataframe,
-        config=MomentumConfig(short_window=2, long_window=5, rsi_period=14),
+        config=MomentumConfig(short_window=2, long_window=5, rsi_period=14, rsi_method="wilder"),
         ticker="BTC-USD",
         timestamp=datetime(2026, 1, 20, tzinfo=UTC),
     )
@@ -99,7 +99,7 @@ def test_analyze_momentum_bullish(bullish_dataframe: pd.DataFrame) -> None:
 def test_analyze_momentum_bearish(bearish_dataframe: pd.DataFrame) -> None:
     metrics = compute_momentum_metrics(
         df=bearish_dataframe,
-        config=MomentumConfig(short_window=2, long_window=5, rsi_period=14),
+        config=MomentumConfig(short_window=2, long_window=5, rsi_period=14, rsi_method="wilder"),
         ticker="BTC-USD",
         timestamp=datetime(2026, 1, 20, tzinfo=UTC),
     )
@@ -128,7 +128,7 @@ def test_run_analysis_retains_market_metadata(bullish_dataframe: pd.DataFrame) -
 
     run = analyzer.run_analysis(
         ticker="BTC-USD",
-        config=MomentumConfig(short_window=2, long_window=5, rsi_period=14),
+        config=MomentumConfig(short_window=2, long_window=5, rsi_period=14, rsi_method="wilder"),
         context=_CONTEXT,
     )
 
@@ -157,7 +157,9 @@ def test_run_analysis_embeds_the_context_instrument_profile(
     analyzer = MomentumAnalyzer(market_data_provider=provider, start_date="2026-01-01")
 
     run = analyzer.run_analysis(
-        ticker="BTC-USD", config=MomentumConfig(short_window=2, long_window=5, rsi_period=14), context=context
+        ticker="BTC-USD",
+        config=MomentumConfig(short_window=2, long_window=5, rsi_period=14, rsi_method="wilder"),
+        context=context,
     )
 
     assert run.instrument_profile is (profile if with_profile else None)
@@ -182,7 +184,7 @@ def test_run_analysis_forwards_disabled_cache_to_the_client(bullish_dataframe: p
 
     analyzer.run_analysis(
         ticker="BTC-USD",
-        config=MomentumConfig(short_window=2, long_window=5, rsi_period=14),
+        config=MomentumConfig(short_window=2, long_window=5, rsi_period=14, rsi_method="wilder"),
         context=context,
     )
 
@@ -194,7 +196,7 @@ def test_insufficient_window_history_returns_unknown_without_nan() -> None:
 
     metrics = compute_momentum_metrics(
         df=df,
-        config=MomentumConfig(short_window=2, long_window=5, rsi_period=14),
+        config=MomentumConfig(short_window=2, long_window=5, rsi_period=14, rsi_method="wilder"),
         ticker="SHORT",
         timestamp=datetime(2026, 1, 20, tzinfo=UTC),
     )
@@ -212,7 +214,7 @@ def test_non_finite_latest_price_is_rejected() -> None:
     with pytest.raises(ValueError, match="Momentum latest close must be finite"):
         compute_momentum_metrics(
             df=df,
-            config=MomentumConfig(short_window=2, long_window=3, rsi_period=14),
+            config=MomentumConfig(short_window=2, long_window=3, rsi_period=14, rsi_method="wilder"),
             ticker="BAD",
             timestamp=datetime(2026, 1, 20, tzinfo=UTC),
         )
@@ -221,7 +223,7 @@ def test_non_finite_latest_price_is_rejected() -> None:
 def test_analyze_momentum_ticker_override_invariant(sample_ohlcv_data: pd.DataFrame) -> None:
     metrics = compute_momentum_metrics(
         df=sample_ohlcv_data,
-        config=MomentumConfig(short_window=3, long_window=7, rsi_period=14),
+        config=MomentumConfig(short_window=3, long_window=7, rsi_period=14, rsi_method="wilder"),
         ticker="ETH-USD",
         timestamp=datetime(2026, 1, 20, tzinfo=UTC),
     )
@@ -231,7 +233,7 @@ def test_analyze_momentum_ticker_override_invariant(sample_ohlcv_data: pd.DataFr
 
 def test_analyze_momentum_window_validation() -> None:
     with pytest.raises(ValueError, match="must be smaller than Long window"):
-        MomentumConfig(short_window=20, long_window=10, rsi_period=14)
+        MomentumConfig(short_window=20, long_window=10, rsi_period=14, rsi_method="wilder")
 
 
 @patch("investment_analysis_engine.data.yfinance.client.YFinanceClient.fetch_data_with_context")
@@ -240,7 +242,9 @@ def test_analyze_momentum_empty_dataset_fault(mock_fetch: MagicMock) -> None:
 
     analyzer = MomentumAnalyzer(market_data_provider=YFinanceClient(), start_date="2026-01-01")
     run = analyzer.run_analysis(
-        ticker="XYZ", config=MomentumConfig(short_window=2, long_window=5, rsi_period=14), context=_CONTEXT
+        ticker="XYZ",
+        config=MomentumConfig(short_window=2, long_window=5, rsi_period=14, rsi_method="wilder"),
+        context=_CONTEXT,
     )
 
     assert_not_calculated(run, CalculationStatus.PROVIDER_ERROR, code=ReasonCode.PROVIDER_ERROR)
@@ -260,7 +264,9 @@ def test_a_successful_run_reports_ok_with_its_identity_and_no_reason(bullish_dat
     analyzer = MomentumAnalyzer(market_data_provider=provider, start_date="2026-01-01")
 
     run = analyzer.run_analysis(
-        ticker=" btc-usd ", config=MomentumConfig(short_window=2, long_window=5, rsi_period=14), context=_CONTEXT
+        ticker=" btc-usd ",
+        config=MomentumConfig(short_window=2, long_window=5, rsi_period=14, rsi_method="wilder"),
+        context=_CONTEXT,
     )
 
     assert run.execution_status is CalculationStatus.OK

@@ -70,7 +70,7 @@ def _momentum_analyzer() -> MomentumAnalyzer:
 
 
 def _momentum_config() -> MomentumConfig:
-    return MomentumConfig(short_window=2, long_window=3, rsi_period=3)
+    return MomentumConfig(short_window=2, long_window=3, rsi_period=3, rsi_method="wilder")
 
 
 def _graham_number_analyzer() -> GrahamNumberAnalyzer:

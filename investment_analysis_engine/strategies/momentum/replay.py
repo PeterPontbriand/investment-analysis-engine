@@ -11,7 +11,7 @@ from investment_analysis_engine.strategies.momentum.presenter import (
     trend_word,
 )
 from investment_analysis_engine.strategies.momentum.selection import MomentumSelection
-from investment_analysis_engine.strategies.momentum.vocabulary import HEADLINE_TERMS
+from investment_analysis_engine.strategies.momentum.vocabulary import HEADLINE_TERMS, METHOD_VERSION_1_RSI_METHOD
 
 
 def _presentation(inputs: ReplayInputs, evidence: MomentumRun, selection: MomentumSelection) -> MomentumPresentation:
@@ -20,7 +20,7 @@ def _presentation(inputs: ReplayInputs, evidence: MomentumRun, selection: Moment
     Identity/kind evidence comes from the run's own ``instrument_profile`` rather than the native evidence's
     copy: Momentum's analyzer never sets `MomentumRun.instrument_profile` (the profile is composed outside the
     calculator), so that field is always null for this method and would otherwise render as "unavailable" even
-    when a profile was captured.
+    when a profile was captured. A run of method version 1 always used Cutler's RSI, which its settings did not say.
 
     Raises:
         UnsupportedProjectionError: If a stored presentation input is not a number or null.
@@ -35,6 +35,10 @@ def _presentation(inputs: ReplayInputs, evidence: MomentumRun, selection: Moment
     if not isinstance(captured_spread_percent, (float, int)) and captured_spread_percent is not None:
         raise UnsupportedProjectionError("Stored sma_spread_percent is not a finite number or null.")
 
+    config = selection.to_momentum_config()
+    if inputs.method_version == 1:
+        config = config.model_copy(update={"rsi_method": METHOD_VERSION_1_RSI_METHOD})
+
     return MomentumPresentation(
         ticker=evidence.ticker,
         effective_as_of=evidence.effective_as_of,
@@ -43,7 +47,7 @@ def _presentation(inputs: ReplayInputs, evidence: MomentumRun, selection: Moment
         reason_code=evidence.reason_code,
         reason=evidence.reason,
         provider_failure=evidence.provider_failure,
-        config=selection.to_momentum_config(),
+        config=config,
         requested_as_of=selection.as_of,
         market_data=evidence.market_data,
         resolution_trace=evidence.resolution_trace,

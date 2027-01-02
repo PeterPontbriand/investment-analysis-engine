@@ -78,6 +78,21 @@ def test_decode_selection_rejects_a_stored_momentum_selection_from_before_as_of_
         decode_selection("sma_crossover", 1, json.dumps(payload, ensure_ascii=False))
 
 
+def test_decode_selection_reads_a_momentum_selection_from_before_the_rsi_method_as_wilders() -> None:
+    payload = json.loads(encode_selection(MomentumSelection(short_window=2, long_window=5, rsi_period=14)))
+    payload["config_schema_version"] = 2
+    del payload["rsi_method"]
+    selection = decode_selection("sma_crossover", 2, json.dumps(payload, ensure_ascii=False))
+    assert selection == MomentumSelection(short_window=2, long_window=5, rsi_period=14, rsi_method="wilder")
+
+
+def test_decode_selection_rejects_an_rsi_method_in_the_settings_version_that_had_none() -> None:
+    payload = json.loads(encode_selection(MomentumSelection(short_window=2, long_window=5, rsi_period=14)))
+    payload["config_schema_version"] = 2
+    with pytest.raises(StoredSelectionError, match=r"selection version 2"):
+        decode_selection("sma_crossover", 2, json.dumps(payload, ensure_ascii=False))
+
+
 def test_decode_selection_rejects_a_momentum_version_column_that_disagrees() -> None:
     encoded = encode_selection(MomentumSelection(short_window=2, long_window=5, rsi_period=14))
     with pytest.raises(ValueError, match="does not match"):

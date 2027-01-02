@@ -129,6 +129,50 @@ The defaults ship with the application and may be overridden key by key in the s
 | `periods` | 60 | The calendar months of the window, from 24 to 120. |
 | `minimum_periods` | 36 | The fewest common months, from 12 up to `periods`. |
 
+## Design decisions
+
+These are the choices that can change a portfolio's beta or whether you get one. The choices that other strategies share are under [shared design decisions](../FINANCE_MATH.md#shared-design-decisions). The choices for monthly returns, the adjusted beta, the benchmark and currencies are those of [market beta](BETA.md#design-decisions).
+
+### Each holding counts by its value today
+
+- **Why:** A large holding moves the portfolio more than a small one.
+- **Rejected:** counting every holding the same.
+- **Source:** [Nasdaq, "Portfolio beta"](https://www.nasdaq.com/glossary/p/portfolio-beta): "the weighted sum of the individual asset betas." [Wall Street Prep](https://www.wallstreetprep.com/knowledge/portfolio-beta/) takes each weight from the market value of the investment.
+
+### Today's weights are used for every past month
+
+The result answers how the portfolio that you hold now would have moved.
+
+- **Why:** You want to know about the portfolio that you have, not the one that you had.
+- **Rejected:** rebuilding your past portfolios from your transactions.
+- **Source:** No published source. This is a project choice.
+- **Limit:** It is not the beta that your portfolio really had in the past.
+
+### The beta is measured on months that all holdings share
+
+When too few months are left, the result names the holdings that cost the most months.
+
+- **Why:** The beta, the R-squared and the standard error then all describe the same months.
+- **Rejected:** adding up betas that were measured over different periods.
+- **Source:** No published source. This is a project choice.
+- **Limit:** One holding with a short history shortens the period for the whole portfolio.
+
+### Cash has a beta of zero
+
+The result shows the beta of the invested part, and the beta of the whole portfolio with cash included.
+
+- **Why:** The value of cash does not move with the stock market.
+- **Rejected:** leaving cash out without saying so.
+- **Source:** No published source. This is a project choice.
+
+### A holding that cannot be measured is left out and listed
+
+The coverage shows how much of the value of your holdings is in the beta.
+
+- **Why:** A guessed beta would hide that something is missing.
+- **Rejected:** giving such a holding a beta of 1 or 0.
+- **Source:** No published source. This is a project choice.
+
 ## Related documentation
 <!-- help:exclude -->
 

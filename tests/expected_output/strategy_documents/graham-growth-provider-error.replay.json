@@ -82,19 +82,19 @@
       "field_name": "eps",
       "stage": "override",
       "outcome": "not_used",
-      "message": "No explicit EPS override was supplied."
+      "message": "No explicit override was supplied."
     },
     {
       "field_name": "eps",
       "stage": "cache",
       "outcome": "not_used",
-      "message": "Cache use was disabled for the derived EPS resolution."
+      "message": "Cache use was disabled for this resolution."
     },
     {
       "field_name": "eps",
       "stage": "provider",
       "outcome": "attempted",
-      "message": "Requested completed fiscal-year EPS observations from the configured provider."
+      "message": "Requested eps from provider 'sec_edgar'."
     },
     {
       "field_name": "eps",

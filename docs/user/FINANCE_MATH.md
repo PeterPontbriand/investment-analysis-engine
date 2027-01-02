@@ -106,7 +106,21 @@ crossover = signal[t] - signal[t-1]
 
 A crossover requires valid short and long SMAs at both `t` and `t-1`. At the first valid long-SMA observation, the current trend can be classified while crossover remains unavailable. Zero means no transition between two valid states.
 
-RSI uses the simple mean of gains and losses over the configured number of price changes, not Wilder smoothing: `100 - 100 / (1 + mean_gain / mean_loss)`. Rising-only changes produce 100, falling-only changes produce 0, and an entirely flat window produces 50. A period of `n` requires at least `n+1` prices. Invalid observations are rejected in both fetched and preloaded frames; they are not dropped or filled.
+By default, RSI uses Wilder's smoothed averages of gains and losses, and every price in the history counts:
+
+```text
+average[n] = mean of the first n gains (or losses)
+average[t] = (average[t-1] × (n - 1) + gain[t] (or loss[t])) / n      for each later change
+RSI        = 100 - 100 / (1 + average_gain / average_loss)
+```
+
+With [Cutler's method](GLOSSARY.md#rsi-cutler), only the last `n` changes count, and the formula of the RSI is the same:
+
+```text
+average[t] = mean of the last n gains (or losses)
+```
+
+A history that only rises produces 100, one that only falls produces 0, and an entirely flat one produces 50. For Cutler's method, this applies to the last `n` changes. A period of `n` requires at least `n+1` prices. Invalid observations are rejected in both fetched and preloaded frames; they are not dropped or filled.
 
 Interpretation:
 
@@ -173,7 +187,7 @@ This is tangible book value per share, because Benjamin Graham did not count int
 
 A BVPS reported by a data source is usable only when its definition is understood. The SEC EDGAR calculation derives fiscal-year-end BVPS from compatible accounting evidence when a safe direct value is unavailable.
 
-A filing that tags no preferred stock concept at all does not by itself show that the company has none, and a missing preferred share count is never assumed to be zero. The SEC EDGAR calculation accepts zero preferred shares from the balance sheet of the filing. It does this when the equity lines that the filing states at the fiscal year-end add up exactly to total stockholders' equity. The lines are common stock (with additional paid-in capital, stated together or as two lines), retained earnings and accumulated other comprehensive income, less treasury stock. The sum is exact, with no tolerance. The calculation refuses zero preferred shares in these cases: a line is missing, a line would be counted twice, the filing states any preferred stock concept, or the lines fall short of total stockholders' equity. The lines fall short when preferred stock is part of the equity. Noncontrolling interest is not a line, because total stockholders' equity excludes it. This applies to filings tagged in US GAAP only.
+A filing that tags no preferred stock concept at all does not by itself show that the company has none, and a missing preferred share count is never assumed to be zero. The SEC EDGAR calculation accepts zero preferred shares from the balance sheet of the filing. It does this when the equity lines that the filing states at the fiscal year-end add up exactly to total stockholders' equity. The lines are common stock (with additional paid-in capital, stated together or as two lines), retained earnings and accumulated other comprehensive income, less treasury stock. The sum is exact, with no tolerance. The calculation refuses zero preferred shares in these cases: a line is missing, a line would be counted twice, the filing states any preferred stock concept, or the lines fall short of total stockholders' equity. The lines fall short when preferred stock is part of the equity. Two other shapes also give zero: a filing that states only how many preferred shares are authorized or their par value, and a filing that states no preferred stock concept but gives both the issued and the treasury common shares. Company Facts leaves out what a filing states for each share class. In these two shapes the calculation therefore also reads the filing's own data file, and it refuses zero when that file shows preferred shares of the company. Noncontrolling interest is not a line, because total stockholders' equity excludes it. This applies to filings tagged in US GAAP only.
 
 #### Companies with preferred shares
 
@@ -183,6 +197,13 @@ Stockholders' equity includes preferred shares, so the SEC EDGAR calculation sub
 - the balance sheet amount.
 
 The balance sheet amount that includes additional paid-in capital is accepted as stated. The plain preferred stock amount can be the par value only, so it is accepted only when both of these hold: the equity lines, with preferred stock as one of them, add up exactly to total stockholders' equity; and the additional paid-in capital line is for common shares only.
+
+Many companies state these amounts only for each class or series of preferred shares, and Company Facts leaves such amounts out. When Company Facts gives no amount that can be used, and it does not show that the company has no preferred shares, the calculation reads the filing's own data file (its XBRL instance). These rules apply to it:
+
+- The amounts of all classes are added. An amount that covers a kind of preferred stock, beside the amounts of its series, must equal their total.
+- Only the company's own shares count. An amount for a subsidiary, a pension plan or another part of the company is left out.
+- The liquidation preference must cover every class that has shares. It must not be smaller than a balance sheet amount that is not accepted.
+- The plain preferred stock amount of a class is also accepted when it is more than the par value of the shares of that class, by more than the rounding of the filing. It then includes paid-in capital. The shares are those outstanding, or else those issued, or else those authorized.
 
 The calculation subtracts the larger of the liquidation preference and the accepted balance sheet amount, or the one that is available. The result names the amount that was used. When the filing shows preferred shares and neither amount is available, or the filing states two different values for one amount, there is no book value and the result says that the preferred amount could not be established.
 
@@ -243,7 +264,7 @@ See the [Graham Number Strategy Guide](strategies/GRAHAM_NUMBER.md).
 ## Graham Growth Value Strategy
 
 ```text
-growth value = normalized EPS
+growth value = EPS
     × (base P/E + growth multiplier × g)
     × baseline AAA yield / current AAA yield
 ```
@@ -258,8 +279,8 @@ baseline AAA yield = 4.4
 
 Where:
 
-- `normalized EPS` is the earnings value supplied on an explicitly documented basis;
-- `g` is expected annual growth in **percentage points** (`6.5` means 6.5%, not `0.065`);
+- `EPS` is the diluted earnings per share of the latest completed fiscal year, or the three-year average when that is chosen (see [EPS basis](#eps-basis));
+- `g` is the expected annual growth over the next seven to ten years in **percentage points** (`6.5` means 6.5%, not `0.065`);
 - `baseline AAA yield` is a historical formula constant, also in percentage points; and
 - `current AAA yield` is the user-supplied current AAA corporate-bond yield, in percentage points.
 
@@ -268,7 +289,7 @@ This is a forecast-dependent growth-stock estimate. It is not the Graham Number.
 ### EPS basis
 
 - Graham Number always uses three-year-average diluted EPS; it has no EPS-basis option.
-- Graham Growth uses three-year-average diluted EPS by default, for every data source. An explicit single completed fiscal-year EPS basis is also supported for reviewed workflows.
+- Graham Growth uses the diluted EPS of the latest completed fiscal year by default, for every data source. The three-year average is an option.
 
 An unsupported basis is rejected rather than silently transformed into a different calculation.
 
@@ -503,7 +524,7 @@ See the [Piotroski F-Score Strategy Guide](strategies/PIOTROSKI.md).
 
 ## Altman Z-Score Strategy
 
-The strategy calculates the Altman Z-Score of one company at the fiscal year-end of its anchor annual filing (see [the anchor filing](#the-anchor-filing)). It follows two published models: the classic Z (Altman, 1968) for manufacturers and Z″ (Altman, Hartzell and Peck, 1995) for other non-financial issuers. The coefficients and cut-offs below are the published ones, checked against Altman's own texts (Altman 2000, Altman 2002 and Altman's 2017 slides). They are named constants of the strategy, not settings. Three points of the sources: the classic Z uses 0.999 for X5, and Altman also prints 1.0 in the decimal form, which he says does not change the scores; the Z″ distress cut-off 1.10 is printed in Altman 2002, while the safe cut-off 2.60 is derived as 5.85 − 3.25 from the cut-offs of the form with the emerging-market constant 3.25; and Altman's 1968 paper includes preferred stock in the market value of equity, which this strategy does not (see the shared market capitalization).
+The strategy calculates the Altman Z-Score of one company at the fiscal year-end of its anchor annual filing (see [the anchor filing](#the-anchor-filing)). It follows two published models: the classic Z (Altman, 1968) for manufacturers and Z″ (Altman, Hartzell and Peck, 1995) for other non-financial issuers. The coefficients and cut-offs below are the published ones, checked against Altman's own texts (Altman 2000, Altman 2002 and Altman's 2017 slides). They are named constants of the strategy, not settings. Two points of the sources: the classic Z uses 0.999 for X5, and Altman also prints 1.0 in the decimal form, which he says does not change the scores; the Z″ distress cut-off 1.10 is printed in Altman 2002, while the safe cut-off 2.60 is derived as 5.85 − 3.25 from the cut-offs of the form with the emerging-market constant 3.25. In the classic Z, the market value of equity covers preferred and common shares, as in Altman's paper.
 
 ### The ratios
 
@@ -511,12 +532,12 @@ The strategy calculates the Altman Z-Score of one company at the fiscal year-end
 X1 = (current_assets - current_liabilities) / total_assets
 X2 = retained_earnings / total_assets
 X3 = ebit / total_assets
-X4 = market_capitalization / total_liabilities          (classic Z)
+X4 = (market_capitalization + preferred_equity) / total_liabilities   (classic Z)
 X4 = total_equity / total_liabilities                   (Z'')
 X5 = sales / total_assets                               (classic Z only)
 ```
 
-Every balance-sheet value is taken at the anchor filing's fiscal year-end. EBIT is the operating income of that fiscal year and sales is its revenue. Working capital is current assets less current liabilities, not an invested-capital figure. Total equity includes the noncontrolling interest (`StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` in us-gaap, `Equity` in ifrs-full). Where a US GAAP filing does not tag it, it is stockholders' equity plus the noncontrolling interest, where one is tagged, but only when total liabilities, temporary equity and that sum equal total liabilities and equity exactly (see [Equity lines that a filing does not tag](#equity-lines-that-a-filing-does-not-tag)). Total liabilities follow the shared rule of the balance sheet: the tagged total, or total assets less total equity where the filing tags none. The market capitalization is the shared one (see [Market capitalization](#market-capitalization)): common shares only, so preferred shares are not added.
+Every balance-sheet value is taken at the anchor filing's fiscal year-end. EBIT is the operating income of that fiscal year and sales is its revenue. Working capital is current assets less current liabilities, not an invested-capital figure. Total equity includes the noncontrolling interest (`StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` in us-gaap, `Equity` in ifrs-full). Where a US GAAP filing does not tag it, it is stockholders' equity plus the noncontrolling interest, where one is tagged, but only when total liabilities, temporary equity and that sum equal total liabilities and equity exactly (see [Equity lines that a filing does not tag](#equity-lines-that-a-filing-does-not-tag)). Total liabilities follow the shared rule of the balance sheet: the tagged total, or total assets less total equity where the filing tags none. The market capitalization is the shared one (see [Market capitalization](#market-capitalization)), which covers common shares. `preferred_equity` is the preferred share amount that the annual report states at its fiscal year-end ([companies with preferred shares](#companies-with-preferred-shares)), because a filing gives no market price for preferred shares. It is zero when the filing shows no preferred shares. When the filing shows preferred shares but no amount that can be relied on, X4 counts common shares only and the result has a warning.
 
 ### The models
 

@@ -46,6 +46,7 @@ from investment_analysis_engine.data.quality import (
 )
 from investment_analysis_engine.data.quality_reporting import publish_quality
 from investment_analysis_engine.reporting.provider_messages import changed_answer_message, is_no_data, no_data_message
+from investment_analysis_engine.strategies.momentum.vocabulary import MomentumRSIMethod
 
 _PRICE_INPUT: Final = "historical_close"
 _PRICE_HISTORY_LABEL: Final = "price history"
@@ -112,6 +113,7 @@ class MomentumConfig(BaseModel):
     short_window: int = Field(gt=0)
     long_window: int = Field(gt=0)
     rsi_period: int = Field(gt=0)
+    rsi_method: MomentumRSIMethod
 
     @model_validator(mode="after")
     def validate_windows(self) -> MomentumConfig:
@@ -255,7 +257,7 @@ def compute_momentum_metrics(
 
     short_sma_val = _metric_or_unavailable(raw_short_sma, s_win, len(close_series), "short SMA")
     long_sma_val = _metric_or_unavailable(raw_long_sma, l_win, len(close_series), "long SMA")
-    rsi = _calculate_rsi(close_series, config.rsi_period)
+    rsi = _calculate_rsi(close_series, config.rsi_period, config.rsi_method)
 
     if short_sma_val.value is None or long_sma_val.value is None:
         status = TrendStatus.UNKNOWN
@@ -300,17 +302,36 @@ def _metric_or_unavailable(value: float, required: int, actual: int, label: str)
     )
 
 
-def _calculate_rsi(close: pd.Series[float], period: int) -> MetricResult:
-    """Calculate a deterministic trailing RSI metric."""
+def _wilder_average(changes: pd.Series[float], period: int) -> float:
+    """Return Wilder's smoothed average of at least ``period`` changes, as of the last one."""
+    first = pd.Series([float(changes.iloc[:period].mean())])
+    later = changes.iloc[period:].reset_index(drop=True)
+    return float(pd.concat([first, later], ignore_index=True).ewm(alpha=1 / period, adjust=False).mean().iloc[-1])
+
+
+def _latest_average(changes: pd.Series[float], period: int, method: MomentumRSIMethod) -> float:
+    """Return the average of ``changes`` as of the last one: Wilder's, or Cutler's mean of the last ``period``."""
+    if method == "cutler":
+        return float(changes.iloc[-period:].mean())
+    return _wilder_average(changes, period)
+
+
+def _calculate_rsi(close: pd.Series[float], period: int, method: MomentumRSIMethod) -> MetricResult:
+    """Calculate the RSI of the last close from the average gain and the average loss.
+
+    Cutler's method takes the simple mean of the last ``period`` changes. With Wilder's method, each average starts
+    as the simple mean of the first ``period`` changes, and every later change moves it by ``1 / period``:
+    ``average = (average * (period - 1) + change) / period``.
+    """
     if len(close) <= period:
         return MetricResult.failure(
             MetricStatus.UNAVAILABLE,
             ReasonCode.INSUFFICIENT_HISTORY,
             f"RSI requires at least {period + 1} observations; {len(close)} were available.",
         )
-    changes = close.diff()
-    gains = float(changes.clip(lower=0).rolling(period).mean().iloc[-1])
-    losses = float((-changes.clip(upper=0)).rolling(period).mean().iloc[-1])
+    changes = close.diff().iloc[1:]
+    gains = _latest_average(changes.clip(lower=0), period, method)
+    losses = _latest_average(-changes.clip(upper=0), period, method)
     if not math.isfinite(gains) or not math.isfinite(losses):
         return MetricResult.failure(
             MetricStatus.UNAVAILABLE,

@@ -50,7 +50,7 @@ The ratios are the same for both models where they overlap. Every figure is a va
 | X1 | working capital ÷ total assets |
 | X2 | retained earnings ÷ total assets |
 | X3 | EBIT ÷ total assets |
-| X4 | Z: market capitalization ÷ total liabilities. Z″: total equity, including noncontrolling interest, ÷ total liabilities |
+| X4 | Z: market value of common and preferred shares ÷ total liabilities. Z″: total equity, including noncontrolling interest, ÷ total liabilities |
 | X5 | sales ÷ total assets (classic Z only) |
 
 | Model | Score | Safe | Grey | Distress |
@@ -93,7 +93,7 @@ The strategy scores only the latest annual report at the boundary. If that year'
 
 ## The classic Z needs a market price
 
-X4 of the classic Z divides the company's market capitalization by its total liabilities. The market capitalization is the shared one: common shares only, at the price on the fiscal year-end. Preferred shares are not added. See [Market Capitalization](../GLOSSARY.md#market-capitalization) for when it is available.
+X4 of the classic Z divides the market value of the company's shares by its total liabilities. Common shares count with their [market capitalization](../GLOSSARY.md#market-capitalization), at the current price or, with an as-of date, at the last closing price up to that date. Preferred shares count with the amount that the annual report states for them. See [Market Capitalization](../GLOSSARY.md#market-capitalization) for when it is available.
 
 If the market capitalization is unavailable, the classic Z is unavailable with that reason. The strategy does not switch to Z″ for a manufacturer, because the two scores are not comparable.
 
@@ -118,7 +118,7 @@ The balance-sheet and income figures come from SEC EDGAR structured filings, at 
 - **A fitted screen.** The weights come from statistical studies of past companies. The score says how a company's ratios compare with that history, not whether it will fail.
 - **Equity includes noncontrolling interest.** Z″ divides total equity, with the part owned by others, by total liabilities. The published paper does not state this choice. The strategy states it in each result.
 - **A filing without a total equity line.** Some US companies tag only stockholders' equity. Z″ then adds the noncontrolling interest to it, and uses the sum only when the balance sheet proves it exactly. See [Financial Math & Data Conventions](../FINANCE_MATH.md#equity-lines-that-a-filing-does-not-tag).
-- **Common shares only.** The classic Z uses the market value of common shares and leaves out preferred shares.
+- **Preferred shares at the reported amount.** An annual report gives no market price for preferred shares, so the classic Z uses the amount that it states. Without an amount that can be relied on, preferred shares are left out and a warning says so.
 - **No financial issuers.** The ratios do not describe a bank, an insurer or a REIT, so those issuers are not applicable.
 - **No conversion of statement values.** Only the market price of the classic Z is converted, as described above.
 
@@ -126,6 +126,77 @@ The balance-sheet and income figures come from SEC EDGAR structured filings, at 
 <!-- help:exclude -->
 
 `watchlist add-selection altman` accepts only the options every strategy takes, `--as-of` and `--no-cache`: the method has no tunable choice. It always uses SEC EDGAR data, matching the direct `altman` command. See [Local Research Workspace](../WORKSPACE.md#strategies-and-their-watchlist-options) for the command that takes them.
+
+## Design decisions
+
+These are the choices that can change a Z-Score or whether you get one. The choices that other strategies share are under [shared design decisions](../FINANCE_MATH.md#shared-design-decisions).
+
+### The industry decides which of Altman's models is used
+
+A manufacturer gets the classic Z of 1968. Another company that is not financial gets Z″.
+
+- **Why:** Altman built the classic Z from manufacturers. Z″ leaves out sales, because sales compared with assets differ widely between industries.
+- **Rejected:** one model for every company, or letting you choose the model.
+- **Source:** [Edward Altman, "Predicting Financial Distress of Companies", 2000](https://moodle2.units.it/pluginfile.php/322514/mod_resource/content/0/Zscores.pdf): the original sample was manufacturers, and the model without sales is for "non-manufacturers," to "minimize the potential industry effect." Using the industry code of the annual report is a project choice.
+
+### The weights are Altman's own
+
+The weight of sales in the classic Z is 0.999. Altman also prints it rounded to 1.0.
+
+- **Why:** The weights and the cut-offs belong together. Changing one makes the zones wrong.
+- **Rejected:** the rounded weight of sales.
+- **Source:** [Edward Altman, "Predicting Financial Distress of Companies", 2000](https://moodle2.units.it/pluginfile.php/322514/mod_resource/content/0/Zscores.pdf), in the section on the Z-Score model for the classic Z, and in the section on non-manufacturers for Z″.
+
+### The zones are Altman's, and the Z″ cut-offs are adjusted for the missing constant
+
+Altman prints one form of Z″ that adds 3.25 to every score. The form used here does not add it, so the same 3.25 is subtracted from the two cut-offs: 5.85 becomes 2.60, and 4.35 becomes 1.10.
+
+- **Why:** Both forms then put every company in the same zone.
+- **Rejected:** adding the constant, or using the cut-offs of one form with the other.
+- **Source:** [Edward Altman's slides of 2017](https://www.hofstra.edu/pdf/community/bdc/breslin/breslin-evolution-of-altman-z-score.pdf), slide 11 for the classic Z and slide 27 for Z″. The slides round the lower cut-off of the classic Z to 1.80, and [Edward Altman, "Predicting Financial Distress of Companies", 2000](https://moodle2.units.it/pluginfile.php/322514/mod_resource/content/0/Zscores.pdf) gives 1.81, which is used here.
+
+### The classic Z counts preferred shares in the market value of equity
+
+Annual reports give no market price for preferred shares, so the amount that the report states for them is added to the market value of the common shares. When the report states an amount for each class of preferred shares, the amounts are added together. Preferred shares of a subsidiary are not counted. See [companies with preferred shares](../FINANCE_MATH.md#companies-with-preferred-shares).
+
+- **Why:** This is Altman's own definition.
+- **Rejected:** common shares only.
+- **Source:** [Edward Altman, "Predicting Financial Distress of Companies", 2000](https://moodle2.units.it/pluginfile.php/322514/mod_resource/content/0/Zscores.pdf): "Equity is measured by the combined market value of all shares of stock, preferred and common." Using the amount in the annual report is a project choice.
+- **Changed:** in the first release after 1.5.0. Release 1.5.0 and earlier releases count common shares only. A result saved by one of them keeps its number.
+- **Limit:** When a company has preferred shares but its report gives no amount that can be relied on, the score counts common shares only and a warning says so. The score is then slightly too low.
+
+### Earnings before interest and taxes are the operating income
+
+- **Why:** Companies report operating income directly.
+- **Rejected:** adding interest and taxes back to net income. Companies do not all report interest in the same way.
+- **Source:** [Edward Altman, "Predicting Financial Distress of Companies", 2000](https://moodle2.units.it/pluginfile.php/322514/mod_resource/content/0/Zscores.pdf): the ratio is "earnings before interest and taxes/total assets." Using operating income for it is a project choice.
+- **Limit:** Income from outside the main business, such as gains on investments, is not counted.
+
+### The classic Z uses the latest share price
+
+Without an as-of date, it is the current price. With one, it is the last closing price up to that date. The other figures are from the annual report.
+
+- **Why:** The market value then shows what investors think of the company now.
+- **Rejected:** the price on the last day of the fiscal year.
+- **Source:** No published source. This is a project choice.
+
+### Z″ counts the equity that other owners hold in subsidiaries
+
+- **Why:** The assets and the liabilities of these subsidiaries are counted in full, so the equity must be too.
+- **Rejected:** only the equity that belongs to the company's own shareholders.
+- **Source:** [Edward Altman, "Predicting Financial Distress of Companies", 2000](https://moodle2.units.it/pluginfile.php/322514/mod_resource/content/0/Zscores.pdf) uses "the book value of equity" and does not say which one. Counting all of it is a project choice.
+
+### A bank, an insurer or a real estate trust gets no score
+
+- **Why:** Their balance sheets work differently, and the model was not built for them.
+- **Rejected:** using Z″ for them.
+- **Source:** [Wikipedia, "Altman Z-score"](https://en.wikipedia.org/wiki/Altman_Z-score): the models are not "recommended for use with financial companies."
+
+### A score needs every ratio
+
+- **Why:** The weights were fitted to all of the ratios together. A score without one cannot be read against the zones.
+- **Rejected:** a partial score.
+- **Source:** No published source. This is a project choice.
 
 ## Related documentation
 <!-- help:exclude -->

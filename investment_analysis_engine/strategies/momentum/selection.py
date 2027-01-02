@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from datetime import datetime
+from typing import ClassVar
 
 from pydantic import AwareDatetime, Field, model_validator
 
@@ -13,10 +14,13 @@ from investment_analysis_engine.strategies.momentum.analyzer import MomentumConf
 from investment_analysis_engine.strategies.momentum.vocabulary import (
     ANALYSIS_ID,
     CONFIG_SCHEMA_VERSION,
+    DEFAULT_RSI_METHOD,
     METHOD_ID,
+    OLDER_CONFIG_SCHEMA_VERSIONS,
     AnalysisId,
     ConfigSchemaVersion,
     MethodId,
+    MomentumRSIMethod,
 )
 
 
@@ -30,7 +34,12 @@ class MomentumSelection(FrozenSelection):
     affect an existing selection. ``as_of`` and ``use_cache`` are persisted with the
     selection, so a saved or refreshed run reuses the boundary and cache choice it was
     created with.
+
+    A selection stored with settings version 2 had no RSI method. It is read as the current version, with the
+    default RSI method.
     """
+
+    older_config_schema_versions: ClassVar[tuple[int, ...]] = OLDER_CONFIG_SCHEMA_VERSIONS
 
     analysis_id: AnalysisId = Field(default=ANALYSIS_ID, description=ANALYSIS_ID_TEXT)
     method_id: MethodId = Field(default=METHOD_ID, description=METHOD_ID_TEXT)
@@ -58,6 +67,15 @@ class MomentumSelection(FrozenSelection):
         description="Number of trading days the relative strength index looks back over.",
         json_schema_extra={"x-term": "rsi"},
     )
+    rsi_method: MomentumRSIMethod = Field(
+        title="RSI method",
+        default=DEFAULT_RSI_METHOD,
+        description=(
+            "How the relative strength index averages gains and losses: Wilder's original method, "
+            "or Cutler's simple averages."
+        ),
+        json_schema_extra={"x-term": "rsi-method"},
+    )
     as_of: AwareDatetime | None = Field(
         title="As of",
         default=None,
@@ -74,6 +92,17 @@ class MomentumSelection(FrozenSelection):
         description="Whether the analysis may read and write the local cache of fetched data.",
         json_schema_extra={"x-term": "cache"},
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_older_settings(cls, data: object) -> object:
+        """Read a selection of an older settings version as the current version, which then fills in the default."""
+        if not isinstance(data, Mapping) or "rsi_method" in data:
+            return data
+        version = data.get("config_schema_version")
+        if type(version) is int and version in OLDER_CONFIG_SCHEMA_VERSIONS:
+            return {**data, "config_schema_version": CONFIG_SCHEMA_VERSION}
+        return data
 
     @model_validator(mode="before")
     @classmethod
@@ -116,6 +145,7 @@ class MomentumSelection(FrozenSelection):
             short_window=self.short_window,
             long_window=self.long_window,
             rsi_period=self.rsi_period,
+            rsi_method=self.rsi_method,
         )
 
     def to_analysis_context(

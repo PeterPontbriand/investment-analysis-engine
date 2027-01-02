@@ -69,7 +69,7 @@ def _presentation() -> MomentumPresentation:
         effective_as_of=metrics.timestamp,
         execution_status=_status_of(metrics),
         metrics=metrics,
-        config=MomentumConfig(short_window=20, long_window=50, rsi_period=14),
+        config=MomentumConfig(short_window=20, long_window=50, rsi_period=14, rsi_method="wilder"),
         market_data=context,
     )
 
@@ -157,7 +157,7 @@ def test_momentum_diagnostics_expose_retained_raw_and_market_context() -> None:
 def test_momentum_json_adds_semantic_fields_with_identity_schema_version() -> None:
     payload = json.loads(render_momentum(_presentation(), PresentationMode.JSON))
 
-    assert payload["schema_version"] == 16
+    assert payload["schema_version"] == 17
     assert payload["security_identity"]["instrument_name"] is None
     assert payload["analysis"] == "momentum"
     assert payload["method"] == "sma_crossover"
@@ -194,7 +194,7 @@ def test_momentum_missing_source_metadata_is_compact_not_repeated_as_warnings() 
         effective_as_of=metrics.timestamp,
         execution_status=_status_of(metrics),
         metrics=metrics,
-        config=MomentumConfig(short_window=20, long_window=50, rsi_period=14),
+        config=MomentumConfig(short_window=20, long_window=50, rsi_period=14, rsi_method="wilder"),
     )
 
     rendered = render_momentum(presentation)
@@ -222,7 +222,7 @@ def test_momentum_json_keeps_unknown_data_date_separate_from_analysis_timestamp(
         effective_as_of=metrics.timestamp,
         execution_status=_status_of(metrics),
         metrics=metrics,
-        config=MomentumConfig(short_window=20, long_window=50, rsi_period=14),
+        config=MomentumConfig(short_window=20, long_window=50, rsi_period=14, rsi_method="wilder"),
     )
 
     payload = json.loads(render_momentum(presentation, PresentationMode.JSON))
@@ -250,7 +250,7 @@ def test_momentum_equal_smas_are_reported_as_equal_not_below() -> None:
         effective_as_of=metrics.timestamp,
         execution_status=_status_of(metrics),
         metrics=metrics,
-        config=MomentumConfig(short_window=20, long_window=50, rsi_period=14),
+        config=MomentumConfig(short_window=20, long_window=50, rsi_period=14, rsi_method="wilder"),
     )
 
     concise = render_momentum(presentation)
@@ -283,7 +283,7 @@ def test_momentum_insufficient_history_names_both_unmet_sma_requirements() -> No
         effective_as_of=metrics.timestamp,
         execution_status=_status_of(metrics),
         metrics=metrics,
-        config=MomentumConfig(short_window=50, long_window=200, rsi_period=14),
+        config=MomentumConfig(short_window=50, long_window=200, rsi_period=14, rsi_method="wilder"),
         market_data=context,
     )
 
@@ -314,7 +314,7 @@ def test_momentum_unavailable_sma_explains_insufficient_history_without_nan() ->
         effective_as_of=metrics.timestamp,
         execution_status=_status_of(metrics),
         metrics=metrics,
-        config=MomentumConfig(short_window=2, long_window=5, rsi_period=14),
+        config=MomentumConfig(short_window=2, long_window=5, rsi_period=14, rsi_method="wilder"),
         market_data=context,
     )
 
@@ -351,7 +351,7 @@ def test_momentum_json_carries_the_requested_boundary_apart_from_the_evaluated_i
         effective_as_of=metrics.timestamp,
         execution_status=_status_of(metrics),
         metrics=metrics,
-        config=MomentumConfig(short_window=20, long_window=50, rsi_period=14),
+        config=MomentumConfig(short_window=20, long_window=50, rsi_period=14, rsi_method="wilder"),
         requested_as_of=boundary,
     )
 
@@ -405,7 +405,7 @@ def _no_calculation(
         effective_as_of=NOW,
         execution_status=status,
         metrics=None,
-        config=MomentumConfig(short_window=20, long_window=50, rsi_period=14),
+        config=MomentumConfig(short_window=20, long_window=50, rsi_period=14, rsi_method="wilder"),
         reason_code=code,
         reason=reason,
         provider_failure=failure,

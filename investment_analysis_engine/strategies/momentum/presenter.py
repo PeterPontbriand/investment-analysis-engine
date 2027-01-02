@@ -226,6 +226,20 @@ def _technical_detail_lines(p: MomentumPresentation) -> list[str]:
     ]
 
 
+def _rsi_detail_lines(p: MomentumPresentation) -> list[str]:
+    """Describe the RSI of the calculation that made the result."""
+    if p.config.rsi_method == "cutler":
+        return [
+            f"RSI uses Cutler's method: simple average gains and losses over {p.config.rsi_period} price changes "
+            "(not Wilder's smoothing).",
+            "RSI is 50 for a flat window, 100 for gains only and 0 for losses only.",
+        ]
+    return [
+        f"RSI uses Wilder's smoothed average gains and losses with a period of {p.config.rsi_period} price changes.",
+        "RSI is 50 for a flat price history, 100 for gains only and 0 for losses only.",
+    ]
+
+
 def _detail_lines(p: MomentumPresentation) -> list[str]:
     context = p.market_data
     lines = [
@@ -236,8 +250,7 @@ def _detail_lines(p: MomentumPresentation) -> list[str]:
         f"Configured windows: {p.config.short_window} / {p.config.long_window} {_window_basis(context)}",
         "Each SMA is the arithmetic mean of closing prices over its observation window.",
         "A crossover requires two consecutive valid SMA pairs; an existing trend alone is not a new crossover.",
-        f"RSI uses simple average gains and losses over {p.config.rsi_period} price changes (not Wilder smoothing).",
-        "RSI is 50 for a flat window, 100 for gains only and 0 for losses only.",
+        *_rsi_detail_lines(p),
         f"Price basis: {_price_basis_detail(context)}",
         f"Data provider: {provider_display_name(context.provider_id if context else None)}",
         f"Data interval: {_interval_detail(context.observation_interval if context else None)}",
@@ -542,7 +555,10 @@ def build_momentum_document(p: MomentumPresentation) -> MomentumDocument:
         explanation=_explanation(p),
         result=None if metrics is None else _result_part(p, metrics, spread, spread_percent),
         parameters=MomentumParametersPart(
-            short_window=p.config.short_window, long_window=p.config.long_window, rsi_period=p.config.rsi_period
+            short_window=p.config.short_window,
+            long_window=p.config.long_window,
+            rsi_period=p.config.rsi_period,
+            rsi_method=p.config.rsi_method,
         ),
         source=MomentumSourcePart(
             provider=context.provider_id if context is not None else None,

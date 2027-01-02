@@ -1,5 +1,5 @@
 {
-  "schema_version": 16,
+  "schema_version": 17,
   "analysis": "momentum",
   "method": "sma_crossover",
   "ticker": "BTC-USD",
@@ -55,7 +55,8 @@
   "parameters": {
     "short_window": 2,
     "long_window": 3,
-    "rsi_period": 3
+    "rsi_period": 3,
+    "rsi_method": "wilder"
   },
   "source": {
     "provider": "fixture_market",

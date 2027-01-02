@@ -13,6 +13,7 @@ from investment_analysis_engine.data.instrument_profile import InstrumentKind, I
 from investment_analysis_engine.data.sec_edgar.financial_facts import SecEdgarFinancialFactsAdapter
 from investment_analysis_engine.data.security_identity import SecurityIdentity
 from investment_analysis_engine.data.security_unit import SecurityUnitEvidence, SecurityUnitKind
+from investment_analysis_engine.evaluation.fixtures.sec_edgar_statements import no_captured_instance
 
 SEC_FPI_ASML_FIXTURE_ID: Final = "sec_fpi_asml_us_gaap_20f"
 SEC_FPI_NTR_FIXTURE_ID: Final = "sec_fpi_ntr_ifrs"
@@ -73,6 +74,7 @@ def fixture_sec_fpi_adapter(fixture_id: str, *, clock_at: datetime) -> SecEdgarF
     issuer = _ISSUER_BY_FIXTURE_ID[fixture_id]
     return SecEdgarFinancialFactsAdapter(
         json_fetcher=_FrozenSecFetcher(issuer),
+        instance_fetcher=no_captured_instance,
         clock=lambda: clock_at,
         user_agent=_USER_AGENT,
     )

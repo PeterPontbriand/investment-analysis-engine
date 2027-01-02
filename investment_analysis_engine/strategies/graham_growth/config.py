@@ -7,9 +7,10 @@ from typing import Final, Literal
 from pydantic import BaseModel, ConfigDict, StrictFloat, field_validator
 
 GrahamGrowthEPSBasis = Literal["three_year_average", "fiscal_year"]
-"""The EPS bases Graham Growth accepts: the three-year average, or one completed fiscal year."""
+"""The EPS bases Graham Growth accepts: the latest completed fiscal year, or the three-year average."""
 
-_DEFAULT_EPS_BASIS: Final[GrahamGrowthEPSBasis] = "three_year_average"
+DEFAULT_EPS_BASIS: Final[GrahamGrowthEPSBasis] = "fiscal_year"
+"""Graham's formula starts from current earnings, so the default is the latest completed fiscal year."""
 
 
 class GrahamGrowthConfig(BaseModel):
@@ -17,7 +18,7 @@ class GrahamGrowthConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    eps_basis: GrahamGrowthEPSBasis = _DEFAULT_EPS_BASIS
+    eps_basis: GrahamGrowthEPSBasis = DEFAULT_EPS_BASIS
     eps_override: StrictFloat | None = None
     quote_override: StrictFloat | None = None
     expected_growth: StrictFloat

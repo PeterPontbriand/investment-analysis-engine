@@ -7,7 +7,7 @@ from collections.abc import Mapping
 
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.sec_edgar.filing_document import FilingReaderPolicy
-from investment_analysis_engine.data.sec_edgar.ifrs_equity_instance import InstanceFetcher
+from investment_analysis_engine.data.sec_edgar.filing_instance import InstanceFetcher
 
 _M = 1_000_000
 _ORD = "ifrs-full:OrdinarySharesMember"

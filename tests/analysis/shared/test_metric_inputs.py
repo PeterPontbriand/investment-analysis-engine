@@ -24,6 +24,7 @@ from investment_analysis_engine.analysis.shared.metric_inputs import (
     resolve_annual_values,
     resolve_balance_sheet_values,
     resolve_market_cap_inputs,
+    resolve_preferred_equity,
 )
 from investment_analysis_engine.analysis.shared.split_adjustment import AdjustmentWindow, AppliedAdjustment
 from investment_analysis_engine.core.metric_result import MetricResult, MetricStatus, ReasonCode
@@ -35,10 +36,12 @@ from investment_analysis_engine.data.financial.facts import (
     FinancialFactRequest,
     FinancialField,
     FinancialProviderError,
+    FinancialUnit,
     InstantAbsence,
     InstantAbsenceReason,
     InstantSeriesFacts,
     InstantSeriesRequest,
+    ProviderFact,
 )
 from investment_analysis_engine.data.financial.production import ProductionFinancialFactsProvider
 from investment_analysis_engine.data.financial.provenance import FinancialSubjectKind, ResolvedInput, SourceKind
@@ -1303,3 +1306,52 @@ def test_a_cached_year_end_count_of_the_anchors_year_is_served_from_the_cache() 
     assert isinstance(again.count, ResolvedInput)
     assert again.count.source_kind is SourceKind.CACHE
     assert stub.requests == []
+
+
+class _PreferredStub(FactsStub):
+    """A provider that states one made-up preferred share amount at a date."""
+
+    def __init__(self, period_end: date) -> None:
+        super().__init__()
+        self.period_end = period_end
+
+    def fetch_facts(self, request: FinancialFactRequest, *, effective_as_of: datetime) -> tuple[ProviderFact, ...]:  # noqa: ARG002
+        """Answer with the amount at the configured date."""
+        return (
+            ProviderFact(
+                request.subject_kind,
+                request.subject_id,
+                request.field_name,
+                1_000.0,
+                FinancialUnit.CURRENCY,
+                request.provider_id,
+                "synthetic:preferred",
+                LIVE_NOW,
+                basis=request.basis,
+                currency="USD",
+                observation_period_end=datetime.combine(self.period_end, time.max, tzinfo=UTC),
+                available_at=_EARLIER,
+            ),
+        )
+
+
+def _preferred_equity(stub: FactsStub) -> ResolvedInput | InputUnavailable | MetricInputsFailure | None:
+    resolver = InputResolver(stub, clock=lambda: LIVE_NOW)
+    return resolve_preferred_equity(resolver, anchor=_ANCHOR, ticker="ACME", as_of=None, use_cache=False)
+
+
+def test_the_preferred_amount_is_taken_at_the_year_end_only() -> None:
+    at_year_end = _preferred_equity(_PreferredStub(_ANCHOR.year_end))
+    assert isinstance(at_year_end, ResolvedInput)
+    assert at_year_end.value == 1_000.0
+    earlier = _preferred_equity(_PreferredStub(date(2025, 1, 31)))
+    assert isinstance(earlier, InputUnavailable)
+    assert earlier.reason_code is ReasonCode.INCOMPATIBLE_PERIOD
+
+
+def test_a_provider_failure_for_the_preferred_amount_names_that_input() -> None:
+    failure = _preferred_equity(FactsStub(error=unreachable()))
+    assert isinstance(failure, MetricInputsFailure)
+    assert failure.input_name == F.PREFERRED_EQUITY.value
+    assert failure.provider_failure is not None
+    assert failure.provider_failure.input == F.PREFERRED_EQUITY.value

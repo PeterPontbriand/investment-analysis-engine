@@ -70,23 +70,32 @@ RSI_PERIOD_OPTION = Annotated[
         show_default=_from_settings(_CONFIGURED.rsi_period),
     ),
 ]
+RSI_METHOD_OPTION = Annotated[
+    str | None,
+    typer.Option(
+        "--rsi-method",
+        help="RSI averages; defaults to wilder, the original method (also accepts cutler, simple averages)",
+    ),
+]
 NO_CACHE_OPTION = Annotated[bool, typer.Option("--no-cache", help="Bypass historical price cache reads and writes")]
 
 SELECTION_OPTIONS = (
     SelectionOption("short_window", "short_window", "--short-window"),
     SelectionOption("long_window", "long_window", "--long-window"),
     SelectionOption("rsi_period", "rsi_period", "--rsi-period"),
+    SelectionOption("rsi_method", "rsi_method", "--rsi-method"),
     SelectionOption("as_of", "as_of", "--as-of", parse_as_of_option),
     SelectionOption("no_cache", "use_cache", "--no-cache", cache_enabled),
 )
 """The selection field each selection option sets: this strategy's one table of options and fields."""
 
 
-def _selection(
+def _selection(  # noqa: PLR0913
     *,
     short_window: int | None,
     long_window: int | None,
     rsi_period: int | None,
+    rsi_method: str | None,
     as_of: str | None,
     no_cache: bool,
 ) -> SelectionMember:
@@ -98,6 +107,7 @@ def _selection(
             "short_window": short_window,
             "long_window": long_window,
             "rsi_period": rsi_period,
+            "rsi_method": rsi_method,
             "as_of": as_of,
             "no_cache": no_cache,
         },
@@ -114,6 +124,7 @@ def command(  # noqa: PLR0913
     short_window: SHORT_WINDOW_OPTION = None,
     long_window: LONG_WINDOW_OPTION = None,
     rsi_period: RSI_PERIOD_OPTION = None,
+    rsi_method: RSI_METHOD_OPTION = None,
     as_of: AS_OF_OPTION = None,
     no_cache: NO_CACHE_OPTION = False,
     details: Annotated[bool, typer.Option("--details", help="Show calculation and data-context details")] = False,
@@ -141,6 +152,7 @@ def command(  # noqa: PLR0913
             short_window=short_window,
             long_window=long_window,
             rsi_period=rsi_period,
+            rsi_method=rsi_method,
             as_of=as_of,
             no_cache=no_cache,
         )
@@ -156,6 +168,7 @@ def add_selection(  # noqa: PLR0913
     short_window: SHORT_WINDOW_OPTION = None,
     long_window: LONG_WINDOW_OPTION = None,
     rsi_period: RSI_PERIOD_OPTION = None,
+    rsi_method: RSI_METHOD_OPTION = None,
     as_of: AS_OF_OPTION = None,
     no_cache: NO_CACHE_OPTION = False,
     json_output: Annotated[bool, typer.Option("--json", help="Emit the updated watchlist document.")] = False,
@@ -166,6 +179,7 @@ def add_selection(  # noqa: PLR0913
             short_window=short_window,
             long_window=long_window,
             rsi_period=rsi_period,
+            rsi_method=rsi_method,
             as_of=as_of,
             no_cache=no_cache,
         )

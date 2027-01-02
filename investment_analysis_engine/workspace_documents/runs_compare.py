@@ -339,18 +339,16 @@ def _versions_supported(row: Mapping[str, Any], codec: EvidenceCodec) -> bool:
     envelope whose other fields may no longer parse.
     """
     stored = (
-        row["config_schema_version"],
         row["result_schema_version"],
         row["evidence_codec_version"],
         row["projection_version"],
     )
     if row["run_schema_version"] not in SUPPORTED_RUN_SCHEMA_VERSIONS:
         return False
-    return row["method_version"] in codec.readable_method_versions and stored == (
-        codec.config_schema_version,
-        codec.result_schema_version,
-        codec.evidence_codec_version,
-        PROJECTION_VERSION,
+    return (
+        row["method_version"] in codec.readable_method_versions
+        and row["config_schema_version"] in codec.readable_config_schema_versions
+        and stored == (codec.result_schema_version, codec.evidence_codec_version, PROJECTION_VERSION)
     )
 
 
@@ -469,7 +467,10 @@ def _document_facts(run: AnalysisRun, evidence: object, column: CompareColumn) -
         InvalidStoredRunError: If the strategy's document does not mark its headline cells.
     """
     inputs = ReplayInputs(
-        ticker=run.ticker, instrument_profile=run.instrument_profile, presentation_inputs=run.presentation_inputs
+        ticker=run.ticker,
+        instrument_profile=run.instrument_profile,
+        presentation_inputs=run.presentation_inputs,
+        method_version=run.method_version,
     )
     selection = run.effective_config if run.effective_config is not None else run.requested_config
     document = column.document(inputs, evidence, selection)

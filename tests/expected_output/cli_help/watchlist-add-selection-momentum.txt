@@ -11,6 +11,9 @@ Options
 --rsi-period <int> RSI lookback period in daily market
 observations
 [default: (from settings: 14)]
+--rsi-method <str> RSI averages; defaults to wilder, the
+original method (also accepts cutler, simple
+averages)
 --as-of <str> Point-in-time boundary as YYYY-MM-DD or
 timezone-aware ISO-8601 timestamp
 --no-cache Bypass historical price cache reads and

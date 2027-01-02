@@ -153,7 +153,9 @@ def decode_selection(method_id: str, config_schema_version: int, selection_json:
                 f"saved by an earlier version (selection version {config_schema_version}) and can no longer be read"
             ) from exc
         raise StoredSelectionError("its stored selection is not in a shape this version can read") from exc
-    if selection.method_id != method_id or selection.config_schema_version != config_schema_version:
+    if selection.method_id != method_id or not selection.reads_config_schema_version(
+        config_schema_version, selection.config_schema_version
+    ):
         raise StoredSelectionError("its stored selection does not match its method/version columns")
     return selection
 

@@ -19,7 +19,6 @@ from investment_analysis_engine.data.instrument_profile_cache import InstrumentP
 from investment_analysis_engine.data.market_data import MarketDataProvider
 from investment_analysis_engine.data.yfinance.client import YFinanceClient
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
-from investment_analysis_engine.strategies.momentum.analyzer import MomentumConfig
 from investment_analysis_engine.strategies.momentum.presenter import (
     MomentumPresentation,
     build_momentum_document,
@@ -87,9 +86,7 @@ def run(
             effective_as_of=analysis.effective_as_of,
             execution_status=analysis.execution_status,
             metrics=analysis.metrics,
-            config=MomentumConfig(
-                short_window=selection.short_window, long_window=selection.long_window, rsi_period=selection.rsi_period
-            ),
+            config=selection.to_momentum_config(),
             reason_code=analysis.reason_code,
             reason=analysis.reason,
             provider_failure=analysis.provider_failure,

@@ -161,6 +161,8 @@ new = """<a id="ci-probe-strategy"></a>
 ### CI Probe Strategy
 A throwaway strategy that scales a number, used only to prove the contributor path.
 
+[How this strategy was designed](strategies/CI_PROBE.md#design-decisions)
+
 ---
 
 ## Command-line terms"""

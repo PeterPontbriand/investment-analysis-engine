@@ -19,7 +19,7 @@ from investment_analysis_engine.strategies.momentum.analyzer import MomentumAnal
 EXECUTED_AT = datetime(2026, 9, 1, tzinfo=UTC)
 DAYS = [date(2026, 8, day) for day in range(10, 15)]
 CLOSES = [100.0, 101.0, 102.0, 103.0, 104.0]
-CONFIG = MomentumConfig(short_window=2, long_window=3, rsi_period=3)
+CONFIG = MomentumConfig(short_window=2, long_window=3, rsi_period=3, rsi_method="wilder")
 ZONES = ["Asia/Tokyo", "America/New_York"]
 # What ``--as-of 2026-08-12`` parses to: the end of that UTC day.
 AS_OF_DATE_BOUNDARY = datetime.combine(date(2026, 8, 12), time.max, tzinfo=UTC)

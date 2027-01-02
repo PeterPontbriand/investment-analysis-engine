@@ -302,8 +302,12 @@ class FixtureFinancialFactsProvider:
         if request.field_name is FinancialField.EPS:
             if request.observation_count == 3:
                 return self._annual_eps_facts()
-            # Any single-observation EPS request: unavailable.
-            return ()
+            if request.basis != "fiscal_year":
+                return ()
+            # A single-year request gets the newest year that was public at the boundary.
+            boundary = request.as_of or NOW
+            public = [fact for fact in self._annual_eps_facts() if fact.available_at and fact.available_at <= boundary]
+            return tuple(public[-1:])
 
         if request.field_name is FinancialField.BVPS:
             return (self._bvps_fact(),)

@@ -16,6 +16,7 @@ from investment_analysis_engine.data.financial.production import ProductionFinan
 from investment_analysis_engine.data.sec_edgar.financial_facts import SecEdgarFinancialFactsAdapter
 from investment_analysis_engine.strategies.graham_growth.calculation import GrahamGrowthInputResolver
 from investment_analysis_engine.strategies.graham_number.calculation import GrahamNumberInputResolver
+from tests._us_gaap_instance import serve_us_gaap
 from tests.data.test_exchange_rate import Source
 from tests.data.test_sec_security_unit import NOW, FilingFixture
 
@@ -62,7 +63,11 @@ def _run(
 ) -> dict[str, object]:
     fixture = FilingFixture()
     sec = SecEdgarFinancialFactsAdapter(
-        json_fetcher=fixture.json, filing_fetcher=fixture.document, clock=lambda: NOW, user_agent="Synthetic test"
+        json_fetcher=fixture.json,
+        filing_fetcher=fixture.document,
+        instance_fetcher=serve_us_gaap(),
+        clock=lambda: NOW,
+        user_agent="Synthetic test",
     )
     provider = ProductionFinancialFactsProvider(sec_edgar=sec, yfinance=CanadianQuote(currency))
     resolver_type = GrahamGrowthInputResolver if command == "graham-growth" else GrahamNumberInputResolver

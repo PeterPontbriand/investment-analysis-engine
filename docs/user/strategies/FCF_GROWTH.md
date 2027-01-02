@@ -293,6 +293,64 @@ FCF yield may appear as optional context when market capitalization at the bound
 
 `watchlist add-selection fcf-growth` accepts `--growth-years`, `--forward-policy`, `--classification-basis`, `--currency`, `--as-of` and `--no-cache`. It always uses SEC EDGAR data, matching the direct `fcf-growth` command. See [Local Research Workspace](../WORKSPACE.md#strategies-and-their-watchlist-options) for the command that takes them.
 
+## Design decisions
+
+These are the choices that can change a pass, a fail or a growth rate or whether you get one. The choices that other strategies share are under [shared design decisions](../FINANCE_MATH.md#shared-design-decisions).
+
+### Free cash flow is the cash from operations less capital expenditures
+
+Capital expenditures are what a company spends on buildings, equipment and similar assets.
+
+- **Why:** This is the usual calculation, and both figures are in every cash flow statement.
+- **Rejected:** a free cash flow figure that a company or a data service calculates in its own way.
+- **Source:** [SEC staff, "Non-GAAP Financial Measures"](https://www.sec.gov/corpfin/non-gaap-financial-measures), question 102.07: free cash flow "is typically calculated as cash flows from operating activities" less capital expenditures, and it "does not have a uniform definition."
+
+### A pass needs growth in both free cash flow and earnings
+
+Any growth above zero is enough.
+
+- **Why:** Earnings that grow without cash, or cash that grows without earnings, can be a warning sign.
+- **Rejected:** requiring a fixed growth rate, such as 10%.
+- **Source:** No published source. This is a project choice.
+
+### The free cash flow of the whole company decides
+
+The growth per share is shown too, and you can let it decide instead.
+
+- **Why:** It measures the business itself. Buying back shares does not change it.
+- **Rejected:** letting the figure per share decide by default.
+- **Source:** No published source. This is a project choice. For comparison, [SEC staff, "Non-GAAP Financial Measures"](https://www.sec.gov/corpfin/non-gaap-financial-measures), question 102.07, does not allow companies to present free cash flow per share in their filings.
+
+### Growth is measured over five years, or over four or three when the history is shorter
+
+When you ask for an exact number of years, no other number is used.
+
+- **Why:** A longer period depends less on one unusual year. Three years is the shortest period that still shows a direction.
+- **Rejected:** one-year growth, or a history with missing years.
+- **Source:** No published source. This is a project choice.
+
+### There is no growth rate from or to zero or a loss
+
+The result is then called indeterminate, which is not a fail.
+
+- **Why:** A yearly growth rate from a negative number has no meaning.
+- **Rejected:** a special formula for negative numbers.
+- **Source:** [BetterInvesting](https://betterinvesting.org/help-center/browse-topics/online-tools/ssg-negative-earnings) calls growth from a negative starting point to a positive value "mathematically impossible."
+
+### The free cash flow yield is for information only
+
+- **Why:** It depends on today's share price, and this strategy is about the growth of the business.
+- **Rejected:** requiring a minimum yield for a pass.
+- **Source:** No published source. This is a project choice.
+
+### Analysts' forecasts do not change the result by default
+
+You can choose to require them.
+
+- **Why:** A forecast is an opinion, and the rest of the strategy uses reported figures only.
+- **Rejected:** always including forecasts.
+- **Source:** No published source. This is a project choice.
+
 ## Related documentation
 <!-- help:exclude -->
 

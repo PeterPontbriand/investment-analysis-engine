@@ -117,7 +117,9 @@ def project_specimen_run(
             f"No v1 replay is implemented for analysis={run.analysis_id!r}, method={run.method_id!r}."
         )
     evidence = decode_specimen_run(run, codecs)
-    inputs = ReplayInputs(ticker=run.ticker, instrument_profile=None, presentation_inputs=None)
+    inputs = ReplayInputs(
+        ticker=run.ticker, instrument_profile=None, presentation_inputs=None, method_version=run.method_version
+    )
     return projector(inputs, evidence, run.requested_config, options if options is not None else ReplayOptions())
 
 
@@ -134,5 +136,7 @@ def project_specimen_run_document(
             f"No v1 replay is implemented for analysis={run.analysis_id!r}, method={run.method_id!r}."
         )
     evidence = decode_specimen_run(run, codecs)
-    inputs = ReplayInputs(ticker=run.ticker, instrument_profile=None, presentation_inputs=None)
+    inputs = ReplayInputs(
+        ticker=run.ticker, instrument_profile=None, presentation_inputs=None, method_version=run.method_version
+    )
     return projector(inputs, evidence, run.requested_config)

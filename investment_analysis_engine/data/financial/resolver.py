@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -23,6 +23,7 @@ from investment_analysis_engine.data.financial.facts import (
     FINANCIAL_FIELD_LABELS,
     INSTANT_SERIES_FIELDS,
     PREFERRED_ARREARS_NOTE,
+    PREFERRED_CLASSES_NOTE,
     UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE,
     AnnualSeriesFacts,
     AnnualSeriesProvider,
@@ -2340,15 +2341,33 @@ def _rejected_answer(request: FinancialFactRequest) -> ProviderFailureRecord:
 def _is_earlier_book_value_measure(stored: ResolvedInput) -> bool:
     """Return whether a cached input was saved under an earlier book value rule, so it is another measure.
 
-    Earlier rules did not subtract intangible assets, and did not add unpaid dividends to preferred equity.
+    Earlier rules did not subtract intangible assets, did not add unpaid dividends to preferred equity, and inferred
+    zero preferred shares without looking at the share classes of the filing.
     """
+    if _is_unchecked_preferred_zero(stored.field_name, stored.provider_field, stored.notes):
+        return True
     if stored.field_name == FinancialField.PREFERRED_EQUITY.value:
         return not any(note.startswith(PREFERRED_ARREARS_NOTE) for note in stored.notes)
     return (
         stored.field_name == FinancialField.BVPS.value
         and stored.source_kind is SourceKind.DERIVED
         and stored.lineage is not None
-        and all(item.field_name != FinancialField.INTANGIBLE_ASSETS.value for item in stored.lineage.components)
+        and (
+            all(item.field_name != FinancialField.INTANGIBLE_ASSETS.value for item in stored.lineage.components)
+            or any(
+                _is_unchecked_preferred_zero(item.field_name, item.provider_field, item.notes)
+                for item in stored.lineage.components
+            )
+        )
+    )
+
+
+def _is_unchecked_preferred_zero(field_name: str, provider_field: str | None, notes: Sequence[str]) -> bool:
+    """Return whether an input is an inferred zero of preferred shares that no check of the share classes supports."""
+    return (
+        field_name == FinancialField.PREFERRED_SHARES_OUTSTANDING.value
+        and (provider_field or "").startswith("inferred:")
+        and not any(note.startswith(PREFERRED_CLASSES_NOTE) for note in notes)
     )
 
 

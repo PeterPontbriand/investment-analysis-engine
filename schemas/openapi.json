@@ -4784,8 +4784,8 @@
           },
           "eps_basis": {
             "$ref": "#/components/schemas/GrahamGrowthSelection.GrahamGrowthSelectionEPSBasis",
-            "default": "three_year_average",
-            "description": "Which earnings figure to use: the three-year average, or one completed fiscal year.",
+            "default": "fiscal_year",
+            "description": "Which earnings figure to use: the latest completed fiscal year, or the three-year average.",
             "title": "EPS basis",
             "x-term": "eps-basis"
           },
@@ -7535,6 +7535,10 @@
             "title": "Long Window",
             "type": "integer"
           },
+          "rsi_method": {
+            "$ref": "#/components/schemas/MomentumRSIMethod",
+            "description": "How the relative strength index averaged gains and losses: Wilder's method or Cutler's."
+          },
           "rsi_period": {
             "description": "The number of trading days of the relative strength index.",
             "title": "Rsi Period",
@@ -7549,10 +7553,18 @@
         "required": [
           "short_window",
           "long_window",
-          "rsi_period"
+          "rsi_period",
+          "rsi_method"
         ],
         "title": "MomentumParametersPart",
         "type": "object"
+      },
+      "MomentumRSIMethod": {
+        "enum": [
+          "wilder",
+          "cutler"
+        ],
+        "type": "string"
       },
       "MomentumResultPart": {
         "additionalProperties": false,
@@ -7682,7 +7694,7 @@
       },
       "MomentumSelection": {
         "additionalProperties": false,
-        "description": "Immutable snapshot of the effective Momentum configuration.\n\nThe canonical analysis/method identifiers are fixed to the contract matrix values\n(``momentum`` / ``sma_crossover``) and cannot be overridden or made to disagree\nwith one another. Window and RSI values are materialized from explicit inputs or\nthe current configured policy at creation time; later settings changes do not\naffect an existing selection. ``as_of`` and ``use_cache`` are persisted with the\nselection, so a saved or refreshed run reuses the boundary and cache choice it was\ncreated with.",
+        "description": "Immutable snapshot of the effective Momentum configuration.\n\nThe canonical analysis/method identifiers are fixed to the contract matrix values\n(``momentum`` / ``sma_crossover``) and cannot be overridden or made to disagree\nwith one another. Window and RSI values are materialized from explicit inputs or\nthe current configured policy at creation time; later settings changes do not\naffect an existing selection. ``as_of`` and ``use_cache`` are persisted with the\nselection, so a saved or refreshed run reuses the boundary and cache choice it was\ncreated with.\n\nA selection stored with settings version 2 had no RSI method. It is read as the current version, with the\ndefault RSI method.",
         "properties": {
           "as_of": {
             "anyOf": [
@@ -7710,6 +7722,13 @@
             "type": "integer",
             "x-term": "sma-windows"
           },
+          "rsi_method": {
+            "$ref": "#/components/schemas/MomentumSelection.MomentumRSIMethod",
+            "default": "wilder",
+            "description": "How the relative strength index averages gains and losses: Wilder's original method, or Cutler's simple averages.",
+            "title": "RSI method",
+            "x-term": "rsi-method"
+          },
           "rsi_period": {
             "description": "Number of trading days the relative strength index looks back over.",
             "exclusiveMinimum": 0,
@@ -7734,6 +7753,13 @@
         },
         "title": "MomentumSelection",
         "type": "object"
+      },
+      "MomentumSelection.MomentumRSIMethod": {
+        "enum": [
+          "wilder",
+          "cutler"
+        ],
+        "type": "string"
       },
       "MomentumSourcePart": {
         "additionalProperties": false,

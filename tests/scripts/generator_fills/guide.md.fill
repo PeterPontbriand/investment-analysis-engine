@@ -10,6 +10,14 @@ its terms in the [glossary](../GLOSSARY.md).
 uv run ian ci-probe AAPL
 ```
 
+## Design decisions
+
+### The result is the input number, unchanged in kind
+
+- **Why:** The strategy exists only to prove how a strategy is added.
+- **Rejected:** a real calculation.
+- **Source:** No published source. This is a project choice.
+
 ## Watchlist options
 
 `watchlist add-selection ci-probe` accepts `--as-of` and

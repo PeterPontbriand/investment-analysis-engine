@@ -52,7 +52,14 @@ def test_every_declared_strategy_has_an_entry_in_declaration_order() -> None:
 def test_each_entrys_option_table_builds_exactly_its_strategys_selection() -> None:
     """The table of each strategy builds its own selection class from option values."""
     values: dict[StrategyDescriptor, dict[str, object]] = {
-        MOMENTUM: {"short_window": 5, "long_window": 20, "rsi_period": 14, "as_of": None, "no_cache": False},
+        MOMENTUM: {
+            "short_window": 5,
+            "long_window": 20,
+            "rsi_period": 14,
+            "rsi_method": "cutler",
+            "as_of": None,
+            "no_cache": False,
+        },
         GRAHAM_NUMBER: {"as_of": None, "no_cache": False, "eps": None, "bvps": None, "current_price": None},
         GRAHAM_GROWTH: {
             "as_of": None,

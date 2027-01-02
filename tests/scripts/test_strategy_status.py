@@ -11,6 +11,7 @@ from investment_analysis_engine.strategy_wiring import STRATEGIES
 from investment_analysis_engine.tool_dispatch.tool_names import ToolName
 from scripts import strategy_status
 from scripts.repository_root import REPOSITORY_ROOT
+from scripts.strategy_conformance import design_decision_gaps
 from scripts.strategy_sites import load_sites, strategy_names
 
 FCF_GROWTH_PACKAGE = "investment_analysis_engine/strategies/fcf_growth"
@@ -38,6 +39,17 @@ def test_an_undeclared_name_reports_its_missing_sites_and_exits_1(capsys: pytest
         "has no descriptor; declare it in investment_analysis_engine/strategy_wiring.py" in line for line in lines
     )
     assert "missing  guide  docs/user/strategies/EXAMPLE_UNDECLARED.md" in lines
+
+
+def test_a_guide_needs_complete_design_decisions() -> None:
+    decision = "### A title\n\n- **Why:** a\n- **Rejected:** b\n- **Source:** c\n"
+    complete = f"# Guide\n\n## Design decisions\n\n{decision}\n## Related documentation\n\n### Not a decision\n"
+    assert design_decision_gaps(complete) == []
+    assert design_decision_gaps("# Guide\n") == ["has no section '## Design decisions'"]
+    assert design_decision_gaps("## Design decisions\n\n## Next\n") == ["has no decision under '## Design decisions'"]
+    assert design_decision_gaps(complete.replace("- **Source:** c\n", "")) == [
+        "has no - **Source:** line in the design decision 'A title'"
+    ]
 
 
 def test_an_alias_is_used_for_the_command_and_the_guide(capsys: pytest.CaptureFixture[str]) -> None:

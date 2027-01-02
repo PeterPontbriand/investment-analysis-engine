@@ -13,7 +13,6 @@ from investment_analysis_engine.strategies.altman.analyzer import AltmanResult
 from investment_analysis_engine.strategies.altman.vocabulary import (
     ANALYSIS_ID,
     METHOD_ID,
-    METHOD_VERSION,
     RESULT_SCHEMA_VERSION,
 )
 
@@ -48,7 +47,7 @@ def decode_altman(payload: StrictJsonMapping) -> AltmanResult:
         payload,
         label="Altman",
         identifiers={"strategy_id": ANALYSIS_ID, "method_id": METHOD_ID},
-        versions={"method_version": METHOD_VERSION, "schema_version": RESULT_SCHEMA_VERSION},
+        versions={"schema_version": RESULT_SCHEMA_VERSION},
     ).result
 
 

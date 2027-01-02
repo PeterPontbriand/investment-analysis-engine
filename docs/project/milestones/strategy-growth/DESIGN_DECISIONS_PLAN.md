@@ -19,8 +19,8 @@ sources. It serves the [Strategy growth](../../MASTER_PLAN.md#strategy-growth) w
 | Order | Work | Status | Completed |
 | :--- | :--- | :--- | :--- |
 | 1 | [Plan record (DD.0)](#dd0-plan-record) | Complete | 2026-12-31 |
-| 2 | [Graham Number pilot (DD.1)](#dd1-graham-number-pilot) | In progress | |
-| 3 | [Every other strategy, and the checks (DD.2)](#dd2-every-other-strategy-and-the-checks) | Planned | |
+| 2 | [Graham Number pilot (DD.1)](#dd1-graham-number-pilot) | Complete | 2027-01-01 |
+| 3 | [Every other strategy, and the checks (DD.2)](#dd2-every-other-strategy-and-the-checks) | In progress | |
 | 4 | [Portfolio shows the section (DD.3)](#dd3-portfolio-shows-the-section) | Planned | |
 | 5 | [Assistant shows the section (DD.4)](#dd4-assistant-shows-the-section) | Planned | |
 
@@ -50,12 +50,15 @@ sources. It serves the [Strategy growth](../../MASTER_PLAN.md#strategy-growth) w
 
 - **Problem:** the other strategies have no section, and nothing keeps a section present.
 - **Decision:** DD9 and DD13. Check each calculation against its originator's rules first. A difference goes to the
-  project owner. Write the other sections, portfolio beta included. Add the rule, the test and the
-  generator's empty section.
-- **Scope:** the other strategy guides, the shared decisions, the glossary, the help bundle, `scripts/new_strategy.py`,
-  the test, and the rule in the [Strategy Development Guide](../../STRATEGY_DEVELOPMENT.md).
+  project owner. Write the other sections, portfolio beta included. Add the rule and the
+  check. The generator writes no guide, so the status command reports a missing section instead.
+- **Scope:** the other strategy guides, the shared decisions, the glossary, the help bundle, the guide check
+  of the status command, and the rule in the [Strategy Development Guide](../../STRATEGY_DEVELOPMENT.md). Three
+  strategies change: the RSI of Momentum and its choice of method, the classic Z of Altman, and the default earnings
+  of Graham Growth.
 - **Branch:** `docs/dd-2-strategy-decisions`.
-- **Detail:** DD1 to DD10 in [Appendix A](#appendix-a-decisions-dd1-to-dd13). ⚠ no slice plan yet.
+- **Detail:** DD1 to DD10 in [Appendix A](#appendix-a-decisions-dd1-to-dd13), and OR1 to OR6 in
+  [Appendix C](#appendix-c-decisions-or1-to-or6). ⚠ no slice plan yet.
 
 ### DD.3 Portfolio shows the section
 
@@ -136,3 +139,17 @@ Made by the project owner while reading the Graham Number pilot.
   (*The Interpretation of Financial Statements*, chapter 20, page 41).
 - A source line names the page that was read and what it is. It does not say that a book was not read (this replaces
   the last part of DD6).
+
+## Appendix C. Decisions OR1 to OR6
+
+Approved by the project owner on 2027-01-01. They settle where a strategy differs from its originator, or where the
+originator left a choice open.
+
+| # | Decision | Ruling | Why |
+| :--- | :--- | :--- | :--- |
+| OR1 | Which averages does the RSI of Momentum use? | Wilder's smoothed averages by default. The user can choose Cutler's simple averages instead. A watchlist entry saved before the choice existed uses Wilder's. A saved result keeps its number and says that it used Cutler's. | Wilder created the RSI. Every release up to 1.5.0 used Cutler's variant. |
+| OR2 | Does the classic Altman Z-Score count preferred shares in X4? | Yes, at the amount in the filing. When the filing gives no usable amount, the score is still calculated, with a warning that it can be slightly too low. | Altman's market value of equity includes preferred shares. |
+| OR3 | How does the Piotroski dilution test decide that a company issued shares? | Keep: it compares the number of shares with a year before. | Filings do not reliably separate a share sale from shares that employees receive. |
+| OR4 | Does a company with no long-term debt pass the Piotroski test of leverage? | Keep: it passes. | The test looks for a company that depends more on debt than before. |
+| OR5 | Which figure is the earnings before interest and taxes of Altman? | Keep operating income. | Companies report operating income directly. |
+| OR6 | Which earnings does Graham Growth use by default? | The latest fiscal year. The three-year average stays as a choice. | Graham's formula uses current normal earnings, and his own examples use one year (*The Intelligent Investor*, 2006 revised edition, page 295). |
