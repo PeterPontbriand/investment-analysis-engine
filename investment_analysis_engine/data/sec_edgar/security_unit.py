@@ -11,17 +11,33 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from html.parser import HTMLParser
 
-from investment_analysis_engine.data.financial.facts import FinancialField
+from investment_analysis_engine.data.financial.facts import PREFERRED_ARREARS_NOTE, FinancialField
 from investment_analysis_engine.data.financial.provenance import ResolvedInput, SourceKind
 
 MAPPING_ID = "sec_domestic_single_common_class_v1"
 LINKED_LISTING_MAPPING_ID = "sec_linked_listing_single_common_class_v1"
 """The mapping of a quote from a linked listing: the filing's cover page names the linked US listing's symbol."""
 _COMMON = re.compile(
-    r"common stock(?:, \$[0-9]+(?:\.[0-9]+)? par value|, par value \$[0-9]+(?:\.[0-9]+)? per share)?"
+    r"common stock(?:, \$[0-9]+(?:\.[0-9]+)? par value(?: per share)?|, par value \$[0-9]+(?:\.[0-9]+)? per share)?"
     r"|common shares(?:, no par value|, without par value)?"
 )
 _DEBT = re.compile(r"[0-9]+(?:\.[0-9]+)?% notes due [0-9]{4}")
+# Words that can mean a second kind of common equity. A title that has one is never taken for another security.
+_COMMON_EQUITY_WORDS = re.compile(r"\b(?:common|ordinary|participating|american)\b")
+_PREFERRED_OR_DEBT = re.compile(
+    r"\bpreferred\b|\bnotes\b|\bdebentures\b|\betns\b|\bcapital securities\b|\bhybrid income term securities\b"
+    r"|^guarantee of\b"
+)
+_FRACTIONAL_DEPOSITARY = re.compile(r"^depositary shares\b.*\binterest in a share\b")
+_PREFERRED_AMOUNTS = (
+    "PreferredStockLiquidationPreferenceValue",
+    "PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount",
+    "PreferredStockIncludingAdditionalPaidInCapital",
+    "PreferredStockValue",
+)
+_PREFERRED_ARREARS = "PreferredStockAmountOfPreferredDividendsInArrears"
+# Figures about the preferred shares alone, which a filing states for each series.
+_PREFERRED_FIGURES = frozenset({"PreferredStockSharesOutstanding", *_PREFERRED_AMOUNTS, _PREFERRED_ARREARS})
 _VOID = frozenset(
     {"meta", "link", "br", "hr", "img", "input", "wbr", "area", "base", "col", "embed", "param", "source", "track"}
 )
@@ -34,6 +50,8 @@ _NUMERIC = frozenset(
         "CommonStockSharesIssued",
         "TreasuryStockCommonShares",
         "CommonStockValue",
+        *_PREFERRED_AMOUNTS,
+        _PREFERRED_ARREARS,
     }
 )
 
@@ -229,8 +247,32 @@ class ParsedUnitDocument:
     listing_venue: str | None = None
 
     def verify(self, value: ResolvedInput) -> tuple[str, ...]:
-        """Match a resolved source leaf to an entity-wide filing fact."""
-        concept = (value.provider_field or "").removeprefix("us-gaap:")
+        """Match a resolved source leaf to an entity-wide filing fact.
+
+        A preferred equity amount that includes unpaid dividends is the sum of two filing facts, and both are checked.
+        """
+        if value.field_name != FinancialField.PREFERRED_EQUITY.value:
+            concept = (value.provider_field or "").removeprefix("us-gaap:")
+            return self._match(value, concept, Decimal(str(value.value)))
+        used = _note(value, "amount_used")
+        arrears = Decimal(_note(value, PREFERRED_ARREARS_NOTE.removesuffix("=")))
+        if used not in _PREFERRED_AMOUNTS:
+            raise UnitMappingError("Unsupported preferred amount.")
+        context_ids = self._match(value, used, Decimal(str(value.value)) - arrears)
+        if arrears:
+            # Filers state unpaid dividends at the date or for a period that ends on it; the largest one was read.
+            context_ids += self._match(value, _PREFERRED_ARREARS, arrears, any_start=True, largest=True)
+        return tuple(sorted(set(context_ids)))
+
+    def _match(
+        self,
+        value: ResolvedInput,
+        concept: str,
+        expected: Decimal,
+        *,
+        any_start: bool = False,
+        largest: bool = False,
+    ) -> tuple[str, ...]:
         matches: list[tuple[str, Decimal]] = []
         for fact in self.facts:
             if fact.name(fact.attrs["name"])[1] != concept:
@@ -248,7 +290,7 @@ class ParsedUnitDocument:
             start = value.observation_period_start
             if end is None or context.end != end.date().isoformat():
                 continue
-            if context.start != (start.date().isoformat() if start is not None else None):
+            if not any_start and context.start != (start.date().isoformat() if start is not None else None):
                 continue
             expected_units: tuple[str, ...] = ("shares",) if value.units == "shares" else (value.currency or "",)
             if value.units == "currency_per_share":
@@ -256,9 +298,45 @@ class ParsedUnitDocument:
             if self.units.get(fact.attrs.get("unitref", "")) != expected_units:
                 raise UnitMappingError("Financial units differ.")
             matches.append((context_id, _number(fact)))
-        if not matches or {number for _, number in matches} != {Decimal(str(value.value))}:
+        numbers = {number for _, number in matches}
+        if largest and numbers:
+            numbers = {max(numbers)}
+        if numbers != {expected}:
             raise UnitMappingError("Financial source value is absent or contradictory.")
         return tuple(sorted({context_id for context_id, _ in matches}))
+
+
+def _note(value: ResolvedInput, key: str) -> str:
+    """Read one exact ``key=value`` provenance note of a preferred equity amount."""
+    prefix = f"{key}="
+    found = next((note.removeprefix(prefix) for note in value.notes if note.startswith(prefix)), None)
+    if found is None:
+        raise UnitMappingError("Missing preferred amount evidence; refresh with --no-cache.")
+    return found
+
+
+def _member_names(context: _Context) -> tuple[str, ...]:
+    """Return the lower-case names of the share-class members of a context."""
+    return tuple(
+        member.rsplit(":", 1)[-1].lower()
+        for axis, member in context.dimensions
+        if axis.endswith(":StatementClassOfStockAxis")
+    )
+
+
+def _is_other_security(title: str, context: _Context) -> bool:
+    """Return whether a registered title is clearly preferred stock or debt, never a kind of common stock.
+
+    A depositary share of a fraction of a share does not always name the share in its title. The filing's own name for
+    the series must then say that it is preferred.
+    """
+    if _DEBT.fullmatch(title):
+        return True
+    if _COMMON_EQUITY_WORDS.search(title):
+        return False
+    if _PREFERRED_OR_DEBT.search(title):
+        return True
+    return bool(_FRACTIONAL_DEPOSITARY.search(title)) and any("preferred" in name for name in _member_names(context))
 
 
 def parse_unit_document(markup: str, *, cik: str, ticker: str) -> ParsedUnitDocument:  # noqa: PLR0912, PLR0915
@@ -344,7 +422,7 @@ def parse_unit_document(markup: str, *, cik: str, ticker: str) -> ParsedUnitDocu
         context = contexts.get(context_id)
         if context is None or context.cik != cik.zfill(10):
             raise UnitMappingError("Registration issuer is unavailable or mismatched.")
-        if _DEBT.fullmatch(normalized):
+        if _is_other_security(normalized, context):
             continue
         if not _COMMON.fullmatch(normalized):
             raise UnitMappingError("Unsupported registered class.")
@@ -362,7 +440,11 @@ def parse_unit_document(markup: str, *, cik: str, ticker: str) -> ParsedUnitDocu
         context = contexts.get(fact.attrs.get("contextref", ""))
         if context is None or context.cik != cik.zfill(10):
             raise UnitMappingError("Ambiguous financial share context.")
-        if any(axis.endswith(":StatementClassOfStockAxis") for axis, _ in context.dimensions):
+        members = _member_names(context)
+        preferred_series = fact.name(fact.attrs["name"])[1] in _PREFERRED_FIGURES and all(
+            "preferred" in name for name in members
+        )
+        if members and not preferred_series:
             raise UnitMappingError("Class-specific financial input.")
     if not any(
         fact.name(fact.attrs["name"])[1]
@@ -404,6 +486,9 @@ def source_accession(value: ResolvedInput) -> str:
     accession = (value.provider_fact_id or "").partition(":")[0]
     if value.provider_id != "sec_edgar" or not re.fullmatch(r"[0-9]{10}-[0-9]{2}-[0-9]{6}", accession):
         raise UnitMappingError("Missing original SEC source lineage; refresh with --no-cache.")
-    if not (value.provider_field or "").startswith("us-gaap:"):
+    field_name = value.provider_field or ""
+    if value.field_name == FinancialField.PREFERRED_EQUITY.value:
+        field_name = field_name.removeprefix("derived:")  # the amount with unpaid dividends added
+    if not field_name.startswith("us-gaap:"):
         raise UnitMappingError("Unsupported source concept.")
     return accession

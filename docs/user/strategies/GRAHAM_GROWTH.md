@@ -82,7 +82,9 @@ set of current SEC US GAAP domestic `10-K` inputs and Yahoo Finance quotes. The
 verification matches the original financial source filings and current eligible
 annual filing to a single registered ordinary common-stock class, with matching
 issuer, ticker, currency, periods, and source values. The class may be written
-"Common Stock" or, as Canadian companies write it, "Common Shares". The 1:1
+"Common Stock" or, as Canadian companies write it, "Common Shares". A filing
+may also register preferred stock and debt securities, which are not counted as
+a second class. The 1:1
 relationship is a documented inference from that evidence, not an upstream ratio
 field. It does not establish exhaustive coverage of intervening corporate actions.
 

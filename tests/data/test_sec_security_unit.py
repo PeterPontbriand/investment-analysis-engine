@@ -21,6 +21,7 @@ from investment_analysis_engine.data.sec_edgar.security_unit import (
     MAPPING_ID,
     UnitMappingError,
     parse_unit_document,
+    source_accession,
 )
 from investment_analysis_engine.data.security_identity import SecurityIdentity
 from investment_analysis_engine.data.security_unit import (
@@ -498,12 +499,17 @@ def test_the_canadian_wording_of_a_single_common_class_is_accepted(title: str) -
         "Common Shares, without par value, of Synthetic Limited",
         "Class A Subordinate Voting Shares",
         "Common Shares, $1 par value",
-        "Preferred Shares",
     ],
 )
 def test_other_share_titles_still_fail_closed(title: str) -> None:
     with pytest.raises(UnitMappingError, match="Unsupported registered class"):
         parse_unit_document(filing_markup().replace("Common Stock, $0.25 Par Value", title), cik="21344", ticker="KO")
+
+
+def test_a_cover_with_preferred_shares_alone_has_no_common_class() -> None:
+    markup = filing_markup().replace("Common Stock, $0.25 Par Value", "Preferred Shares")
+    with pytest.raises(UnitMappingError, match="Single common class is not established"):
+        parse_unit_document(markup, cik="21344", ticker="KO")
 
 
 # --- a quote from a linked listing ----------------------------------------------------------------------------------
@@ -635,3 +641,150 @@ def test_the_reader_keeps_only_what_it_checks_and_finds_facts_nested_in_a_text_b
     assert parsed.class_title == plain.class_title
     assert len(parsed.facts) == len(plain.facts)
     assert all(not isinstance(part, str) or "unrelated" not in part for fact in parsed.facts for part in fact.parts)
+
+
+def _registering(*rows: tuple[str, str, str]) -> str:
+    """Return the synthetic filing with more securities on its cover, each a (class member, title, symbol)."""
+    extra = ""
+    for index, (member, title, symbol) in enumerate(rows):
+        context = f"extra{index}"
+        extra += (
+            f'<x:context id="{context}"><x:entity><x:identifier>0000021344</x:identifier>'
+            f'<x:segment><d:explicitMember dimension="g:StatementClassOfStockAxis">ko:{member}</d:explicitMember>'
+            "</x:segment></x:entity><x:period><x:startDate>2025-01-01</x:startDate>"
+            "<x:endDate>2025-12-31</x:endDate></x:period></x:context>"
+        )
+        for concept, text in (("Security12bTitle", title), ("TradingSymbol", symbol), ("SecurityExchangeName", "NYSE")):
+            extra += f'<i:nonNumeric name="dei:{concept}" contextRef="{context}">{text}</i:nonNumeric>'
+    return filing_markup().replace("</html>", extra + "</html>")
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Common Stock, $0.00000625 par value per share",
+        "Common Stock, $0.00001 par value per share",
+    ],
+)
+def test_par_value_per_share_wording_is_accepted(title: str) -> None:
+    markup = filing_markup().replace("Common Stock, $0.25 Par Value", title)
+    assert parse_unit_document(markup, cik="21344", ticker="KO").class_title == title.lower()
+
+
+@pytest.mark.parametrize(
+    ("member", "title"),
+    [
+        (
+            "DDMember",
+            "Depositary Shares, each representing a one-four hundredth interest in a share of 5.75% "
+            "Non-Cumulative Preferred Stock, Series DD",
+        ),
+        ("SeriesLMember", "7.25% Non-Cumulative Perpetual Convertible Preferred Stock, Series L"),
+        ("SeriesEPreferredStockMember", "Depositary Shares, each representing a 1/1,000th interest in a share"),
+        ("NotesMember", "Guarantee of Callable Fixed Rate Notes due June 10, 2032 of Synthetic Financial LLC"),
+        ("EtnMember", "Guarantee of Alerian MLP Index ETNs due January 28, 2044 of Synthetic Financial LLC"),
+        ("HitsMember", "Floating Rate Preferred Hybrid Income Term Securities of Synthetic Capital"),
+        ("IconsMember", "Income Capital Obligation Notes initially due December 15, 2066 of"),
+        ("StepUpMember", "Senior Medium-Term Notes, Series A, Step Up Callable Notes, due"),
+    ],
+)
+def test_preferred_and_debt_securities_do_not_make_a_second_class(member: str, title: str) -> None:
+    parsed = parse_unit_document(_registering((member, title, "KOX")), cik="21344", ticker="KO")
+    assert parsed.class_contexts == ("common",)
+
+
+@pytest.mark.parametrize(
+    ("member", "title"),
+    [
+        ("ClassBMember", "Class B Common Stock"),
+        ("OrdinaryMember", "Ordinary Shares"),
+        ("AdsMember", "American Depositary Shares, each representing one preferred share"),
+        ("PreferredMember", "Participating Preferred Stock"),
+        ("RightsMember", "Common Stock Purchase Rights"),
+        ("UnitsMember", "Corporate Units"),
+        ("SharesMember", "Depositary Shares, each representing a 1/1,000th interest in a share"),
+        ("ClassCMember", "Class C Capital Stock"),
+        ("ConvertibleMember", "Notes Convertible into Common Stock"),
+    ],
+)
+def test_a_title_that_can_be_common_equity_still_rejects(member: str, title: str) -> None:
+    with pytest.raises(UnitMappingError, match="Unsupported registered class"):
+        parse_unit_document(_registering((member, title, "KOX")), cik="21344", ticker="KO")
+
+
+def _series_figure(concept: str, member: str) -> str:
+    return filing_markup().replace(
+        "</html>",
+        '<x:context id="series"><x:entity><x:identifier>0000021344</x:identifier>'
+        f'<x:segment><d:explicitMember dimension="g:StatementClassOfStockAxis">ko:{member}</d:explicitMember>'
+        "</x:segment></x:entity><x:period><x:instant>2025-12-31</x:instant></x:period></x:context>"
+        f'<i:nonFraction name="g:{concept}" contextRef="series" unitRef="shares">7</i:nonFraction></html>',
+    )
+
+
+def test_a_preferred_figure_stated_for_a_preferred_series_is_accepted() -> None:
+    markup = _series_figure("PreferredStockSharesOutstanding", "SeriesBPreferredStockMember")
+    assert parse_unit_document(markup, cik="21344", ticker="KO").class_contexts == ("common",)
+
+
+@pytest.mark.parametrize(
+    ("concept", "member"),
+    [
+        ("CommonStockSharesOutstanding", "SeriesBPreferredStockMember"),
+        ("PreferredStockSharesOutstanding", "ClassBMember"),
+    ],
+)
+def test_other_figures_stated_for_one_class_still_reject(concept: str, member: str) -> None:
+    with pytest.raises(UnitMappingError, match="Class-specific financial input"):
+        parse_unit_document(_series_figure(concept, member), cik="21344", ticker="KO")
+
+
+def _preferred_filing(amount: int, arrears: int = 0) -> str:
+    facts = (
+        '<i:nonFraction name="g:PreferredStockLiquidationPreferenceValue" contextRef="balance" unitRef="usd">'
+        f"{amount}</i:nonFraction>"
+    )
+    if arrears:
+        facts += (
+            '<i:nonFraction name="g:PreferredStockAmountOfPreferredDividendsInArrears" contextRef="balance" '
+            f'unitRef="usd">{arrears}</i:nonFraction>'
+        )
+    return filing_markup().replace("</html>", facts + "</html>")
+
+
+def preferred_input(amount: int, arrears: int = 0) -> ResolvedInput:
+    """Return a preferred equity amount as the SEC adapter gives it."""
+    provider_field = "us-gaap:PreferredStockLiquidationPreferenceValue"
+    if arrears:
+        provider_field = f"derived:{provider_field}+us-gaap:PreferredStockAmountOfPreferredDividendsInArrears"
+    return replace(
+        equity_input(),
+        field_name="preferred_equity",
+        value=amount + arrears,
+        provider_field=provider_field,
+        notes=("amount_used=PreferredStockLiquidationPreferenceValue", f"preferred_dividends_in_arrears={arrears}"),
+    )
+
+
+@pytest.mark.parametrize("arrears", [0, 5])
+def test_the_preferred_amount_is_checked_against_the_filing(arrears: int) -> None:
+    parsed = parse_unit_document(_preferred_filing(100, arrears), cik="21344", ticker="KO")
+    assert parsed.verify(preferred_input(100, arrears)) == ("balance",)
+    assert source_accession(preferred_input(100, arrears)) == ACCESSION
+    with pytest.raises(UnitMappingError, match="absent or contradictory"):
+        parsed.verify(preferred_input(101, arrears))
+    with pytest.raises(UnitMappingError, match="absent or contradictory"):
+        parsed.verify(preferred_input(100, arrears + 1))
+
+
+def test_a_company_with_preferred_stock_gets_its_share_unit_check() -> None:
+    fixture = FilingFixture()
+    fixture.markup = _preferred_filing(100)
+    adapter = SecEdgarFinancialFactsAdapter(
+        json_fetcher=fixture.json, filing_fetcher=fixture.document, clock=lambda: NOW, user_agent="Synthetic"
+    )
+    request = SecurityUnitRequest(
+        "KO", "sec_edgar", None, (eps_input(), preferred_input(100)), replace(eps_input(), provider_id="yfinance")
+    )
+    with adapter.analysis_scope(subject_id="KO", provider_id="sec_edgar", as_of=None):
+        assert adapter.resolve_security_unit(request).reason.value == "resolved"
