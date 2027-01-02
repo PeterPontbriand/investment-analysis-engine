@@ -14,7 +14,7 @@ from typing import Any, Final
 
 from investment_analysis_engine.core.package_root import PACKAGE_ROOT
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
-from investment_analysis_engine.data.sec_edgar.filing_document import FilingHeaderPolicy
+from investment_analysis_engine.data.sec_edgar.filing_document import FilingHeaderPolicy, FilingReaderPolicy
 from investment_analysis_engine.data.sec_edgar.financial_facts import SecEdgarFinancialFactsAdapter
 
 STATEMENTS_APPLE_FIXTURE_ID: Final = "sec_statements_aapl_fy2024"
@@ -139,12 +139,31 @@ class HeaderFetcher:
         return self._header if isinstance(self._header, str) else self._header.read_text(encoding="utf-8")
 
 
+def no_captured_instance(
+    url: str,
+    *,
+    headers: Mapping[str, str],
+    policy: FilingReaderPolicy,
+    not_found: ProviderFailureKind,
+    provider_id: str,
+) -> str:
+    """Answer that a filing's index names no data file, because none is captured; it never reaches the network."""
+    del headers, policy, not_found, provider_id
+    if not url.endswith("/index.json"):
+        raise AssertionError(f"Unexpected deterministic SEC instance URL: {url}")
+    return '{"directory": {"item": []}}'
+
+
 def statements_adapter(
     json_fetcher: StatementsFetcher, header_fetcher: HeaderFetcher, *, clock_at: datetime
 ) -> SecEdgarFinancialFactsAdapter:
     """Build the real SEC adapter over the given fetchers, which serve captured documents."""
     return SecEdgarFinancialFactsAdapter(
-        json_fetcher=json_fetcher, header_fetcher=header_fetcher, clock=lambda: clock_at, user_agent=_USER_AGENT
+        json_fetcher=json_fetcher,
+        header_fetcher=header_fetcher,
+        instance_fetcher=no_captured_instance,
+        clock=lambda: clock_at,
+        user_agent=_USER_AGENT,
     )
 
 

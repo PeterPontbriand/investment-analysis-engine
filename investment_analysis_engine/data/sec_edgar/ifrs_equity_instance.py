@@ -7,17 +7,19 @@ with no tolerance, and anything that does not reconcile is refused with a named 
 The rules are written in the "Book value per common share" section of ``docs/user/FINANCE_MATH.md``.
 """
 
-import json
 import re
-import xml.etree.ElementTree as ET  # noqa: S405 - documents with a DOCTYPE or ENTITY are refused before parsing
-from collections.abc import Mapping
+import xml.etree.ElementTree as ET  # noqa: S405 - only the element type; documents are parsed in filing_instance
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from enum import StrEnum
-from typing import Protocol
 
-from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
-from investment_analysis_engine.data.sec_edgar.filing_document import FilingReaderPolicy, read_bounded
+from investment_analysis_engine.data.sec_edgar.filing_instance import (
+    InstanceFact,
+    facts_at,
+    local_name,
+    namespace_of,
+    parse_instance,
+)
 from investment_analysis_engine.data.sec_edgar.intangible_assets import IFRS_INTANGIBLES
 
 _IFRS_NAMESPACE_MARKER = "/ifrs-full"
@@ -32,15 +34,8 @@ _OUTSTANDING = "OutstandingCapitalMember"
 _OWNERS = "EquityAttributableToOwnersOfParentMember"
 _NONCONTROLLING = "NoncontrollingInterestsMember"
 _CAPITAL_COMPONENTS = frozenset({_ISSUED, _TREASURY, _OUTSTANDING})
-_DOCTYPE = re.compile(rb"<!\s*(DOCTYPE|ENTITY)", re.IGNORECASE)
 _ISO_CURRENCY = re.compile(r"iso4217:([A-Z]{3})")
-_NUMBER = re.compile(r"-?[0-9]+(\.[0-9]+)?")
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-_INSTANCE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*_htm\.xml")
-_INDEX_URL = re.compile(r"https://www\.sec\.gov/Archives/edgar/data/[0-9]+/[0-9]{18}/index\.json")
-_INSTANCE_URL = re.compile(
-    r"https://www\.sec\.gov/Archives/edgar/data/[0-9]+/[0-9]{18}/[A-Za-z0-9][A-Za-z0-9_.-]*_htm\.xml"
-)
 
 
 class IfrsEquityRefusal(StrEnum):
@@ -89,89 +84,28 @@ class _Refused(Exception):  # noqa: N818 - control flow inside this module only
         self.reason = reason
 
 
-@dataclass(frozen=True)
-class _Fact:
-    concept: str
-    dimensions: tuple[tuple[str, str], ...]
-    unit: str
-    value: Decimal
-
-
-def _local(name: str) -> str:
-    return name.rsplit("}", 1)[-1].rsplit(":", 1)[-1]
-
-
-def _namespace(tag: str) -> str:
-    return tag[1:].split("}", 1)[0] if tag.startswith("{") else ""
-
-
-def _contexts(root: ET.Element) -> dict[str, tuple[str | None, tuple[tuple[str, str], ...]] | None]:
-    """Return each context's instant and dimensions; a context with a typed member or a duration has no instant."""
-    result: dict[str, tuple[str | None, tuple[tuple[str, str], ...]] | None] = {}
-    for context in root.iter():
-        if _local(context.tag) != "context":
-            continue
-        instant: str | None = None
-        dimensions: list[tuple[str, str]] = []
-        typed = False
-        for node in context.iter():
-            name = _local(node.tag)
-            if name == "instant" and node.text:
-                instant = node.text.strip()
-            elif name == "explicitMember":
-                dimensions.append((_local(node.get("dimension", "")), _local((node.text or "").strip())))
-            elif name == "typedMember":
-                typed = True
-        result[context.get("id", "")] = None if typed else (instant, tuple(sorted(dimensions)))
-    return result
-
-
-def _units(root: ET.Element) -> dict[str, str]:
-    result: dict[str, str] = {}
-    for unit in root.iter():
-        if _local(unit.tag) == "unit":
-            measures = [(node.text or "").strip() for node in unit.iter() if _local(node.tag) == "measure"]
-            if len(measures) == 1:
-                result[unit.get("id", "")] = measures[0]
-    return result
-
-
 def _period_end(root: ET.Element) -> str:
     for element in root.iter():
-        if _local(element.tag) == "DocumentPeriodEndDate" and _DEI_NAMESPACE_MARKER in _namespace(element.tag):
+        if local_name(element.tag) == "DocumentPeriodEndDate" and _DEI_NAMESPACE_MARKER in namespace_of(element.tag):
             text = (element.text or "").strip()
             if _DATE.fullmatch(text):
                 return text
     raise _Refused(IfrsEquityRefusal.NO_PERIOD)
 
 
-def _facts_at(root: ET.Element, period_end: str) -> list[_Fact]:
+def _facts_at(root: ET.Element, period_end: str) -> list[InstanceFact]:
     """Return the numeric ifrs-full facts at the instant, refusing two values for one concept, dimensions and unit."""
-    contexts = _contexts(root)
-    units = _units(root)
-    found: dict[tuple[str, tuple[tuple[str, str], ...], str], Decimal] = {}
-    for element in root.iter():
-        context_id = element.get("contextRef")
-        text = (element.text or "").strip()
-        if context_id is None or _IFRS_NAMESPACE_MARKER not in _namespace(element.tag) or not _NUMBER.fullmatch(text):
+    found: dict[tuple[str, tuple[tuple[str, str], ...], str], InstanceFact] = {}
+    for fact in facts_at(root, instant=period_end, namespace_marker=_IFRS_NAMESPACE_MARKER):
+        if "/" in fact.unit:  # an amount per share is not one of the lines read here
             continue
-        context = contexts.get(context_id)
-        unit = units.get(element.get("unitRef", ""))
-        if context is None or unit is None or context[0] != period_end:
-            continue
-        try:
-            value = Decimal(text)
-        except InvalidOperation:
-            continue
-        key = (_local(element.tag), context[1], unit)
-        if key in found and found[key] != value:
+        if found.setdefault((fact.concept, fact.dimensions, fact.unit), fact).value != fact.value:
             raise _Refused(IfrsEquityRefusal.CONFLICTING)
-        found[key] = value
-    return [_Fact(concept, dimensions, unit, value) for (concept, dimensions, unit), value in found.items()]
+    return list(found.values())
 
 
 def _currency_amount(
-    facts: list[_Fact], concept: str, dimensions: tuple[tuple[str, str], ...]
+    facts: list[InstanceFact], concept: str, dimensions: tuple[tuple[str, str], ...]
 ) -> tuple[str, Decimal] | None:
     amounts = {
         (match.group(1), fact.value)
@@ -185,7 +119,7 @@ def _currency_amount(
     return next(iter(amounts), None)
 
 
-def _share_count(facts: list[_Fact], concept: str, dimensions: tuple[tuple[str, str], ...]) -> Decimal | None:
+def _share_count(facts: list[InstanceFact], concept: str, dimensions: tuple[tuple[str, str], ...]) -> Decimal | None:
     counts = {
         fact.value
         for fact in facts
@@ -196,7 +130,7 @@ def _share_count(facts: list[_Fact], concept: str, dimensions: tuple[tuple[str, 
     return next(iter(counts), None)
 
 
-def _net_class_capitals(facts: list[_Fact], currency: str) -> dict[str, Decimal]:
+def _net_class_capitals(facts: list[InstanceFact], currency: str) -> dict[str, Decimal]:
     """Return each class member's capital net of treasury shares, from facts with only the class and component axes."""
     by_class: dict[str, dict[str, Decimal]] = {}
     for fact in facts:
@@ -219,7 +153,7 @@ def _net_class_capitals(facts: list[_Fact], currency: str) -> dict[str, Decimal]
     return result
 
 
-def _stated_intangibles(facts: list[_Fact], currency: str) -> tuple[tuple[str, Decimal], ...]:
+def _stated_intangibles(facts: list[InstanceFact], currency: str) -> tuple[tuple[str, Decimal], ...]:
     """Return the undimensioned amounts stated for goodwill and other intangible assets, by concept."""
     found: list[tuple[str, Decimal]] = []
     for concept in IFRS_INTANGIBLES.names:
@@ -233,12 +167,9 @@ def _stated_intangibles(facts: list[_Fact], currency: str) -> tuple[tuple[str, D
 
 
 def _read(instance: bytes) -> IfrsEquityEvidence:  # noqa: PLR0912
-    if _DOCTYPE.search(instance) is not None:
+    root = parse_instance(instance)
+    if root is None:
         raise _Refused(IfrsEquityRefusal.UNREADABLE)
-    try:
-        root = ET.fromstring(instance)  # noqa: S314 - no DOCTYPE or ENTITY, size capped by the reader
-    except ET.ParseError as error:
-        raise _Refused(IfrsEquityRefusal.UNREADABLE) from error
     period_end = _period_end(root)
     facts = _facts_at(root, period_end)
 
@@ -306,68 +237,3 @@ def parse_ifrs_equity(instance: bytes) -> IfrsEquityEvidence | IfrsEquityRefusal
         return _read(instance)
     except _Refused as refusal:
         return refusal.reason
-
-
-class InstanceFetcher(Protocol):
-    """Inject an SEC archive transport without a live dependency in tests."""
-
-    def __call__(
-        self,
-        url: str,
-        *,
-        headers: Mapping[str, str],
-        policy: FilingReaderPolicy,
-        not_found: ProviderFailureKind,
-        provider_id: str,
-    ) -> str:
-        """Return the bounded UTF-8 text of one filing index or instance."""
-        ...
-
-
-def fetch_instance_text(
-    url: str,
-    *,
-    headers: Mapping[str, str],
-    policy: FilingReaderPolicy,
-    not_found: ProviderFailureKind,
-    provider_id: str,
-) -> str:
-    """Read one filing index or XBRL instance: no redirect, no retry, bounded size, UTF-8 only.
-
-    Raises:
-        ValueError: The URL is not an index or instance of a filing folder; a defect of the caller.
-        FinancialProviderError: A transport fault, a 404, a document over the size limit or one that is not UTF-8.
-    """
-    index = _INDEX_URL.fullmatch(url) is not None
-    return read_bounded(
-        url,
-        pattern=_INDEX_URL if index else _INSTANCE_URL,
-        noun="filing index" if index else "filing instance",
-        accept="application/json" if index else "application/xml",
-        headers=headers,
-        timeout_seconds=policy.timeout_seconds if index else policy.instance_timeout_seconds,
-        max_bytes=policy.max_index_bytes if index else policy.max_instance_bytes,
-        not_found=not_found,
-        provider_id=provider_id,
-    )
-
-
-def instance_file_name(index_text: str) -> str | None:
-    """Return the one inline-extracted instance named by a filing's ``index.json``, or ``None`` if none or several."""
-    try:
-        items = json.loads(index_text)["directory"]["item"]
-        names = [
-            item["name"] for item in items if isinstance(item["name"], str) and _INSTANCE_NAME.fullmatch(item["name"])
-        ]
-    except (ValueError, KeyError, TypeError):
-        return None
-    return names[0] if len(names) == 1 else None
-
-
-def filing_folder_url(cik: str, accession: str) -> str:
-    """Construct the archive folder URL of a filing solely from validated identifiers."""
-    if not re.fullmatch(r"[0-9]{1,10}", cik) or int(cik) == 0:
-        raise ValueError("Invalid filing CIK.")
-    if not re.fullmatch(r"[0-9]{10}-[0-9]{2}-[0-9]{6}", accession):
-        raise ValueError("Invalid filing accession.")
-    return f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{accession.replace('-', '')}"

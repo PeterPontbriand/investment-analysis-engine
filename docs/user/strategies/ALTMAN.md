@@ -157,7 +157,7 @@ Altman prints one form of Z″ that adds 3.25 to every score. The form used here
 
 ### The classic Z counts preferred shares in the market value of equity
 
-Annual reports give no market price for preferred shares, so the amount that the report states for them is added to the market value of the common shares.
+Annual reports give no market price for preferred shares, so the amount that the report states for them is added to the market value of the common shares. When the report states an amount for each class of preferred shares, the amounts are added together. Preferred shares of a subsidiary are not counted. See [companies with preferred shares](../FINANCE_MATH.md#companies-with-preferred-shares).
 
 - **Why:** This is Altman's own definition.
 - **Rejected:** common shares only.

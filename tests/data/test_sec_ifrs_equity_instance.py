@@ -10,12 +10,14 @@ import pytest
 
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.sec_edgar.filing_document import FilingReaderPolicy
-from investment_analysis_engine.data.sec_edgar.ifrs_equity_instance import (
-    IfrsEquityEvidence,
-    IfrsEquityRefusal,
+from investment_analysis_engine.data.sec_edgar.filing_instance import (
     fetch_instance_text,
     filing_folder_url,
     instance_file_name,
+)
+from investment_analysis_engine.data.sec_edgar.ifrs_equity_instance import (
+    IfrsEquityEvidence,
+    IfrsEquityRefusal,
     parse_ifrs_equity,
 )
 from tests import _ifrs_instance as ifrs_instance
@@ -261,7 +263,7 @@ def test_instance_read_uses_the_larger_instance_limits_and_the_index_the_documen
     policy = FilingReaderPolicy()
     base = "https://www.sec.gov/Archives/edgar/data/1/000000000000000001/"
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr("investment_analysis_engine.data.sec_edgar.ifrs_equity_instance.read_bounded", fake_read)
+        patch.setattr("investment_analysis_engine.data.sec_edgar.filing_instance.read_bounded", fake_read)
         fetch_instance_text(
             base + "index.json", headers={}, policy=policy, not_found=ProviderFailureKind.NO_DATA, provider_id="p"
         )

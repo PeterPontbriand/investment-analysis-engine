@@ -1,0 +1,215 @@
+"""Read a company's own preferred shares from the XBRL instance of its annual filing.
+
+Many companies state preferred shares for each class and give no amount for the company as a whole. Company Facts leaves
+such amounts out, so they are read from the filing's own instance. An amount is used only when it is certain what it
+covers; anything else is left out, never guessed.
+
+The rules are written in the "Companies with preferred shares" section of ``docs/user/FINANCE_MATH.md``.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+from typing import Final
+
+from investment_analysis_engine.data.sec_edgar.filing_instance import InstanceFact, facts_at, parse_instance
+
+PREFERRED_LIQUIDATION_CONCEPT: Final = "PreferredStockLiquidationPreferenceValue"
+PREFERRED_WITH_PAID_IN_CONCEPTS: Final = (
+    "PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount",
+    "PreferredStockIncludingAdditionalPaidInCapital",
+)
+"""The amounts that include paid-in capital, the first one stated being the one read."""
+PREFERRED_PLAIN_CONCEPT: Final = "PreferredStockValue"
+PREFERRED_AMOUNT_CONCEPTS: Final = (
+    PREFERRED_LIQUIDATION_CONCEPT,
+    *PREFERRED_WITH_PAID_IN_CONCEPTS,
+    PREFERRED_PLAIN_CONCEPT,
+)
+PREFERRED_SHARE_COUNT_CONCEPTS: Final = ("PreferredStockSharesOutstanding", "PreferredStockSharesIssued")
+"""The share counts, the one that says how many shares are held now first."""
+
+_AUTHORIZED_CONCEPT = "PreferredStockSharesAuthorized"
+_PAR_CONCEPT = "PreferredStockParOrStatedValuePerShare"
+_US_GAAP_NAMESPACE_MARKER = "fasb.org/us-gaap/"
+_USD = "iso4217:USD"
+_SHARE_UNITS = frozenset({"shares", "xbrli:shares"})
+# The axes that name a share class of the company itself. An amount with any other axis, such as a subsidiary, a
+# pension plan or a scenario, is not the company's preferred stock as a whole.
+_CLASS_AXES = frozenset({"StatementClassOfStockAxis", "StatementEquityComponentsAxis"})
+_LEGAL_ENTITY_AXIS = "LegalEntityAxis"
+# Members that name a kind of preferred stock and can hold several series, so they may repeat the series' amounts.
+_KIND_MEMBERS = frozenset(
+    {
+        "PreferredStockMember",
+        "ConvertiblePreferredStockMember",
+        "CumulativePreferredStockMember",
+        "NoncumulativePreferredStockMember",
+        "NonredeemableConvertiblePreferredStockMember",
+        "NonredeemablePreferredStockMember",
+        "RedeemableConvertiblePreferredStockMember",
+        "RedeemablePreferredStockMember",
+    }
+)
+_WHOLE_COMPANY = ""
+
+
+@dataclass(frozen=True)
+class PreferredAmount:
+    """One preferred equity amount of the company.
+
+    Attributes:
+        value: The amount in US dollars, for every class together.
+        classes: Each share class and its part, by member name; empty when the filing states the amount as one figure.
+    """
+
+    value: Decimal
+    classes: tuple[tuple[str, Decimal], ...]
+
+
+@dataclass(frozen=True)
+class PreferredShareReading:
+    """What an instance says about the company's own preferred shares at one date.
+
+    Attributes:
+        outstanding: Whether the company has preferred shares; ``None`` when the instance does not say.
+        amounts: The amounts that can be relied on, by concept, each above zero.
+    """
+
+    outstanding: bool | None = None
+    amounts: Mapping[str, PreferredAmount] = field(default_factory=dict)
+
+
+_Stated = dict[str, InstanceFact]
+
+
+def _by_class(facts: list[InstanceFact], concept: str) -> tuple[_Stated, bool]:
+    """Return the concept's largest value for each class and whether one class has two different values."""
+    found: _Stated = {}
+    conflicting = False
+    for fact in facts:
+        if fact.concept != concept:
+            continue
+        member = fact.dimensions[0][1] if fact.dimensions else _WHOLE_COMPANY
+        earlier = found.get(member)
+        conflicting = conflicting or (earlier is not None and earlier.value != fact.value)
+        if earlier is None or fact.value > earlier.value:
+            found[member] = fact
+    return found, conflicting
+
+
+def _amount(stated: _Stated, *, conflicting: bool) -> PreferredAmount | None:
+    """Return the amount of every class together, or ``None`` when it is zero, unstated or not certain."""
+    if conflicting or any(fact.value < 0 for fact in stated.values()):
+        return None
+    whole = stated.get(_WHOLE_COMPANY)
+    if whole is not None:
+        return PreferredAmount(whole.value, ()) if whole.value > 0 else None
+    positive = {member: fact.value for member, fact in stated.items() if fact.value > 0}
+    kinds = {member: value for member, value in positive.items() if member in _KIND_MEMBERS}
+    series = {member: value for member, value in positive.items() if member not in _KIND_MEMBERS}
+    total = sum(series.values(), Decimal(0))
+    if kinds:
+        # A kind beside series must be their total. Two kinds can hold the same shares.
+        if len(kinds) > 1 or (series and total != next(iter(kinds.values()))):
+            return None
+        series = series or kinds
+        total = next(iter(kinds.values()))
+    return PreferredAmount(total, tuple(sorted(series.items()))) if total > 0 else None
+
+
+def _holds_more_than_par(plain: _Stated, counts: _Stated, authorized: _Stated, par: _Stated) -> bool:
+    """Return whether every plain amount is above the par value of its shares, so it holds paid-in capital too."""
+    for member, fact in plain.items():
+        if fact.value <= 0:
+            continue
+        shares = counts.get(member) or counts.get(_WHOLE_COMPANY) or authorized.get(member)
+        shares = shares or authorized.get(_WHOLE_COMPANY)
+        par_value = par.get(member) or par.get(_WHOLE_COMPANY)
+        if shares is None or par_value is None or par_value.value <= 0 or shares.value <= 0:
+            return False
+        # The filing may have rounded the amount up, so the difference must be more than its rounding.
+        if fact.value - fact.rounding <= shares.value * par_value.value:
+            return False
+    return True
+
+
+def _share_counts(facts: list[InstanceFact]) -> _Stated:
+    """Return each class's shares outstanding, or the shares issued where the filing states only those."""
+    outstanding, issued = (_by_class(facts, concept)[0] for concept in PREFERRED_SHARE_COUNT_CONCEPTS)
+    return {**issued, **outstanding}
+
+
+def _covers(amount: PreferredAmount, holders: set[str]) -> bool:
+    """Return whether an amount stated by series has a part for every series known to have shares."""
+    members = {member for member, _ in amount.classes}
+    return not members or bool(members & _KIND_MEMBERS) or holders <= members
+
+
+def read_preferred_shares(instance: bytes, *, period_end: date) -> PreferredShareReading:
+    """Return what an instance says about the company's own preferred shares at its balance-sheet date.
+
+    Args:
+        instance: The bytes of the filing's XBRL instance document.
+        period_end: The balance-sheet date.
+    """
+    root = parse_instance(instance)
+    if root is None:
+        return PreferredShareReading()
+    wanted = {*PREFERRED_AMOUNT_CONCEPTS, *PREFERRED_SHARE_COUNT_CONCEPTS, _AUTHORIZED_CONCEPT, _PAR_CONCEPT}
+    usable = []
+    of_a_subsidiary = False
+    for fact in facts_at(root, instant=period_end.isoformat(), namespace_marker=_US_GAAP_NAMESPACE_MARKER):
+        if fact.concept not in wanted:
+            continue
+        unit = fact.unit
+        if fact.concept == _PAR_CONCEPT:
+            unit = unit.split("/", 1)[0]
+        if unit not in ({_USD} if fact.concept in {*PREFERRED_AMOUNT_CONCEPTS, _PAR_CONCEPT} else _SHARE_UNITS):
+            continue
+        axes = [axis for axis, _ in fact.dimensions]
+        if not axes or (len(axes) == 1 and axes[0] in _CLASS_AXES):
+            usable.append(fact)
+        elif _LEGAL_ENTITY_AXIS in axes:
+            of_a_subsidiary = True
+
+    stated = {concept: _by_class(usable, concept) for concept in PREFERRED_AMOUNT_CONCEPTS}
+    counts = _share_counts(usable)
+    shown = any(fact.value > 0 for by_class, _ in stated.values() for fact in by_class.values()) or any(
+        fact.value > 0 for fact in counts.values()
+    )
+    if not shown:
+        nothing_stated = not counts and not any(by_class for by_class, _ in stated.values())
+        none_held = bool(counts) or (of_a_subsidiary and nothing_stated)
+        return PreferredShareReading(outstanding=False if none_held else None)
+
+    found = {concept: _amount(by_class, conflicting=conflict) for concept, (by_class, conflict) in stated.items()}
+    plain = stated[PREFERRED_PLAIN_CONCEPT][0]
+    holders = {
+        member
+        for by_class in (counts, *(stated[concept][0] for concept in PREFERRED_AMOUNT_CONCEPTS[1:]))
+        for member, fact in by_class.items()
+        if fact.value > 0 and member != _WHOLE_COMPANY and member not in _KIND_MEMBERS
+    }
+    liquidation = found[PREFERRED_LIQUIDATION_CONCEPT]
+    balance_concept = next((name for name in PREFERRED_WITH_PAID_IN_CONCEPTS if stated[name][0]), None)
+    if balance_concept is None:
+        balance_concept = PREFERRED_PLAIN_CONCEPT
+        if not _holds_more_than_par(
+            plain, counts, _by_class(usable, _AUTHORIZED_CONCEPT)[0], _by_class(usable, _PAR_CONCEPT)[0]
+        ):
+            found[PREFERRED_PLAIN_CONCEPT] = None
+    balance = found[balance_concept]
+    if balance is not None and not _covers(balance, holders):
+        balance = None
+    if liquidation is not None and (
+        not _covers(liquidation, holders)
+        or (balance is None and sum((fact.value for fact in plain.values()), Decimal(0)) > liquidation.value)
+    ):
+        # Some shares have no liquidation preference stated, so the amount is not the whole of it.
+        liquidation = None
+    amounts = {PREFERRED_LIQUIDATION_CONCEPT: liquidation, balance_concept: balance}
+    return PreferredShareReading(
+        outstanding=True, amounts={name: amount for name, amount in amounts.items() if amount is not None}
+    )

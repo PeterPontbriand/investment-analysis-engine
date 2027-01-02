@@ -21,6 +21,7 @@ from investment_analysis_engine.data.financial.resolution_trace import Resolutio
 from investment_analysis_engine.data.financial.resolver import InputResolver
 from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PROVIDER_ID
 from investment_analysis_engine.reporting.input_provenance import investor_input_lines
+from tests._us_gaap_instance import UsGaapInstance
 from tests.analysis.graham_value.test_sec_bvps_hardening import NOW, _adapter, _resolve_bvps
 from tests.analysis.graham_value.test_sec_equity_lines_preferred import JPM, _observation, _payload
 
@@ -241,3 +242,115 @@ def test_a_cached_preferred_amount_from_before_the_unpaid_dividends_is_not_reuse
 
     assert again is not None
     assert again.value == 1_500
+
+
+# A filer that states its preferred shares for each class only, so Company Facts holds no amount and no count of them.
+# The made-up lines add up to 9,900, which leaves 100 of the 10,000 for preferred stock.
+BY_CLASS = {
+    "StockholdersEquity": 10_000,
+    "CommonStockValue": 1_000,
+    "AdditionalPaidInCapital": 5_000,
+    "RetainedEarningsAccumulatedDeficit": 3_900,
+}
+SERIES_A = "us-gaap:SeriesAPreferredStockMember"
+SERIES_B = "us-gaap:SeriesBPreferredStockMember"
+
+
+def _paying_dividends(payload: dict[str, Any]) -> dict[str, Any]:
+    payload["facts"]["us-gaap"]["DividendsPreferredStock"] = {
+        "units": {"USD": [{**_observation(60), "start": "2025-01-01"}]}
+    }
+    return payload
+
+
+def _two_series() -> UsGaapInstance:
+    instance = UsGaapInstance()
+    for member, amount in ((SERIES_A, 900), (SERIES_B, 600)):
+        instance.of_class(LIQUIDATION, amount, member)
+    return instance
+
+
+@pytest.mark.parametrize("dividends", [True, False])
+def test_amounts_stated_for_each_class_are_read_from_the_filing(*, dividends: bool) -> None:
+    payload = _payload(BY_CLASS, shares=100.0)
+
+    result = _resolve_bvps("MAKER", _paying_dividends(payload) if dividends else payload, _two_series())
+
+    assert result.status is CalculationStatus.OK, result.reason
+    assert result.resolved_input is not None
+    assert result.resolved_input.value == pytest.approx((10_000 - 1_500) / 100)
+    assert result.resolved_input.lineage is not None
+    amount = result.resolved_input.lineage.components[1]
+    assert amount.value == 1_500
+    assert amount.provider_field == f"us-gaap:{LIQUIDATION}"
+    assert any("SeriesAPreferredStockMember=900; SeriesBPreferredStockMember=600" in note for note in amount.notes)
+
+
+def test_total_equity_gives_the_year_end_when_stockholders_equity_is_not_stated() -> None:
+    lines = {name: value for name, value in BY_CLASS.items() if name != "StockholdersEquity"}
+    total = "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+    adapter = _adapter("MAKER", _paying_dividends(_payload({**lines, total: 10_000})), _two_series())
+
+    (fact,) = adapter.fetch_facts(_preferred_equity_request(), effective_as_of=NOW)
+
+    assert fact.value == 1_500
+
+
+def _preferred_equity_request() -> FinancialFactRequest:
+    return FinancialFactRequest(
+        subject_kind=FinancialSubjectKind.SECURITY,
+        subject_id="MAKER",
+        field_name=FinancialField.PREFERRED_EQUITY,
+        provider_id=SEC_PROVIDER_ID,
+        basis="fiscal_year_end",
+    )
+
+
+def test_dividends_without_any_amount_say_that_the_amount_is_not_established() -> None:
+    result = _resolve_bvps("MAKER", _paying_dividends(_payload(BY_CLASS, shares=100.0)))
+
+    assert result.reason == NOT_ESTABLISHED
+
+
+def test_shares_redeemed_during_the_year_are_not_preferred_equity() -> None:
+    instance = UsGaapInstance()
+    instance.of_class("PreferredStockSharesOutstanding", 0, SERIES_A, unit="shares")
+    adapter = _adapter("MAKER", _paying_dividends(_payload(BY_CLASS)), instance)
+
+    assert adapter.fetch_facts(_preferred_equity_request(), effective_as_of=NOW) == ()
+
+
+def test_the_filing_is_not_read_when_the_equity_lines_add_up_without_preferred_shares() -> None:
+    requested: list[str] = []
+    adapter = _adapter("MAKER", _payload({**BY_CLASS, "StockholdersEquity": 9_900}), requested=requested)
+
+    assert adapter.fetch_facts(_preferred_equity_request(), effective_as_of=NOW) == ()
+    assert requested == []
+
+
+@pytest.mark.parametrize("by_class", [True, False])
+def test_authorized_shares_alone_prove_zero_only_when_no_class_holds_shares(*, by_class: bool) -> None:
+    payload = _with_shares(_payload(BY_CLASS, shares=100.0), "PreferredStockSharesAuthorized", 20)
+
+    result = _resolve_bvps("MAKER", payload, _two_series() if by_class else None)
+
+    assert result.resolved_input is not None
+    assert result.resolved_input.value == pytest.approx((10_000 - (1_500 if by_class else 0)) / 100)
+
+
+def test_a_cached_zero_from_before_the_share_classes_were_read_is_not_reused() -> None:
+    payload = _with_shares(_payload(BY_CLASS, shares=100.0), "PreferredStockSharesAuthorized", 20)
+    cache = InMemoryResolvedInputCache(clock=lambda: NOW)
+    resolver = InputResolver(_adapter("MAKER", payload), cache=cache, clock=lambda: NOW)
+    request = replace(_preferred_equity_request(), field_name=FinancialField.PREFERRED_SHARES_OUTSTANDING)
+    current = resolver.resolve(request, use_cache=True).resolved_input
+    assert current is not None
+    unchecked = tuple(note for note in current.notes if not note.startswith("preferred_share_classes="))
+    assert unchecked != current.notes
+    cache.put(resolver._build_cache_key(request), replace(current, notes=unchecked))  # noqa: SLF001 - as stored before
+
+    again = resolver.resolve(request, use_cache=True).resolved_input
+
+    assert again is not None
+    assert again.notes == current.notes
+    assert again.source_kind is current.source_kind

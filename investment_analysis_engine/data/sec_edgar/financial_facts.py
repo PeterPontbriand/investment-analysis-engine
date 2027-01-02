@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from enum import StrEnum
+from functools import partial
 from types import MappingProxyType
 from typing import NamedTuple, Protocol, cast, runtime_checkable
 from zoneinfo import ZoneInfo
@@ -23,6 +24,7 @@ from investment_analysis_engine.data.financial.facts import (
     ANNUAL_PERIOD_FIELDS,
     COVER_PAGE_BASIS,
     PREFERRED_ARREARS_NOTE,
+    PREFERRED_CLASSES_NOTE,
     UNESTABLISHED_INTANGIBLE_AMOUNT_MESSAGE,
     UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE,
     AnnualSeriesFacts,
@@ -93,13 +95,15 @@ from investment_analysis_engine.data.sec_edgar.filing_header import (
     SicUnavailableReason,
     parse_filing_header,
 )
-from investment_analysis_engine.data.sec_edgar.ifrs_equity_instance import (
-    IfrsEquityEvidence,
-    IfrsEquityRefusal,
+from investment_analysis_engine.data.sec_edgar.filing_instance import (
     InstanceFetcher,
     fetch_instance_text,
     filing_folder_url,
     instance_file_name,
+)
+from investment_analysis_engine.data.sec_edgar.ifrs_equity_instance import (
+    IfrsEquityEvidence,
+    IfrsEquityRefusal,
     parse_ifrs_equity,
 )
 from investment_analysis_engine.data.sec_edgar.instant_series import (
@@ -116,6 +120,15 @@ from investment_analysis_engine.data.sec_edgar.intangible_assets import (
     US_GAAP_INTANGIBLES,
     IntangibleConcepts,
     intangible_parts,
+)
+from investment_analysis_engine.data.sec_edgar.preferred_equity_instance import (
+    PREFERRED_AMOUNT_CONCEPTS,
+    PREFERRED_LIQUIDATION_CONCEPT,
+    PREFERRED_PLAIN_CONCEPT,
+    PREFERRED_SHARE_COUNT_CONCEPTS,
+    PREFERRED_WITH_PAID_IN_CONCEPTS,
+    PreferredShareReading,
+    read_preferred_shares,
 )
 from investment_analysis_engine.data.sec_edgar.security_unit import (
     LINKED_LISTING_MAPPING_ID,
@@ -208,22 +221,19 @@ _EQUITY_LINES_COMMON_INCLUDING_PAID_IN = "CommonStocksIncludingAdditionalPaidInC
 # Paid-in capital lines that are for common shares only. Beside one of them, the plain preferred stock amount holds the
 # whole of the preferred shares, their paid-in capital included.
 _COMMON_ONLY_PAID_IN = frozenset({_EQUITY_LINES_COMMON_INCLUDING_PAID_IN, "AdditionalPaidInCapitalCommonStock"})
-# The preferred equity amounts a US GAAP filing can state, in US dollars at the balance-sheet date.
-_PREFERRED_LIQUIDATION_CONCEPT = "PreferredStockLiquidationPreferenceValue"
-# The amounts that include paid-in capital, the first one stated being the one read.
-_PREFERRED_WITH_PAID_IN_CONCEPTS = (
-    "PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount",
-    "PreferredStockIncludingAdditionalPaidInCapital",
-)
-_PREFERRED_PLAIN_CONCEPT = "PreferredStockValue"
-_PREFERRED_AMOUNT_CONCEPTS = (
-    _PREFERRED_LIQUIDATION_CONCEPT,
-    *_PREFERRED_WITH_PAID_IN_CONCEPTS,
-    _PREFERRED_PLAIN_CONCEPT,
-)
 # Cumulative preferred dividends not paid yet. Company Facts gives only an amount for the whole company.
 _PREFERRED_ARREARS_CONCEPT = "PreferredStockAmountOfPreferredDividendsInArrears"
-_PREFERRED_SHARE_COUNT_CONCEPTS = ("PreferredStockSharesOutstanding", "PreferredStockSharesIssued")
+# Dividends on preferred shares for the fiscal year: a sign of preferred shares when Company Facts states no count and
+# no amount, because it leaves out what a filing states for each share class.
+_PREFERRED_DIVIDEND_CONCEPTS = (
+    "ConvertiblePreferredDividendsNetOfTax",
+    "DividendsPreferredStock",
+    "DividendsPreferredStockCash",
+    "DividendsPreferredStockStock",
+    "PaymentsOfDividendsPreferredStockAndPreferenceStock",
+    "PreferredStockDividendsAndOtherAdjustments",
+    "PreferredStockDividendsIncomeStatementImpact",
+)
 _PREFERRED_NEUTRAL_CONCEPTS = frozenset({"PreferredStockSharesAuthorized", "PreferredStockParOrStatedValuePerShare"})
 _NO_INTANGIBLES_FIELD = "inferred:sec-filing:no-goodwill-or-intangible-assets-stated"
 _COMPANY_TICKERS_URL = "https://www.sec.gov/files/company_tickers_exchange.json"
@@ -561,6 +571,7 @@ class SecEdgarFinancialFactsAdapter:
         self._cover_texts: dict[tuple[str, str], tuple[str, str, datetime]] = {}
         self._instance_fetcher = instance_fetcher
         self._ifrs_evidence: dict[str, IfrsEquityEvidence | IfrsEquityRefusal] = {}
+        self._preferred_readings: dict[tuple[str, date], PreferredShareReading] = {}
         self._submission_page_documents: dict[tuple[str, str], object] = {}
         self._clock = clock or utc_now
         self._headers = {"User-Agent": resolved_user_agent, "Accept": "application/json"}
@@ -1506,6 +1517,7 @@ class SecEdgarFinancialFactsAdapter:
                 return _preferred_shares_facts(
                     company_facts,
                     request=request,
+                    read_instance=partial(self._preferred_share_reading, cik),
                     acceptance_by_accession=acceptance_by_accession,
                     retrieved_at=provider_now,
                     now=effective_as_of,
@@ -1514,6 +1526,7 @@ class SecEdgarFinancialFactsAdapter:
                 return _preferred_equity_facts(
                     company_facts,
                     request=request,
+                    read_instance=partial(self._preferred_share_reading, cik),
                     acceptance_by_accession=acceptance_by_accession,
                     retrieved_at=provider_now,
                     now=effective_as_of,
@@ -1650,6 +1663,38 @@ class SecEdgarFinancialFactsAdapter:
         cached = self._ifrs_evidence.get(accession)
         if cached is not None:
             return cached
+        instance = self._filing_instance(cik=cik, accession=accession)
+        result: IfrsEquityEvidence | IfrsEquityRefusal = (
+            IfrsEquityRefusal.UNREADABLE if instance is None else parse_ifrs_equity(instance)
+        )
+        self._ifrs_evidence[accession] = result
+        return result
+
+    def _preferred_share_reading(self, cik: str, accession: str, period_end: date) -> PreferredShareReading:
+        """Read the company's preferred shares from a filing's instance once and keep the result.
+
+        A filing without an instance says nothing about them.
+
+        Raises:
+            FinancialProviderError: The filing's index or instance could not be read.
+        """
+        cached = self._preferred_readings.get((accession, period_end))
+        if cached is not None:
+            return cached
+        try:
+            instance = self._filing_instance(cik=cik, accession=accession)
+        except FinancialProviderError as error:
+            if error.kind is not ProviderFailureKind.NO_DATA:
+                raise
+            instance = None
+        reading = (
+            PreferredShareReading() if instance is None else read_preferred_shares(instance, period_end=period_end)
+        )
+        self._preferred_readings[accession, period_end] = reading
+        return reading
+
+    def _filing_instance(self, *, cik: str, accession: str) -> bytes | None:
+        """Return a filing's XBRL instance, or ``None`` when its index does not name exactly one."""
         folder = filing_folder_url(cik, accession)
         index_text = self._instance_fetcher(
             f"{folder}/index.json",
@@ -1660,18 +1705,14 @@ class SecEdgarFinancialFactsAdapter:
         )
         name = instance_file_name(index_text)
         if name is None:
-            result: IfrsEquityEvidence | IfrsEquityRefusal = IfrsEquityRefusal.UNREADABLE
-        else:
-            instance_text = self._instance_fetcher(
-                f"{folder}/{name}",
-                headers=self._headers,
-                policy=self._filing_policy,
-                not_found=ProviderFailureKind.NO_DATA,
-                provider_id=SEC_PROVIDER_ID,
-            )
-            result = parse_ifrs_equity(instance_text.encode("utf-8"))
-        self._ifrs_evidence[accession] = result
-        return result
+            return None
+        return self._instance_fetcher(
+            f"{folder}/{name}",
+            headers=self._headers,
+            policy=self._filing_policy,
+            not_found=ProviderFailureKind.NO_DATA,
+            provider_id=SEC_PROVIDER_ID,
+        ).encode("utf-8")
 
     def lists_ticker(self, ticker: str) -> bool:
         """Return whether SEC EDGAR can name a company for the ticker.
@@ -3478,15 +3519,20 @@ def _share_source_fact(item: _SecShareObservation, request: FinancialFactRequest
     )
 
 
-def _preferred_shares_facts(  # noqa: PLR0911
+def _preferred_shares_facts(  # noqa: PLR0911, PLR0912, PLR0913
     payload: object,
     *,
     request: FinancialFactRequest,
+    read_instance: Callable[[str, date], PreferredShareReading],
     acceptance_by_accession: Mapping[str, datetime],
     retrieved_at: datetime,
     now: datetime,
 ) -> tuple[ProviderFact, ...]:
-    """Resolve explicit preferred shares or one of the verified zero-preferred evidence shapes."""
+    """Resolve explicit preferred shares or one of the verified zero-preferred evidence shapes.
+
+    Company Facts leaves out what a filing states for each share class, so its silence proves zero only when the
+    equity lines add up. In the other shapes the filing's own instance must show no preferred shares either.
+    """
     if not isinstance(payload, Mapping):
         msg = "SEC Company Facts payload is not an object."
         raise ValueError(msg)
@@ -3574,6 +3620,17 @@ def _preferred_shares_facts(  # noqa: PLR0911
         if equity_lines is None:
             return ()
         evidence_pattern = "equity lines add up exactly to stockholders' equity, no preferred concept"
+    classes = "the equity lines add up without any"
+    if neutral_concepts or (
+        equity_lines is None and _equity_lines_summing_to_equity(payload, anchor=anchor, boundary=boundary) is None
+    ):
+        accession = _note_value(anchor.notes, "accession")
+        if accession is None:
+            return ()
+        outstanding = read_instance(accession, anchor_period.date()).outstanding
+        if outstanding:
+            return ()
+        classes = "the filing states none" if outstanding is None else "the filing states that none is held"
 
     return _zero_preferred_fact(
         request,
@@ -3581,13 +3638,69 @@ def _preferred_shares_facts(  # noqa: PLR0911
         neutral_available=neutral_available,
         evidence_pattern=evidence_pattern,
         equity_lines=equity_lines,
+        classes=classes,
     )
 
 
-def _preferred_equity_facts(
+def _states_preferred_dividends(
+    namespace: Mapping[object, object], *, accession: str, period_end: datetime, boundary: datetime
+) -> bool:
+    """Return whether the filing states dividends on preferred shares for a period that ends at the year-end."""
+    for name in _PREFERRED_DIVIDEND_CONCEPTS:
+        concept = namespace.get(name)
+        units = concept.get("units") if isinstance(concept, Mapping) else None
+        observations = units.get("USD") if isinstance(units, Mapping) else None
+        if not isinstance(observations, Sequence) or isinstance(observations, (str, bytes)):
+            continue
+        for observation in observations:
+            if not isinstance(observation, Mapping) or observation.get("accn") != accession:
+                continue
+            end = observation.get("end")
+            value = observation.get("val")
+            if (
+                isinstance(end, str)
+                and _parse_date_end(end) == period_end <= boundary
+                and isinstance(value, (int, float))
+                and value > 0
+            ):
+                return True
+    return False
+
+
+def _preferred_equity_anchor(
+    payload: Mapping[object, object],
+    *,
+    request: FinancialFactRequest,
+    acceptance_by_accession: Mapping[str, datetime],
+    retrieved_at: datetime,
+    now: datetime,
+) -> ProviderFact | None:
+    """Return the equity fact of the latest year-end: stockholders' equity, or total equity where only it is stated."""
+    equity_request = replace(request, field_name=FinancialField.STOCKHOLDERS_EQUITY)
+    stockholders, total = (
+        _balance_sheet_fact_candidates(
+            payload,
+            request=equity_request,
+            acceptance_by_accession=acceptance_by_accession,
+            retrieved_at=retrieved_at,
+            concept_override=concept,
+        )
+        for concept in (None, _TOTAL_EQUITY_CONCEPT)
+    )
+    covered = {fact.observation_period_end for fact in stockholders}
+    selected = _select_latest_balance_sheet_fact(
+        (*stockholders, *(fact for fact in total if fact.observation_period_end not in covered)),
+        request=equity_request,
+        now=now,
+    )
+    return selected[0] if len(selected) == 1 else None
+
+
+def _preferred_equity_facts(  # noqa: PLR0911, PLR0912, PLR0913
     payload: object,
     *,
     request: FinancialFactRequest,
+    read_instance: Callable[[str, date], PreferredShareReading],
     acceptance_by_accession: Mapping[str, datetime],
     retrieved_at: datetime,
     now: datetime,
@@ -3598,6 +3711,10 @@ def _preferred_equity_facts(
     states. The balance sheet amount is the one that includes paid-in capital, or else the plain preferred stock amount
     where the equity lines prove that it is whole. Unpaid cumulative dividends that the filing states are added.
 
+    Company Facts leaves out what a filing states for each share class. The filing's own instance is read when Company
+    Facts shows preferred shares without an amount that can be trusted, and when its silence does not prove that there
+    are none.
+
     Returns no fact when the filing shows no preferred share at the balance-sheet date.
 
     Raises:
@@ -3606,22 +3723,17 @@ def _preferred_equity_facts(
     if not isinstance(payload, Mapping):
         msg = "SEC Company Facts payload is not an object."
         raise ValueError(msg)
-    equity_request = replace(request, field_name=FinancialField.STOCKHOLDERS_EQUITY)
-    selected_equity = _select_latest_balance_sheet_fact(
-        _balance_sheet_fact_candidates(
-            payload,
-            request=equity_request,
-            acceptance_by_accession=acceptance_by_accession,
-            retrieved_at=retrieved_at,
-        ),
-        request=equity_request,
+    anchor = _preferred_equity_anchor(
+        payload,
+        request=request,
+        acceptance_by_accession=acceptance_by_accession,
+        retrieved_at=retrieved_at,
         now=now,
     )
     facts = payload.get("facts")
     namespace = facts.get(_US_GAAP) if isinstance(facts, Mapping) else None
-    if len(selected_equity) != 1 or not isinstance(namespace, Mapping):
+    if anchor is None or not isinstance(namespace, Mapping):
         return ()
-    anchor = selected_equity[0]
     accession = _note_value(anchor.notes, "accession")
     period_end = anchor.observation_period_end
     if accession is None or period_end is None or anchor.available_at is None:
@@ -3632,26 +3744,54 @@ def _preferred_equity_facts(
         name: _equity_line_value(
             namespace.get(name), accession=accession, period_end=period_end, boundary=boundary, unit=unit
         )
-        for names, unit in ((_PREFERRED_AMOUNT_CONCEPTS, "USD"), (_PREFERRED_SHARE_COUNT_CONCEPTS, "shares"))
+        for names, unit in ((PREFERRED_AMOUNT_CONCEPTS, "USD"), (PREFERRED_SHARE_COUNT_CONCEPTS, "shares"))
         for name in names
     }
-    if not any(value is _UNUSABLE_LINE or (isinstance(value, Decimal) and value > 0) for value in stated.values()):
-        return ()
-    if anchor.currency != "USD" or any(stated[name] is _UNUSABLE_LINE for name in _PREFERRED_AMOUNT_CONCEPTS):
+    shown = any(value is _UNUSABLE_LINE or (isinstance(value, Decimal) and value > 0) for value in stated.values())
+    dividends = _states_preferred_dividends(namespace, accession=accession, period_end=period_end, boundary=boundary)
+    if not shown and not dividends:
+        if any(stated[name] is not None for name in PREFERRED_SHARE_COUNT_CONCEPTS):
+            return ()  # every stated count is zero
+        neutral, blocked, _ = _classify_preferred_concepts(
+            payload, boundary=boundary, anchor_period=period_end, acceptance_by_accession=acceptance_by_accession
+        )
+        if (
+            not neutral
+            and not blocked
+            and _equity_lines_summing_to_equity(payload, anchor=anchor, boundary=boundary) is not None
+        ):
+            return ()
+    if (shown or dividends) and (
+        anchor.currency != "USD" or any(stated[name] is _UNUSABLE_LINE for name in PREFERRED_AMOUNT_CONCEPTS)
+    ):
         raise UnestablishedPreferredAmountError(UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE)
 
-    balance_sheet_concept = next((name for name in _PREFERRED_WITH_PAID_IN_CONCEPTS if stated[name] is not None), None)
+    balance_sheet_concept = next((name for name in PREFERRED_WITH_PAID_IN_CONCEPTS if stated[name] is not None), None)
     if balance_sheet_concept is None:
-        balance_sheet_concept = _PREFERRED_PLAIN_CONCEPT
+        balance_sheet_concept = PREFERRED_PLAIN_CONCEPT
         if _equity_lines_summing_to_equity(payload, anchor=anchor, boundary=boundary, preferred_line=True) is None:
             stated[balance_sheet_concept] = None
     amounts = {
         name: value
-        for name in (_PREFERRED_LIQUIDATION_CONCEPT, balance_sheet_concept)
+        for name in (PREFERRED_LIQUIDATION_CONCEPT, balance_sheet_concept)
         if isinstance(value := stated[name], Decimal) and value > 0
     }
+    class_notes: tuple[str, ...] = ()
     if not amounts:
-        raise UnestablishedPreferredAmountError(UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE)
+        reading = read_instance(accession, period_end.date())
+        if not shown and (reading.outstanding is False or (reading.outstanding is None and not dividends)):
+            return ()
+        if not reading.amounts:
+            raise UnestablishedPreferredAmountError(UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE)
+        amounts = {name: amount.value for name, amount in reading.amounts.items()}
+        class_notes = (
+            "amounts read from the filing's own data, where they are stated for each share class",
+            *(
+                f"share_classes[{name}]=" + "; ".join(f"{member}={value}" for member, value in amount.classes)
+                for name, amount in reading.amounts.items()
+                if amount.classes
+            ),
+        )
 
     # The liquidation preference is listed first, so it names the amount when the two are equal.
     used = max(amounts, key=lambda name: amounts[name])
@@ -3675,6 +3815,7 @@ def _preferred_equity_facts(
                 f"amount_used={used}",
                 f"{PREFERRED_ARREARS_NOTE}{arrears}",
                 "preferred equity is the larger of the stated liquidation preference and balance sheet amounts",
+                *class_notes,
             ),
             provider_fact_id=f"{accession}:us-gaap:{used}:{anchor.currency}:{period_end.date().isoformat()}",
         ),
@@ -3846,13 +3987,14 @@ def _intangible_asset_fact(
     )
 
 
-def _zero_preferred_fact(
+def _zero_preferred_fact(  # noqa: PLR0913
     request: FinancialFactRequest,
     *,
     sources: tuple[ProviderFact, ProviderFact],
     neutral_available: datetime | None,
     evidence_pattern: str,
     equity_lines: tuple[tuple[str, Decimal], ...] | None,
+    classes: str,
 ) -> tuple[ProviderFact, ...]:
     """Return the zero preferred-share fact, given the equity and common-share facts it rests on."""
     anchor, common_fact = sources
@@ -3863,6 +4005,7 @@ def _zero_preferred_fact(
     notes = [
         "evidence=inferred zero preferred-share guard; not an explicit PreferredStockSharesOutstanding fact",
         f"evidence_pattern={evidence_pattern}",
+        f"{PREFERRED_CLASSES_NOTE}{classes}",
     ]
     if equity_lines is not None:
         notes.append("equity_lines=" + "; ".join(f"{name}={value}" for name, value in equity_lines))
@@ -3927,7 +4070,7 @@ def _equity_lines_summing_to_equity(  # noqa: PLR0911
     if not isinstance(namespace, Mapping):
         return None
 
-    added_names = _EQUITY_LINES_ADDED | ({_PREFERRED_PLAIN_CONCEPT} if preferred_line else set())
+    added_names = _EQUITY_LINES_ADDED | ({PREFERRED_PLAIN_CONCEPT} if preferred_line else set())
     lines: dict[str, Decimal] = {}
     for name in sorted(added_names | _EQUITY_LINES_SUBTRACTED):
         value = _equity_line_value(
@@ -3943,7 +4086,7 @@ def _equity_lines_summing_to_equity(  # noqa: PLR0911
 
     if not _equity_lines_are_unambiguous(set(lines)):
         return None
-    if preferred_line and (_PREFERRED_PLAIN_CONCEPT not in lines or not lines.keys() & _COMMON_ONLY_PAID_IN):
+    if preferred_line and (PREFERRED_PLAIN_CONCEPT not in lines or not lines.keys() & _COMMON_ONLY_PAID_IN):
         return None
     added = sum((amount for name, amount in lines.items() if name in added_names), Decimal(0))
     subtracted = sum((amount for name, amount in lines.items() if name in _EQUITY_LINES_SUBTRACTED), Decimal(0))

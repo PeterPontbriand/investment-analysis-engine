@@ -28,6 +28,7 @@ from investment_analysis_engine.data.sec_edgar.financial_facts import (
 from investment_analysis_engine.data.yfinance.client import YFINANCE_PROVIDER_ID
 from investment_analysis_engine.strategies.graham_number.calculation import GrahamNumberInputResolver
 from tests._sec_ticker_file import one_row_file
+from tests._us_gaap_instance import serve_us_gaap
 from tests.analysis.graham_value.conftest import SEC_TEST_USER_AGENT
 
 NOW = datetime(2026, 8, 21, 18, 0, tzinfo=UTC)
@@ -82,7 +83,7 @@ def _sec_payload() -> dict[str, Any]:
                                 "start": "2022-09-25",
                                 "end": "2023-09-30",
                                 "val": 6.13,
-                                "accn": "0001-23",
+                                "accn": "0000320193-23-000001",
                                 "fy": 2023,
                                 "fp": "FY",
                                 "form": "10-K",
@@ -92,7 +93,7 @@ def _sec_payload() -> dict[str, Any]:
                                 "start": "2023-10-01",
                                 "end": "2024-09-28",
                                 "val": 6.08,
-                                "accn": "0001-24",
+                                "accn": "0000320193-24-000001",
                                 "fy": 2024,
                                 "fp": "FY",
                                 "form": "10-K",
@@ -105,7 +106,7 @@ def _sec_payload() -> dict[str, Any]:
                                 "start": "2023-10-01",
                                 "end": "2024-09-28",
                                 "val": 6.10,
-                                "accn": "0001-24a",
+                                "accn": "0000320193-24-000002",
                                 "fy": 2024,
                                 "fp": "FY",
                                 "form": "10-K/A",
@@ -118,7 +119,7 @@ def _sec_payload() -> dict[str, Any]:
                                 "start": "2022-09-25",
                                 "end": "2023-09-30",
                                 "val": 6.13,
-                                "accn": "0001-24a",
+                                "accn": "0000320193-24-000002",
                                 "fy": 2024,
                                 "fp": "FY",
                                 "form": "10-K/A",
@@ -128,7 +129,7 @@ def _sec_payload() -> dict[str, Any]:
                                 "start": "2024-09-29",
                                 "end": "2025-09-27",
                                 "val": 7.00,
-                                "accn": "0001-25",
+                                "accn": "0000320193-25-000001",
                                 "fy": 2025,
                                 "fp": "FY",
                                 "form": "10-K",
@@ -163,7 +164,7 @@ def _sec_payload_with_bvps_components(*, preferred_shares: float | None = 0.0) -
                 {
                     "end": "2024-09-28",
                     "val": 60_000_000_000.0,
-                    "accn": "0001-24",
+                    "accn": "0000320193-24-000001",
                     "fy": 2024,
                     "fp": "FY",
                     "form": "10-K",
@@ -172,7 +173,7 @@ def _sec_payload_with_bvps_components(*, preferred_shares: float | None = 0.0) -
                 {
                     "end": "2025-09-27",
                     "val": 75_000_000_000.0,
-                    "accn": "0001-25",
+                    "accn": "0000320193-25-000001",
                     "fy": 2025,
                     "fp": "FY",
                     "form": "10-K",
@@ -187,7 +188,7 @@ def _sec_payload_with_bvps_components(*, preferred_shares: float | None = 0.0) -
                 {
                     "end": "2024-09-28",
                     "val": 15_000_000_000.0,
-                    "accn": "0001-24",
+                    "accn": "0000320193-24-000001",
                     "fy": 2024,
                     "fp": "FY",
                     "form": "10-K",
@@ -196,7 +197,7 @@ def _sec_payload_with_bvps_components(*, preferred_shares: float | None = 0.0) -
                 {
                     "end": "2025-09-27",
                     "val": 15_000_000_000.0,
-                    "accn": "0001-25",
+                    "accn": "0000320193-25-000001",
                     "fy": 2025,
                     "fp": "FY",
                     "form": "10-K",
@@ -212,7 +213,7 @@ def _sec_payload_with_bvps_components(*, preferred_shares: float | None = 0.0) -
                     {
                         "end": "2024-09-28",
                         "val": 0.0,
-                        "accn": "0001-24",
+                        "accn": "0000320193-24-000001",
                         "fy": 2024,
                         "fp": "FY",
                         "form": "10-K",
@@ -221,7 +222,7 @@ def _sec_payload_with_bvps_components(*, preferred_shares: float | None = 0.0) -
                     {
                         "end": "2025-09-27",
                         "val": preferred_shares,
-                        "accn": "0001-25",
+                        "accn": "0000320193-25-000001",
                         "fy": 2025,
                         "fp": "FY",
                         "form": "10-K",
@@ -237,7 +238,12 @@ def _submissions_payload() -> object:
     return {
         "filings": {
             "recent": {
-                "accessionNumber": ["0001-23", "0001-24", "0001-24a", "0001-25"],
+                "accessionNumber": [
+                    "0000320193-23-000001",
+                    "0000320193-24-000001",
+                    "0000320193-24-000002",
+                    "0000320193-25-000001",
+                ],
                 "acceptanceDateTime": [
                     "2023-11-03T18:00:00Z",
                     "2024-11-01T18:00:00Z",
@@ -250,6 +256,12 @@ def _submissions_payload() -> object:
             }
         }
     }
+
+
+def _sec_adapter(fetcher: FakeJsonFetcher) -> SecEdgarFinancialFactsAdapter:
+    return SecEdgarFinancialFactsAdapter(
+        json_fetcher=fetcher, clock=lambda: NOW, user_agent=SEC_TEST_USER_AGENT, instance_fetcher=serve_us_gaap()
+    )
 
 
 def _sec_fetcher(company_facts: object | None = None) -> FakeJsonFetcher:
@@ -289,7 +301,7 @@ def test_sec_adapter_sends_explicit_declared_user_agent_unchanged() -> None:
 
 def test_sec_adapter_returns_one_annual_eps_fact_per_period_with_acceptance_provenance() -> None:
     fetcher = _sec_fetcher()
-    adapter = SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent=SEC_TEST_USER_AGENT)
+    adapter = _sec_adapter(fetcher)
 
     facts = adapter.fetch_facts(_sec_request(), effective_as_of=NOW)
 
@@ -309,7 +321,7 @@ def test_sec_adapter_returns_one_annual_eps_fact_per_period_with_acceptance_prov
 
 def test_sec_adapter_historical_as_of_uses_restatement_known_at_boundary() -> None:
     fetcher = _sec_fetcher()
-    adapter = SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent=SEC_TEST_USER_AGENT)
+    adapter = _sec_adapter(fetcher)
     as_of = datetime(2024, 12, 31, 23, 59, tzinfo=UTC)
 
     facts = adapter.fetch_facts(_sec_request(as_of=as_of), effective_as_of=as_of)
@@ -325,7 +337,7 @@ def test_sec_adapter_historical_as_of_uses_restatement_known_at_boundary() -> No
 
 def test_sec_adapter_unsupported_capability_returns_empty_without_fetching() -> None:
     fetcher = _sec_fetcher()
-    adapter = SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent=SEC_TEST_USER_AGENT)
+    adapter = _sec_adapter(fetcher)
     request = FinancialFactRequest(
         subject_kind=FinancialSubjectKind.SECURITY,
         subject_id="AAPL",
@@ -339,7 +351,7 @@ def test_sec_adapter_unsupported_capability_returns_empty_without_fetching() -> 
 
 def test_sec_adapter_returns_bvps_components_with_exact_fields_and_period() -> None:
     fetcher = _sec_fetcher(_sec_payload_with_bvps_components())
-    adapter = SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent=SEC_TEST_USER_AGENT)
+    adapter = _sec_adapter(fetcher)
 
     equity = adapter.fetch_facts(_sec_component_request(FinancialField.STOCKHOLDERS_EQUITY), effective_as_of=NOW)
     common = adapter.fetch_facts(_sec_component_request(FinancialField.COMMON_SHARES_OUTSTANDING), effective_as_of=NOW)
@@ -364,7 +376,7 @@ def test_sec_adapter_returns_bvps_components_with_exact_fields_and_period() -> N
 
 def test_sec_component_historical_as_of_uses_latest_period_known_at_boundary() -> None:
     fetcher = _sec_fetcher(_sec_payload_with_bvps_components())
-    adapter = SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent=SEC_TEST_USER_AGENT)
+    adapter = _sec_adapter(fetcher)
     as_of = datetime(2024, 12, 31, 23, 59, tzinfo=UTC)
 
     facts = adapter.fetch_facts(
@@ -384,7 +396,7 @@ def test_sec_component_ambiguous_latest_share_class_values_are_unavailable() -> 
         {
             "end": "2025-09-27",
             "val": 5_000_000_000.0,
-            "accn": "0001-25",
+            "accn": "0000320193-25-000001",
             "fy": 2025,
             "fp": "FY",
             "form": "10-K",
@@ -392,7 +404,7 @@ def test_sec_component_ambiguous_latest_share_class_values_are_unavailable() -> 
         }
     )
     fetcher = _sec_fetcher(payload)
-    adapter = SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent=SEC_TEST_USER_AGENT)
+    adapter = _sec_adapter(fetcher)
 
     assert (
         adapter.fetch_facts(_sec_component_request(FinancialField.COMMON_SHARES_OUTSTANDING), effective_as_of=NOW) == ()
@@ -401,7 +413,7 @@ def test_sec_component_ambiguous_latest_share_class_values_are_unavailable() -> 
 
 def test_resolver_derives_bvps_only_with_explicit_zero_preferred_share_guard() -> None:
     fetcher = _sec_fetcher(_sec_payload_with_bvps_components())
-    adapter = SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent=SEC_TEST_USER_AGENT)
+    adapter = _sec_adapter(fetcher)
     resolver = GrahamNumberInputResolver(provider=adapter, clock=lambda: NOW)
     request = FinancialFactRequest(
         subject_kind=FinancialSubjectKind.SECURITY,
@@ -427,7 +439,7 @@ def test_resolver_derives_bvps_only_with_explicit_zero_preferred_share_guard() -
 
 def test_resolver_historical_bvps_uses_components_known_at_as_of() -> None:
     fetcher = _sec_fetcher(_sec_payload_with_bvps_components())
-    adapter = SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent=SEC_TEST_USER_AGENT)
+    adapter = _sec_adapter(fetcher)
     resolver = GrahamNumberInputResolver(provider=adapter, clock=lambda: NOW)
     as_of = datetime(2024, 12, 31, 23, 59, tzinfo=UTC)
     request = FinancialFactRequest(
@@ -453,7 +465,7 @@ def test_resolver_bvps_missing_or_nonzero_preferred_share_guard_is_unavailable(
     preferred_shares: float | None,
 ) -> None:
     fetcher = _sec_fetcher(_sec_payload_with_bvps_components(preferred_shares=preferred_shares))
-    adapter = SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent=SEC_TEST_USER_AGENT)
+    adapter = _sec_adapter(fetcher)
     resolver = GrahamNumberInputResolver(provider=adapter, clock=lambda: NOW)
     request = FinancialFactRequest(
         subject_kind=FinancialSubjectKind.SECURITY,
@@ -487,7 +499,7 @@ def test_wfc_negative_control_material_preferred_stock_blocks_bvps_derivation() 
             "/submissions/": _submissions_payload(),
         }
     )
-    adapter = SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent=SEC_TEST_USER_AGENT)
+    adapter = _sec_adapter(fetcher)
     resolver = GrahamNumberInputResolver(provider=adapter, clock=lambda: NOW)
     request = FinancialFactRequest(
         subject_kind=FinancialSubjectKind.SECURITY,

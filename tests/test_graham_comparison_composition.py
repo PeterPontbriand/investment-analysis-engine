@@ -18,6 +18,7 @@ from investment_analysis_engine.data.sec_edgar.financial_facts import SecEdgarFi
 from investment_analysis_engine.data.security_unit import SecurityUnitEvidence, SecurityUnitKind
 from investment_analysis_engine.strategies.graham_growth.calculation import GrahamGrowthInputResolver
 from investment_analysis_engine.strategies.graham_number.calculation import GrahamNumberInputResolver
+from tests._us_gaap_instance import serve_us_gaap
 from tests.data.test_sec_security_unit import NOW, FilingFixture, eps_input
 
 
@@ -51,7 +52,11 @@ class QuoteProvider:
 def test_verified_comparison_reaches_cli_and_cache(command: str, mode: str, bypass: bool) -> None:
     fixture = FilingFixture()
     sec = SecEdgarFinancialFactsAdapter(
-        json_fetcher=fixture.json, filing_fetcher=fixture.document, clock=lambda: NOW, user_agent="Synthetic test"
+        json_fetcher=fixture.json,
+        filing_fetcher=fixture.document,
+        instance_fetcher=serve_us_gaap(),
+        clock=lambda: NOW,
+        user_agent="Synthetic test",
     )
     provider = ProductionFinancialFactsProvider(sec_edgar=sec, yfinance=QuoteProvider())
     resolver_type = GrahamGrowthInputResolver if command == "graham-growth" else GrahamNumberInputResolver
@@ -118,7 +123,11 @@ def test_bad_filing_preserves_value_and_reports_reason() -> None:
     fixture = FilingFixture()
     fixture.markup = fixture.markup.replace("Common Stock, $0.25 Par Value", "American Depositary Shares")
     sec = SecEdgarFinancialFactsAdapter(
-        json_fetcher=fixture.json, filing_fetcher=fixture.document, clock=lambda: NOW, user_agent="Synthetic test"
+        json_fetcher=fixture.json,
+        filing_fetcher=fixture.document,
+        instance_fetcher=serve_us_gaap(),
+        clock=lambda: NOW,
+        user_agent="Synthetic test",
     )
     provider = ProductionFinancialFactsProvider(sec_edgar=sec, yfinance=QuoteProvider())
     resolver = GrahamNumberInputResolver(provider, clock=lambda: NOW)

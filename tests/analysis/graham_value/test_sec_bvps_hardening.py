@@ -16,10 +16,11 @@ from investment_analysis_engine.data.financial.resolver import InputResolutionRe
 from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PROVIDER_ID, SecEdgarFinancialFactsAdapter
 from investment_analysis_engine.strategies.graham_number.calculation import GrahamNumberInputResolver
 from tests._sec_ticker_file import one_row_file
+from tests._us_gaap_instance import UsGaapInstance, serve_us_gaap
 
 NOW = datetime(2026, 8, 23, 16, 0, tzinfo=UTC)
 PERIOD_END = "2025-12-31"
-ACCESSION = "0001-26"
+ACCESSION = "0000123456-26-000001"
 FILED = "2026-02-20"
 ACCEPTED = "2026-02-20T14:46:32Z"
 
@@ -101,11 +102,14 @@ def _add_hlf_neutral_preferred_concepts(payload: dict[str, Any]) -> None:
     us_gaap["PreferredStockParOrStatedValuePerShare"] = {"units": {"USD/shares": [_annual_observation(0.002)]}}
 
 
-def _adapter(ticker: str, payload: object) -> SecEdgarFinancialFactsAdapter:
+def _adapter(
+    ticker: str, payload: object, instance: UsGaapInstance | None = None, requested: list[str] | None = None
+) -> SecEdgarFinancialFactsAdapter:
     return SecEdgarFinancialFactsAdapter(
         json_fetcher=FakeJsonFetcher(ticker=ticker, payload=payload),
         clock=lambda: NOW,
         user_agent="Fixture Tester fixture@example.com",
+        instance_fetcher=serve_us_gaap(instance, requested),
     )
 
 
@@ -119,8 +123,10 @@ def _component_request(ticker: str, field: FinancialField) -> FinancialFactReque
     )
 
 
-def _resolve_bvps(ticker: str, payload: object) -> InputResolutionResult:
-    adapter = _adapter(ticker, payload)
+def _resolve_bvps(
+    ticker: str, payload: object, instance: UsGaapInstance | None = None, requested: list[str] | None = None
+) -> InputResolutionResult:
+    adapter = _adapter(ticker, payload, instance, requested)
     resolver = GrahamNumberInputResolver(provider=adapter, clock=lambda: NOW)
     request = FinancialFactRequest(
         subject_kind=FinancialSubjectKind.SECURITY,
