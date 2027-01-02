@@ -14,6 +14,7 @@ from typing import Any, Literal
 
 import pytest
 from investment_analysis_mcp.connection import connect
+from investment_analysis_mcp.records import RecordsAccess, write_records_access
 from investment_analysis_mcp.registration import SetupOutcome, set_up
 from investment_analysis_mcp.server import build_server
 from investment_analysis_mcp.tool_selection import Scope
@@ -70,6 +71,7 @@ def test_setup_registers_once_and_keeps_the_token(engine_environ: dict[str, str]
 
 async def test_read_tools_answer_stored_runs(engine_environ: dict[str, str]) -> None:
     set_up(engine_environ)
+    write_records_access(Path(engine_environ["IAN_MCP_CONFIG_DIR"]), RecordsAccess.SHARE)
     connection = await connect(workspace=SAMPLE_WORKSPACE, environ=engine_environ)
     assert connection.problem is None
     assert connection.scopes == frozenset({Scope.READ})
@@ -94,6 +96,7 @@ async def test_read_tools_answer_stored_runs(engine_environ: dict[str, str]) -> 
 
 async def test_without_a_token_every_tool_says_to_set_up(engine_environ: dict[str, str], tmp_path: Path) -> None:
     environ = dict(engine_environ, IAN_MCP_CONFIG_DIR=str(tmp_path))
+    write_records_access(tmp_path, RecordsAccess.SHARE)
     connection = await connect(environ=environ)
     assert connection.problem is not None
     assert connection.problem.code == "adapter_not_set_up"
@@ -116,6 +119,7 @@ def _answer(action: Literal["accept", "decline"]) -> Any:  # noqa: ANN401 - an e
 async def test_a_change_runs_only_after_the_investor_confirms_it(engine_environ: dict[str, str]) -> None:
     report = set_up(engine_environ)
     assert report.client_id is not None
+    write_records_access(Path(engine_environ["IAN_MCP_CONFIG_DIR"]), RecordsAccess.SHARE)
     _run(["client", "scopes", report.client_id, "--scope", "read", "--scope", "edit"], engine_environ)
     connection = await connect(environ=engine_environ)
     assert connection.client is not None

@@ -6,7 +6,7 @@ own client. When a step fails, the adapter still starts, so that every tool can 
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import httpx2
 
@@ -20,6 +20,7 @@ from investment_analysis_mcp.discovery import (
 )
 from investment_analysis_mcp.engine_client import EngineClient
 from investment_analysis_mcp.folders import FolderError, adapter_settings_folder, engine_settings_folder
+from investment_analysis_mcp.records import RecordsAccess, read_records_access
 from investment_analysis_mcp.token_store import TokenFileError, read_token
 from investment_analysis_mcp.tool_selection import Scope
 
@@ -34,12 +35,13 @@ class ConnectionProblem:
 
 @dataclass(frozen=True)
 class Connection:
-    """The adapter's link to the engine, or the problem that stopped it, and the person's data-use mode."""
+    """The adapter's link to the engine, or the problem that stopped it, and the person's two sharing settings."""
 
     client: EngineClient | None
     scopes: frozenset[Scope]
     problem: ConnectionProblem | None
     data_use: DataUse = DataUse.WITHHOLD
+    records: RecordsAccess = RecordsAccess.HIDE
 
 
 START_SERVICE_HINT = "Start the engine service with `ian service start`, then restart the MCP host."
@@ -72,13 +74,15 @@ def engine_problem(document: object) -> str | None:
     return None
 
 
-async def connect(  # noqa: PLR0911 - each return is one documented connection problem
+async def connect(
     *,
     workspace: str | None = None,
     environ: Mapping[str, str] | None = None,
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> Connection:
-    """Find the engine service and return the adapter's connection to it.
+    """Find the engine service and return the adapter's connection to it, with the person's records setting.
+
+    A connection that failed keeps the setting too, so that the adapter offers the same tools either way.
 
     Args:
         workspace: The workspace every request names, or ``None`` for the user's default workspace.
@@ -86,6 +90,21 @@ async def connect(  # noqa: PLR0911 - each return is one documented connection p
         transport: A transport to use instead of the network, for tests.
     """
     environment = os.environ if environ is None else environ
+    connection = await _connect(workspace=workspace, environment=environment, transport=transport)
+    try:
+        folder = adapter_settings_folder(environment)
+    except FolderError:
+        return connection
+    return replace(connection, records=read_records_access(folder))
+
+
+async def _connect(  # noqa: PLR0911 - each return is one documented connection problem
+    *,
+    workspace: str | None = None,
+    environment: Mapping[str, str],
+    transport: httpx2.AsyncBaseTransport | None,
+) -> Connection:
+    """Find the engine service and return the connection, without the records setting."""
     try:
         engine_folder = engine_settings_folder(environment)
         adapter_folder = adapter_settings_folder(environment)

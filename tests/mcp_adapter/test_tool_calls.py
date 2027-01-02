@@ -11,8 +11,9 @@ from investment_analysis_mcp.confirmation import call_fingerprint
 from investment_analysis_mcp.connection import Connection
 from investment_analysis_mcp.data_use import DataUse
 from investment_analysis_mcp.engine_client import EngineClient
+from investment_analysis_mcp.records import RecordsAccess
 from investment_analysis_mcp.server import build_server
-from investment_analysis_mcp.tool_selection import Scope
+from investment_analysis_mcp.tool_selection import TOOL_RULES, Scope
 from investment_analysis_mcp.tools import MAX_DOCUMENT_CHARACTERS
 from mcp import Client, types
 
@@ -56,10 +57,15 @@ async def make_connection() -> AsyncIterator[Callable[..., Connection]]:
     """Return a factory of connections to a fake engine, and close each client after the test."""
     clients: list[EngineClient] = []
 
-    def make(engine: FakeEngine, scopes: frozenset[Scope], data_use: DataUse = DataUse.WITHHOLD) -> Connection:
+    def make(
+        engine: FakeEngine,
+        scopes: frozenset[Scope],
+        data_use: DataUse = DataUse.WITHHOLD,
+        records: RecordsAccess = RecordsAccess.SHARE,
+    ) -> Connection:
         client = EngineClient("http://127.0.0.1:9", "token", transport=httpx2.MockTransport(engine))
         clients.append(client)
-        return Connection(client=client, scopes=scopes, problem=None, data_use=data_use)
+        return Connection(client=client, scopes=scopes, problem=None, data_use=data_use, records=records)
 
     yield make
     for client in clients:
@@ -307,3 +313,25 @@ async def test_share_passes_the_prices_unchanged(make_connection: Callable[..., 
     result = await _call(connection, "get_prices", {"tickers": "EXMPL.L,NOPE"})
     (document_text,) = _texts(result)
     assert json.loads(document_text) == SYNTHETIC_PRICES
+
+
+async def test_hidden_records_are_neither_offered_nor_called(make_connection: Callable[..., Connection]) -> None:
+    engine = FakeEngine(200, {})
+    connection = make_connection(engine, frozenset(Scope), records=RecordsAccess.HIDE)
+    names = await _tool_names(connection, callback=_answering("accept", {"confirm": True}))
+    assert "analyze" in names
+    assert not {name for name in names if TOOL_RULES[name].records}
+    for name in ("list_runs", "get_portfolio_analysis", "list_watchlists", "create_watchlist"):
+        result = await _call(connection, name, {})
+        assert result.is_error is True
+        assert json.loads(_texts(result)[0])["reason_code"] == AdapterFailureCode.RECORDS_HIDDEN
+    assert engine.requests == []
+
+
+async def test_a_long_document_names_no_hidden_tool(make_connection: Callable[..., Connection]) -> None:
+    long_document = {"text": "x" * (MAX_DOCUMENT_CHARACTERS + 1)}
+    connection = make_connection(FakeEngine(200, long_document), frozenset({Scope.READ}), records=RecordsAccess.HIDE)
+    result = await _call(connection, "get_help_index", {})
+    document = json.loads(_texts(result)[0])
+    assert document["reason_code"] == AdapterFailureCode.DOCUMENT_TOO_LONG
+    assert "get_run" not in document["reason"]

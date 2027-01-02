@@ -113,6 +113,7 @@ def test_status_json_for_a_connected_and_a_failed_adapter(
         "problem": None,
         "scopes": ["read"],
         "data_use": "share",
+        "records": "hide",
     }
     problem = ConnectionProblem(AdapterFailureCode.SERVICE_NOT_RUNNING, "The engine is not running.")
     failed = Connection(client=None, scopes=frozenset(), problem=problem)
