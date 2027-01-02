@@ -28,7 +28,7 @@ from investment_analysis_engine.strategies.fcf_growth.models import (
     FCFEarningsGrowthResult,
 )
 from tests._fcf_market_data import CLOCK
-from tests._sec_instants import FixtureFetcher, load
+from tests._sec_instants import FixtureFetcher, load, no_filing_instance
 
 _AMENDMENT = "0000000000-25-000002"
 
@@ -75,7 +75,8 @@ def _run() -> FCFEarningsGrowthResult:
         json_fetcher=fetcher,
         clock=lambda: CLOCK,
         user_agent="Synthetic test",
-        ticker_overrides={"ACME": document["cik"]},
+        ticker_overrides={"ACME": str(document["cik"]).zfill(10)},
+        instance_fetcher=no_filing_instance,
     )
     provider = _AdapterAnchorProvider(adapter)
     facts = tuple(

@@ -133,6 +133,7 @@ def build_sec_edgar_adapter(context: ApplicationContext) -> SecEdgarFinancialFac
         ticker_overrides=overrides,
         listing_source=OpenFigiClient(poster=limited(post_json, openfigi_request_limiter(context))),
         listing_links=context.listing_links,
+        filing_facts=context.filing_facts,
     )
 
 

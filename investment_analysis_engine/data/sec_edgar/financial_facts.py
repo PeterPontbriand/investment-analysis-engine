@@ -25,6 +25,7 @@ from investment_analysis_engine.data.financial.facts import (
     COVER_PAGE_BASIS,
     PREFERRED_ARREARS_NOTE,
     PREFERRED_CLASSES_NOTE,
+    READ_FROM_FILING_NOTE,
     UNESTABLISHED_INTANGIBLE_AMOUNT_MESSAGE,
     UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE,
     AnnualSeriesFacts,
@@ -89,6 +90,14 @@ from investment_analysis_engine.data.sec_edgar.filing_document import (
     fetch_filing_header,
     filing_header_url,
     filing_url,
+)
+from investment_analysis_engine.data.sec_edgar.filing_facts import (
+    FilingFacts,
+    FilingFactsStore,
+    FilingReference,
+    InMemoryFilingFactsStore,
+    add_filing_facts,
+    read_filing_facts,
 )
 from investment_analysis_engine.data.sec_edgar.filing_header import (
     AsFiledSicResolution,
@@ -539,6 +548,7 @@ class SecEdgarFinancialFactsAdapter:
         listing_source: ListingSource | None = None,
         listing_links: ListingLinkStore | None = None,
         request_limiter: RequestLimiter | None = None,
+        filing_facts: FilingFactsStore | None = None,
     ) -> None:
         """Initialize the adapter with injectable transport, clock, and SEC identity.
 
@@ -549,9 +559,10 @@ class SecEdgarFinancialFactsAdapter:
         ``listing_source`` reads the US listing of a Canadian-listed ticker's share class; with it, a ticker on a
         Canadian venue that neither an override nor SEC's ticker file names is read as the SEC filer of that US
         listing, when SEC's ticker file lists the US ticker under one CIK. ``listing_links`` keeps each answer, and is
-        held in memory when not given. With ``request_limiter``, every SEC request, whichever fetcher makes it, first
-        waits for a slot of that limiter; the composition root gives the limiter that every engine process of the
-        computer shares.
+        held in memory when not given. ``filing_facts`` keeps what was read from an annual report that Company Facts
+        lacks, and is held in memory when not given. With ``request_limiter``, every SEC request, whichever fetcher
+        makes it, first waits for a slot of that limiter; the composition root gives the limiter that every engine
+        process of the computer shares.
         """
         if request_limiter is not None:
             json_fetcher = limited(json_fetcher, request_limiter)
@@ -570,6 +581,9 @@ class SecEdgarFinancialFactsAdapter:
         self._cover_policy = cover_policy or CoverReaderPolicy()
         self._cover_texts: dict[tuple[str, str], tuple[str, str, datetime]] = {}
         self._instance_fetcher = instance_fetcher
+        self._filing_facts: FilingFactsStore = filing_facts if filing_facts is not None else InMemoryFilingFactsStore()
+        self._read_from_filing: set[str] = set()
+        self._no_filing_facts: set[str] = set()
         self._ifrs_evidence: dict[str, IfrsEquityEvidence | IfrsEquityRefusal] = {}
         self._preferred_readings: dict[tuple[str, date], PreferredShareReading] = {}
         self._submission_page_documents: dict[tuple[str, str], object] = {}
@@ -609,10 +623,11 @@ class SecEdgarFinancialFactsAdapter:
             )
         company_facts_raw = self._fetch_registrant_document(_COMPANY_FACTS_URL.format(cik=cik), ticker, cik)
         submissions_raw = self._fetch_registrant_document(_SUBMISSIONS_URL.format(cik=cik), ticker, cik)
-        accession_taxonomies = _accession_taxonomies(company_facts_raw)
         pages = _submission_pages(submissions_raw, cik)
         filings = _FilingColumns(submissions_raw)
         anchor_search_message = self._add_anchor_pages(filings, cik=cik, pages=pages, boundary=effective_as_of)
+        company_facts_raw = self._with_filing_facts(company_facts_raw, filings, cik=cik, boundary=effective_as_of)
+        accession_taxonomies = _accession_taxonomies(company_facts_raw)
         acceptance_by_accession = filings.acceptance
         eligible_accessions = _eligible_from(filings.forms, acceptance_by_accession, effective_as_of)
         filing_dates = filings.filing_dates
@@ -1137,7 +1152,7 @@ class SecEdgarFinancialFactsAdapter:
                     return _all_absent(request, InstantAbsenceReason.AFTER_BOUNDARY, gap)
             namespaces = snapshot.accession_taxonomies.get(anchor, frozenset()) if anchor is not None else frozenset()
             company_facts = snapshot.company_facts if isinstance(snapshot.company_facts, Mapping) else {}
-            return select_instant_series(
+            series = select_instant_series(
                 request,
                 InstantSource(
                     company_facts=company_facts,
@@ -1149,6 +1164,7 @@ class SecEdgarFinancialFactsAdapter:
                     boundary=boundary,
                 ),
             )
+            return replace(series, facts=self._with_filing_note(series.facts))
         except FinancialProviderError:
             raise
         except (KeyError, TypeError, ValueError) as exc:
@@ -1253,12 +1269,77 @@ class SecEdgarFinancialFactsAdapter:
             return None
         return identities.get(request.ticker)
 
+    def _with_filing_facts(
+        self, company_facts: object, filings: _FilingColumns, *, cik: str, boundary: datetime
+    ) -> object:
+        """Add the figures of the newest annual report when Company Facts holds none of that fiscal year.
+
+        The filings of the anchor's fiscal year are tried newest first, so an amendment without financial statements
+        gives way to the original. Company Facts is returned unchanged when it holds the year, or when no filing of
+        the year gives the statements.
+
+        Raises:
+            FinancialProviderError: SEC could not be reached or refused the request.
+        """
+        held = _accession_taxonomies(company_facts)
+        anchor = _anchor_accession(filings.forms, filings.acceptance, filings.report_dates, boundary, held.keys())
+        if anchor is None or anchor in held:
+            return company_facts
+        report_date = filings.report_dates.get(anchor)
+        if report_date is None:
+            return company_facts
+        for accession in _eligible_from(filings.forms, filings.acceptance, boundary):
+            filed = filings.filing_dates.get(accession)
+            if filed is None or filings.report_dates.get(accession) != report_date:
+                continue
+            reading = self._filing_reading(
+                FilingReference(cik, accession, filings.forms[accession], filed, report_date)
+            )
+            if reading is not None:
+                self._read_from_filing.add(accession)
+                return add_filing_facts(company_facts, reading, cik=cik)
+        return company_facts
+
+    def _filing_reading(self, filing: FilingReference) -> FilingFacts | None:
+        """Return a filing's whole-company figures, reading its instance when they are not stored.
+
+        A filing whose index or instance is missing, too large or unreadable gives ``None``. A failure to reach SEC
+        is raised, so that it is not mistaken for a filing without figures.
+        """
+        stored = self._filing_facts.get(filing.accession)
+        if stored is not None:
+            return stored
+        if filing.accession in self._no_filing_facts:
+            return None
+        try:
+            instance = self._filing_instance(cik=filing.cik, accession=filing.accession)
+        except FinancialProviderError as error:
+            if error.kind not in {ProviderFailureKind.NO_DATA, ProviderFailureKind.UNEXPECTED_RESPONSE}:
+                raise
+            instance = None
+        reading = None if instance is None else read_filing_facts(instance, filing)
+        if reading is None:
+            self._no_filing_facts.add(filing.accession)
+        else:
+            self._filing_facts.put(filing.accession, filing.cik, reading)
+        return reading
+
+    def _with_filing_note(self, facts: tuple[ProviderFact, ...]) -> tuple[ProviderFact, ...]:
+        """Return ``facts``, each one read from a filing's instance saying so in its notes."""
+        return tuple(
+            replace(fact, notes=(*fact.notes, READ_FROM_FILING_NOTE))
+            if any(f"accession={accession}" in fact.notes for accession in self._read_from_filing)
+            else fact
+            for fact in facts
+        )
+
     def fetch_facts(self, request: FinancialFactRequest, *, effective_as_of: datetime) -> tuple[ProviderFact, ...]:
         """Return supported SEC facts, or explicit unavailability; a fact of an overridden ticker says so in its notes.
 
         See ``_fetch_facts`` for the arguments.
         """
-        return self._with_override_note(request, self._fetch_facts(request, effective_as_of=effective_as_of))
+        facts = self._with_filing_note(self._fetch_facts(request, effective_as_of=effective_as_of))
+        return self._with_override_note(request, facts)
 
     def fetch_annual_series(self, request: FinancialFactRequest, *, effective_as_of: datetime) -> AnnualSeriesFacts:
         """Return what ``fetch_facts`` returns and, for EPS and diluted shares, the periods left on an earlier basis.
@@ -1272,10 +1353,11 @@ class SecEdgarFinancialFactsAdapter:
         """
         left_out = _SeriesLeftOut()
         facts = self._fetch_facts(request, effective_as_of=effective_as_of, left_out=left_out, missing_cik_stops=True)
+        earlier = tuple(left_out.earlier_basis) if facts else ()
         return AnnualSeriesFacts(
-            facts=self._with_override_note(request, facts),
-            earlier_basis=self._with_override_note(request, tuple(left_out.earlier_basis)) if facts else (),
-            conflicting=self._with_override_note(request, tuple(left_out.conflicting)),
+            facts=self._with_override_note(request, self._with_filing_note(facts)),
+            earlier_basis=self._with_override_note(request, self._with_filing_note(earlier)),
+            conflicting=self._with_override_note(request, self._with_filing_note(tuple(left_out.conflicting))),
         )
 
     def _with_override_note(
@@ -1361,6 +1443,9 @@ class SecEdgarFinancialFactsAdapter:
                 acceptance_by_accession = _acceptance_times(submissions)
                 provider_now = self._clock()
                 recent_filings = _FilingColumns(submissions)
+                company_facts = self._with_filing_facts(
+                    company_facts, recent_filings, cik=cik, boundary=request.as_of or effective_as_of
+                )
                 anchor_accession = _anchor_accession(
                     recent_filings.forms,
                     acceptance_by_accession,

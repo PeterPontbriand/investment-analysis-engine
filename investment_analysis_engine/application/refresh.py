@@ -48,6 +48,7 @@ from investment_analysis_engine.core.operator_errors import InvalidParameterErro
 from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.data.instrument_profile_cache import InstrumentProfileResolver
 from investment_analysis_engine.data.repositories.exchange_rates import SQLiteExchangeRateRepository
+from investment_analysis_engine.data.repositories.filing_facts import SQLiteFilingFactsRepository
 from investment_analysis_engine.data.repositories.listing_links import SQLiteListingLinkRepository
 from investment_analysis_engine.data.request_breaker import RequestBreaker
 from investment_analysis_engine.data.yfinance.client import YFINANCE_PROVIDER_ID
@@ -549,6 +550,7 @@ def run_refresh(
         stored_links = replace(
             context,
             listing_links=SQLiteListingLinkRepository(database),
+            filing_facts=SQLiteFilingFactsRepository(database),
             exchange_rates=SQLiteExchangeRateRepository(database),
             yahoo_breaker=RequestBreaker(
                 YFINANCE_PROVIDER_ID,

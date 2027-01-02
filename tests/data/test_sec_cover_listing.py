@@ -36,6 +36,7 @@ from investment_analysis_engine.data.sec_edgar.cover_listing import (
 )
 from investment_analysis_engine.data.sec_edgar.filing_document import FilingHeaderPolicy, FilingReaderPolicy
 from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PROVIDER_ID, SecEdgarFinancialFactsAdapter
+from tests._sec_instants import no_filing_instance
 from tests._sec_ticker_file import one_row_file
 
 FIXTURES = PACKAGE_ROOT / "evaluation" / "fixtures" / "sec_edgar" / "cover_pages"
@@ -1360,6 +1361,7 @@ class _Sec:
             filing_fetcher=self.document,
             header_fetcher=self.header,
             cover_fetcher=self.cover,
+            instance_fetcher=no_filing_instance,
         )
 
 

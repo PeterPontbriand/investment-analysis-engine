@@ -19,7 +19,7 @@ from investment_analysis_engine.data.sec_edgar.financial_facts import (
     SEC_PROVIDER_ID,
     SecEdgarFinancialFactsAdapter,
 )
-from tests._sec_instants import NOW, FixtureFetcher, load
+from tests._sec_instants import NOW, FixtureFetcher, load, no_filing_instance
 
 _CONCEPT = "NetCashProvidedByUsedInOperatingActivities"
 _ORIGINAL_2024 = "0000019617-25-000001"
@@ -87,7 +87,9 @@ def _request() -> FinancialFactRequest:
 
 def _adapter(submissions: dict[str, Any], companyfacts: dict[str, Any]) -> SecEdgarFinancialFactsAdapter:
     fetcher = FixtureFetcher("JPM", companyfacts=companyfacts, submissions=submissions)
-    return SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent="Synthetic test")
+    return SecEdgarFinancialFactsAdapter(
+        json_fetcher=fetcher, clock=lambda: NOW, user_agent="Synthetic test", instance_fetcher=no_filing_instance
+    )
 
 
 _FILINGS = (
