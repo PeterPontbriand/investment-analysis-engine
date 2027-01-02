@@ -14,7 +14,6 @@ from investment_analysis_engine.analysis.shared.financial_resolution import (
     validate_profile_ticker,
 )
 from investment_analysis_engine.analysis.shared.metric_inputs import anchor_year_end_scope
-from investment_analysis_engine.analysis.shared.quote_conversion import convert_quote
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.data.financial.facts import financial_facts_analysis_scope
@@ -23,6 +22,7 @@ from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PROVID
 from investment_analysis_engine.data.security_unit import SecurityUnitRequest
 from investment_analysis_engine.strategies._graham.anchor_years import anchor_stop
 from investment_analysis_engine.strategies._graham.outcome import served_reason_code
+from investment_analysis_engine.strategies._graham.price_comparison import compare_with_price
 from investment_analysis_engine.strategies.graham_growth.calculation import (
     GrahamGrowthCalculationPolicy,
     GrahamGrowthInputResolver,
@@ -175,19 +175,17 @@ def run_graham_growth_analysis(  # noqa: PLR0913
             baseline_aaa_yield=policy.baseline_aaa_yield,
         )
         valuation_currency = assembly.eps.currency
-        conversion = convert_quote(assembly.current_price, valuation_currency, resolver.exchange_rates)
-        assembly = replace(assembly, current_price=conversion.price)
-        comparison = evaluate_price_comparison(
+        price, comparison = compare_with_price(
             result.growth_value,
-            conversion.price,
+            assembly.current_price,
+            resolver=resolver,
+            ticker=ticker,
+            per_share_inputs=(assembly.eps,),
             valuation_currency=valuation_currency,
-            conversion_failure=conversion.failure,
-            security_unit_evidence=(
-                instrument_profile.security_unit_evidence if instrument_profile is not None else None
-            ),
-            require_security_unit_evidence=instrument_profile is not None,
-            security_unit_resolution=(instrument_profile.security_unit_resolution if instrument_profile else None),
+            instrument_profile=instrument_profile,
+            use_cache=use_cache,
         )
+        assembly = replace(assembly, current_price=price)
 
     comparison = replace(comparison, quote_freshness=assembly.quote_freshness)
 

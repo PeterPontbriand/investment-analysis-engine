@@ -66,6 +66,7 @@ from investment_analysis_engine.data.financial.resolution_trace import (
     ResolutionStage,
     ResolutionTrace,
 )
+from investment_analysis_engine.data.market_data import DatedSplitAdjustedHistoryProvider
 from investment_analysis_engine.data.provider_failure import failure_record
 from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.quality import QualityContext, QualityDecision, QualityOutcome
@@ -391,6 +392,7 @@ class InputResolver:
         clock: Callable[[], datetime],
         quote_freshness_policy: QuoteFreshnessPolicy = DEFAULT_QUOTE_FRESHNESS_POLICY,
         exchange_rates: ExchangeRates | None = None,
+        split_history: DatedSplitAdjustedHistoryProvider | None = None,
     ) -> None:
         """Create an ``InputResolver``.
 
@@ -399,6 +401,8 @@ class InputResolver:
             quote_freshness_policy: Independent maximum age for quote-response reuse.
             exchange_rates: Where a price comparison finds the rate to convert a quote in another currency; ``None``
                 leaves such a comparison unavailable.
+            split_history: Where a price comparison finds the stock splits since a filing; ``None`` compares the quote
+                as it is.
             cache: Optional resolved-input cache.
             clock: Required clock callable returning a timezone-aware datetime.
             cache_schema_version: Positive integer schema version for cache keys.
@@ -415,6 +419,12 @@ class InputResolver:
         self._schema_version = cache_schema_version
         self._quote_freshness_policy = quote_freshness_policy
         self._exchange_rates = exchange_rates
+        self._split_history = split_history
+
+    @property
+    def split_history(self) -> DatedSplitAdjustedHistoryProvider | None:
+        """Return where a price comparison finds stock splits, or ``None`` when it does not look for them."""
+        return self._split_history
 
     @property
     def exchange_rates(self) -> ExchangeRates | None:
