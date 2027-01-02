@@ -22,6 +22,7 @@ from investment_analysis_engine.data.financial.facts import (
 from investment_analysis_engine.data.financial.provenance import FinancialSubjectKind
 from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PROVIDER_ID, SecEdgarFinancialFactsAdapter
 from tests._sec_ticker_file import one_row_file
+from tests._us_gaap_instance import serve_us_gaap
 
 FIXTURES = PACKAGE_ROOT / "evaluation" / "fixtures" / "sec_edgar" / "instant_facts"
 ANNUAL_FIXTURES = PACKAGE_ROOT / "evaluation" / "fixtures" / "sec_edgar" / "annual_facts"
@@ -90,7 +91,10 @@ class FixtureFetcher:
 def adapter_for(ticker: str, fetcher: FixtureFetcher | None = None) -> SecEdgarFinancialFactsAdapter:
     """Return an adapter reading the fixture of ``ticker``."""
     return SecEdgarFinancialFactsAdapter(
-        json_fetcher=fetcher or FixtureFetcher(ticker), clock=lambda: NOW, user_agent="Synthetic test"
+        json_fetcher=fetcher or FixtureFetcher(ticker),
+        clock=lambda: NOW,
+        user_agent="Synthetic test",
+        instance_fetcher=serve_us_gaap(),
     )
 
 

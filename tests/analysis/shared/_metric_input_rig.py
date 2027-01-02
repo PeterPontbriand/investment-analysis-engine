@@ -37,6 +37,7 @@ from investment_analysis_engine.data.market_data import (
 from investment_analysis_engine.data.sec_edgar.cover_listing import CoverReaderPolicy
 from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PROVIDER_ID, SecEdgarFinancialFactsAdapter
 from tests._sec_instants import NOW, FixtureFetcher
+from tests._us_gaap_instance import serve_us_gaap
 
 COVERS = PACKAGE_ROOT / "evaluation" / "fixtures" / "sec_edgar" / "cover_pages"
 SPLITS = PACKAGE_ROOT / "evaluation" / "fixtures" / "sec_edgar" / "split_history"
@@ -288,7 +289,11 @@ def rig(
         return read_cover(COVER_FIXTURES[ticker])
 
     adapter = SecEdgarFinancialFactsAdapter(
-        json_fetcher=chosen, clock=lambda: now, user_agent="Synthetic test", cover_fetcher=serve_cover
+        json_fetcher=chosen,
+        clock=lambda: now,
+        user_agent="Synthetic test",
+        cover_fetcher=serve_cover,
+        instance_fetcher=serve_us_gaap(),
     )
     stub = quotes or FactsStub()
     production = SpyProduction(sec_edgar=adapter, yfinance=stub)

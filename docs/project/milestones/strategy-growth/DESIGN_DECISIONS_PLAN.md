@@ -20,9 +20,10 @@ sources. It serves the [Strategy growth](../../MASTER_PLAN.md#strategy-growth) w
 | :--- | :--- | :--- | :--- |
 | 1 | [Plan record (DD.0)](#dd0-plan-record) | Complete | 2026-12-31 |
 | 2 | [Graham Number pilot (DD.1)](#dd1-graham-number-pilot) | Complete | 2027-01-01 |
-| 3 | [Every other strategy, and the checks (DD.2)](#dd2-every-other-strategy-and-the-checks) | In progress | |
-| 4 | [Portfolio shows the section (DD.3)](#dd3-portfolio-shows-the-section) | Planned | |
-| 5 | [Assistant shows the section (DD.4)](#dd4-assistant-shows-the-section) | Planned | |
+| 3 | [Every other strategy, and the checks (DD.2)](#dd2-every-other-strategy-and-the-checks) | Complete | 2027-01-02 |
+| 4 | [Results for well-known companies (DD.2a)](#dd2a-results-for-well-known-companies) | In progress | |
+| 5 | [Portfolio shows the section (DD.3)](#dd3-portfolio-shows-the-section) | Planned | |
+| 6 | [Assistant shows the section (DD.4)](#dd4-assistant-shows-the-section) | Planned | |
 
 ## Work units
 
@@ -59,6 +60,17 @@ sources. It serves the [Strategy growth](../../MASTER_PLAN.md#strategy-growth) w
 - **Branch:** `docs/dd-2-strategy-decisions`.
 - **Detail:** DD1 to DD10 in [Appendix A](#appendix-a-decisions-dd1-to-dd13), and OR1 to OR6 in
   [Appendix C](#appendix-c-decisions-or1-to-or6). ⚠ no slice plan yet.
+
+### DD.2a results for well-known companies
+
+- **Problem:** the newest annual reports of 36 well-known companies showed that the Graham Number had a result for about
+  10 of them. The reports state the same facts in several forms, and the reading knew only some of them.
+- **Decision:** WT1 to WT10. Read the other forms, keep the refusals that are right and say them in plain words.
+- **Scope:** the shared SEC reading (preferred shares, share classes, the cover count, the balance sheet totals and other
+  names), EBIT of Altman, the reasons, the guides that describe them, the network guard of the tests, and a check on a PC
+  with real filings and prices.
+- **Branch:** `fix/well-known-tickers`.
+- **Detail:** [Appendix D](#appendix-d-decisions-wt1-to-wt10). ⚠ no slice plan yet.
 
 ### DD.3 Portfolio shows the section
 
@@ -153,3 +165,20 @@ originator left a choice open.
 | OR4 | Does a company with no long-term debt pass the Piotroski test of leverage? | Keep: it passes. | The test looks for a company that depends more on debt than before. |
 | OR5 | Which figure is the earnings before interest and taxes of Altman? | Keep operating income. | Companies report operating income directly. |
 | OR6 | Which earnings does Graham Growth use by default? | The latest fiscal year. The three-year average stays as a choice. | Graham's formula uses current normal earnings, and his own examples use one year (*The Intelligent Investor*, 2006 revised edition, page 295). |
+
+## Appendix D. Decisions WT1 to WT10
+
+Approved by the project owner on 2027-01-02, all as recommended. WT7 refines OR5: operating income stays the first choice.
+
+| # | Decision | Ruling | Why |
+| :--- | :--- | :--- | :--- |
+| WT1 | Does a stated zero show that a company has no preferred shares? | Yes: zero shares issued or a zero amount in the newest annual report. A count of an older report is never used. | The company says it itself. |
+| WT2 | What if the whole filing holds no figure about preferred shares? | Count zero, with a note. | A company that has preferred shares must report them. |
+| WT3 | What about an amended report that holds no figures? | Skip it. | It changes nothing in the report that it amends. |
+| WT4 | How are shares counted when a report states them for each class only? | Add the classes, when the company reports one EPS for all of them and only one class is traded. | Each share then has the same claim. |
+| WT5 | What if a report states no share count at the year-end? | Use the count of its cover page for book value per share, and show its date. | It is the closest count that the report gives. |
+| WT6 | What if a balance sheet has no total of liabilities or of equity? | Work it out from the other lines. Refuse when an amount cannot be placed. | The two sides of a balance sheet are equal. |
+| WT7 | What is EBIT when a company reports no operating income? | Income before taxes plus interest expense. Refuse when the interest expense is missing. | Both lines are reported. |
+| WT8 | Are other names for the same figure accepted? | Yes: purchases of other productive assets, operating cash flow of continuing operations, and net income for common shareholders. The result names the figure that was used. | Large companies use them. |
+| WT9 | What about the refusals that stay? | Say why in plain words. | A new user must understand them. |
+| WT10 | How is this checked? | One script for a PC runs all seven strategies on the 36 tickers with real prices, recalculates each result separately and compares the two. The network guard of the tests also blocks a proxy on the same machine. | A wrong number is worse than no number. |

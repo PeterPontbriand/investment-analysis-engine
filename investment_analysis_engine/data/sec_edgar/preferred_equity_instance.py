@@ -7,13 +7,15 @@ covers; anything else is left out, never guessed.
 The rules are written in the "Companies with preferred shares" section of ``docs/user/FINANCE_MATH.md``.
 """
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from typing import Final
+from xml.etree.ElementTree import Element  # noqa: S405 - a type only; the parser of filing_instance reads the document
 
-from investment_analysis_engine.data.sec_edgar.filing_instance import InstanceFact, facts_at, parse_instance
+from investment_analysis_engine.data.sec_edgar.filing_instance import InstanceFact, facts_at, local_name, parse_instance
 
 PREFERRED_LIQUIDATION_CONCEPT: Final = "PreferredStockLiquidationPreferenceValue"
 PREFERRED_WITH_PAID_IN_CONCEPTS: Final = (
@@ -33,7 +35,6 @@ PREFERRED_SHARE_COUNT_CONCEPTS: Final = ("PreferredStockSharesOutstanding", "Pre
 _AUTHORIZED_CONCEPT = "PreferredStockSharesAuthorized"
 _PAR_CONCEPT = "PreferredStockParOrStatedValuePerShare"
 _US_GAAP_NAMESPACE_MARKER = "fasb.org/us-gaap/"
-_USD = "iso4217:USD"
 _SHARE_UNITS = frozenset({"shares", "xbrli:shares"})
 # The axes that name a share class of the company itself. An amount with any other axis, such as a subsidiary, a
 # pension plan or a scenario, is not the company's preferred stock as a whole.
@@ -53,6 +54,7 @@ _KIND_MEMBERS = frozenset(
     }
 )
 _WHOLE_COMPANY = ""
+_ZERO = re.compile(r"-?0+(\.0+)?")
 
 
 @dataclass(frozen=True)
@@ -60,7 +62,7 @@ class PreferredAmount:
     """One preferred equity amount of the company.
 
     Attributes:
-        value: The amount in US dollars, for every class together.
+        value: The amount in the currency of the company's equity, for every class together.
         classes: Each share class and its part, by member name; empty when the filing states the amount as one figure.
     """
 
@@ -75,10 +77,14 @@ class PreferredShareReading:
     Attributes:
         outstanding: Whether the company has preferred shares; ``None`` when the instance does not say.
         amounts: The amounts that can be relied on, by concept, each above zero.
+        none_at_year_end: Whether the instance was read and gives no figure above zero about preferred shares for the
+            balance-sheet date or for a period that ends then, for the company or any part of it. The authorized
+            shares and the par value do not count, because a company states them with no share issued.
     """
 
     outstanding: bool | None = None
     amounts: Mapping[str, PreferredAmount] = field(default_factory=dict)
+    none_at_year_end: bool = False
 
 
 _Stated = dict[str, InstanceFact]
@@ -147,12 +153,47 @@ def _covers(amount: PreferredAmount, holders: set[str]) -> bool:
     return not members or bool(members & _KIND_MEMBERS) or holders <= members
 
 
-def read_preferred_shares(instance: bytes, *, period_end: date) -> PreferredShareReading:
+def names_preferred_shares(name: str) -> bool:
+    """Return whether the name of a concept or of a member is about preferred or preference shares."""
+    lower = name.lower()
+    return "preferred" in lower or "preference" in lower
+
+
+def _preferred_figures_at(root: Element, period_end: date) -> bool:
+    """Return whether the instance gives a figure above zero about preferred shares for ``period_end``."""
+    day = period_end.isoformat()
+    contexts: dict[str, bool] = {}
+    for context in root.iter():
+        if local_name(context.tag) != "context":
+            continue
+        nodes = [(local_name(node.tag), (node.text or "").strip()) for node in context.iter()]
+        if ("instant", day) in nodes or ("endDate", day) in nodes:
+            contexts[context.get("id", "")] = any(
+                tag == "explicitMember" and names_preferred_shares(local_name(text)) for tag, text in nodes
+            )
+    for element in root.iter():
+        of_preferred = contexts.get(element.get("contextRef", ""))
+        name = local_name(element.tag)
+        if of_preferred is None or name in {_AUTHORIZED_CONCEPT, _PAR_CONCEPT}:
+            continue
+        if (of_preferred or names_preferred_shares(name)) and not _is_zero(element.text):
+            return True
+    return False
+
+
+def _is_zero(text: str | None) -> bool:
+    """Return whether an element's text is empty or the number zero."""
+    stated = (text or "").strip()
+    return not stated or _ZERO.fullmatch(stated) is not None
+
+
+def read_preferred_shares(instance: bytes, *, period_end: date, currency: str = "USD") -> PreferredShareReading:
     """Return what an instance says about the company's own preferred shares at its balance-sheet date.
 
     Args:
         instance: The bytes of the filing's XBRL instance document.
         period_end: The balance-sheet date.
+        currency: The currency of the company's equity, in which the amounts are read.
     """
     root = parse_instance(instance)
     if root is None:
@@ -166,7 +207,9 @@ def read_preferred_shares(instance: bytes, *, period_end: date) -> PreferredShar
         unit = fact.unit
         if fact.concept == _PAR_CONCEPT:
             unit = unit.split("/", 1)[0]
-        if unit not in ({_USD} if fact.concept in {*PREFERRED_AMOUNT_CONCEPTS, _PAR_CONCEPT} else _SHARE_UNITS):
+        if unit not in (
+            {f"iso4217:{currency}"} if fact.concept in {*PREFERRED_AMOUNT_CONCEPTS, _PAR_CONCEPT} else _SHARE_UNITS
+        ):
             continue
         axes = [axis for axis, _ in fact.dimensions]
         if not axes or (len(axes) == 1 and axes[0] in _CLASS_AXES):
@@ -182,7 +225,9 @@ def read_preferred_shares(instance: bytes, *, period_end: date) -> PreferredShar
     if not shown:
         nothing_stated = not counts and not any(by_class for by_class, _ in stated.values())
         none_held = bool(counts) or (of_a_subsidiary and nothing_stated)
-        return PreferredShareReading(outstanding=False if none_held else None)
+        return PreferredShareReading(
+            outstanding=False if none_held else None, none_at_year_end=not _preferred_figures_at(root, period_end)
+        )
 
     found = {concept: _amount(by_class, conflicting=conflict) for concept, (by_class, conflict) in stated.items()}
     plain = stated[PREFERRED_PLAIN_CONCEPT][0]

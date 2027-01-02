@@ -12,6 +12,7 @@ from investment_analysis_engine.core.provider_failure_kind import ProviderFailur
 from investment_analysis_engine.data.financial.facts import FinancialFactRequest, FinancialField, FinancialUnit
 from investment_analysis_engine.data.financial.provenance import AccountingScope, FinancialSubjectKind, PeriodKind
 from investment_analysis_engine.data.sec_edgar.financial_facts import (
+    SEC_CONTINUING_OPERATING_CASH_FLOW_FIELD,
     SEC_OPERATING_CASH_FLOW_FIELD,
     SEC_PROVIDER_ID,
     SecEdgarFinancialFactsAdapter,
@@ -416,3 +417,23 @@ def test_unsupported_request_shape_returns_empty_without_fetching() -> None:
 
     assert adapter.fetch_facts(request, effective_as_of=NOW) == ()
     assert fetcher.calls == []
+
+
+def _year(year: int, value: float) -> dict[str, Any]:
+    return _observation(
+        value, start=f"{year}-01-01", end=f"{year}-12-31", accession=f"a-{year}", filed=f"{year + 1}-02-20", fy=year
+    )
+
+
+def test_the_cash_flow_of_continuing_operations_fills_only_the_years_without_a_total() -> None:
+    name = "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"
+    continuing = {name: {"units": {"USD": [_year(2023, 30.0), _year(2024, 40.0), _year(2025, 50.0)]}}}
+    payload = _company_facts({"USD": [_year(2023, 33.0)]}, extra_concepts=continuing)
+
+    facts = _adapter(payload).fetch_facts(_request(), effective_as_of=NOW)
+
+    assert [(fact.fiscal_year, fact.value, fact.provider_field) for fact in facts] == [
+        (2023, 33.0, SEC_OPERATING_CASH_FLOW_FIELD),
+        (2024, 40.0, SEC_CONTINUING_OPERATING_CASH_FLOW_FIELD),
+        (2025, 50.0, SEC_CONTINUING_OPERATING_CASH_FLOW_FIELD),
+    ]

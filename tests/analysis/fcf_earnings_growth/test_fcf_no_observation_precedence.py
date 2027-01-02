@@ -25,7 +25,7 @@ BOUNDARY = datetime(2026, 1, 1, tzinfo=UTC)
 OCF = FinancialField.OPERATING_CASH_FLOW
 NOT_AVAILABLE = "The annual fact was not publicly available at the analysis boundary."
 LATER = "The annual observation is later than the analysis boundary."
-CURRENCY = "The annual fact has an incompatible or unknown currency."
+CURRENCY = "The company reports in CAD, and this analysis accepts only figures in USD."
 
 # V: valid. L: filed after the boundary. Q: fails the quality check (its period ends after the boundary).
 # B: available at the boundary but in another currency, which this strategy's own checks reject.

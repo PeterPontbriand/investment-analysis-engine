@@ -28,7 +28,7 @@
   },
   "classification": "indeterminate",
   "classification_reason_code": "missing_fact",
-  "classification_reason": "No usable operating_cash_flow facts were returned.",
+  "classification_reason": "The company's filings give no operating cash flow that can be used.",
   "explanation": {
     "needs": "Free cash flow is operating cash flow less capital expenditures, so the analysis needs operating cash flow for each year of the span.",
     "found": "SEC EDGAR gave no operating cash flow for ACME that this analysis can use.",
@@ -47,21 +47,21 @@
     "status": "unavailable",
     "value": null,
     "reason_code": "missing_fact",
-    "reason": "No usable operating_cash_flow facts were returned.",
+    "reason": "The company's filings give no operating cash flow that can be used.",
     "explanation": null
   },
   "fcf_per_share_cagr": {
     "status": "unavailable",
     "value": null,
     "reason_code": "missing_fact",
-    "reason": "No usable operating_cash_flow facts were returned.",
+    "reason": "The company's filings give no operating cash flow that can be used.",
     "explanation": null
   },
   "eps_cagr": {
     "status": "unavailable",
     "value": null,
     "reason_code": "missing_fact",
-    "reason": "No usable operating_cash_flow facts were returned.",
+    "reason": "The company's filings give no operating cash flow that can be used.",
     "explanation": null
   },
   "trend_classification": "insufficient_or_nonmeaningful_growth",

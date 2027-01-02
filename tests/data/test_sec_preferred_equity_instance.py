@@ -170,3 +170,32 @@ def test_other_dates_and_currencies_are_not_read() -> None:
 
 def test_a_document_that_cannot_be_read_says_nothing() -> None:
     assert read_preferred_shares(b"<html", period_end=date(2025, 12, 31)) == PreferredShareReading()
+
+
+def test_amounts_are_read_in_the_currency_of_the_companys_equity() -> None:
+    instance = UsGaapInstance()
+    instance.fact(LIQUIDATION, 300, (CLASS_AXIS, A), unit="cad")
+    reading = read_preferred_shares(instance.render(), period_end=date(2025, 12, 31), currency="CAD")
+    assert _values(reading) == {LIQUIDATION: 300}
+
+
+def test_shares_that_are_only_authorized_are_no_preferred_shares() -> None:
+    def build(instance: UsGaapInstance) -> None:
+        instance.fact("Assets", 900)
+        instance.of_class(AUTHORIZED, 50, PREFERRED, unit="shares")
+        instance.of_class(PAR, 1, PREFERRED, unit="pershare")
+        instance.fact("PaymentsForRepurchaseOfPreferredStockAndPreferenceStock", 0, start="2025-01-01")
+        instance.fact(OUTSTANDING, 70, unit="shares", instant="2024-12-31")
+
+    assert _read(build).none_at_year_end is True
+
+
+def test_any_figure_about_preferred_shares_for_the_year_keeps_the_question_open() -> None:
+    def dividends(instance: UsGaapInstance) -> None:
+        instance.fact("DividendsPreferredStockCash", 12, start="2025-01-01")
+
+    def equity_of_a_class(instance: UsGaapInstance) -> None:
+        instance.of_class("StockholdersEquity", 500, PREFERRED)
+
+    assert _read(dividends).none_at_year_end is False
+    assert _read(equity_of_a_class).none_at_year_end is False

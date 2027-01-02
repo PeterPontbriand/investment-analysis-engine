@@ -34,7 +34,6 @@ from investment_analysis_engine.analysis.shared.metric_evidence import (
     InputUnavailable,
     MetricEvidence,
     absence_reason_code,
-    missing_annual,
 )
 from investment_analysis_engine.analysis.shared.metric_inputs import (
     AsFiledSicSource,
@@ -85,8 +84,9 @@ _BALANCE_FIELDS: Final = (
 """The balance-sheet fields both models read at the anchor year-end."""
 
 _FINANCIAL_REASON: Final = (
-    "The Altman Z-Score does not apply to a financial issuer: the SIC code of its anchor filing is in the financial "
-    "range, where working capital and liabilities do not carry the meaning the model needs."
+    "The Altman Z-Score does not apply to banks, insurers, real estate trusts and other financial companies. "
+    "Their working capital and debts are part of their business, so the score would say nothing about the risk of "
+    "failure."
 )
 
 _PREFERRED_LEFT_OUT: Final = (
@@ -222,11 +222,8 @@ def _annual_operand(item: AnnualValue | InputUnavailable) -> Value:
     return item
 
 
-def _ebit(item: AnnualValue | InputUnavailable) -> MetricEvidence | InputUnavailable:
-    """Return the shared EBIT of the year's operating income, or the reason the operating income is unavailable."""
-    if isinstance(item, InputUnavailable):
-        return item
-    return compute_ebit(item) if item is not None else missing_annual("operating_income")
+_EBIT_PARTS = (FinancialField.PRETAX_INCOME, FinancialField.INTEREST_EXPENSE)
+"""What EBIT is worked out from when the filings report no operating income."""
 
 
 def _model_of(industry_class: IndustryClass) -> AltmanModel:
@@ -384,6 +381,30 @@ class AltmanAnalyzer(BaseAnalyzer[AltmanResult]):
             )
         return self._calculate(anchor, ticker, context, filing, classified.industry_class)
 
+    def _ebit(
+        self,
+        operating_income: AnnualValue | InputUnavailable,
+        anchor: AnchorYearEnd,
+        ticker: str,
+        context: AnalysisContext,
+    ) -> MetricEvidence | InputUnavailable | MetricInputsFailure:
+        """Return the shared EBIT of the year, reading its two parts only when no operating income is reported."""
+        if isinstance(operating_income, InputUnavailable):
+            return operating_income
+        if operating_income is not None:
+            return compute_ebit(operating_income)
+        parts = resolve_annual_values(
+            self._resolver, anchor=anchor, ticker=ticker, fields=_EBIT_PARTS, as_of=context.as_of
+        )
+        if isinstance(parts, (InputUnavailable, MetricInputsFailure)):
+            return parts
+        pretax, interest = (parts[name] for name in _EBIT_PARTS)
+        if isinstance(pretax, InputUnavailable):
+            return pretax
+        if isinstance(interest, InputUnavailable):
+            return interest
+        return compute_ebit(None, pretax, interest)
+
     def _calculate(
         self,
         anchor: AnchorYearEnd,
@@ -408,6 +429,15 @@ class AltmanAnalyzer(BaseAnalyzer[AltmanResult]):
         )
         if isinstance(annual, MetricInputsFailure):
             return self._failure_result(annual, ticker, context, filing)
+
+        ebit = self._ebit(
+            annual if isinstance(annual, InputUnavailable) else annual[FinancialField.OPERATING_INCOME],
+            anchor,
+            ticker,
+            context,
+        )
+        if isinstance(ebit, MetricInputsFailure):
+            return self._failure_result(ebit, ticker, context, filing)
 
         def held(name: FinancialField) -> Value:
             return balance if isinstance(balance, InputUnavailable) else _balance_operand(balance[name])
@@ -437,7 +467,7 @@ class AltmanAnalyzer(BaseAnalyzer[AltmanResult]):
             total_assets=total_assets,
             total_liabilities=held(FinancialField.TOTAL_LIABILITIES),
             retained_earnings=held(FinancialField.RETAINED_EARNINGS),
-            ebit=_ebit(annual if isinstance(annual, InputUnavailable) else annual[FinancialField.OPERATING_INCOME]),
+            ebit=ebit,
             total_equity=held(FinancialField.TOTAL_EQUITY) if model is AltmanModel.Z_DOUBLE_PRIME else None,
             sales=yearly(FinancialField.SALES) if model is AltmanModel.Z else None,
             market_capitalization=market,

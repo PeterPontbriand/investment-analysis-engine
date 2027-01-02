@@ -23,6 +23,7 @@ from investment_analysis_engine.data.financial.cache import (
     ResolvedInputSeriesCacheQuery,
 )
 from investment_analysis_engine.data.financial.facts import (
+    FINANCIAL_FIELD_LABELS,
     FinancialFactRequest,
     FinancialFactsProvider,
     FinancialField,
@@ -351,7 +352,7 @@ def _fact_rejection(  # noqa: PLR0911
     if fact.units is not expected_units:
         return ReasonCode.INCOMPATIBLE_UNITS, "The annual fact has incompatible units."
     if field is not FinancialField.WEIGHTED_AVERAGE_DILUTED_SHARES and fact.currency != currency:
-        return ReasonCode.INCOMPATIBLE_CURRENCY, "The annual fact has an incompatible or unknown currency."
+        return ReasonCode.INCOMPATIBLE_CURRENCY, _other_currency_message(fact.currency, currency)
     if field is FinancialField.CAPITAL_EXPENDITURES and fact.capital_expenditure_sign is None:
         return ReasonCode.AMBIGUOUS_FACT, "The capital-expenditure sign convention is missing."
     return None
@@ -478,7 +479,7 @@ def _no_selection_reason(
         return ReasonCode.AMBIGUOUS_FACT, CONFLICTING_VERSIONS_MESSAGE
     if rejections or left_out:
         return ReasonCode.NOT_AVAILABLE_AS_OF, _LATER_THAN_BOUNDARY
-    return ReasonCode.MISSING_FACT, f"No usable {field.value} facts were returned."
+    return ReasonCode.MISSING_FACT, f"The company's filings give no {FINANCIAL_FIELD_LABELS[field]} that can be used."
 
 
 def _select_provider_facts(  # noqa: PLR0913, PLR0917
@@ -889,6 +890,29 @@ def _earlier_basis_shortfall(
     return earlier_basis_shortfall(shown, elapsed, (last - elapsed, last))
 
 
+def _other_currency_message(reported: str | None, accepted: str | None) -> str:
+    """Return why an annual figure in another currency is not used."""
+    if reported is None or accepted is None:
+        return "The currency of the company's annual figures is not known, so they are not used."
+    return f"The company reports in {reported}, and this analysis accepts only figures in {accepted}."
+
+
+def _short_history_message(compared: int, needed: int, left_out: Sequence[LeftOutYear]) -> str:
+    """Return why the years that can be compared are too few, naming a restatement when it took years away."""
+    count = {0: "No year", 1: "Only 1 year"}.get(compared, f"Only {compared} years")
+    restated = any(item.reason_code is ReasonCode.EARLIER_BASIS for item in left_out)
+    because = ", because the company restated its figures per share for the other years" if restated else ""
+    return f"{count} can be compared{because}. This analysis needs at least {needed}."
+
+
+def _sign_change_message(figure: str) -> str:
+    """Return why a growth rate does not exist for a figure that was zero or changed sign."""
+    return (
+        f"{figure} was zero or negative in at least one of the years compared, so it has no meaningful yearly growth "
+        "rate."
+    )
+
+
 def _has_span_sign_change(values: Sequence[float]) -> bool:
     return any(value == 0 for value in values) or any(
         left * right < 0 for left, right in zip(values, values[1:], strict=False)
@@ -1050,7 +1074,7 @@ def resolve_annual_growth_series(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, P
         too_few_contiguous_observations = len(common) < min(candidates) + 1 and longest_count == len(common)
         code = ReasonCode.INSUFFICIENT_HISTORY if too_few_contiguous_observations else ReasonCode.NON_CONTIGUOUS_HISTORY
         reason = (
-            "Insufficient common annual history."
+            _short_history_message(len(common), min(candidates) + 1, left_out)
             if code is ReasonCode.INSUFFICIENT_HISTORY
             else "The most recent common annual history is not contiguous."
         )
@@ -1077,21 +1101,19 @@ def resolve_annual_growth_series(  # noqa: PLR0911, PLR0912, PLR0913, PLR0915, P
     fcf_sign = _has_span_sign_change(fcf_values)
     eps_sign = _has_span_sign_change(eps_values)
     fcf_cagr = (
-        _failure_metric(ReasonCode.SIGN_CHANGE, "Free cash flow changes sign or reaches zero within the selected span.")
+        _failure_metric(ReasonCode.SIGN_CHANGE, _sign_change_message("Free cash flow"))
         if fcf_sign
         else compute_cagr(fcf_values[0], fcf_values[-1], selected_years)
     )
     eps_cagr = (
-        _failure_metric(ReasonCode.SIGN_CHANGE, "Diluted EPS changes sign or reaches zero within the selected span.")
+        _failure_metric(ReasonCode.SIGN_CHANGE, _sign_change_message("Diluted earnings per share"))
         if eps_sign
         else compute_cagr(eps_values[0], eps_values[-1], selected_years)
     )
     if len(fcf_per_share_values) != len(selected):
         fcf_per_share_cagr = _failure_metric(ReasonCode.MISSING_FACT, "FCF/share evidence is unavailable.")
     elif _has_span_sign_change(fcf_per_share_values):
-        fcf_per_share_cagr = _failure_metric(
-            ReasonCode.SIGN_CHANGE, "FCF/share changes sign or reaches zero within the selected span."
-        )
+        fcf_per_share_cagr = _failure_metric(ReasonCode.SIGN_CHANGE, _sign_change_message("Free cash flow per share"))
     else:
         fcf_per_share_cagr = compute_cagr(fcf_per_share_values[0], fcf_per_share_values[-1], selected_years)
     fallback = policy.historical_horizon is HistoricalHorizon.LONGEST_AVAILABLE and selected_years < 5

@@ -301,6 +301,8 @@ ANNUAL_PERIOD_FIELDS = frozenset(
 # The basis of a common-share count taken from the cover page of an annual filing, as against the balance-sheet
 # count at a fiscal year-end that the basis "fiscal_year_end" asks for.
 COVER_PAGE_BASIS = "cover_page"
+MAX_COVER_PAGE_DAYS = 185
+"""The most days between a fiscal year-end and the date on the cover page of the annual report for that year."""
 
 # Consecutive fiscal year-ends are a year apart, give or take the 52/53-week variation of a fiscal calendar. The
 # bounds are those of the completed-annual duration tolerance, so a quarter-end or a stub date is never a neighbor.

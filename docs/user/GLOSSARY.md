@@ -690,7 +690,7 @@ Book value attributable to common shareholders divided by period-end common shar
 
 When it comes from SEC EDGAR data, it is derived from eligible fiscal-year-end balance-sheet components rather than read from a single reported figure.
 
-Sometimes the equity of a company is only common stock, retained earnings and similar lines, and the lines add up exactly to total equity. In this case the company has no preferred stock, so the application calculates book value per share.
+Sometimes the equity of a company is only common stock, retained earnings and similar lines, and the lines add up exactly to total equity. In this case the company has no preferred stock, so the application calculates book value per share. An annual report can also state a zero, or give no figure about preferred stock at all.
 
 In the Graham Number, goodwill and other intangible assets are subtracted too, because Benjamin Graham did not count them. That figure is [tangible book value](#tangible-book-value) per share.
 
@@ -744,7 +744,7 @@ A historical EPS CAGR describes the past. It is only a proxy—not a forecast—
 
 <a id="operating-cash-flow"></a>
 ### Operating Cash Flow (OCF)
-Net cash provided by operating activities for a completed fiscal year.
+Net cash provided by operating activities for a completed fiscal year. For a year with no total in the filings, it is that of continuing operations, and the result says so.
 
 It is the starting component in the project's free-cash-flow calculation.
 
@@ -754,7 +754,7 @@ Cash spent to acquire or improve long-lived productive assets.
 
 Data sources write CapEx with different signs, so it is converted to a positive amount of spending and the conversion is kept in provenance.
 
-From SEC filings the analysis uses purchases of property and equipment, or, for a filer that reports only the broader purchases of productive assets, that concept. It uses one of the two for a company, never both. The broader concept includes intangible assets such as software, and a result that uses it says so.
+From SEC filings the analysis uses purchases of property and equipment, or, for a filer that reports only the broader purchases of productive assets or of other productive assets, that concept. It uses one of them for a company, never a mix. A broader concept includes intangible assets such as software, and a result that uses it says so.
 
 <a id="free-cash-flow"></a>
 ### Free Cash Flow (FCF)
@@ -1479,11 +1479,11 @@ A negative value is valid in the Altman score.
 
 <a id="ebit"></a>
 ### EBIT
-Earnings before interest and taxes, taken here as the operating income that the annual report states.
+Earnings before interest and taxes: the operating income that the annual report states. Where it states none, it is income before taxes plus interest expense.
 
 <a id="total-liabilities"></a>
 ### Total Liabilities
-Everything the company owes at a fiscal year-end. Where the filing states no total, the strategy takes total assets less total equity.
+Everything the company owes at a fiscal year-end. Where the filing states no total, the strategy takes the balance sheet total less total equity.
 
 ---
 

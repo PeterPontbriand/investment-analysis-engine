@@ -25,18 +25,24 @@ class UsGaapInstance:
         unit: str = "usd",
         decimals: str = "0",
         instant: str | None = None,
+        start: str | None = None,
+        prefix: str = "us-gaap",
     ) -> "UsGaapInstance":
-        """Add one fact; each dimension is an axis and its member."""
+        """Add one fact, for a period when ``start`` is given; each dimension is an axis and its member."""
         self._count += 1
         members = "".join(
             f'<xbrldi:explicitMember dimension="{axis}">{member}</xbrldi:explicitMember>' for axis, member in dimensions
         )
         segment = f"<segment>{members}</segment>" if members else ""
+        day = instant or self._period_end
+        when = (
+            f"<instant>{day}</instant>" if start is None else f"<startDate>{start}</startDate><endDate>{day}</endDate>"
+        )
         self._parts.append(
             f'<context id="c{self._count}"><entity><identifier scheme="s">1</identifier>{segment}</entity>'
-            f"<period><instant>{instant or self._period_end}</instant></period></context>"
-            f'<us-gaap:{concept} contextRef="c{self._count}" unitRef="{unit}" decimals="{decimals}">{value}'
-            f"</us-gaap:{concept}>"
+            f"<period>{when}</period></context>"
+            f'<{prefix}:{concept} contextRef="c{self._count}" unitRef="{unit}" decimals="{decimals}">{value}'
+            f"</{prefix}:{concept}>"
         )
         return self
 
@@ -48,7 +54,7 @@ class UsGaapInstance:
         """Return the instance document."""
         return (
             '<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns="http://www.xbrl.org/2003/instance" '
-            'xmlns:us-gaap="http://fasb.org/us-gaap/2025" xmlns:xbrldi="http://xbrl.org/2006/xbrldi">'
+            'xmlns:us-gaap="http://fasb.org/us-gaap/2025" xmlns:dei="http://xbrl.sec.gov/dei/2025" xmlns:xbrldi="http://xbrl.org/2006/xbrldi">'
             '<unit id="usd"><measure>iso4217:USD</measure></unit>'
             '<unit id="cad"><measure>iso4217:CAD</measure></unit>'
             '<unit id="shares"><measure>xbrli:shares</measure></unit>'
