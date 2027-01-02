@@ -329,6 +329,9 @@ def _one_class_filer(
     instance.shares(
         "NumberOfSharesOutstanding", 5_313_600_000, (ifrs_instance._CLS, "ifrs-full:AmericanDepositorySharesMember")
     )
+    instance.shares(
+        "NumberOfSharesOutstanding", 1_062_700_000, (ifrs_instance._CLS, "tsm:AmericanDepositarySharesMember")
+    )
     if extra is not None:
         concept, member = extra
         instance.money(concept, 1_000, *([(ifrs_instance._CLS, member)] if member else []))

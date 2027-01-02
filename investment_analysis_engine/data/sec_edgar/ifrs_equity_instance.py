@@ -29,8 +29,10 @@ _DEI_NAMESPACE_MARKER = "xbrl.sec.gov/dei"
 _CLASSES_AXIS = "ClassesOfShareCapitalAxis"
 _COMPONENTS_AXIS = "ComponentsOfEquityAxis"
 _ORDINARY_CLASS = "OrdinarySharesMember"
-# Classes that are the ordinary shares themselves, or a holding of them.
-_ORDINARY_ONLY_CLASSES = frozenset({_ORDINARY_CLASS, "AmericanDepositorySharesMember"})
+# Classes that are the ordinary shares themselves, or a holding of them. Filers spell "depositary" both ways.
+_ORDINARY_ONLY_CLASSES = frozenset(
+    {_ORDINARY_CLASS, "AmericanDepositarySharesMember", "AmericanDepositorySharesMember"}
+)
 _PREFERRED_CONCEPT = re.compile(r"Preference|Preferred")
 _SHARE_UNITS = frozenset({"shares", "xbrli:shares"})
 _ISSUED = "IssuedCapitalMember"
