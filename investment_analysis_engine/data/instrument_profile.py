@@ -20,7 +20,7 @@ from investment_analysis_engine.core.provider_failure_kind import (
     ProviderFailureRecord,
 )
 from investment_analysis_engine.data.base_client import DataFetchError
-from investment_analysis_engine.data.financial.facts import FinancialProviderError
+from investment_analysis_engine.data.financial.facts import EARLIER_COMPANY_CIK_NOTE, FinancialProviderError
 from investment_analysis_engine.data.provider_failure import failure_record
 from investment_analysis_engine.data.security_identity import (
     IdentityResolutionStatus,
@@ -241,6 +241,7 @@ def complete_security_unit_profile(
         and identity is not None
         and identity.issuer_identifier is not None
         and identity.issuer_identifier.lstrip("0") != resolution.provenance.cik.lstrip("0")
+        and not _filed_by_earlier_company(request, resolution.provenance.cik)
     ):
         resolution = SecurityUnitResolution(SecurityUnitResolutionReason.SOURCE_MISMATCH)
     diagnostic = InstrumentProfileDiagnostic(
@@ -258,6 +259,21 @@ def complete_security_unit_profile(
         security_unit_resolution=resolution,
         diagnostics=(*profile.diagnostics, diagnostic),
     )
+
+
+def _filed_by_earlier_company(request: SecurityUnitRequest, cik: str) -> bool:
+    """Return whether an input's source says that ``cik`` is the company that the ticker's company replaced.
+
+    The unit evidence itself already ties every input to a filing of ``cik``.
+    """
+    pending = list(request.inputs)
+    while pending:
+        item = pending.pop()
+        if f"{EARLIER_COMPANY_CIK_NOTE}={cik}" in item.notes:
+            return True
+        if item.lineage is not None:
+            pending.extend(item.lineage.components)
+    return False
 
 
 def profile_identity_resolution(profile: InstrumentProfile) -> SecurityIdentityResolution:

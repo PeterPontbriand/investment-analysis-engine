@@ -18,7 +18,9 @@ from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import MetricResult, MetricStatus, ReasonCode
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind
 from investment_analysis_engine.data.exchange_rate import ExchangeRates, RateFailure
+from investment_analysis_engine.data.financial.facts import FinancialField as F
 from investment_analysis_engine.data.financial.facts import FinancialProviderError
+from investment_analysis_engine.data.sec_edgar.annual_series import US_GAAP_ANNUAL_CONCEPTS
 from investment_analysis_engine.evaluation.fixtures.instrument_profiles import (
     GOLDEN_ETF_TICKER,
     fixture_known_etf_profile,
@@ -250,6 +252,34 @@ def test_a_missing_current_asset_value_is_an_unavailable_ratio_never_a_zero() ->
     assert result.altman.variables[0].ratio.status is MetricStatus.UNAVAILABLE
     assert result.altman.variables[0].ratio.reason_code is ReasonCode.MISSING_FACT
     assert [item.ratio.status for item in result.altman.variables[1:]] == [MetricStatus.OK] * 3
+
+
+def _without_operating_income(**parts: int) -> AltmanResult:
+    """Run Duke with no operating income tagged, and with the made-up concepts ``parts`` for the year instead."""
+    removed = {*US_GAAP_ANNUAL_CONCEPTS[F.PRETAX_INCOME], *US_GAAP_ANNUAL_CONCEPTS[F.INTEREST_EXPENSE]}
+    fetcher = without_facts("duk", concepts={"OperatingIncomeLoss"} | removed)
+    document = fetcher.documents["/companyfacts/"]
+    assert isinstance(document, dict)
+    row = {"start": "2025-01-01", "end": "2025-12-31", "accn": "0001326160-26-000014", "filed": "2026-02-26"}
+    for concept, value in parts.items():
+        document["facts"]["us-gaap"][concept] = {
+            "units": {"USD": [{**row, "val": value, "fy": 2025, "fp": "FY", "form": "10-K"}]}
+        }
+    return run("duk", as_of=AS_OF, adapter=adapter_of("duk", fetcher=fetcher))
+
+
+def test_ebit_is_worked_out_from_pretax_income_and_interest_when_no_operating_income_is_reported() -> None:
+    pretax = US_GAAP_ANNUAL_CONCEPTS[F.PRETAX_INCOME][0]
+    result = _without_operating_income(**{pretax: 6_000_000_000, "InterestAndDebtExpense": 3_000_000_000})
+    assert result.altman is not None
+    assert result.altman.variables[2].ratio.value == pytest.approx(9_000_000_000 / DUKE["assets"])
+    assert decode_altman(encode_altman(result)) == result
+
+
+def test_no_score_rests_on_pretax_income_without_the_interest_expense() -> None:
+    result = _without_operating_income(**{US_GAAP_ANNUAL_CONCEPTS[F.PRETAX_INCOME][0]: 6_000_000_000})
+    assert result.execution_status is CalculationStatus.INPUT_UNAVAILABLE
+    assert "interest expense" in (result.reason or "")
 
 
 def _explained(result: AltmanResult) -> tuple[str | None, str]:

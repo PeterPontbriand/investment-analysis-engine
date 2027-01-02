@@ -10,6 +10,9 @@ Two layers are needed because the project reaches the network two ways:
   fails before a DNS lookup. Loopback (and ``AF_UNIX``) stays allowed: the Windows asyncio event loop connects a
   local socket pair. IP literals are not looked up, so ``getaddrinfo`` lets them through and ``connect`` judges them.
 
+A proxy on the local machine would carry a request past the second layer, so the proxy variables of the environment are
+removed for each test, and ``urllib`` reads no proxy from the operating system. A test about proxies sets its own.
+
 Each blocked call raises at the call site and is also recorded, and the fixture re-raises at teardown, so the test
 still fails when production code catches the raised error. A test marked ``live_network`` is exempt from both
 guards. The marker is registered, and the live tests are selected, by ``tests/_live_selection.py``; only the
@@ -21,6 +24,7 @@ from __future__ import annotations
 import ipaddress
 import socket
 import traceback
+import urllib.request
 from collections.abc import Generator
 from typing import Any, NoReturn
 
@@ -29,6 +33,9 @@ import pytest
 from investment_analysis_engine.data.yfinance import client as yfinance_client_module
 
 LIVE_NETWORK_MARKER = "live_network"
+PROXY_VARIABLES = tuple(
+    spelled for name in ("http_proxy", "https_proxy", "all_proxy") for spelled in (name, name.upper())
+)
 _LOOPBACK_NAMES = frozenset({"localhost", "localhost.localdomain"})
 
 
@@ -179,6 +186,9 @@ def block_external_sockets(
     if _exempt(request):
         yield
         return
+    for name in PROXY_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(urllib.request, "getproxies", urllib.request.getproxies_environment)
     guard = SocketGuard()
     guard.install(monkeypatch)
     yield

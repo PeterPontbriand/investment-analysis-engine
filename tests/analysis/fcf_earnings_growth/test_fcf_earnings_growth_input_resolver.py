@@ -103,6 +103,13 @@ def test_explicit_five_year_horizon_is_strict() -> None:
     )
     assert result.status is CalculationStatus.INPUT_UNAVAILABLE
     assert result.reason_code is ReasonCode.INSUFFICIENT_HISTORY
+    assert result.reason == "Only 4 years can be compared. This analysis needs at least 6."
+
+
+def test_too_few_years_are_explained_by_count() -> None:
+    result = _resolve(FixtureAnnualFinancialFactsProvider(sec_annual_series(range(2023, 2026))))
+    assert result.reason_code is ReasonCode.INSUFFICIENT_HISTORY
+    assert result.reason == "Only 3 years can be compared. This analysis needs at least 4."
 
 
 def test_interior_fcf_sign_change_is_nonmeaningful() -> None:

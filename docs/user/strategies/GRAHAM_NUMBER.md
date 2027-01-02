@@ -84,11 +84,18 @@ set of current SEC US GAAP domestic `10-K` inputs and Yahoo Finance quotes. The
 verification matches the original financial source filings and current eligible
 annual filing to a single registered ordinary common-stock class, with matching
 issuer, ticker, currency, periods, and source values. The class may be written
-"Common Stock" or, as Canadian companies write it, "Common Shares". A filing
+"Common Stock" or, as Canadian companies write it, "Common Shares" or
+"Subordinate Voting Shares". A filing
 may also register preferred stock and debt securities, which are not counted as
-a second class. The 1:1
+a second class. Classes of common stock that are not traded are allowed when
+the company states one diluted EPS for all its classes. The 1:1
 relationship is a documented inference from that evidence, not an upstream ratio
-field. It does not establish exhaustive coverage of intervening corporate actions.
+field.
+
+When the company split its stock after the annual report, the quote is first put
+on the report's share basis, and the result shows the split. After another
+adjustment, such as a spin-off, there is no comparison, and the result says why.
+See [A stock split after the annual report](../FINANCE_MATH.md#a-stock-split-after-the-annual-report).
 
 A ticker listed in Canada, such as `WCN.TO`, is matched through its
 [linked listing](../GLOSSARY.md#listing-link): the filing must register the
@@ -96,7 +103,7 @@ class under the US ticker that the link ties the same share class to. A
 registrant named in the settings folder names a company, not a share class, so
 it does not support the comparison for a Canadian ticker.
 
-Unsupported classes (including ADR/ADS and multiple common classes), ambiguous
+Unsupported classes (including ADR/ADS and two traded common classes), ambiguous
 filings, data source failures, and explicit historical requests leave the comparison
 unavailable with a reason. They do not invalidate an otherwise valid Graham Number.
 
@@ -391,21 +398,39 @@ Some preferred shares have cumulative dividends: when the company skips a paymen
 - **Source:** Benjamin Graham, [*The Interpretation of Financial Statements*](https://archive.org/details/interpretationof00grah), chapter 20, page 41: "Where there are preferred dividend arrears, these should be deducted as well in arriving at the book value for common."
 - **Limit:** The amount is subtracted when a US company states it for the company as a whole. An amount that a report states only for each series of preferred shares is not found, and neither is the amount of a company that reports under IFRS. Book value is then too high by that amount.
 
-### Missing equity lines are used only when the filing's own figures add up exactly
+### A company has no preferred shares only when its newest annual report shows it
 
-This covers a filing that does not show preferred shares at all, and one that tags only one of its equity totals. See [equity lines that a filing does not tag](../FINANCE_MATH.md#equity-lines-that-a-filing-does-not-tag).
+A stated zero shows it. So does a balance sheet whose equity lines add up without preferred shares, and a report that gives no preferred share, amount or dividend anywhere in its data. See [companies without preferred shares](../FINANCE_MATH.md#companies-without-preferred-shares).
 
-- **Why:** An exact sum is evidence. A guess or a rounding tolerance could hide preferred shares or a part that others own.
-- **Rejected:** assuming zero, or allowing a small difference.
+- **Why:** Most companies have none, and each says so in its own way. A mistake here would give a book value that partly belongs to others.
+- **Rejected:** taking a missing line as zero without looking further, or using the count of an older report.
+- **Source:** No published source. This is a project choice.
+
+### Shares of several classes are counted together
+
+A company can have a class of common shares that is not traded, often held by its founders. Its shares are added to the traded ones, but only when the company reports one figure of earnings per share for all of them.
+
+- **Why:** Each share then has the same claim on the company, so each one counts in book value per share.
+- **Rejected:** counting only the traded shares, which would make book value per share too high.
+- **Source:** No published source. This is a project choice.
+- **Limit:** A company with two traded classes of common shares, such as Alphabet, gets no Graham Number.
+
+### Missing equity lines are used only when the filing supports them
+
+This covers a filing that tags only one of its equity totals. See [equity lines that a filing does not tag](../FINANCE_MATH.md#equity-lines-that-a-filing-does-not-tag).
+
+- **Why:** A guess or a rounding tolerance could hide a part that others own.
+- **Rejected:** assuming that nobody else owns a part of the company, or allowing a small difference.
 - **Source:** No published source. This is a project choice.
 
 ### Book value is divided by the shares at the year-end
 
-The number of common shares is the one at the same date as the balance sheet.
+The number of common shares is the one at the same date as the balance sheet. When the report gives no number for that date, the one on its cover page is used, and the result shows its date.
 
-- **Why:** Both figures then describe the same day.
+- **Why:** Both figures then describe the same day. The cover page gives the closest number when there is none for the year-end.
 - **Rejected:** the average number of shares over the year, which [some definitions use](https://www.accountingtools.com/articles/book-value-per-share).
 - **Source:** No published source. This is a project choice.
+- **Limit:** A cover page number is some weeks newer, so shares bought back or sold in that time change the result slightly.
 
 ### A company that reports under IFRS gets a book value only when its share classes can be separated
 

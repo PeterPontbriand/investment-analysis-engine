@@ -17,6 +17,7 @@ from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.metric_result import ReasonCode
 from investment_analysis_engine.core.provider_failure_kind import ProviderFailureKind, ProviderFailureRecord
 from investment_analysis_engine.data.financial.facts import (
+    COVER_PAGE_BASIS,
     UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE,
     FactsNotAvailableAsOf,
     FinancialFactRequest,
@@ -64,7 +65,7 @@ class _Provider:
         *,
         effective_as_of: datetime,  # noqa: ARG002
     ) -> tuple[ProviderFact, ...]:
-        answer = self.answers.get(request.field_name, ())
+        answer = () if request.basis == COVER_PAGE_BASIS else self.answers.get(request.field_name, ())
         if isinstance(answer, BaseException):
             raise answer
         return tuple(answer)

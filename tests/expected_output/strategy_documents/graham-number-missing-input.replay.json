@@ -35,7 +35,7 @@
     "provenance": null
   },
   "reason_code": "insufficient_history",
-  "reason": "Earnings per share is unavailable: Insufficient eligible fiscal-year EPS observations: found 0 distinct period(s), need 3.",
+  "reason": "Earnings per share is unavailable: The average needs earnings per share for three fiscal years, and the company's filings give none that can be used.",
   "explanation": {
     "needs": "The Graham Number needs earnings per share: the average of diluted earnings per share over the last three fiscal years.",
     "found": "The earnings per share that SEC EDGAR gave for MISSING covers less time than the method needs.",
@@ -97,7 +97,7 @@
       "field_name": "eps",
       "stage": "derivation",
       "outcome": "unavailable",
-      "message": "Insufficient eligible fiscal-year EPS observations: found 0 distinct period(s), need 3."
+      "message": "The average needs earnings per share for three fiscal years, and the company's filings give none that can be used."
     },
     {
       "field_name": "security_identity",

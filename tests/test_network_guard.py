@@ -7,7 +7,7 @@ as every other test sees them. No live call is made: the guards reject it before
 import pytest
 
 from scripts.repository_root import REPOSITORY_ROOT
-from tests._network_guard import is_loopback_address
+from tests._network_guard import PROXY_VARIABLES, is_loopback_address
 
 pytest_plugins = ["pytester"]
 
@@ -155,6 +155,26 @@ def test_explicit_socket_stub_overrides_the_guard(pytester: pytest.Pytester) -> 
         """,
     )
     result.assert_outcomes(passed=1)
+
+
+def test_a_request_is_blocked_when_the_environment_names_a_proxy_on_this_machine(
+    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in PROXY_VARIABLES:
+        monkeypatch.setenv(name, "http://127.0.0.1:9")
+    result = _run(
+        pytester,
+        """
+        from urllib.request import urlopen
+
+        def test_urllib() -> None:
+            try:
+                urlopen("https://203.0.113.1/", timeout=1)
+            except Exception:
+                pass
+        """,
+    )
+    result.assert_outcomes(passed=1, errors=1)
 
 
 def test_external_host_lookup_fails_the_test_before_a_dns_query_even_when_swallowed(

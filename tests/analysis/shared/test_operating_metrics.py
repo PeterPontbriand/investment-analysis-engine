@@ -99,6 +99,25 @@ def test_ebit_is_unavailable_without_operating_income_and_is_not_rebuilt_from_pr
     _unavailable(compute_ebit(None), ReasonCode.MISSING_FACT)
 
 
+def test_ebit_without_operating_income_is_pretax_income_plus_interest_expense() -> None:
+    pretax, interest = synthetic("pretax_income", 900.0), synthetic("interest_expense", 100.0)
+    evidence = compute_ebit(None, pretax, interest)
+    assert _value(evidence) == 1_000.0
+    assert [operand.name for operand in evidence.operands] == ["pretax_income", "interest_expense"]
+    assert evidence.diagnostics == ("Operating income is not reported; EBIT is pretax income plus interest expense.",)
+    reported = compute_ebit(synthetic("operating_income", 950.0), pretax, interest)
+    assert (_value(reported), reported.diagnostics) == (950.0, ())
+
+
+def test_ebit_is_refused_when_one_of_its_parts_is_missing_too() -> None:
+    for evidence, missing in (
+        (compute_ebit(None, synthetic("pretax_income", 900.0), None), "interest expense"),
+        (compute_ebit(None, None, synthetic("interest_expense", 100.0)), "pretax income"),
+    ):
+        _unavailable(evidence, ReasonCode.MISSING_FACT)
+        assert missing in (evidence.result.reason or "")
+
+
 def test_depreciation_and_amortization_is_the_reported_figure() -> None:
     assert _value(compute_depreciation_and_amortization(annual("HON", F.DEPRECIATION_AND_AMORTIZATION))) == 1_388e6
     _unavailable(

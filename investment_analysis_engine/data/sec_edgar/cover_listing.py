@@ -303,6 +303,7 @@ _SHARE_DESIGNATIONS = (
     "class a ordinary shares",
     "class c capital stock",
     "ordinary shares",
+    "class a subordinate voting shares",
 )
 # An amount is a decimal ("$0.01", "$.01") or a mixed fraction ("$1-2/3").
 _PAR = r"\$(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+|[0-9]+-[0-9]+/[0-9]+)"

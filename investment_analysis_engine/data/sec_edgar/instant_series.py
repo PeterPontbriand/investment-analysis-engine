@@ -119,6 +119,11 @@ _DERIVATION_TRANSFORMATION: Final = (
 # it: stockholders' equity plus the noncontrolling interest, where one is tagged. The sum is accepted only when total
 # liabilities, temporary equity and the sum equal total liabilities and equity exactly in the same filing, so an
 # untagged amount can never be left out.
+#
+# A balance sheet that tags neither total liabilities nor total equity including noncontrolling interest cannot be
+# proven that way. Total equity is then stockholders' equity plus the noncontrolling interest, where one is tagged, and
+# total liabilities are the rest of the balance sheet. That is done only when nothing in the filing points to an
+# amount it does not place: an outside owner's interest or temporary equity the two names above do not cover.
 _STOCKHOLDERS_EQUITY: Final = "StockholdersEquity"
 _NONCONTROLLING: Final = "MinorityInterest"
 _LIABILITIES: Final = "Liabilities"
@@ -126,6 +131,19 @@ _TOTAL_EQUITY_TRANSFORMATION: Final = (
     "stockholders' equity + noncontrolling interest where tagged; proven by total liabilities + temporary equity + "
     "the sum = total liabilities and equity"
 )
+_UNPROVEN_TOTAL_EQUITY_TRANSFORMATION: Final = (
+    "stockholders' equity + noncontrolling interest where tagged; the filing tags no total of liabilities, and nothing "
+    "else that belongs to outside owners"
+)
+_OUTSIDE_OWNERS_PREFIXES: Final = (
+    "MinorityInterest",
+    "NetIncomeLossAttributableToNoncontrollingInterest",
+    "NetIncomeLossAttributableToRedeemableNoncontrollingInterest",
+    "RedeemableNoncontrollingInterest",
+    "StockholdersEquityAttributableToNoncontrollingInterest",
+    "TemporaryEquity",
+)
+"""How the name of a concept starts that is an amount of outside owners or of temporary equity."""
 
 
 @dataclass(frozen=True)
@@ -236,6 +254,9 @@ SEC_DERIVED_COMMON_SHARES_FIELD: Final = (
     f"derived:{US_GAAP}:{SHARES_ISSUED_CONCEPT}-{US_GAAP}:{TREASURY_SHARES_CONCEPT}"
 )
 """The provider field of a common share count derived as issued less treasury shares."""
+SEC_CLASS_COMMON_SHARES_FIELD: Final = f"classes:{US_GAAP}:{US_GAAP_SHARES_OUTSTANDING_CONCEPT}"
+"""The provider field of a common share count added up from the counts a filing states for each share class."""
+CLASS_SHARES_TRANSFORMATION: Final = "the common shares outstanding of every share class, added up"
 _DIRECT_SHARE_CONCEPT: Final[Mapping[str, str]] = {
     US_GAAP: US_GAAP_SHARES_OUTSTANDING_CONCEPT,
     IFRS_FULL: IFRS_SHARES_OUTSTANDING_CONCEPT,
@@ -605,6 +626,8 @@ def _derive_total_liabilities(
     """
     equity_total = _observations(source, US_GAAP, _LIABILITIES_AND_EQUITY).usable
     equity = _observations(source, US_GAAP, _EQUITY_WITH_NONCONTROLLING).usable
+    if not any(item.end == day for item in equity):
+        return _derive_from_stockholders_equity(request, source, day)
     temporary = [_observations(source, US_GAAP, name).usable for name in _TEMPORARY_EQUITY]
     accessions = sorted(
         {item.accession for item in equity_total if item.end == day}
@@ -652,6 +675,92 @@ def _derive_total_liabilities(
         terms=terms_used,
         transformation=_DERIVATION_TRANSFORMATION,
     )
+
+
+def _derive_from_stockholders_equity(  # noqa: PLR0911
+    request: InstantSeriesRequest, source: InstantSource, day: date
+) -> ProviderFact | InstantAbsence | None:
+    """Derive total liabilities or total equity at ``day`` from a balance sheet that tags neither total.
+
+    The newest eligible filing that tags stockholders' equity and total liabilities and equity at ``day`` supplies
+    every term. Returns ``None`` when no filing tags both, when the filing tags total liabilities, or when it points to
+    an amount of outside owners that is not one of the terms.
+    """
+    equity_items = _observations(source, US_GAAP, _STOCKHOLDERS_EQUITY).usable
+    total_items = _observations(source, US_GAAP, _LIABILITIES_AND_EQUITY).usable
+    accessions = {item.accession for item in equity_items if item.end == day} & {
+        item.accession for item in total_items if item.end == day
+    }
+    if not accessions:
+        return None
+    accession = max(accessions, key=lambda item: source.acceptance_by_accession[item])
+    if _one_value(_observations(source, US_GAAP, _LIABILITIES).usable, accession, day) is not None:
+        return None
+    equity, total = (_one_value(items, accession, day) for items in (equity_items, total_items))
+    noncontrolling = _one_value(_observations(source, US_GAAP, _NONCONTROLLING).usable, accession, day)
+    if any(isinstance(term, _Conflict) for term in (equity, total, noncontrolling)):
+        return _absence(day, InstantAbsenceReason.CONFLICT, f"The terms of the balance sheet disagree at {day}.")
+    assert isinstance(equity, _Observation)
+    assert isinstance(total, _Observation)
+    placed = frozenset({_NONCONTROLLING}) if isinstance(noncontrolling, _Observation) else frozenset()
+    if points_to_outside_owners(source.company_facts, accession, day, placed=placed):
+        return None
+    equity_terms = [(_STOCKHOLDERS_EQUITY, equity)]
+    if isinstance(noncontrolling, _Observation):
+        equity_terms.append((_NONCONTROLLING, noncontrolling))
+    if len({total.currency, *(term.currency for _, term in equity_terms)}) != 1:
+        return _absence(
+            day, InstantAbsenceReason.BASIS_MISMATCH, f"The terms of the balance sheet at {day} differ in currency."
+        )
+    equity_sum = sum((Decimal(str(term.value)) for _, term in equity_terms), Decimal(0))
+    if request.field_name is FinancialField.TOTAL_EQUITY:
+        return _derived_fact(
+            request,
+            source,
+            day=day,
+            accession=accession,
+            value=float(equity_sum),
+            terms=[*equity_terms, (_LIABILITIES_AND_EQUITY, total)],
+            transformation=_UNPROVEN_TOTAL_EQUITY_TRANSFORMATION,
+        )
+    value = float(Decimal(str(total.value)) - equity_sum)
+    if value < 0:
+        return _absence(day, InstantAbsenceReason.CONFLICT, f"The derived total liabilities at {day} is negative.")
+    return _derived_fact(
+        request,
+        source,
+        day=day,
+        accession=accession,
+        value=value,
+        terms=[(_LIABILITIES_AND_EQUITY, total), *equity_terms],
+        transformation=f"total liabilities and equity - ({_UNPROVEN_TOTAL_EQUITY_TRANSFORMATION})",
+    )
+
+
+def points_to_outside_owners(
+    company_facts: Mapping[object, object], accession: str, day: date, *, placed: frozenset[str] = frozenset()
+) -> bool:
+    """Return whether the filing tags an amount of outside owners at ``day``, or for a period that ends then.
+
+    An amount of zero does not count, and neither does a concept in ``placed``, which the caller has taken in.
+    """
+    facts = company_facts.get("facts")
+    group = facts.get(US_GAAP) if isinstance(facts, Mapping) else None
+    for name in group if isinstance(group, Mapping) else ():
+        if not isinstance(name, str) or not name.startswith(_OUTSIDE_OWNERS_PREFIXES) or name in placed:
+            continue
+        for unit_name, observations in _concept_units(company_facts, US_GAAP, name).items():
+            if _currency(unit_name) is None or not isinstance(observations, Sequence):
+                continue
+            if any(
+                isinstance(item, Mapping)
+                and item.get("accn") == accession
+                and item.get("end") == day.isoformat()
+                and item.get("val") != 0
+                for item in observations
+            ):
+                return True
+    return False
 
 
 def _derived_fact(  # noqa: PLR0913
@@ -719,6 +828,8 @@ def _derive_total_equity(
         _observations(source, US_GAAP, name).usable
         for name in (_STOCKHOLDERS_EQUITY, _LIABILITIES, _LIABILITIES_AND_EQUITY)
     ]
+    if not any(item.end == day for item in required[1]):
+        return _derive_from_stockholders_equity(request, source, day)
     accessions = sorted(
         set.intersection(*({item.accession for item in items if item.end == day} for items in required)),
         key=lambda accession: source.acceptance_by_accession[accession],
