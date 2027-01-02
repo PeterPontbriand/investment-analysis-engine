@@ -3,15 +3,11 @@
 A connected computer keeps ``host-connection.json`` in the settings folder: the host's name on the Suite link, its own
 credential and the backup key. Every exchange first asks the link where the host's engine answers, so a restart or a
 new port on either side needs no action.
-
-:class:`HostSync` runs in the engine service. On an Engine host it shares the service's port over the link and makes a
-backup after the data changed. On a connected computer it copies the host's backups that are worth keeping.
 """
 
 import http.client
 import json
 import logging
-import threading
 import time
 from collections.abc import Callable, Sequence
 from datetime import datetime
@@ -23,11 +19,10 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from investment_analysis_engine.application.backup_copies import (
     BackupCopyError,
     CopyReport,
-    make_host_backup,
     pull_backups,
 )
-from investment_analysis_engine.application.engine_host import computer_name, read_host
-from investment_analysis_engine.application.link import LinkError, OpenedAddress, open_engine, share
+from investment_analysis_engine.application.engine_host import computer_name
+from investment_analysis_engine.application.link import OpenedAddress, open_engine
 from investment_analysis_engine.application.service import write_private_file
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.clock import utc_now
@@ -55,9 +50,6 @@ REQUEST_TIMEOUT_SECONDS: Final = 30.0
 
 ANSWER_POLL_SECONDS: Final = 2.0
 """How often a waiting connection request is read again."""
-
-START_DELAY_SECONDS: Final = 5.0
-"""How long after the service starts the first pass waits."""
 
 _CHUNK: Final = 1024 * 1024
 _NO_TOKEN_STATUSES: Final = (401, 403)
@@ -87,6 +79,8 @@ class Connection(BaseModel):
     engine_name: str
     credential: str
     backup_key: str | None
+    counter: int = 0
+    """The failover counter of the host this computer is connected to, as it last said."""
     active: bool = False
     """Whether the apps on this computer use the host's data. A file written before this field existed reads as
     false, so its apps go on using this computer's own data until the user connects again."""
@@ -129,11 +123,12 @@ def use_this_computer(folder: Path) -> Connection | None:
     if connection is None or not connection.active:
         return connection
     kept = connection.model_copy(update={"active": False})
-    _save_connection(folder, kept)
+    save_connection(folder, kept)
     return kept
 
 
-def _save_connection(folder: Path, connection: Connection) -> None:
+def save_connection(folder: Path, connection: Connection) -> None:
+    """Keep the connection, replacing any earlier one."""
     write_private_file(folder / CONNECTION_FILE_NAME, connection.model_dump_json(indent=2) + "\n")
 
 
@@ -239,6 +234,9 @@ class HostBackupSource:
                     engine_version=item.engine_version,
                     revision=item.revision,
                     size_bytes=item.size_bytes,
+                    database_id=item.database_id,
+                    failover_counter=item.failover_counter,
+                    final=item.final,
                 ),
                 item.sha256,
             )
@@ -266,13 +264,12 @@ def client_of(settings: ProjectSettings, connection: Connection) -> HostClient:
     return HostClient(address, connection.credential, connection.host)
 
 
-def host_answers(settings: ProjectSettings, connection: Connection) -> bool:
-    """Return whether the connected Engine host answers as an Engine host now."""
+def _host_counter(address: OpenedAddress, credential: str, computer: str) -> int:
+    """Return the failover counter of the host, or zero when it cannot say."""
     try:
-        client_of(settings, connection).document("GET", BACKUPS_PATH, HostBackupListDocument)
-    except (LinkError, BackupCopyError):
-        return False
-    return True
+        return HostClient(address, credential, computer).document("GET", STATE_PATH, HostStateDocument).counter
+    except BackupCopyError:
+        return 0
 
 
 def connect(
@@ -309,8 +306,15 @@ def connect(
         except HostRefusedError:
             pass
         else:
-            moved = kept.model_copy(update={"host": computer, "engine_name": listed.engine_name, "active": True})
-            _save_connection(folder, moved)
+            moved = kept.model_copy(
+                update={
+                    "host": computer,
+                    "engine_name": listed.engine_name,
+                    "active": True,
+                    "counter": _host_counter(address, kept.credential, computer),
+                }
+            )
+            save_connection(folder, moved)
             return moved
     anonymous = HostClient(address, None, computer)
     body = json.dumps({"computer_name": computer_name()}, ensure_ascii=False).encode("utf-8")
@@ -332,8 +336,9 @@ def connect(
         credential=outcome.credential,
         backup_key=outcome.backup_key,
         active=True,
+        counter=_host_counter(address, outcome.credential, computer),
     )
-    _save_connection(folder, connection)
+    save_connection(folder, connection)
     return connection
 
 
@@ -348,68 +353,12 @@ def pull_from_host(settings: ProjectSettings, *, clock: Callable[[], datetime] =
     if connection is None:
         return None
     source = HostBackupSource(client_of(settings, connection))
-    return pull_backups(settings, source, keep=settings.backup_pull_keep, clock=clock)
-
-
-def sync_once(settings: ProjectSettings, port: int, *, clock: Callable[[], datetime] = utc_now) -> None:
-    """Do one pass: serve as the Engine host, or copy the connected host's backups.
-
-    Raises:
-        LinkError: If the link cannot be used.
-        BackupCopyError: If the connected host does not answer or refuses.
-        BackupFailedError: If the Engine host's backup could not be made.
-    """
-    state = read_host(settings.config_dir)
-    if state.offering:
-        if settings.host_backup_enabled:
-            make_host_backup(settings, has_paired_computers=bool(state.computers))
-        share(settings, port)
-    elif settings.backup_pull_enabled:
-        pull_from_host(settings, clock=clock)
-
-
-class HostSync:
-    """Runs :func:`sync_once` in the background of the engine service."""
-
-    def __init__(
-        self,
-        settings: ProjectSettings,
-        port: int,
-        *,
-        clock: Callable[[], datetime] = utc_now,
-        start_delay_seconds: float = START_DELAY_SECONDS,
-    ) -> None:
-        """Keep what the job needs; nothing runs until :meth:`start`."""
-        self._settings = settings
-        self._port = port
-        self._clock = clock
-        self._start_delay = start_delay_seconds
-        self._stopping = threading.Event()
-        self._thread: threading.Thread | None = None
-
-    def start(self) -> None:
-        """Start the thread."""
-        if self._thread is not None:
-            raise RuntimeError("The Engine host job already started.")
-        self._thread = threading.Thread(target=self._run, name="engine-host", daemon=True)
-        self._thread.start()
-
-    def stop(self) -> None:
-        """Ask the thread to end and wait for it."""
-        self._stopping.set()
-        if self._thread is not None:
-            self._thread.join()
-
-    def _run(self) -> None:
-        wait = self._start_delay
-        while not self._stopping.wait(wait):
-            try:
-                sync_once(self._settings, self._port, clock=self._clock)
-            except (LinkError, BackupCopyError) as exc:
-                logger.warning("%s", exc)
-            except Exception:
-                logger.warning("The pass of the Engine host job stopped early.", exc_info=True)
-            wait = self._settings.backup_pull_interval_minutes * 60
+    report = pull_backups(settings, source, keep=settings.backup_pull_keep, clock=clock)
+    text = fetched.read_state(settings, fetched.HOST_SOURCE)
+    counter = connection.counter if text is None else HostStateDocument.model_validate_json(text).counter
+    if counter != connection.counter:
+        save_connection(settings.config_dir, connection.model_copy(update={"counter": counter}))
+    return report
 
 
 __all__ = [
@@ -417,22 +366,19 @@ __all__ = [
     "BACKUPS_PATH",
     "CONNECTIONS_PATH",
     "CONNECTION_FILE_NAME",
-    "START_DELAY_SECONDS",
     "STATE_PATH",
     "Connection",
     "ConnectionNotAllowedError",
     "HostBackupSource",
     "HostClient",
     "HostRefusedError",
-    "HostSync",
     "HostUnreachableError",
     "active_connection",
     "client_of",
     "connect",
     "forget_connection",
-    "host_answers",
     "pull_from_host",
     "read_connection",
-    "sync_once",
+    "save_connection",
     "use_this_computer",
 ]

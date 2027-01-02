@@ -33,10 +33,16 @@ from investment_analysis_engine.data.repositories.database_errors import (
     DatabaseReason,
     storage_reason,
 )
+from investment_analysis_engine.data.repositories.failover import read_failover_counter
 from investment_analysis_engine.data.repositories.readiness import DatabaseState, inspect_database
 from investment_analysis_engine.data.repositories.readiness_lock import readiness_lock
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
-from investment_analysis_engine.data.repositories.workspaces import COPY_MARKER, database_file, working_copies
+from investment_analysis_engine.data.repositories.workspaces import (
+    COPY_MARKER,
+    database_file,
+    read_only_connection,
+    working_copies,
+)
 
 BACKUPS_FOLDER: Final = "backups"
 """The folder, beside the user's database file, that holds one subfolder of backups per database file."""
@@ -97,6 +103,9 @@ class BackupRecord:
         engine_version: The version of the engine that made it.
         revision: The revision of the database schema the backup holds; ``None`` when it holds none yet.
         size_bytes: The size of the backup in bytes.
+        database_id: The identity of the database the backup holds; ``None`` when the description does not record it.
+        failover_counter: The failover counter of the computer when the backup was made.
+        final: Whether it is the last backup an Engine host made when the user stopped it, for a planned move.
     """
 
     id: str
@@ -105,6 +114,9 @@ class BackupRecord:
     engine_version: str
     revision: str | None
     size_bytes: int
+    database_id: str | None = None
+    failover_counter: int = 0
+    final: bool = False
 
 
 def _database_path(settings: ProjectSettings) -> Path:
@@ -174,6 +186,9 @@ def _read_record(folder: Path, backup_id: str) -> BackupRecord:
             engine_version=str(data["engine_version"]),
             revision=None if revision is None else str(revision),
             size_bytes=database.stat().st_size,
+            database_id=None if data.get("database_id") is None else str(data["database_id"]),
+            failover_counter=int(data.get("failover_counter", 0)),
+            final=bool(data.get("final", False)),
         )
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise BackupNotFoundError("There is no backup with that identifier.") from exc
@@ -212,7 +227,22 @@ def _delete_files(folder: Path, backup_id: str) -> None:
             (folder / f"{backup_id}{suffix}").unlink()
 
 
-def create_backup(settings: ProjectSettings, kind: BackupKind, engine_version: str) -> BackupRecord:
+def identity_of_file(path: Path) -> str | None:
+    """Return the identity a database file holds, or ``None`` when it holds none or cannot be read."""
+    try:
+        connection = read_only_connection(path, 5.0)
+        try:
+            row = connection.execute("SELECT database_id FROM database_identity WHERE singleton = 1").fetchone()
+        finally:
+            connection.close()
+    except (sqlite3.Error, OSError):
+        return None
+    return None if row is None else str(row[0])
+
+
+def create_backup(
+    settings: ProjectSettings, kind: BackupKind, engine_version: str, *, final: bool = False
+) -> BackupRecord:
     """Make a consistent backup of the user's database, verify it and record it.
 
     The copy is made with SQLite's online backup while other connections keep working. It is kept only when it opens
@@ -222,6 +252,7 @@ def create_backup(settings: ProjectSettings, kind: BackupKind, engine_version: s
         settings: The settings whose database is backed up.
         kind: Why the backup is made.
         engine_version: The version of the running engine, recorded with the backup.
+        final: Whether it is the last backup of an Engine host that the user stops.
 
     Raises:
         BackupFailedError: If there is no database to back up, or the copy could not be made or did not verify; no
@@ -233,12 +264,12 @@ def create_backup(settings: ProjectSettings, kind: BackupKind, engine_version: s
     folder = _folder(path)
     moment = utc_now()
     partial = folder / f"{uuid.uuid4().hex}{_PARTIAL_SUFFIX}"
-    final: Path | None = None
+    final_path: Path | None = None
     description: Path | None = None
     try:
         folder.mkdir(parents=True, exist_ok=True)
         backup_id = _new_id(folder, moment)
-        final = folder / f"{backup_id}{_DATABASE_SUFFIX}"
+        final_path = folder / f"{backup_id}{_DATABASE_SUFFIX}"
         description = folder / f"{backup_id}{_DESCRIPTION_SUFFIX}"
         source = sqlite3.connect(path, timeout=settings.database_busy_timeout_ms / 1_000)
         try:
@@ -253,22 +284,25 @@ def create_backup(settings: ProjectSettings, kind: BackupKind, engine_version: s
             source.close()
         if verdict != [("ok",)]:
             raise BackupFailedError("The backup did not pass its check, so it was not kept.")
-        os.replace(partial, final)
+        os.replace(partial, final_path)
         data = {
             "created_at": moment.isoformat(timespec="seconds").replace("+00:00", "Z"),
             "kind": kind.value,
             "engine_version": engine_version,
             "revision": revision,
+            "database_id": identity_of_file(final_path),
+            "failover_counter": read_failover_counter(settings),
+            "final": final,
         }
         pending = description.with_name(description.name + _PARTIAL_SUFFIX)
         pending.write_text(json.dumps(data, sort_keys=True, ensure_ascii=False), encoding="utf-8")
         os.replace(pending, description)
         record = _read_record(folder, backup_id)
     except BackupFailedError:
-        _discard(partial, final, description)
+        _discard(partial, final_path, description)
         raise
     except (sqlite3.Error, OSError) as exc:
-        _discard(partial, final, description)
+        _discard(partial, final_path, description)
         raise BackupFailedError("The backup could not be made. Check the available storage and try again.") from exc
     if kind in _AUTOMATIC_KINDS or kind is BackupKind.AUTOMATIC:
         _prune_automatic(folder, settings)
@@ -329,13 +363,27 @@ def restore_backup(settings: ProjectSettings, backup_id: str, engine_version: st
         BackupFailedError: If the data being replaced could not be backed up; nothing is changed then.
         DatabaseError: If the database is in use by another process and cannot be replaced.
     """
-    path = _database_path(settings)
-    folder = _folder(path)
+    folder = _folder(_database_path(settings))
     record = _read_record(folder, backup_id)
+    restore_file(settings, folder / f"{backup_id}{_DATABASE_SUFFIX}", engine_version)
+    return record
+
+
+def restore_file(settings: ProjectSettings, source: Path, engine_version: str) -> None:
+    """Replace the user's database with the database file ``source``, as :func:`restore_backup` does.
+
+    It is for the other modules of this package, which hold backups that another computer made.
+
+    Raises:
+        BackupIncompatibleError: If the file is damaged or was made by a newer engine.
+        BackupFailedError: If the data being replaced could not be backed up; nothing is changed then.
+        DatabaseError: If the database is in use by another process and cannot be replaced.
+    """
+    path = _database_path(settings)
     staging = path.with_name(f"{path.stem}{COPY_MARKER}restore-{uuid.uuid4().hex}{_DATABASE_SUFFIX}")
     try:
         try:
-            shutil.copyfile(folder / f"{backup_id}{_DATABASE_SUFFIX}", staging)
+            shutil.copyfile(source, staging)
             checked = SQLiteDatabase(settings.model_copy(update={"database_url": _url_of(staging)}))
             try:
                 state = inspect_database(checked).state
@@ -362,7 +410,6 @@ def restore_backup(settings: ProjectSettings, backup_id: str, engine_version: st
     finally:
         _discard(staging)
         _remove_side_files(staging)
-    return record
 
 
 def _url_of(path: Path) -> str:

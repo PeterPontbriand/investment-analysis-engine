@@ -280,6 +280,35 @@ def load_store(folder: Path, *, clock: Callable[[], datetime] = utc_now) -> Serv
     return change_store(folder, lambda store: (store, store), clock=clock)
 
 
+def take_over_store(folder: Path, host: ServiceStore) -> None:
+    """Take the users, database registry and workspaces of an Engine host whose data this computer now serves.
+
+    The apps registered on this computer stay registered, as clients of the host's administrator, and this computer's
+    sample workspaces stay with it.
+
+    Raises:
+        ServiceStoreUnreadableError: If the file exists but is not a store this engine can read.
+        TimeoutError: If another process holds the store's lock for too long.
+    """
+    owner = host.administrator().user_id
+
+    def change(store: ServiceStore) -> tuple[ServiceStore, None]:
+        hosted = tuple(item for item in host.workspaces if item.kind is WorkspaceKind.USER)
+        names = {(item.owner_user_id, item.name) for item in hosted}
+        samples = tuple(
+            item.model_copy(update={"owner_user_id": owner})
+            for item in store.workspaces
+            if item.kind is WorkspaceKind.SAMPLE and (owner, item.name) not in names
+        )
+        clients = tuple(item.model_copy(update={"user_id": owner}) for item in store.clients)
+        taken = ServiceStore(
+            users=host.users, databases=host.databases, workspaces=(*hosted, *samples), clients=clients
+        )
+        return taken, None
+
+    change_store(folder, change)
+
+
 class StoreCache:
     """The store of one settings folder, read again only when the file changes.
 
@@ -336,5 +365,6 @@ __all__ = [
     "load_store",
     "new_store",
     "read_store",
+    "take_over_store",
     "token_hash",
 ]

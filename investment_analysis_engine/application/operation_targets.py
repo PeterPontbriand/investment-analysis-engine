@@ -88,6 +88,8 @@ LOCAL_OPERATIONS: Final = frozenset(
         "delete_workspace",
         "request_host_connection",
         "get_host_connection",
+        "get_host_role",
+        "get_host_work",
         "list_host_backups",
         "get_host_backup",
         "get_host_state",

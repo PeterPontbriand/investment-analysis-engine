@@ -67,7 +67,9 @@ from investment_analysis_engine.workspace_documents.engine_host import (
     HostBackupListDocument,
     HostConnectionDocument,
     HostConnectionRequestedDocument,
+    HostRoleDocument,
     HostStateDocument,
+    HostWorkDocument,
 )
 from investment_analysis_engine.workspace_documents.portfolio_analyses import (
     PortfolioAnalysesListDocument,
@@ -1042,10 +1044,30 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
     ),
     RouteSpec(
         "GET",
+        "/v1/host/role",
+        "get_host_role",
+        "Report whether this computer is an Engine host, and its failover counter when it is. It needs no token and "
+        "says nothing else.",
+        (),
+        _responses((HostRoleDocument,), database=False),
+        scope=Scope.READ,
+        open=True,
+    ),
+    RouteSpec(
+        "GET",
+        "/v1/host/work",
+        "get_host_work",
+        "Report whether a refresh or a portfolio analysis runs or waits, so that `ian host stop` can wait for it.",
+        (),
+        _responses((HostWorkDocument,), database=False),
+        scope=Scope.READ,
+    ),
+    RouteSpec(
+        "GET",
         "/v1/host/backups",
         "list_host_backups",
-        "List the backups this Engine host made, newest first, each with its SHA-256. Only a confirmed computer's "
-        "credential or the backup key opens it.",
+        "List the backups this computer offers, newest first, each with its SHA-256: its own as the Engine host, or "
+        "the copies it fetched from the host. Only a confirmed computer's credential or the backup key opens it.",
         (),
         _responses((HostBackupListDocument,), database=True),
         scope=Scope.READ,
@@ -1054,7 +1076,7 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "GET",
         "/v1/host/backups/{backup_id}",
         "get_host_backup",
-        "Send the database file of one backup this Engine host made. Only a confirmed computer's credential or the "
+        "Send the database file of one backup this computer offers. Only a confirmed computer's credential or the "
         "backup key opens it.",
         (_help_path("backup_id", "The backup's identifier, as the host's list of backups gives it."),),
         _responses((), database=True),
@@ -1065,7 +1087,7 @@ ROUTES: Final[tuple[RouteSpec, ...]] = (
         "GET",
         "/v1/host/state",
         "get_host_state",
-        "Report what travels with this Engine host's backups: the confirmed computers, the backup key and the "
+        "Report what travels with the backups this computer offers: the confirmed computers, the backup key and the "
         "service store, with the hashes of credentials and tokens and never one of them. Only a confirmed computer's "
         "credential or the backup key opens it.",
         (),

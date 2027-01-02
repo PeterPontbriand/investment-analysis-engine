@@ -26,7 +26,7 @@ from investment_analysis_engine.data.repositories.workspaces import database_fil
 
 logger = logging.getLogger(__name__)
 
-HOST_SOURCE: Final = "host"
+HOST_SOURCE: Final = fetched.HOST_SOURCE
 """The folder name of the backups copied from the Engine host."""
 
 KEPT_COPIES: Final = 11

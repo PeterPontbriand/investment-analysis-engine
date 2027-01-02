@@ -1232,6 +1232,23 @@ host answers. The other computer then uses the host's data and copies the host's
 `ian host use --this-computer` switches it back to its own data. `ian host status`, `computers`, `remove`, `pull` and
 `stop` show and change this.
 
+#### Moving the Engine host
+
+To move the host on purpose, run `ian host stop` on the old host and then `ian host promote` on the new one, which must
+be connected to it. Keep the old host on until the new one has taken over. `stop` makes a last backup and waits if a
+refresh or an analysis runs. `promote` restores that backup, and the other computers, the old host included, then turn
+to the new host by themselves. A computer that is switched off does so when it next starts.
+
+If the host is gone, run `ian host promote` on a connected computer. It asks the other computers for the newest backup
+of the host's data, names those that did not answer and asks whether to continue. Then it backs up its own data,
+restores that backup and serves it. `--backup ID` chooses an older backup and `--yes` continues without the question.
+After such a failure no other computer switches by itself: run `ian host use NAME` on each one. A computer that was
+connected needs no new number.
+
+The new host takes over the old host's user, name and email, workspaces and connected computers. It keeps its own
+registered applications, so no application registers again. Settings files, strategy settings included, do not travel.
+`promote` refuses while another computer is the host, and it never starts from an older or empty database by itself.
+
 The engine service answers these calls. `POST /v1/host/connections` takes `{"computer_name": "..."}` and answers 202 with
 `request_id`, `number` and `expires_in_seconds`. `GET /v1/host/connections/{request_id}` answers `status`: `waiting`,
 `allowed`, `denied` or `expired`, and on `allowed`, once, the computer's `credential` and the `backup_key`. Neither call
@@ -1239,7 +1256,12 @@ takes a token, and both are refused with an `Origin` header. One request waits a
 is 409 `operation_in_progress`. A computer that does not offer its engine answers 404 `endpoint_not_found`.
 
 `GET /v1/host/backups`, `/v1/host/backups/{backup_id}` and `/v1/host/state` open only for a connected computer's
-credential or the backup key. An application's token gets 403 `scope_not_granted`.
+credential or the backup key. An application's token gets 403 `scope_not_granted`. A connected computer answers them,
+with its copies of the host's backups, to the backup key only.
+
+`GET /v1/host/role` takes no token and answers only `host` (whether the computer is the Engine host) and `counter`,
+which rises by one at each promotion. `GET /v1/host/work` answers `busy`, whether a refresh or a portfolio analysis runs
+or waits, to the service's own credential.
 
 #### While a computer uses the Engine host
 

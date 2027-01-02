@@ -6,17 +6,26 @@ the tokens of registered clients. The credential opens only client registration,
 status and the service stop, so an application registers once and then uses its own token, which records its name.
 """
 
+import logging
 import secrets
 from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
+from investment_analysis_engine.application.backup_copies import BackupCopyError
 from investment_analysis_engine.application.clients import Caller, administrator_caller, caller_of_token
-from investment_analysis_engine.application.engine_host import REQUEST_OPERATIONS, caller_of_credential
-from investment_analysis_engine.application.host_connection import CONNECTIONS_PATH
+from investment_analysis_engine.application.engine_host import (
+    REQUEST_OPERATIONS,
+    backup_key_caller,
+    caller_of_credential,
+)
+from investment_analysis_engine.application.host_connection import CONNECTIONS_PATH, read_connection
+from investment_analysis_engine.application.host_move import ROLE_PATH
 from investment_analysis_engine.application.service_store import StoreCache
 from investment_analysis_engine.core.scopes import Scope
 from investment_analysis_engine.workspace.refresh_records import ORIGIN_API
+
+logger = logging.getLogger(__name__)
 
 type Authenticator = Callable[[str], Caller | None]
 """Returns the caller a presented bearer token stands for, or ``None`` when the token opens nothing."""
@@ -24,7 +33,9 @@ type Authenticator = Callable[[str], Caller | None]
 CREDENTIAL_CALLER_NAME: Final = "administrator credential"
 """The name of the caller that presents the service's administrator credential."""
 
-CREDENTIAL_OPERATIONS: Final = frozenset({"register_client", "get_info", "get_service_status", "stop_service"})
+CREDENTIAL_OPERATIONS: Final = frozenset(
+    {"register_client", "get_info", "get_service_status", "get_host_work", "stop_service"}
+)
 """The operations the service's administrator credential opens: client registration, the description, the status and
 the stop."""
 
@@ -59,9 +70,23 @@ def service_authenticator(credential: str, folder: Path) -> Authenticator:
         store = cache.current()
         if secrets.compare_digest(presented.encode("utf-8"), expected):
             return administrator_caller(store, CREDENTIAL_CALLER_NAME, operations=CREDENTIAL_OPERATIONS)
-        return caller_of_token(store, presented) or caller_of_credential(folder, store, presented)
+        return (
+            caller_of_token(store, presented)
+            or caller_of_credential(folder, store, presented)
+            or backup_key_caller(store, _connected_key(folder), presented)
+        )
 
     return authenticate
+
+
+def _connected_key(folder: Path) -> str | None:
+    """Return the backup key of the Engine host this computer is connected to, whose copies it offers."""
+    try:
+        connection = read_connection(folder)
+    except BackupCopyError as exc:
+        logger.warning("%s", exc)
+        return None
+    return None if connection is None else connection.backup_key
 
 
 def open_request_caller(folder: Path) -> Callable[[str, str], Caller | None]:
@@ -70,7 +95,7 @@ def open_request_caller(folder: Path) -> Callable[[str, str], Caller | None]:
 
     def open_caller(method: str, path: str) -> Caller | None:
         asks = method == "POST" and path == CONNECTIONS_PATH
-        reads = method == "GET" and path.startswith(f"{CONNECTIONS_PATH}/")
+        reads = method == "GET" and (path.startswith(f"{CONNECTIONS_PATH}/") or path == ROLE_PATH)
         if not (asks or reads):
             return None
         return Caller(

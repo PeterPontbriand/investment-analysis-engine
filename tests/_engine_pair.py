@@ -13,22 +13,28 @@ from investment_analysis_engine.api.app import create_app
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.database import open_database
 from investment_analysis_engine.application.engine_host import answer_request, offer, waiting_request
-from investment_analysis_engine.application.host_connection import sync_once
+from investment_analysis_engine.application.host_move import sync_once
 from investment_analysis_engine.application.service import administrator_credential
 from investment_analysis_engine.config import ProjectSettings
 
 _STAND_IN = """
 import json, pathlib, sys
-state = pathlib.Path(__file__).with_suffix(".json")
+ME = __ME__
+state = pathlib.Path(__file__).with_name("network.json")
 known = json.loads(state.read_text()) if state.exists() else {}
 command, args = sys.argv[1], sys.argv[2:]
+mine = known.setdefault(ME, {})
 if command == "share":
-    known["port"] = int(args[1])
-    print(json.dumps({"reply": "sharing", "service": args[0], "port": known["port"]}))
+    mine["port"] = int(args[1])
+    print(json.dumps({"reply": "sharing", "service": args[0], "port": mine["port"]}))
 elif command == "unshare":
+    mine.pop("port", None)
     print(json.dumps({"reply": "unshared"}))
-elif command == "open" and args[2] == "desk":
-    address = f"127.0.0.1:{known['port']}"
+elif command == "list":
+    computers = [{"name": name, "this": name == ME} for name in sorted(known)]
+    print(json.dumps({"reply": "computers", "computers": computers}))
+elif command == "open" and "port" in known.get(args[2], {}):
+    address = f"127.0.0.1:{known[args[2]]['port']}"
     print(json.dumps({"reply": "opened", "address": address, "host": address, "reached": True}))
 else:
     print(json.dumps({"reply": "failed", "reason": "unknown_computer", "message": "No computer has that name."}))
@@ -37,15 +43,15 @@ state.write_text(json.dumps(known))
 """
 
 
-def write_link_program(tmp_path: Path) -> str:
-    """Return a stand-in for ian-link that opens the computer ``desk`` at the port last shared."""
-    script = tmp_path / "stand_in_link.py"
-    script.write_text(_STAND_IN, encoding="utf-8")
+def write_link_program(tmp_path: Path, me: str = "desk") -> str:
+    """Return a stand-in for ian-link on the computer ``me``; the computers of one folder reach each other."""
+    script = tmp_path / f"stand_in_link_{me}.py"
+    script.write_text(_STAND_IN.replace("__ME__", repr(me)), encoding="utf-8")
     if sys.platform == "win32":
-        launcher = tmp_path / "ian-link.cmd"
+        launcher = tmp_path / f"ian-link-{me}.cmd"
         launcher.write_text(f'@"{sys.executable}" "{script}" %*\n', encoding="utf-8")
     else:
-        launcher = tmp_path / "ian-link"
+        launcher = tmp_path / f"ian-link-{me}"
         launcher.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8")
         launcher.chmod(0o700)
     return str(launcher)

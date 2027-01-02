@@ -26,6 +26,7 @@ from typing import IO, ClassVar, Final
 from pydantic import ValidationError
 
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
+from investment_analysis_engine.workspace_documents.engine_host import HostWorkDocument
 from investment_analysis_engine.workspace_documents.service import (
     EngineStatusDocument,
     ServiceFileDocument,
@@ -352,6 +353,21 @@ def engine_status_of(folder: Path, document: ServiceFileDocument) -> EngineStatu
         return None
 
 
+def work_is_running(folder: Path, document: ServiceFileDocument) -> bool:
+    """Ask the running service whether a refresh or a portfolio analysis runs or waits (``GET /v1/host/work``).
+
+    A service that does not answer has no work to wait for.
+    """
+    credential = read_credential(folder)
+    if credential is None:
+        return False
+    try:
+        body = _fetch(document, credential, "/v1/host/work")
+        return body is not None and HostWorkDocument.model_validate_json(body).busy
+    except (OSError, ValidationError):
+        return False
+
+
 __all__ = [
     "ALREADY_RUNNING_MESSAGE",
     "CREDENTIAL_FILE_NAME",
@@ -379,6 +395,7 @@ __all__ = [
     "running_service",
     "service_lock",
     "service_url",
+    "work_is_running",
     "write_private_file",
     "write_service_file",
 ]
