@@ -13,12 +13,14 @@ The earlier report is used only on the filings' own proof that the business and 
 The rules are written in the "A company that moved to a new holding company" section of ``docs/user/FINANCE_MATH.md``.
 """
 
+import re
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Final
 
 QUARTERLY_FORM: Final = "10-Q"
+_CIK: Final = re.compile(r"[0-9]{10}")
 _EQUITY_CONCEPTS: Final = (
     "StockholdersEquity",
     "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
@@ -48,7 +50,7 @@ class EarlierCompany:
 
     @property
     def explanation(self) -> str:
-        """The sentence a result carries when its figures come from the earlier company's reports."""
+        """The message a result carries when its figures come from the earlier company's reports."""
         return (
             f"The figures come from the annual report of {self.name.rstrip('.')}. {self.successor_name} replaced it as "
             "the listed company and has not filed an annual report. The new company's quarterly report states the same "
@@ -63,7 +65,7 @@ def candidate_ciks(forms: Mapping[str, str], cik: str) -> tuple[str, ...]:
     agent, which the caller rules out because an agent does not list the report as its own.
     """
     found = (accession.partition("-")[0] for accession, form in forms.items() if form == QUARTERLY_FORM)
-    return tuple(dict.fromkeys(item for item in found if item != cik))
+    return tuple(dict.fromkeys(item for item in found if item != cik and _CIK.fullmatch(item)))
 
 
 def states_the_same_year_end(

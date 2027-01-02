@@ -78,6 +78,25 @@ application reads that file:
   data. It does not use an earlier year in its place.
 - The database keeps the figures read from a filing, so one read serves later runs.
 
+### A company that moved to a new holding company
+
+A company can move its shares to a new holding company. Exxon Mobil did this on July 1, 2026. SEC's ticker list then
+names the new company, which has no annual report of its own for up to a year. The application uses the earlier
+company's annual report only when all of these hold:
+
+- The new company has filed no annual report.
+- One quarterly report is filed under both companies.
+- A quarterly report of the new company alone states the same stockholders' equity and the same number of common shares
+  as the earlier company's last annual report, for the date of that report. The business is then the same, and each old
+  share became one new share.
+
+Every strategy then reads the earlier company's reports under its usual rules. The result names both companies and says
+why the earlier report was used. When one of the conditions fails, the result says that the company has filed no annual
+report. A [CIK that you set yourself](GLOSSARY.md#cik) for the ticker is read as you set it.
+
+After the new company files its first annual report, only its own filings are read. A strategy that needs more years than
+those filings state then has fewer years to work with.
+
 ### Missing data
 
 Unknown or unavailable financial data does not silently become zero.
@@ -232,6 +251,8 @@ Many companies state these amounts only for each class or series of preferred sh
 - Only the company's own shares count. An amount for a subsidiary, a pension plan or another part of the company is left out.
 - The liquidation preference must cover every class that has shares. It must not be smaller than a balance sheet amount that is not accepted.
 - The plain preferred stock amount of a class is also accepted when it is more than the par value of the shares of that class, by more than the rounding of the filing. It then includes paid-in capital. The shares are those outstanding, or else those issued, or else those authorized.
+- A report can state the liquidation preference of one share and no total. The price is then multiplied by the shares outstanding of each series, and the results are added. Every series that has shares must state its price, in the currency of the report.
+- The plain preferred stock amount is also accepted when the report says that the preferred shares have no par value, because the line then holds what investors paid. The report must also state a redemption price or a liquidation preference per share. The amount must be at least 90 percent of the lowest such price times the shares. The 90 percent leaves room for the costs of issuing the shares, and it rules out a token amount.
 
 The calculation subtracts the larger of the liquidation preference and the accepted balance sheet amount, or the one that is available. The result names the amount that was used. When the filing shows preferred shares and neither amount is available, or the filing states two different values for one amount, there is no book value and the result says that the preferred amount could not be established.
 
@@ -385,9 +406,14 @@ This section applies to every strategy that compares a calculated reference valu
 
 A compatible current market price is optional to either formula itself.
 
-Automatic share-unit verification currently covers only a single positively
-identified ordinary common-stock class in SEC domestic US GAAP `10-K` evidence
-for current requests, whether the filing calls it common stock or common shares.
+Automatic share-unit verification currently covers only current requests and SEC
+domestic US GAAP `10-K` evidence. The filing must register one class of ordinary
+common stock under the ticker, whether the filing calls it common stock, common
+shares or subordinate voting shares. The company can also have classes of common
+stock that are not traded. The filing must then state one diluted earnings per
+share for the whole company, and no class may state a different one. Each share
+then has the same claim on the earnings. A company with two traded classes, such
+as Alphabet, gets no comparison.
 A Canadian-listed ticker qualifies through its linked listing, when the filing
 registers the class under the linked US ticker. It checks original source values and contexts without
 replacing the financial inputs or changing the formula. Matching the sole
@@ -412,6 +438,17 @@ Interpretation:
 - positive → current price is below the selected reference value;
 - zero → current price equals the reference value;
 - negative → current price exceeds the reference value.
+
+### A stock split after the annual report
+
+Earnings and book value per share count the shares of the day the annual report was filed. A later stock split changes the price and leaves the report as it is. Before the two are compared, the application reads the data source's split history from the filing day to the day of the quote. It uses the same split rule as [market capitalization](#market-capitalization):
+
+- **A stock split:** the quote is multiplied by the split ratio, which puts it on the share basis of the report. After a 10-for-1 split, a quote of 71.00 becomes 710.00. The result shows both prices and the split. The reference value does not change.
+- **Any other adjustment, such as a spin-off:** the value is shown without a price relationship, and the result says why. The company that the report describes is then no longer the company that the price is for.
+- **A split between two of the reports used, or a split when you entered one of the figures yourself:** there is no price relationship, because the figures can be on different share bases.
+- **A split history that cannot be read:** there is no price relationship, and the result says so.
+
+A split is applied before a [currency conversion](#quotes-in-another-currency).
 
 The concise investor report describes this as a **price relationship** (for example, “25.00% below the Graham Number”) rather than requiring a reader to interpret an internal sign convention.
 
@@ -909,11 +946,19 @@ See the [formula](#reference-value-price-comparison).
 
 ### A price is compared only when the share unit is verified
 
-The filing must show one class of ordinary common stock that matches the ticker. Otherwise the value is shown without a price relationship.
+The filing must show that the ticker is the company's only traded class of ordinary common stock, and that every class has the same earnings per share. Otherwise the value is shown without a price relationship.
 
-- **Why:** A depositary receipt or a second class can stand for a different number of shares.
+- **Why:** A depositary receipt or a second class can stand for a different number of shares, or have a different claim on the earnings.
 - **Rejected:** assuming that one quoted unit is one share.
 - **Source:** No published source. This is a project choice.
+
+### After a stock split, the price is put on the share basis of the annual report
+
+After any other adjustment, such as a spin-off, the value is shown without a price relationship. See the [rule](#a-stock-split-after-the-annual-report).
+
+- **Why:** A 10-for-1 split cuts the price to a tenth and leaves the filed earnings per share as they are. Without this step the share would look about 90% cheaper than it is.
+- **Rejected:** changing the filed figures, which are the evidence; and giving no comparison after any split, which would hide it for up to a year.
+- **Source:** [SEC, Stock Split](https://www.investor.gov/introduction-investing/investing-basics/glossary/stock-split): a split is "an increase in the number of shares of a corporation's stock without a change in the shareholders' equity", and its two-for-one example halves the price. Multiplying the quote is a project choice.
 
 ### The price is a recent quote, and a past date gets no comparison
 

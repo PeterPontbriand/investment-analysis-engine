@@ -65,12 +65,13 @@ sources. It serves the [Strategy growth](../../MASTER_PLAN.md#strategy-growth) w
 
 - **Problem:** the newest annual reports of 36 well-known companies showed that the Graham Number had a result for about
   10 of them. The reports state the same facts in several forms, and the reading knew only some of them.
-- **Decision:** WT1 to WT10. Read the other forms, keep the refusals that are right and say them in plain words.
+- **Decision:** WT1 to WT10, and GP1 to GP7 after the first check on a PC. Read the other forms, keep the refusals that
+  are right and say them in plain words.
 - **Scope:** the shared SEC reading (preferred shares, share classes, the cover count, the balance sheet totals and other
   names), EBIT of Altman, the reasons, the guides that describe them, the network guard of the tests, and a check on a PC
   with real filings and prices.
 - **Branch:** `fix/well-known-tickers`.
-- **Detail:** [Appendix D](#appendix-d-decisions-wt1-to-wt10). ⚠ no slice plan yet.
+- **Detail:** [Appendix D](#appendix-d-decisions-wt1-to-wt10) and [Appendix E](#appendix-e-decisions-gp1-to-gp7). ⚠ no slice plan yet.
 
 ### DD.3 Portfolio shows the section
 
@@ -182,3 +183,21 @@ Approved by the project owner on 2027-01-02, all as recommended. WT7 refines OR5
 | WT8 | Are other names for the same figure accepted? | Yes: purchases of other productive assets, operating cash flow of continuing operations, and net income for common shareholders. The result names the figure that was used. | Large companies use them. |
 | WT9 | What about the refusals that stay? | Say why in plain words. | A new user must understand them. |
 | WT10 | How is this checked? | One script for a PC runs all seven strategies on the 36 tickers with real prices, recalculates each result separately and compares the two. The network guard of the tests also blocks a proxy on the same machine. | A wrong number is worse than no number. |
+
+## Appendix E. Decisions GP1 to GP7
+
+Approved by the project owner on 2027-01-02, all as recommended. They close the gaps that the first run of the WT10 check
+found.
+
+| # | Decision | Ruling | Why |
+| :--- | :--- | :--- | :--- |
+| GP1 | What if a new holding company has filed no annual report (XOM)? | Use the earlier company's, when a shared quarterly report and the new company's own quarterly report prove the same equity and shares. The result names both. | The refusal could last a year. |
+| GP2 | What if preferred shares are stated as a price per share (T)? | Multiply by the shares of each series. | It is the liquidation preference, from the report. |
+| GP3 | What if preferred shares have no par value (ENB)? | Use the balance sheet amount. | The line then holds what investors paid. |
+| GP4 | Which reports support a price comparison? | Accept the title wordings, zero signs and layouts found. Accept classes that are not traded, under WT4. GOOGL and BRK-B stay refused. | The same safety rule, read in more forms. |
+| GP5 | What if the stock split after the report? | Put the price on the report's share basis and say so. After any other adjustment, give no comparison and say why. | The old comparison was wrong after a split. |
+| GP6 | Is "Class A Subordinate Voting Shares" a common share (SHOP)? | Yes. | It is the usual Canadian name. |
+| GP7 | Which refusals stay? | JPM free cash flow growth, HPE Graham Number, CTVA free cash flow yield. | The reports do not give what the methods need. |
+
+GP3 was built stricter than its ruling: the amount must also be at least 90 percent of the lowest stated redemption or
+liquidation price times the shares, so a token amount is not accepted.
