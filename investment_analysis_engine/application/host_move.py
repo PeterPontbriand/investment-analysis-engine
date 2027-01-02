@@ -25,6 +25,8 @@ from investment_analysis_engine.application.engine_host import (
     Handover,
     HostState,
     forget_handover,
+    forget_host_keys,
+    mark_replaced,
     offer,
     read_host,
     stop_offering,
@@ -68,6 +70,9 @@ ROLE_PATH: Final = "/v1/host/role"
 
 START_DELAY_SECONDS: Final = 5.0
 """How long after the service starts the first pass waits."""
+
+HOST_CHECK_SECONDS: Final = 600.0
+"""The longest an Engine host waits between two looks for a computer that took over without it."""
 
 
 class HostMoveError(RuntimeError):
@@ -148,6 +153,69 @@ def serving_host(settings: ProjectSettings) -> str | None:
                 continue
             return name
     return None
+
+
+def notice_counter(settings: ProjectSettings, counter: int, computer: str) -> bool:
+    """Hold still if this Engine host learns of a higher failover counter, which ``computer`` has.
+
+    Returns:
+        Whether this computer holds still from now on.
+    """
+    folder = settings.config_dir
+    if not read_host(folder).offering or counter <= read_failover_counter(settings):
+        return False
+    mark_replaced(folder, computer, counter)
+    logger.warning("%s replaced this computer as the Engine host; it holds still.", computer)
+    return True
+
+
+def check_replaced(settings: ProjectSettings) -> bool:
+    """Ask each paired computer for its counter, and hold still if one is the Engine host with a higher one.
+
+    Returns:
+        Whether this computer holds still from now on.
+
+    Raises:
+        LinkError: If the link cannot list the paired computers.
+    """
+    if not read_host(settings.config_dir).offering:
+        return False
+    for name in other_computers(settings):
+        role = role_of(settings, name)
+        if role is not None and role.host and notice_counter(settings, role.counter, name):
+            return True
+    return False
+
+
+def keep_data(settings: ProjectSettings) -> None:
+    """Back up this computer's data before a replaced host changes what its apps show.
+
+    Raises:
+        BackupFailedError: If the backup could not be made.
+    """
+    if _has_data(settings):
+        create_backup(settings, BackupKind.MANUAL, engine_version())
+
+
+def leave(settings: ProjectSettings) -> Connection | None:
+    """Leave the Engine host this computer is connected to, and use its own data again.
+
+    The credential and the backup key are deleted, so it offers no copies any more. The copied backups stay.
+
+    Returns:
+        The connection that was ended, or ``None`` when this computer was connected to no host.
+
+    Raises:
+        BackupCopyError: If the connection file cannot be read.
+    """
+    folder = settings.config_dir
+    connection = read_connection(folder)
+    if connection is None:
+        return None
+    forget_host_keys(folder)
+    fetched.forget_state(settings, fetched.HOST_SOURCE)
+    forget_connection(folder)
+    return connection
 
 
 def _newest_first(candidate: Candidate) -> tuple[int, datetime, str]:
@@ -279,7 +347,8 @@ def designate(settings: ProjectSettings, *, clock: Callable[[], datetime] = utc_
     """
     folder = settings.config_dir
     before = read_host(folder)
-    counter = read_failover_counter(settings) + 1
+    known = 0 if before.replaced is None else before.replaced.counter
+    counter = max(read_failover_counter(settings), known) + 1
     write_failover_counter(settings, counter)
     if _has_data(settings):
         create_backup(settings, BackupKind.AUTOMATIC, engine_version())
@@ -395,7 +464,14 @@ def sync_once(settings: ProjectSettings, port: int, *, clock: Callable[[], datet
     """
     folder = settings.config_dir
     state = read_host(folder)
+    if state.replaced is not None:
+        return  # it changes nothing until the user says which data to use
     if state.offering:
+        try:
+            if check_replaced(settings):
+                return
+        except LinkError as exc:
+            logger.warning("%s", exc)
         if state.own is None:
             offer(folder, clock=clock)
         if settings.host_backup_enabled:
@@ -455,18 +531,24 @@ class HostSync:
             except Exception:
                 logger.warning("The pass of the Engine host job stopped early.", exc_info=True)
             wait = self._settings.backup_pull_interval_minutes * 60
+            wait = min(wait, HOST_CHECK_SECONDS) if read_host(self._settings.config_dir).offering else wait
 
 
 __all__ = [
+    "HOST_CHECK_SECONDS",
     "ROLE_PATH",
     "START_DELAY_SECONDS",
     "Candidate",
     "HostMoveError",
     "HostSync",
     "Survey",
+    "check_replaced",
     "client_to",
     "designate",
     "follow_planned_move",
+    "keep_data",
+    "leave",
+    "notice_counter",
     "promote_from",
     "role_of",
     "serving_host",

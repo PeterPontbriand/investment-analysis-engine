@@ -56,6 +56,7 @@ class RequestChecks:
         port: int,
         allowed_origins: Callable[[], Collection[str]],
         open_caller: Callable[[str, str], Caller | None] = lambda _method, _path: None,
+        notice_peer: Callable[[Caller, Headers], bool] = lambda _caller, _headers: False,
     ) -> None:
         """Keep the authenticator, the exact ``Host`` values of the loopback binding and the source of the origins.
 
@@ -63,13 +64,15 @@ class RequestChecks:
         so a service picks up a change to its list without a restart. ``open_caller`` returns the caller of a request
         that needs no token, by its method and path, or ``None``; it is asked only for a request with neither an
         ``Origin``
-        nor an ``Authorization`` header.
+        nor an ``Authorization`` header. ``notice_peer`` reads what an authenticated computer says about itself; when
+        it returns ``True``, this server no longer accepts that computer and answers as for a wrong token.
         """
         self._app = app
         self._authenticate = authenticate
         self._hosts = frozenset({f"127.0.0.1:{port}", f"localhost:{port}"})
         self._origins = allowed_origins
         self._open_caller = open_caller
+        self._notice_peer = notice_peer
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Check an HTTP request and pass it on, or answer it with a failure."""
@@ -114,6 +117,8 @@ class RequestChecks:
         caller = self._caller(headers.get("authorization"))
         if caller is None and origin is None and "authorization" not in headers:
             caller = self._open_caller(scope["method"], scope["path"])
+        if caller is not None and self._notice_peer(caller, headers):
+            caller = None
         if caller is None:
             response = failure_of(
                 FailureReasonCode.NOT_AUTHENTICATED,

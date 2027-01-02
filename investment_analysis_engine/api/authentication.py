@@ -8,24 +8,35 @@ status and the service stop, so an application registers once and then uses its 
 
 import logging
 import secrets
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Final
+from urllib.parse import unquote
 
 from investment_analysis_engine.application.backup_copies import BackupCopyError
 from investment_analysis_engine.application.clients import Caller, administrator_caller, caller_of_token
 from investment_analysis_engine.application.engine_host import (
+    BACKUP_KEY_CALLER_NAME,
     REQUEST_OPERATIONS,
     backup_key_caller,
     caller_of_credential,
 )
-from investment_analysis_engine.application.host_connection import CONNECTIONS_PATH, read_connection
-from investment_analysis_engine.application.host_move import ROLE_PATH
+from investment_analysis_engine.application.host_connection import (
+    CONNECTIONS_PATH,
+    FAILOVER_COUNTER_HEADER,
+    FAILOVER_HOST_HEADER,
+    read_connection,
+)
+from investment_analysis_engine.application.host_move import ROLE_PATH, notice_counter
 from investment_analysis_engine.application.service_store import StoreCache
+from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.scopes import Scope
 from investment_analysis_engine.workspace.refresh_records import ORIGIN_API
 
 logger = logging.getLogger(__name__)
+
+_MAX_COUNTER_DIGITS: Final = 9
+_MAX_NAME_LENGTH: Final = 100
 
 type Authenticator = Callable[[str], Caller | None]
 """Returns the caller a presented bearer token stands for, or ``None`` when the token opens nothing."""
@@ -89,6 +100,26 @@ def _connected_key(folder: Path) -> str | None:
     return None if connection is None else connection.backup_key
 
 
+def peer_notice(settings: ProjectSettings) -> Callable[[Caller, Mapping[str, str]], bool]:
+    """Return what reads the failover counter a computer says, so that a replaced Engine host holds still.
+
+    It answers ``True`` when this computer holds still because of the request, and so no longer accepts the computer.
+    Only a computer's credential or the backup key is believed.
+    """
+
+    def notice(caller: Caller, headers: Mapping[str, str]) -> bool:
+        if caller.computer is None and caller.name != BACKUP_KEY_CALLER_NAME:
+            return False
+        value = headers.get(FAILOVER_COUNTER_HEADER, "")
+        if not (value.isascii() and value.isdigit()) or len(value) > _MAX_COUNTER_DIGITS:
+            return False
+        named = unquote(headers.get(FAILOVER_HOST_HEADER, ""))
+        name = "".join(ch for ch in named if ch.isprintable()).strip()[:_MAX_NAME_LENGTH]
+        return notice_counter(settings, int(value), name or "Another computer")
+
+    return notice
+
+
 def open_request_caller(folder: Path) -> Callable[[str, str], Caller | None]:
     """Return who a request without a token stands for: a computer that asks to connect, for those two calls only."""
     cache = StoreCache(folder)
@@ -114,5 +145,6 @@ __all__ = [
     "Authenticator",
     "launch_token_authenticator",
     "open_request_caller",
+    "peer_notice",
     "service_authenticator",
 ]

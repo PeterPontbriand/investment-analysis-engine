@@ -12,11 +12,13 @@ from investment_analysis_engine.application.engine_host import (
     ComputerNotFoundError,
     answer_request,
     forget_handover,
+    forget_replacement,
     read_host,
     remove_computer,
     waiting_request,
 )
 from investment_analysis_engine.application.host_connection import (
+    Connection,
     connect,
     pull_from_host,
     read_connection,
@@ -24,17 +26,21 @@ from investment_analysis_engine.application.host_connection import (
 )
 from investment_analysis_engine.application.host_move import (
     HostMoveError,
+    check_replaced,
     designate,
+    keep_data,
+    leave,
     promote_from,
     serving_host,
     stop_host,
     survey,
 )
-from investment_analysis_engine.application.link import LinkError, share
+from investment_analysis_engine.application.link import LinkError, share, unshare
 from investment_analysis_engine.application.service import running_service, work_is_running
 from investment_analysis_engine.cli_support import application_context, workspace_failures
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
+from investment_analysis_engine.data.repositories.failover import read_failover_counter
 
 host_app = typer.Typer(help="Make this computer the Engine host, or connect it to one through the Suite link.")
 
@@ -58,6 +64,7 @@ def host_promote(
     with workspace_failures("host promote"):
         settings = application_context().settings
         folder = settings.config_dir
+        _notice_a_successor(settings)
         if read_host(folder).offering:
             _share_if_running(settings)
             typer.echo("This computer already is the Engine host.")
@@ -109,6 +116,13 @@ def _promote_connected(settings: ProjectSettings, backup: str | None, *, yes: bo
     promote_from(settings, found, chosen)
 
 
+def _notice_a_successor(settings: ProjectSettings) -> None:
+    try:
+        check_replaced(settings)
+    except LinkError as exc:
+        typer.echo(f"Could not ask the other computers: {exc}", err=True)
+
+
 def _share_if_running(settings: ProjectSettings) -> None:
     service = running_service(settings.config_dir)
     if service is None:
@@ -130,6 +144,11 @@ def host_stop() -> None:
     with workspace_failures("host stop"):
         settings = application_context().settings
         folder = settings.config_dir
+        _notice_a_successor(settings)
+        replaced = read_host(folder).replaced
+        if replaced is not None:
+            typer.echo(_replaced_text(replaced.computer))
+            return
         if not read_host(folder).offering:
             typer.echo("This computer is not the Engine host.")
             return
@@ -161,26 +180,69 @@ def host_use(
         settings = application_context().settings
         if this_computer == (computer is not None):
             raise InvalidParameterError("Give the Engine host's name, or --this-computer.", parameters=())
+        state = read_host(settings.config_dir)
         if computer is None:
+            if state.replaced is not None:
+                keep_data(settings)
+                forget_replacement(settings.config_dir)
+                typer.echo("This computer keeps using its own data, and no longer holds still.")
+                return
             kept = use_this_computer(settings.config_dir)
             if kept is None:
                 typer.echo("This computer is not connected to an Engine host; it uses its own data.")
             else:
                 typer.echo(f"Apps here use this computer's own data again. `ian host use {kept.host}` switches back.")
             return
-        if read_host(settings.config_dir).offering:
+        if state.offering:
             raise InvalidParameterError("This computer is the Engine host. Run `ian host stop` first.", parameters=())
+        previous = None
+        if state.replaced is not None:
+            keep_data(settings)
+            if state.own is not None:
+                previous = Connection(
+                    host=computer,
+                    engine_name=computer,
+                    credential=state.own.credential,
+                    backup_key=state.backup_key,
+                    counter=read_failover_counter(settings),
+                )
         connection = connect(
             settings,
             computer,
+            previous=previous,
             show_number=lambda number: typer.echo(
                 f"Number: {number}\nRun `ian host allow` on {computer} and check that it shows the same number."
             ),
         )
         forget_handover(settings.config_dir)
+        forget_replacement(settings.config_dir)
         typer.echo(
             f"Connected to {connection.engine_name}. Apps here now use its data, and this computer copies its backups. "
             "`ian host use --this-computer` switches back."
+        )
+
+
+@host_app.command("leave")
+def host_leave() -> None:
+    """Leave the Engine host: delete this computer's credential and use its own data again.
+
+    The backups copied from the host stay. On the Engine host itself, use `ian host stop`.
+    """
+    with workspace_failures("host leave"):
+        settings = application_context().settings
+        if read_host(settings.config_dir).offering:
+            raise HostMoveError("This computer is the Engine host. Run `ian host stop` instead.")
+        ended = leave(settings)
+        if ended is None:
+            typer.echo("This computer is not connected to an Engine host.")
+            return
+        try:
+            unshare(settings)
+        except LinkError as exc:
+            typer.echo(f"The link still offers this computer's engine: {exc}", err=True)
+        typer.echo(
+            f"This computer left the Engine host {ended.engine_name} and uses its own data. The copied backups stay. "
+            f"On {ended.host}, `ian host remove` ends this computer's access there."
         )
 
 
@@ -246,13 +308,24 @@ def host_status() -> None:
         folder = application_context().settings.config_dir
         state = read_host(folder)
         connection = read_connection(folder)
-        if state.offering:
+        if state.replaced is not None:
+            typer.echo(_replaced_text(state.replaced.computer))
+        elif state.offering:
             typer.echo(f"This computer is the Engine host. Confirmed computers: {len(state.computers)}.")
         elif connection is not None:
             typer.echo(f"Connected to the Engine host {connection.engine_name} ({connection.host}).")
             typer.echo("Apps here use its data." if connection.active else "Apps here use this computer's own data.")
         else:
             typer.echo("This computer is not the Engine host and is not connected to one.")
+
+
+def _replaced_text(computer: str) -> str:
+    return (
+        f"{computer} replaced this computer as the Engine host. This computer holds still: it serves no other "
+        "computer and its schedules wait. Its apps use its own data, which may be older. Run `ian host use` with "
+        "the host's name to use the host's data, or `ian host use --this-computer` to keep this data. Either one "
+        "backs it up first."
+    )
 
 
 def register(app: typer.Typer) -> None:

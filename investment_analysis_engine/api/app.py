@@ -16,6 +16,7 @@ from starlette.routing import Route
 from investment_analysis_engine.api.authentication import (
     launch_token_authenticator,
     open_request_caller,
+    peer_notice,
     service_authenticator,
 )
 from investment_analysis_engine.api.checks import ORIGIN_STATE_KEY, RequestChecks, add_cors_headers
@@ -38,6 +39,7 @@ from investment_analysis_engine.api.workspace_header import WorkspaceHeader, add
 from investment_analysis_engine.application.backup_checks import NO_BACKUP_CHECKS, BackupChecker
 from investment_analysis_engine.application.backup_copies import BackupCopyError
 from investment_analysis_engine.application.context import ApplicationContext
+from investment_analysis_engine.application.engine_host import HostStateUnreadableError, read_host
 from investment_analysis_engine.application.forwarding import HostForwarder
 from investment_analysis_engine.application.host_connection import active_connection
 from investment_analysis_engine.application.host_move import HostSync
@@ -131,12 +133,17 @@ def _scheduled_start(jobs: RefreshJobsOfServer, gate: threading.Lock) -> StartSc
 
 
 def _uses_a_host(context: ApplicationContext) -> Callable[[], bool]:
-    """Return the question the scheduler asks: whether the apps use an Engine host, so local schedules pause."""
+    """Return the question the scheduler asks: whether local schedules pause.
+
+    They pause while the apps use an Engine host, and on a host that another computer replaced.
+    """
 
     def paused() -> bool:
         try:
+            if read_host(context.settings.config_dir).replaced is not None:
+                return True  # a replaced Engine host holds still until the user says what to do
             return active_connection(context.settings.config_dir) is not None
-        except BackupCopyError as exc:
+        except (BackupCopyError, HostStateUnreadableError) as exc:
             logger.warning("%s", exc)
             return False
 
@@ -211,6 +218,7 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
                 port=port,
                 allowed_origins=_origin_source(allowed_origins),
                 open_caller=open_request_caller(folder) if clients else (lambda _method, _path: None),
+                notice_peer=peer_notice(context.settings) if clients else (lambda _caller, _headers: False),
             ),
         ],
         exception_handlers={HTTPException: _not_found, Exception: _unexpected_of()},

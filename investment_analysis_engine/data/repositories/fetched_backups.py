@@ -293,6 +293,13 @@ def read_state(settings: ProjectSettings, source: str) -> str | None:
         return None
 
 
+def forget_state(settings: ProjectSettings, source: str) -> None:
+    """Delete the state kept with ``source``'s backups, which holds a backup key; the backups stay."""
+    folder = fetched_folder(settings, source)
+    if folder is not None:
+        (folder / STATE_FILE).unlink(missing_ok=True)
+
+
 def source_name(settings: ProjectSettings, source: str) -> str:
     """Return the name of the Engine ``source`` was copied from, as its state gives it, or the folder's name."""
     folder = fetched_folder(settings, source)
@@ -403,6 +410,7 @@ __all__ = [
     "offered_backups",
     "offered_file",
     "partial_path",
+    "forget_state",
     "read_state",
     "record_failure",
     "remove_source",

@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import ClassVar, Final
 
-from investment_analysis_engine.application.host_connection import Connection, active_connection
+from investment_analysis_engine.application.host_connection import Connection, active_connection, failover_headers
 from investment_analysis_engine.application.link import LinkError, OpenedAddress, open_engine
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
@@ -90,7 +90,12 @@ class HostForwarder:
                     method,
                     target,
                     body=body,
-                    headers={**headers, "Host": address.host, "Authorization": f"Bearer {connection.credential}"},
+                    headers={
+                        **headers,
+                        **failover_headers(connection),
+                        "Host": address.host,
+                        "Authorization": f"Bearer {connection.credential}",
+                    },
                 )
                 response = link.getresponse()
                 reply = HostReply(response.status, dict(response.headers.items()), response.read())
