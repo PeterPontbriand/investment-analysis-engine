@@ -55,7 +55,7 @@ def _switch_off(tmp_path: Path, name: str) -> None:
     state = tmp_path / "network.json"
     known = json.loads(state.read_text(encoding="utf-8"))
     known[name].pop("port", None)
-    state.write_text(json.dumps(known), encoding="utf-8")
+    state.write_text(json.dumps(known, ensure_ascii=False), encoding="utf-8")
 
 
 def test_after_a_planned_move_the_old_host_and_another_computer_follow(tmp_path: Path) -> None:
