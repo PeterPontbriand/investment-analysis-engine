@@ -19,8 +19,10 @@ from investment_analysis_engine.data.sec_edgar.filing_instance import (
     local_name,
     namespace_of,
     parse_instance,
+    unit_measures,
 )
 from investment_analysis_engine.data.sec_edgar.intangible_assets import IFRS_INTANGIBLES
+from investment_analysis_engine.data.sec_edgar.reporting_currency import currency_of, reporting_currency
 
 _IFRS_NAMESPACE_MARKER = "/ifrs-full"
 _DEI_NAMESPACE_MARKER = "xbrl.sec.gov/dei"
@@ -101,7 +103,29 @@ def _facts_at(root: ET.Element, period_end: str) -> list[InstanceFact]:
             continue
         if found.setdefault((fact.concept, fact.dimensions, fact.unit), fact).value != fact.value:
             raise _Refused(IfrsEquityRefusal.CONFLICTING)
-    return list(found.values())
+    return _without_translations(root, list(found.values()))
+
+
+def _without_translations(root: ET.Element, facts: list[InstanceFact]) -> list[InstanceFact]:
+    """Leave out the amounts that translate a reporting-currency amount of the same fact."""
+    main = reporting_currency(_stated_periods(root))
+    own = {(fact.concept, fact.dimensions) for fact in facts if currency_of(fact.unit) == main}
+    return [
+        fact
+        for fact in facts
+        if main is None or currency_of(fact.unit) in {None, main} or (fact.concept, fact.dimensions) not in own
+    ]
+
+
+def _stated_periods(root: ET.Element) -> list[tuple[str, str]]:
+    """Return one (currency, context) pair for each monetary ifrs-full amount of the instance."""
+    units = unit_measures(root)
+    return [
+        (currency, element.get("contextRef", ""))
+        for element in root
+        if _IFRS_NAMESPACE_MARKER in namespace_of(element.tag)
+        and (currency := currency_of(units.get(element.get("unitRef", ""), ""))) is not None
+    ]
 
 
 def _currency_amount(

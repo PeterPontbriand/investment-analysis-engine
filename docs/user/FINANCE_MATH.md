@@ -78,6 +78,18 @@ application reads that file:
   data. It does not use an earlier year in its place.
 - The database keeps the figures read from a filing, so one read serves later runs.
 
+### Filings that state two currencies
+
+A company that reports in its own currency may also state the latest year in US dollars, at one exchange rate (a
+convenience translation). In one filing, the application takes the currency stated for more periods as the reporting
+currency. It leaves out an amount in another currency where the filing states the same amount in the reporting currency.
+When two currencies cover the same number of periods, nothing is left out, and the two values are refused as different
+values. Results stay in the reporting currency.
+
+Per-share figures of a company that files form 20-F have this warning: `Figures are per ordinary share. The listed
+share may stand for more than one.` Such a company often lists depositary shares, and the application has not checked
+how many ordinary shares one stands for.
+
 ### A company that moved to a new holding company
 
 A company can move its shares to a new holding company. Exxon Mobil did this on July 1, 2026. SEC's ticker list then

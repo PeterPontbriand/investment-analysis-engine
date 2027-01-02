@@ -10,6 +10,7 @@ from investment_analysis_engine.analysis.shared.anchor_filing import (
     AnchorFilingEvidence,
     assess_anchor_filing,
     filing_source_warnings,
+    per_ordinary_share_warnings,
     stale_anchor_warnings,
 )
 from investment_analysis_engine.analysis.shared.cash_flow import compute_fcf_yield
@@ -270,6 +271,8 @@ class FCFEarningsGrowthAnalyzer(BaseAnalyzer[FCFEarningsGrowthResult, FCFEarning
         warnings.extend(earlier_basis_warnings(assembly.left_out_years))
         warnings.extend(conflicting_warnings(assembly.left_out_years))
         warnings.extend(filing_source_warnings(assembly, yield_outcome.market_capitalization))
+        if assembly.observations:
+            warnings.extend(per_ordinary_share_warnings(yield_outcome.anchor_filing))
         if assembly.used_horizon_fallback:
             warnings.append("Automatic horizon selection fell back because five elapsed years were unavailable.")
         warnings.extend(yield_outcome.warnings)

@@ -5,7 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime
 
-from investment_analysis_engine.analysis.shared.anchor_filing import filing_source_warnings, stale_anchor_warnings
+from investment_analysis_engine.analysis.shared.anchor_filing import (
+    filing_source_warnings,
+    per_ordinary_share_warnings,
+    stale_anchor_warnings,
+)
 from investment_analysis_engine.analysis.shared.financial_resolution import PriceComparison
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.failure_classification import provider_failure_of
@@ -279,6 +283,8 @@ def _bvps_basis_label(value: ResolvedInput) -> str:
 def _number_warnings(p: GrahamNumberPresentation) -> list[str]:
     warnings = list(stale_anchor_warnings(p.assembly.anchor_filing, p.effective_as_of))
     warnings.extend(filing_source_warnings(p.assembly.eps, p.assembly.bvps))
+    if p.assembly.eps is not None:
+        warnings.extend(per_ordinary_share_warnings(p.assembly.anchor_filing))
     warnings.extend(override_warnings((p.assembly.eps, p.assembly.bvps, p.assembly.current_price)))
     status, _ = effective_status_and_reason(
         p.assembly.status,

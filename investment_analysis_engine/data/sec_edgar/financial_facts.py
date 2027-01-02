@@ -159,6 +159,7 @@ from investment_analysis_engine.data.sec_edgar.preferred_equity_instance import 
     names_preferred_shares,
     read_preferred_shares,
 )
+from investment_analysis_engine.data.sec_edgar.reporting_currency import drop_convenience_translations
 from investment_analysis_engine.data.sec_edgar.security_unit import (
     LINKED_LISTING_MAPPING_ID,
     MAPPING_ID,
@@ -663,7 +664,7 @@ class SecEdgarFinancialFactsAdapter:
         pages = _submission_pages(submissions_raw, cik)
         filings = _FilingColumns(submissions_raw)
         anchor_search_message = self._add_anchor_pages(filings, cik=cik, pages=pages, boundary=effective_as_of)
-        company_facts_raw = self._with_filing_facts(company_facts_raw, filings, cik=cik, boundary=effective_as_of)
+        company_facts_raw = self._readable_company_facts(company_facts_raw, filings, cik=cik, boundary=effective_as_of)
         accession_taxonomies = _accession_taxonomies(company_facts_raw)
         acceptance_by_accession = filings.acceptance
         eligible_accessions = _eligible_from(filings.forms, acceptance_by_accession, effective_as_of)
@@ -1360,6 +1361,21 @@ class SecEdgarFinancialFactsAdapter:
             return None
         return identities.get(request.ticker)
 
+    def _readable_company_facts(
+        self, company_facts: object, filings: _FilingColumns, *, cik: str, boundary: datetime
+    ) -> object:
+        """Return Company Facts as every rule reads them.
+
+        The newest annual report is added when the document lacks it, then each filing's convenience translations are
+        left out.
+
+        Raises:
+            FinancialProviderError: SEC could not be reached or refused the request.
+        """
+        return drop_convenience_translations(
+            self._with_filing_facts(company_facts, filings, cik=cik, boundary=boundary)
+        )
+
     def _with_filing_facts(
         self, company_facts: object, filings: _FilingColumns, *, cik: str, boundary: datetime
     ) -> object:
@@ -1546,7 +1562,7 @@ class SecEdgarFinancialFactsAdapter:
                 acceptance_by_accession = _acceptance_times(submissions)
                 provider_now = self._clock()
                 recent_filings = _FilingColumns(submissions)
-                company_facts = self._with_filing_facts(
+                company_facts = self._readable_company_facts(
                     company_facts, recent_filings, cik=cik, boundary=request.as_of or effective_as_of
                 )
                 anchor_accession = _anchor_accession(

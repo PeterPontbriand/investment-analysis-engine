@@ -86,7 +86,7 @@ def _contexts(root: ET.Element) -> dict[str, tuple[str | None, tuple[tuple[str, 
     return result
 
 
-def _units(root: ET.Element) -> dict[str, str]:
+def unit_measures(root: ET.Element) -> dict[str, str]:
     """Return each unit's measure; a unit of several measures, such as dollars per share, joins them with a slash."""
     result: dict[str, str] = {}
     for unit in root.iter():
@@ -111,7 +111,7 @@ def facts_at(root: ET.Element, *, instant: str, namespace_marker: str) -> list[I
         namespace_marker: Text that the namespace of a wanted concept holds.
     """
     contexts = _contexts(root)
-    units = _units(root)
+    units = unit_measures(root)
     found: list[InstanceFact] = []
     for element in root.iter():
         context_id = element.get("contextRef")
