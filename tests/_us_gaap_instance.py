@@ -60,6 +60,8 @@ class UsGaapInstance:
             '<unit id="shares"><measure>xbrli:shares</measure></unit>'
             '<unit id="pershare"><divide><unitNumerator><measure>iso4217:USD</measure></unitNumerator>'
             "<unitDenominator><measure>xbrli:shares</measure></unitDenominator></divide></unit>"
+            '<unit id="cadpershare"><divide><unitNumerator><measure>iso4217:CAD</measure></unitNumerator>'
+            "<unitDenominator><measure>xbrli:shares</measure></unitDenominator></divide></unit>"
             f"{''.join(self._parts)}</xbrli:xbrl>"
         ).encode()
 

@@ -199,3 +199,93 @@ def test_any_figure_about_preferred_shares_for_the_year_keeps_the_question_open(
 
     assert _read(dividends).none_at_year_end is False
     assert _read(equity_of_a_class).none_at_year_end is False
+
+
+PRICE = "PreferredStockLiquidationPreference"
+REDEMPTION = "PreferredStockRedemptionPricePerShare"
+COMPONENT = ("us-gaap:StatementEquityComponentsAxis", "us-gaap:PreferredStockMember")
+
+
+def _two_series(instance: UsGaapInstance, *, shares_of_b: int = 0) -> None:
+    """A filing that rounds its preferred stock to zero and states what each share is owed."""
+    for member, shares in ((A, 40_000), (B, shares_of_b)):
+        instance.of_class(OUTSTANDING, shares, member, unit="shares")
+        instance.of_class(PLAIN, 0, member, decimals="-6")
+    instance.fact(PAR, 1, unit="pershare")
+    instance.of_class(PRICE, 20_000, A, unit="pershare")
+
+
+def test_a_liquidation_preference_per_share_is_multiplied_by_the_shares_of_each_series() -> None:
+    def build(instance: UsGaapInstance) -> None:
+        _two_series(instance, shares_of_b=10_000)
+        instance.of_class(PRICE, 25_000, B, unit="pershare")
+
+    reading = _read(build)
+
+    assert _values(reading) == {PRICE: 1_050_000_000}
+    assert reading.amounts[PRICE].classes == (
+        ("SeriesAPreferredStockMember", Decimal(800_000_000)),
+        ("SeriesBPreferredStockMember", Decimal(250_000_000)),
+    )
+
+
+def test_a_series_with_no_share_left_needs_no_price() -> None:
+    assert _values(_read(_two_series)) == {PRICE: 800_000_000}
+
+
+def test_a_series_with_shares_and_no_price_in_the_currency_gives_no_amount() -> None:
+    def build(instance: UsGaapInstance) -> None:
+        _two_series(instance, shares_of_b=10_000)
+        instance.of_class(PRICE, 100_000, B, unit="cadpershare")
+
+    reading = _read(build)
+
+    assert reading.outstanding is True
+    assert reading.amounts == {}
+
+
+def test_a_total_of_shares_that_differs_from_the_series_gives_no_amount() -> None:
+    def build(instance: UsGaapInstance) -> None:
+        _two_series(instance)
+        instance.fact(OUTSTANDING, 50_000, unit="shares")
+
+    assert _read(build).amounts == {}
+
+
+def test_two_prices_for_one_series_give_no_amount() -> None:
+    def build(instance: UsGaapInstance) -> None:
+        _two_series(instance)
+        instance.of_class(PRICE, 21_000, A, unit="pershare")
+
+    assert _read(build).amounts == {}
+
+
+def test_one_price_covers_the_shares_of_the_company() -> None:
+    def build(instance: UsGaapInstance) -> None:
+        instance.fact(OUTSTANDING, 3_000, unit="shares").fact(PRICE, 50, unit="pershare")
+
+    assert _values(_read(build)) == {PRICE: 150_000}
+
+
+def _no_par(instance: UsGaapInstance, amount: int) -> None:
+    """Two series in the preferred stock column of the equity statement, one of them redeemed in another currency."""
+    instance.fact(PLAIN, amount)
+    for member, unit in ((A, "pershare"), (B, "cadpershare")):
+        instance.fact(OUTSTANDING, 1_000, (CLASS_AXIS, member), COMPONENT, unit="shares")
+        instance.fact(REDEMPTION, 25, (CLASS_AXIS, member), COMPONENT, unit=unit)
+
+
+def test_the_balance_sheet_amount_of_shares_with_no_par_value_is_whole() -> None:
+    assert _values(_read(lambda instance: _no_par(instance, 49_000))) == {PLAIN: 49_000}
+
+
+def test_a_token_amount_is_not_used_when_the_filing_states_no_par_value() -> None:
+    assert _read(lambda instance: _no_par(instance, 2_000)).amounts == {}
+
+
+def test_a_stated_par_value_keeps_the_par_value_rule() -> None:
+    def build(instance: UsGaapInstance) -> None:
+        _no_par(instance, 49_000)
+        instance.fact(PAR, 25, unit="pershare")
+
+    assert _read(build).amounts == {}

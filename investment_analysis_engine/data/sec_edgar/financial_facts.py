@@ -134,6 +134,7 @@ from investment_analysis_engine.data.sec_edgar.intangible_assets import (
 from investment_analysis_engine.data.sec_edgar.preferred_equity_instance import (
     PREFERRED_AMOUNT_CONCEPTS,
     PREFERRED_LIQUIDATION_CONCEPT,
+    PREFERRED_LIQUIDATION_PER_SHARE_CONCEPT,
     PREFERRED_PLAIN_CONCEPT,
     PREFERRED_SHARE_COUNT_CONCEPTS,
     PREFERRED_WITH_PAID_IN_CONCEPTS,
@@ -4046,8 +4047,10 @@ def _preferred_equity_facts(  # noqa: PLR0911, PLR0912, PLR0913
     """Return the preferred equity amount of the filing that gives stockholders' equity.
 
     The amount is the larger of the liquidation preference and the balance sheet amount, or the one that the filing
-    states. The balance sheet amount is the one that includes paid-in capital, or else the plain preferred stock amount
-    where the equity lines prove that it is whole. Unpaid cumulative dividends that the filing states are added.
+    states. A liquidation preference stated for one share is multiplied by the shares of each series. The balance sheet
+    amount is the one that includes paid-in capital, or else the plain preferred stock amount where the equity lines
+    prove that it is whole, or where the shares have no par value. Unpaid cumulative dividends that the
+    filing states are added.
 
     Company Facts leaves out what a filing states for each share class. The filing's own instance is read when Company
     Facts shows preferred shares without an amount that can be trusted, and when its silence does not prove that there
@@ -4127,6 +4130,11 @@ def _preferred_equity_facts(  # noqa: PLR0911, PLR0912, PLR0913
                 f"share_classes[{name}]=" + "; ".join(f"{member}={value}" for member, value in amount.classes)
                 for name, amount in reading.amounts.items()
                 if amount.classes
+            ),
+            *(
+                ("the liquidation preference is the amount stated for one share times the shares outstanding",)
+                if PREFERRED_LIQUIDATION_PER_SHARE_CONCEPT in amounts
+                else ()
             ),
         )
 

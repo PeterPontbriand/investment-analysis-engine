@@ -9,7 +9,7 @@ The rules are written in the "Companies with preferred shares" section of ``docs
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from typing import Final
@@ -18,6 +18,8 @@ from xml.etree.ElementTree import Element  # noqa: S405 - a type only; the parse
 from investment_analysis_engine.data.sec_edgar.filing_instance import InstanceFact, facts_at, local_name, parse_instance
 
 PREFERRED_LIQUIDATION_CONCEPT: Final = "PreferredStockLiquidationPreferenceValue"
+PREFERRED_LIQUIDATION_PER_SHARE_CONCEPT: Final = "PreferredStockLiquidationPreference"
+"""The liquidation preference of one share. It names an amount that is this price times the shares of each series."""
 PREFERRED_WITH_PAID_IN_CONCEPTS: Final = (
     "PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount",
     "PreferredStockIncludingAdditionalPaidInCapital",
@@ -34,11 +36,17 @@ PREFERRED_SHARE_COUNT_CONCEPTS: Final = ("PreferredStockSharesOutstanding", "Pre
 
 _AUTHORIZED_CONCEPT = "PreferredStockSharesAuthorized"
 _PAR_CONCEPT = "PreferredStockParOrStatedValuePerShare"
+_REDEMPTION_PRICE_CONCEPT = "PreferredStockRedemptionPricePerShare"
+_PRICE_CONCEPTS = frozenset({PREFERRED_LIQUIDATION_PER_SHARE_CONCEPT, _REDEMPTION_PRICE_CONCEPT})
+# The part of its redemption price that a share with no par value brings in after the costs of the issue, at the least.
+# Issue costs of preferred shares are a few percent. A token amount per share is far below this.
+_LEAST_PAID_IN_PART = Decimal("0.9")
 _US_GAAP_NAMESPACE_MARKER = "fasb.org/us-gaap/"
 _SHARE_UNITS = frozenset({"shares", "xbrli:shares"})
 # The axes that name a share class of the company itself. An amount with any other axis, such as a subsidiary, a
 # pension plan or a scenario, is not the company's preferred stock as a whole.
 _CLASS_AXES = frozenset({"StatementClassOfStockAxis", "StatementEquityComponentsAxis"})
+_PREFERRED_COMPONENT = ("StatementEquityComponentsAxis", "PreferredStockMember")
 _LEGAL_ENTITY_AXIS = "LegalEntityAxis"
 # Members that name a kind of preferred stock and can hold several series, so they may repeat the series' amounts.
 _KIND_MEMBERS = frozenset(
@@ -147,6 +155,53 @@ def _share_counts(facts: list[InstanceFact]) -> _Stated:
     return {**issued, **outstanding}
 
 
+def _worked_out_liquidation(prices: _Stated, counts: _Stated, *, conflicting: bool) -> PreferredAmount | None:
+    """Return the liquidation preference of each series times its shares, added up.
+
+    Every series that has shares must state its price in the currency of the equity. A total of shares beside the series
+    must equal their sum. Otherwise the amount would not be the whole of it, so there is none.
+    """
+    held = {member: fact.value for member, fact in counts.items() if fact.value > 0}
+    whole = held.pop(_WHOLE_COMPANY, None)
+    series = {member: shares for member, shares in held.items() if member not in _KIND_MEMBERS}
+    if conflicting or any(fact.value < 0 for fact in counts.values()):
+        return None
+    if series and whole is not None and sum(series.values()) != whole:
+        return None
+    if not series:
+        # One kind, or the company as a whole: the shares are one class for this purpose.
+        if whole is not None:
+            stated = [fact.value for fact in prices.values()]
+            total = whole * stated[0] if len(stated) == 1 else Decimal(0)
+            return PreferredAmount(total, ()) if total > 0 else None
+        if len(held) != 1:
+            return None
+        series = held
+    parts: list[tuple[str, Decimal]] = []
+    for member, shares in sorted(series.items()):
+        price = prices.get(member) or prices.get(_WHOLE_COMPANY)
+        if price is None or price.value <= 0:
+            return None
+        parts.append((member, shares * price.value))
+    return PreferredAmount(sum((value for _, value in parts), Decimal(0)), tuple(parts))
+
+
+def _has_no_par_value(plain: _Stated, counts: _Stated, par: _Stated, prices: list[Decimal]) -> bool:
+    """Return whether the one plain amount of the company is what investors paid, because the shares have no par value.
+
+    The filing states no par value and a price per share at which the company redeems or repays the shares. The amount
+    must come close to the lowest such price for every share, so a token amount is never taken for the whole.
+    """
+    amount = plain.get(_WHOLE_COMPANY)
+    if amount is None or par or not prices:
+        return False
+    whole = counts.get(_WHOLE_COMPANY)
+    shares = whole.value if whole is not None else Decimal(0)
+    if whole is None:
+        shares = sum((fact.value for member, fact in counts.items() if member not in _KIND_MEMBERS), Decimal(0))
+    return shares > 0 and amount.value >= _LEAST_PAID_IN_PART * min(prices) * shares
+
+
 def _covers(amount: PreferredAmount, holders: set[str]) -> bool:
     """Return whether an amount stated by series has a part for every series known to have shares."""
     members = {member for member, _ in amount.classes}
@@ -187,6 +242,43 @@ def _is_zero(text: str | None) -> bool:
     return not stated or _ZERO.fullmatch(stated) is not None
 
 
+def _usable_facts(root: Element, period_end: date, currency: str) -> tuple[list[InstanceFact], bool]:
+    """Return the facts about the company's own preferred shares, and whether a subsidiary states some.
+
+    An amount or a price counts only in ``currency``.
+    """
+    wanted = {
+        *PREFERRED_AMOUNT_CONCEPTS,
+        *PREFERRED_SHARE_COUNT_CONCEPTS,
+        _AUTHORIZED_CONCEPT,
+        _PAR_CONCEPT,
+        *_PRICE_CONCEPTS,
+    }
+    per_share = {_PAR_CONCEPT, *_PRICE_CONCEPTS}
+    usable = []
+    of_a_subsidiary = False
+    for fact in facts_at(root, instant=period_end.isoformat(), namespace_marker=_US_GAAP_NAMESPACE_MARKER):
+        if fact.concept not in wanted:
+            continue
+        unit = fact.unit
+        if fact.concept in per_share:
+            unit = unit.split("/", 1)[0]
+        if unit not in (
+            {f"iso4217:{currency}"} if fact.concept in {*PREFERRED_AMOUNT_CONCEPTS, *per_share} else _SHARE_UNITS
+        ):
+            continue
+        # A series inside the preferred stock column of the equity statement is that series.
+        dimensions = fact.dimensions
+        if len(dimensions) > 1:
+            dimensions = tuple(item for item in dimensions if item != _PREFERRED_COMPONENT)
+        axes = [axis for axis, _ in dimensions]
+        if not axes or (len(axes) == 1 and axes[0] in _CLASS_AXES):
+            usable.append(replace(fact, dimensions=dimensions))
+        elif _LEGAL_ENTITY_AXIS in axes:
+            of_a_subsidiary = True
+    return usable, of_a_subsidiary
+
+
 def read_preferred_shares(instance: bytes, *, period_end: date, currency: str = "USD") -> PreferredShareReading:
     """Return what an instance says about the company's own preferred shares at its balance-sheet date.
 
@@ -198,25 +290,7 @@ def read_preferred_shares(instance: bytes, *, period_end: date, currency: str = 
     root = parse_instance(instance)
     if root is None:
         return PreferredShareReading()
-    wanted = {*PREFERRED_AMOUNT_CONCEPTS, *PREFERRED_SHARE_COUNT_CONCEPTS, _AUTHORIZED_CONCEPT, _PAR_CONCEPT}
-    usable = []
-    of_a_subsidiary = False
-    for fact in facts_at(root, instant=period_end.isoformat(), namespace_marker=_US_GAAP_NAMESPACE_MARKER):
-        if fact.concept not in wanted:
-            continue
-        unit = fact.unit
-        if fact.concept == _PAR_CONCEPT:
-            unit = unit.split("/", 1)[0]
-        if unit not in (
-            {f"iso4217:{currency}"} if fact.concept in {*PREFERRED_AMOUNT_CONCEPTS, _PAR_CONCEPT} else _SHARE_UNITS
-        ):
-            continue
-        axes = [axis for axis, _ in fact.dimensions]
-        if not axes or (len(axes) == 1 and axes[0] in _CLASS_AXES):
-            usable.append(fact)
-        elif _LEGAL_ENTITY_AXIS in axes:
-            of_a_subsidiary = True
-
+    usable, of_a_subsidiary = _usable_facts(root, period_end, currency)
     stated = {concept: _by_class(usable, concept) for concept in PREFERRED_AMOUNT_CONCEPTS}
     counts = _share_counts(usable)
     shown = any(fact.value > 0 for by_class, _ in stated.values() for fact in by_class.values()) or any(
@@ -241,9 +315,11 @@ def read_preferred_shares(instance: bytes, *, period_end: date, currency: str = 
     balance_concept = next((name for name in PREFERRED_WITH_PAID_IN_CONCEPTS if stated[name][0]), None)
     if balance_concept is None:
         balance_concept = PREFERRED_PLAIN_CONCEPT
+        par = _by_class(usable, _PAR_CONCEPT)[0]
+        prices = [fact.value for fact in usable if fact.concept in _PRICE_CONCEPTS and fact.value > 0]
         if not _holds_more_than_par(
-            plain, counts, _by_class(usable, _AUTHORIZED_CONCEPT)[0], _by_class(usable, _PAR_CONCEPT)[0]
-        ):
+            plain, counts, _by_class(usable, _AUTHORIZED_CONCEPT)[0], par
+        ) and not _has_no_par_value(plain, counts, par, prices):
             found[PREFERRED_PLAIN_CONCEPT] = None
     balance = found[balance_concept]
     if balance is not None and not _covers(balance, holders):
@@ -255,6 +331,11 @@ def read_preferred_shares(instance: bytes, *, period_end: date, currency: str = 
         # Some shares have no liquidation preference stated, so the amount is not the whole of it.
         liquidation = None
     amounts = {PREFERRED_LIQUIDATION_CONCEPT: liquidation, balance_concept: balance}
+    if not stated[PREFERRED_LIQUIDATION_CONCEPT][0]:
+        per_share_prices, two_prices = _by_class(usable, PREFERRED_LIQUIDATION_PER_SHARE_CONCEPT)
+        worked_out = _worked_out_liquidation(per_share_prices, counts, conflicting=two_prices)
+        if worked_out is not None and _covers(worked_out, holders):
+            amounts[PREFERRED_LIQUIDATION_PER_SHARE_CONCEPT] = worked_out
     return PreferredShareReading(
         outstanding=True, amounts={name: amount for name, amount in amounts.items() if amount is not None}
     )
