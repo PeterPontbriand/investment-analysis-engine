@@ -204,6 +204,7 @@ SEC_IFRS_NON_ORDINARY_CAPITAL_FIELD = "derived:sec-filing-instance:ifrs-non-ordi
 SEC_IFRS_ORDINARY_SHARES_FIELD = "ifrs-full:NumberOfSharesOutstanding"
 _IFRS_ONLY_FIELDS = frozenset({FinancialField.PREFERENCE_CAPITAL, FinancialField.ORDINARY_SHARES_OUTSTANDING})
 _IFRS_EVIDENCE_PATTERN = "evidence_pattern=ifrs share-class capital reconciles exactly to total equity"
+_IFRS_ONE_CLASS_PATTERN = "evidence_pattern=ifrs one share class, share capital equals par value times shares"
 _US_GAAP = "us-gaap"
 _TAXONOMY_PART = r"(?:us-gaap|ifrs-full):[A-Za-z][A-Za-z0-9]*"
 _PLAIN_PROVIDER_FIELD = re.compile(rf"(?P<part>{_TAXONOMY_PART})")
@@ -1752,7 +1753,7 @@ class SecEdgarFinancialFactsAdapter:
                 observation_period_end=period_end,
                 available_at=available_at,
                 notes=(
-                    _IFRS_EVIDENCE_PATTERN,
+                    _IFRS_ONE_CLASS_PATTERN if evidence.one_class else _IFRS_EVIDENCE_PATTERN,
                     f"accession={accession}",
                     "instance_lines=" + "; ".join(f"{name}={amount}" for name, amount in evidence.lines),
                 ),
