@@ -226,21 +226,6 @@ def per_ordinary_share_warnings(evidence: AnchorFilingEvidence | None) -> tuple[
     return (PER_ORDINARY_SHARE_WARNING,)
 
 
-PER_ORDINARY_SHARE_WARNING: Final = "Figures are per ordinary share. The listed share may stand for more than one."
-_DEPOSITARY_FORMS: Final = frozenset({"20-F", "20-F/A"})
-
-
-def per_ordinary_share_warnings(evidence: AnchorFilingEvidence | None) -> tuple[str, ...]:
-    """Return the warning for per-share figures of a filer whose listed unit may be a depositary share.
-
-    A 20-F filer often lists depositary shares, and no check says how many ordinary shares one stands for. A 40-F filer
-    lists its ordinary shares, and a 10-K filer's unit is checked before a price is compared.
-    """
-    if evidence is None or evidence.form.strip().upper() not in _DEPOSITARY_FORMS:
-        return ()
-    return (PER_ORDINARY_SHARE_WARNING,)
-
-
 def stale_market_cap_reason(boundary: date) -> str:
     """Return the reason message of a market cap refused because the anchor filing is stale."""
     return (
