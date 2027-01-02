@@ -160,7 +160,9 @@ These are the choices that can change an F-Score or whether you get one. The cho
 
 Piotroski used income before extraordinary items. US accounting rules no longer have that category.
 
-- **Why:** Net income is the same figure for a company with no extraordinary items, and every company reports it.
+A company that labels only its income for common shareholders has that figure used instead.
+
+- **Why:** Net income is the same figure for a company with no extraordinary items, and almost every company reports it.
 - **Rejected:** income from continuing operations, which many companies do not report.
 - **Source:** [Joseph Piotroski, "Value Investing: The Use of Historical Financial Statement Information to Separate Winners from Losers", 2000](https://test2.ivey.uwo.ca/media/3775523/value_investing_the_use_of_historical_financial_statement_information.pdf), page 7: "net income before extraordinary items." [The Journal of Accountancy](https://www.journalofaccountancy.com/news/2015/jan/gaap-extraordinary-items-201511630.html) reported in 2015 that a new standard "eliminates the concept of extraordinary items from GAAP."
 

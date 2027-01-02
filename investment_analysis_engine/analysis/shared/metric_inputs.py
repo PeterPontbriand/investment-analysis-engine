@@ -94,6 +94,7 @@ from investment_analysis_engine.data.sec_edgar.financial_facts import (
     AnchorYearEndUnavailableReason,
 )
 from investment_analysis_engine.data.sec_edgar.instant_series import (
+    SEC_CLASS_COMMON_SHARES_FIELD,
     SEC_DERIVED_COMMON_SHARES_FIELD,
     SEC_DIRECT_COMMON_SHARES_FIELDS,
 )
@@ -154,6 +155,7 @@ class ShareCountPath(StrEnum):
 
     DIRECT = "direct"
     ISSUED_LESS_TREASURY = "issued_less_treasury"
+    SHARE_CLASSES = "share_classes"
 
 
 @dataclass(frozen=True)
@@ -163,7 +165,8 @@ class YearEndShareCount:
     Attributes:
         count: The resolved count, with its provenance.
         accession: The accession of the one filing the count was taken from.
-        path: Whether the count is reported directly or is issued shares less treasury shares.
+        path: Whether the count is reported directly, is issued shares less treasury shares, or adds up the counts of
+            the share classes.
     """
 
     count: ResolvedInput
@@ -1022,10 +1025,12 @@ def _year_end_share_count(item: BalanceSheetValue) -> YearEndShareCount | InputU
         path = ShareCountPath.ISSUED_LESS_TREASURY
     elif item.provider_field in SEC_DIRECT_COMMON_SHARES_FIELDS.values():
         path = ShareCountPath.DIRECT
+    elif item.provider_field == SEC_CLASS_COMMON_SHARES_FIELD:
+        path = ShareCountPath.SHARE_CLASSES
     else:
         return InputUnavailable(
             ReasonCode.MISSING_FACT,
-            f"The share count's provider field {item.provider_field!r} is neither a direct nor a derived share count.",
+            f"The share count's provider field {item.provider_field!r} is not one of a share count.",
         )
     return YearEndShareCount(item, next(iter(accessions)), path)
 

@@ -128,6 +128,19 @@ def facts_at(root: ET.Element, *, instant: str, namespace_marker: str) -> list[I
     return found
 
 
+def fact_instants(root: ET.Element, *, concept: str, namespace_marker: str) -> frozenset[str]:
+    """Return every date at which the instance states ``concept``, for the whole company or a part of it."""
+    contexts = _contexts(root)
+    found: set[str] = set()
+    for element in root.iter():
+        if local_name(element.tag) != concept or namespace_marker not in namespace_of(element.tag):
+            continue
+        context = contexts.get(element.get("contextRef", ""))
+        if context is not None and context[0] is not None:
+            found.add(context[0])
+    return frozenset(found)
+
+
 class InstanceFetcher(Protocol):
     """Inject an SEC archive transport without a live dependency in tests."""
 

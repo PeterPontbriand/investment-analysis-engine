@@ -186,7 +186,8 @@ def compute_graham_number(
         return GrahamNumberResult(
             status=CalculationStatus.NOT_APPLICABLE,
             reason=(
-                f"Book value per common share is {condition} ({format_money(bvps, bvps_currency)}), "
+                "Book value per common share, which leaves out goodwill and other intangible assets, is "
+                f"{condition} ({format_money(bvps, bvps_currency)}), "
                 "so the Graham Number does not apply."
             ),
             reason_code=ReasonCode.NONPOSITIVE_INPUT,

@@ -104,7 +104,7 @@ def test_facts_are_completed_annual_currency_amounts_with_provenance() -> None:
     assert newest.observation_period_end is not None
     assert newest.observation_period_end.date() == date(2026, 1, 31)
     assert newest.fiscal_year == 2026
-    assert "concept_priority=NetIncomeLoss" in newest.notes
+    assert "concept_priority=NetIncomeLoss>NetIncomeLossAvailableToCommonStockholdersBasic" in newest.notes
     assert any(note.startswith("accession=0000104169-26-000055") for note in newest.notes)
 
 
@@ -397,3 +397,18 @@ def test_the_new_fields_page_too_and_a_series_in_the_recent_block_reads_no_page(
     recent = FixtureFetcher("JPM", folder=ANNUAL_FIXTURES)
     annual_series("JPM", F.SALES, count=1, adapter=adapter_for("JPM", recent))
     assert [call for call in recent.calls if "-submissions-" in call] == []
+
+
+def test_net_income_for_common_shareholders_stands_in_only_where_net_income_is_not_tagged() -> None:
+    common = "NetIncomeLossAvailableToCommonStockholdersBasic"
+    rows = [_row(2023, 3.0, _OLD), _row(2024, 4.0, _MID), _row(2025, 5.0, _NEW)]
+    alone = _series({common: [("USD", rows)]}, F.NET_INCOME)
+    assert _by_year(alone) == {2023: 3.0, 2024: 4.0, 2025: 5.0}
+    assert {fact.provider_field for fact in alone} == {f"us-gaap:{common}"}
+    both = _series({"NetIncomeLoss": [("USD", [_row(2025, 6.0, _NEW)])], common: [("USD", rows)]}, F.NET_INCOME)
+    assert _by_year(both)[2025] == 6.0
+
+
+def test_an_amended_report_that_holds_no_figures_does_not_hide_the_years_of_the_others() -> None:
+    concepts = {"NetIncomeLoss": [("USD", [_row(2023, 3.0, _OLD), _row(2024, 4.0, _MID)])]}
+    assert _by_year(_series(concepts, F.NET_INCOME, forms={_NEW: "10-K/A"})) == {2023: 3.0, 2024: 4.0}

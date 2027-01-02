@@ -14,7 +14,11 @@ from investment_analysis_engine.core.provider_check_element import ProviderCheck
 from investment_analysis_engine.data.financial.provenance import ResolvedInput
 from investment_analysis_engine.data.instrument_profile import InstrumentProfile, profile_identity_resolution
 from investment_analysis_engine.data.provider_names import provider_display_name
-from investment_analysis_engine.data.sec_edgar.financial_facts import SEC_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD
+from investment_analysis_engine.data.sec_edgar.financial_facts import (
+    SEC_CONTINUING_OPERATING_CASH_FLOW_FIELD,
+    SEC_OTHER_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD,
+    SEC_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD,
+)
 from investment_analysis_engine.data.security_identity import SecurityIdentityResolution, security_display_label
 from investment_analysis_engine.reporting.documents.shared_parts import (
     ExplainedMetricResultPart,
@@ -81,13 +85,28 @@ _INTANGIBLES_LIMITATION = (
 )
 
 
+_BROADER_CAPITAL_EXPENDITURES = frozenset(
+    {SEC_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD, SEC_OTHER_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD}
+)
+
+
 def _limitations(result: FCFEarningsGrowthResult) -> tuple[str, ...]:
-    """Return the limitations: the standing one, and the intangible-assets one when capex is the broader concept."""
-    broader = any(
-        item.normalized_capital_expenditures.provider_field == SEC_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD
-        for item in result.annual_observations
-    )
-    return (_LIMITATION, _INTANGIBLES_LIMITATION) if broader else (_LIMITATION,)
+    """Return the limitations: the standing one, and one for each broader or narrower figure a year rests on."""
+    found = [_LIMITATION]
+    years = result.annual_observations
+    if any(item.normalized_capital_expenditures.provider_field in _BROADER_CAPITAL_EXPENDITURES for item in years):
+        found.append(_INTANGIBLES_LIMITATION)
+    continuing = [
+        str(item.fiscal_year)
+        for item in years
+        if item.operating_cash_flow.provider_field == SEC_CONTINUING_OPERATING_CASH_FLOW_FIELD
+    ]
+    if continuing:
+        found.append(
+            f"Operating cash flow for {', '.join(continuing)} is that of continuing operations only, because the "
+            "company's filings state no total for the year."
+        )
+    return tuple(found)
 
 
 _TREND_LABELS = {

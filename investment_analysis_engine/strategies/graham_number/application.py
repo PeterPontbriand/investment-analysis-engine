@@ -9,7 +9,11 @@ from datetime import datetime
 
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.failures import stored_configuration
-from investment_analysis_engine.application.providers import build_yfinance_client, production_financial_cache
+from investment_analysis_engine.application.providers import (
+    build_yfinance_client,
+    production_financial_cache,
+    production_historical_client,
+)
 from investment_analysis_engine.application.strategy_run import StrategyRun
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.provider_check_element import ProviderCheckItem
@@ -53,12 +57,18 @@ def run(
         The normalized capture with the document and the text of the run.
     """
     config = stored_configuration(selection.to_graham_number_config)
-    with production_financial_cache(context, use_cache=selection.use_cache, clock=lambda: executed_at) as cache:
+    with (
+        production_financial_cache(context, use_cache=selection.use_cache, clock=lambda: executed_at) as cache,
+        production_historical_client(
+            context, build_yfinance_client(context), use_cache=selection.use_cache, clock=lambda: executed_at
+        ) as historical_client,
+    ):
         resolver = build_graham_resolver(
             context,
             resolver_type=GrahamNumberInputResolver,
             cache=cache,
             clock=lambda: executed_at,
+            split_history=historical_client,
         )
         capture = execute_graham_number(
             resolver,

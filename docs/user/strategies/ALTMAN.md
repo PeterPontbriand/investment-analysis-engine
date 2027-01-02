@@ -117,7 +117,7 @@ The balance-sheet and income figures come from SEC EDGAR structured filings, at 
 
 - **A fitted screen.** The weights come from statistical studies of past companies. The score says how a company's ratios compare with that history, not whether it will fail.
 - **Equity includes noncontrolling interest.** Z″ divides total equity, with the part owned by others, by total liabilities. The published paper does not state this choice. The strategy states it in each result.
-- **A filing without a total equity line.** Some US companies tag only stockholders' equity. Z″ then adds the noncontrolling interest to it, and uses the sum only when the balance sheet proves it exactly. See [Financial Math & Data Conventions](../FINANCE_MATH.md#equity-lines-that-a-filing-does-not-tag).
+- **A filing without a total equity line.** Some US companies tag only stockholders' equity. Z″ then adds the noncontrolling interest to it, and uses the sum only when the balance sheet supports it. See [Financial Math & Data Conventions](../FINANCE_MATH.md#equity-lines-that-a-filing-does-not-tag).
 - **Preferred shares at the reported amount.** An annual report gives no market price for preferred shares, so the classic Z uses the amount that it states. Without an amount that can be relied on, preferred shares are left out and a warning says so.
 - **No financial issuers.** The ratios do not describe a bank, an insurer or a REIT, so those issuers are not applicable.
 - **No conversion of statement values.** Only the market price of the classic Z is converted, as described above.
@@ -167,10 +167,12 @@ Annual reports give no market price for preferred shares, so the amount that the
 
 ### Earnings before interest and taxes are the operating income
 
-- **Why:** Companies report operating income directly.
-- **Rejected:** adding interest and taxes back to net income. Companies do not all report interest in the same way.
+When a company reports no operating income, its interest expense is added back to its income before taxes. When it reports no interest expense either, there is no score.
+
+- **Why:** Most companies report operating income directly. The other way gives the same kind of figure from two lines that the company reports.
+- **Rejected:** adding interest back for every company. Companies do not all report interest in the same way. Leaving interest out when it is not reported is also rejected, because the figure would then be too low.
 - **Source:** [Edward Altman, "Predicting Financial Distress of Companies", 2000](https://moodle2.units.it/pluginfile.php/322514/mod_resource/content/0/Zscores.pdf): the ratio is "earnings before interest and taxes/total assets." Using operating income for it is a project choice.
-- **Limit:** Income from outside the main business, such as gains on investments, is not counted.
+- **Limit:** Income from outside the main business, such as gains on investments, is not counted in operating income. It is counted when the figure is worked out from income before taxes.
 
 ### The classic Z uses the latest share price
 
@@ -191,6 +193,14 @@ Without an as-of date, it is the current price. With one, it is the last closing
 - **Why:** Their balance sheets work differently, and the model was not built for them.
 - **Rejected:** using Z″ for them.
 - **Source:** [Wikipedia, "Altman Z-score"](https://en.wikipedia.org/wiki/Altman_Z-score): the models are not "recommended for use with financial companies."
+
+### Total liabilities are worked out when the balance sheet gives no total
+
+They are then the balance sheet total less the equity of all owners. When an amount that belongs to outside owners has no clear place, there is no score.
+
+- **Why:** Some large companies list their debts line by line and state no total. The two sides of a balance sheet are equal, so the rest is what the company owes.
+- **Rejected:** refusing a score for these companies, or adding up the separate debts. A debt under an unusual name would be missed.
+- **Source:** No published source. This is a project choice.
 
 ### A score needs every ratio
 

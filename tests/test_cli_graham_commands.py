@@ -149,7 +149,7 @@ def test_command_exception_closes_cache_and_preserves_exit(command: str, error: 
     ):
         result = CliRunner().invoke(app, _arguments(command))
     assert result.exit_code == (2 if isinstance(error, typer.Exit) else 1)
-    database.close.assert_called_once_with()
+    assert database.close.call_count == 2, "the cache and the split history each close their own store"
     assert "private details" not in result.output
 
 

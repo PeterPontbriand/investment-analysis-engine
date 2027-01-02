@@ -146,7 +146,10 @@ class TestGrahamNumberApplicability:
         assert result.status is CalculationStatus.NOT_APPLICABLE
         assert result.maximum_indicated_price is None
         assert result.reason_code is ReasonCode.NONPOSITIVE_INPUT
-        assert result.reason == "Book value per common share is zero (0.00 USD), so the Graham Number does not apply."
+        assert result.reason == (
+            "Book value per common share, which leaves out goodwill and other intangible assets, is zero (0.00 USD), "
+            "so the Graham Number does not apply."
+        )
 
     def test_negative_bvps(self) -> None:
         result = compute_graham_number(eps=5.0, bvps=-3.0, bvps_currency=None)
@@ -154,7 +157,8 @@ class TestGrahamNumberApplicability:
         assert result.maximum_indicated_price is None
         assert result.reason_code is ReasonCode.NONPOSITIVE_INPUT
         assert result.reason == (
-            "Book value per common share is negative (-3.00 (currency unspecified)), "
+            "Book value per common share, which leaves out goodwill and other intangible assets, is negative "
+            "(-3.00 (currency unspecified)), "
             "so the Graham Number does not apply."
         )
 

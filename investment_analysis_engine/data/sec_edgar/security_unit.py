@@ -1,4 +1,4 @@
-"""Narrow Inline XBRL evidence for domestic single-common-class securities.
+"""Narrow Inline XBRL evidence for companies with one traded class of common stock.
 
 This parser verifies existing inputs; it does not supply or calculate financial
 facts. Unsupported markup or class relationships fail closed.
@@ -13,14 +13,11 @@ from html.parser import HTMLParser
 
 from investment_analysis_engine.data.financial.facts import PREFERRED_ARREARS_NOTE, FinancialField
 from investment_analysis_engine.data.financial.provenance import ResolvedInput, SourceKind
+from investment_analysis_engine.data.sec_edgar.cover_listing import SecurityKind, classify_title
 
 MAPPING_ID = "sec_domestic_single_common_class_v1"
 LINKED_LISTING_MAPPING_ID = "sec_linked_listing_single_common_class_v1"
 """The mapping of a quote from a linked listing: the filing's cover page names the linked US listing's symbol."""
-_COMMON = re.compile(
-    r"common stock(?:, \$[0-9]+(?:\.[0-9]+)? par value(?: per share)?|, par value \$[0-9]+(?:\.[0-9]+)? per share)?"
-    r"|common shares(?:, no par value|, without par value)?"
-)
 _DEBT = re.compile(r"[0-9]+(?:\.[0-9]+)?% notes due [0-9]{4}")
 # Words that can mean a second kind of common equity. A title that has one is never taken for another security.
 _COMMON_EQUITY_WORDS = re.compile(r"\b(?:common|ordinary|participating|american)\b")
@@ -29,6 +26,8 @@ _PREFERRED_OR_DEBT = re.compile(
     r"|^guarantee of\b"
 )
 _FRACTIONAL_DEPOSITARY = re.compile(r"^depositary shares\b.*\binterest in a share\b")
+_PREFERRED_LIQUIDATION_PER_SHARE = "PreferredStockLiquidationPreference"
+_PREFERRED_COUNTS = ("PreferredStockSharesOutstanding", "PreferredStockSharesIssued")
 _PREFERRED_AMOUNTS = (
     "PreferredStockLiquidationPreferenceValue",
     "PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount",
@@ -37,26 +36,37 @@ _PREFERRED_AMOUNTS = (
 )
 _PREFERRED_ARREARS = "PreferredStockAmountOfPreferredDividendsInArrears"
 # Figures about the preferred shares alone, which a filing states for each series.
-_PREFERRED_FIGURES = frozenset({"PreferredStockSharesOutstanding", *_PREFERRED_AMOUNTS, _PREFERRED_ARREARS})
+_PREFERRED_FIGURES = frozenset(
+    {*_PREFERRED_COUNTS, *_PREFERRED_AMOUNTS, _PREFERRED_LIQUIDATION_PER_SHARE, _PREFERRED_ARREARS}
+)
+_EPS = "EarningsPerShareDiluted"
+_COMMON_STOCK_EVIDENCE = ("CommonStockValue", "CommonStockSharesIssued", "CommonStockSharesOutstanding")
+_CLASS_AXIS = "StatementClassOfStockAxis"
+_COMPONENT_AXIS = "StatementEquityComponentsAxis"
+# The cover page gives one row for each exchange when one class trades on several.
+_EXCHANGE_AXIS = "EntityListingsExchangeAxis"
 _VOID = frozenset(
     {"meta", "link", "br", "hr", "img", "input", "wbr", "area", "base", "col", "embed", "param", "source", "track"}
 )
 _NUMERIC = frozenset(
     {
-        "EarningsPerShareDiluted",
+        _EPS,
         "StockholdersEquity",
-        "CommonStockSharesOutstanding",
-        "PreferredStockSharesOutstanding",
-        "CommonStockSharesIssued",
+        "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+        "MinorityInterest",
         "TreasuryStockCommonShares",
-        "CommonStockValue",
-        *_PREFERRED_AMOUNTS,
-        _PREFERRED_ARREARS,
+        *_COMMON_STOCK_EVIDENCE,
+        *_PREFERRED_FIGURES,
     }
 )
-
-
+_COVER_COUNT = "EntityCommonStockSharesOutstanding"
 _COVER = frozenset({"Security12bTitle", "Security12gTitle", "TradingSymbol", "SecurityExchangeName"})
+_SOURCE_FIELD = re.compile(
+    r"(?:us-gaap:(?P<fact>\w+)|dei:(?P<cover>EntityCommonStockSharesOutstanding))(?:\[(?P<member>[\w.-]+)\])?"
+)
+_DECIMAL_FORMATS = ("num-dot-decimal", "numdotdecimal")
+_ZERO_FORMATS = ("fixed-zero", "zerodash", "numdash")
+_ZERO_WORDS = ("no", "none", "zero")
 
 
 class UnitMappingError(ValueError):
@@ -140,7 +150,14 @@ def _is_checked(node: _Node) -> bool:
     if "name" not in node.attrs or not _family(uri, "ix"):
         return False
     namespace, concept = node.name(node.attrs["name"])
-    return (concept in _NUMERIC and _family(namespace, "us-gaap")) or (concept in _COVER and _family(namespace, "dei"))
+    return _is_figure(namespace, concept) or (concept in _COVER and _family(namespace, "dei"))
+
+
+def _is_figure(namespace: str, concept: str) -> bool:
+    """Return whether a fact is a figure that the checks read: a financial figure or a cover-page share count."""
+    return (concept in _NUMERIC and _family(namespace, "us-gaap")) or (
+        concept == _COVER_COUNT and _family(namespace, "dei")
+    )
 
 
 def _family(uri: str, family: str) -> bool:
@@ -169,6 +186,10 @@ class _Context:
     start: str | None
     end: str
     dimensions: tuple[tuple[str, str], ...]
+
+    def members(self, axis: str) -> tuple[str, ...]:
+        """Return the local names of the context's members on one axis."""
+        return tuple(member.rsplit(":", 1)[-1] for name, member in self.dimensions if name.rsplit(":", 1)[-1] == axis)
 
 
 def _context(node: _Node) -> _Context:
@@ -207,14 +228,28 @@ def _fact_text(node: _Node) -> str:
     return " ".join(node.text().split())
 
 
+def _is_zero_format(uri: str, local: str, text: str) -> bool:
+    """Return whether a number's format says that it is zero, whatever the page shows for it, most often a dash."""
+    if re.fullmatch(r"http://www\.sec\.gov/inlineXBRL/transformation/[0-9-]+", uri):
+        # The SEC's own format writes a number in words. Only the words for zero are read.
+        if local != "numwordsen" or text.lower() not in _ZERO_WORDS:
+            raise UnitMappingError("Unsupported number in words.")
+        return True
+    if not re.fullmatch(r"http://www\.xbrl\.org/inlineXBRL/transformation/[0-9-]+", uri):
+        raise UnitMappingError("Unknown numeric transformation namespace.")
+    if local in _ZERO_FORMATS and re.search(r"[1-9]", text):
+        raise UnitMappingError("A number is marked as zero.")
+    return local in _ZERO_FORMATS
+
+
 def _number(node: _Node) -> Decimal:
     text = _fact_text(node)
     transformation = node.attrs.get("format")
     if transformation:
         uri, local = node.name(transformation)
-        if not re.fullmatch(r"http://www\.xbrl\.org/inlineXBRL/transformation/[0-9-]+", uri):
-            raise UnitMappingError("Unknown numeric transformation namespace.")
-        if local not in ("num-dot-decimal", "numdotdecimal"):
+        if _is_zero_format(uri, local, text):
+            return Decimal(0)
+        if local not in _DECIMAL_FORMATS:
             raise UnitMappingError("Unsupported numeric transformation.")
         if not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?", text):
             raise UnitMappingError("Malformed decimal value.")
@@ -247,32 +282,93 @@ class ParsedUnitDocument:
     listing_venue: str | None = None
 
     def verify(self, value: ResolvedInput) -> tuple[str, ...]:
-        """Match a resolved source leaf to an entity-wide filing fact.
+        """Match a resolved source leaf to the filing fact it came from.
 
-        A preferred equity amount that includes unpaid dividends is the sum of two filing facts, and both are checked.
+        The fact is stated for the whole company, or for the share class that the source names. A preferred equity
+        amount is checked from its parts: see ``_verify_preferred``.
         """
-        if value.field_name != FinancialField.PREFERRED_EQUITY.value:
-            concept = (value.provider_field or "").removeprefix("us-gaap:")
-            return self._match(value, concept, Decimal(str(value.value)))
+        if value.field_name == FinancialField.PREFERRED_EQUITY.value:
+            return self._verify_preferred(value)
+        field_name = _SOURCE_FIELD.fullmatch(value.provider_field or "")
+        if field_name is None:
+            raise UnitMappingError("Unsupported source concept.")
+        concept = field_name["fact"] or field_name["cover"]
+        return self._match(value, concept, Decimal(str(value.value)), member=field_name["member"])
+
+    def _verify_preferred(self, value: ResolvedInput) -> tuple[str, ...]:
+        """Match a preferred equity amount to the filing.
+
+        The amount can be one fact, or the sum of the facts of each series. A liquidation preference stated for one
+        share is multiplied by the shares of the series. Unpaid dividends are a separate fact that was added.
+        """
         used = _note(value, "amount_used")
         arrears = Decimal(_note(value, PREFERRED_ARREARS_NOTE.removesuffix("=")))
-        if used not in _PREFERRED_AMOUNTS:
+        if used not in (*_PREFERRED_AMOUNTS, _PREFERRED_LIQUIDATION_PER_SHARE):
             raise UnitMappingError("Unsupported preferred amount.")
-        context_ids = self._match(value, used, Decimal(str(value.value)) - arrears)
+        amount = Decimal(str(value.value)) - arrears
+        parts = _class_parts(value, used)
+        if parts and sum(part for _, part in parts) != amount:
+            raise UnitMappingError("The preferred amounts of the series do not add up.")
+        context_ids: tuple[str, ...] = ()
+        for member, part in parts or ((None, amount),):
+            context_ids += (
+                self._match_price_times_shares(value, part, member)
+                if used == _PREFERRED_LIQUIDATION_PER_SHARE
+                else self._match(value, used, part, member=member)
+            )
         if arrears:
             # Filers state unpaid dividends at the date or for a period that ends on it; the largest one was read.
             context_ids += self._match(value, _PREFERRED_ARREARS, arrears, any_start=True, largest=True)
         return tuple(sorted(set(context_ids)))
 
-    def _match(
+    def _match_price_times_shares(self, value: ResolvedInput, expected: Decimal, member: str | None) -> tuple[str, ...]:
+        """Match an amount to the liquidation preference of one share times the number of shares."""
+        per_share = (value.currency or "", "shares")
+        prices = self._stated(value, _PREFERRED_LIQUIDATION_PER_SHARE, per_share, member=member)
+        if not prices:
+            # One price can be stated for every series together, or for the one series that the count is for.
+            prices = self._stated(value, _PREFERRED_LIQUIDATION_PER_SHARE, per_share, member=None, any_class=not member)
+        counts: list[tuple[str, Decimal]] = []
+        for concept in _PREFERRED_COUNTS:
+            counts = counts or self._stated(value, concept, ("shares",), member=member)
+        if len({price for _, price in prices}) != 1 or len({count for _, count in counts}) != 1:
+            raise UnitMappingError("Preferred price or share count is absent or contradictory.")
+        if prices[0][1] * counts[0][1] != expected:
+            raise UnitMappingError("Financial source value is absent or contradictory.")
+        return tuple(sorted({context_id for context_id, _ in (*prices, *counts)}))
+
+    def _match(  # noqa: PLR0913
         self,
         value: ResolvedInput,
         concept: str,
         expected: Decimal,
         *,
+        member: str | None = None,
         any_start: bool = False,
         largest: bool = False,
     ) -> tuple[str, ...]:
+        expected_units: tuple[str, ...] = ("shares",) if value.units == "shares" else (value.currency or "",)
+        if value.units == "currency_per_share":
+            expected_units = (value.currency or "", "shares")
+        matches = self._stated(value, concept, expected_units, member=member, any_start=any_start)
+        numbers = {number for _, number in matches}
+        if largest and numbers:
+            numbers = {max(numbers)}
+        if numbers != {expected}:
+            raise UnitMappingError("Financial source value is absent or contradictory.")
+        return tuple(sorted({context_id for context_id, _ in matches}))
+
+    def _stated(  # noqa: PLR0913
+        self,
+        value: ResolvedInput,
+        concept: str,
+        expected_units: tuple[str, ...],
+        *,
+        member: str | None,
+        any_start: bool = False,
+        any_class: bool = False,
+    ) -> list[tuple[str, Decimal]]:
+        """Return what the filing states for a concept at the source's date, for the company or for one class."""
         matches: list[tuple[str, Decimal]] = []
         for fact in self.facts:
             if fact.name(fact.attrs["name"])[1] != concept:
@@ -281,10 +377,9 @@ class ParsedUnitDocument:
             context = self.contexts.get(context_id)
             if context is None:
                 raise UnitMappingError("Missing financial context.")
-            if context.dimensions:
-                # Disaggregated equity/investee disclosures are not candidates
-                # for an entity-wide source fact. The document-level share-class
-                # check still rejects class-specific financial evidence.
+            # Disaggregated equity/investee disclosures are not candidates for an entity-wide source fact, and the
+            # figure of another class is none for the class that the source names.
+            if not any_class and _only_class(context) != (() if member is None else (member,)):
                 continue
             end = value.observation_period_end
             start = value.observation_period_start
@@ -292,18 +387,39 @@ class ParsedUnitDocument:
                 continue
             if not any_start and context.start != (start.date().isoformat() if start is not None else None):
                 continue
-            expected_units: tuple[str, ...] = ("shares",) if value.units == "shares" else (value.currency or "",)
-            if value.units == "currency_per_share":
-                expected_units = (value.currency or "", "shares")
             if self.units.get(fact.attrs.get("unitref", "")) != expected_units:
                 raise UnitMappingError("Financial units differ.")
             matches.append((context_id, _number(fact)))
-        numbers = {number for _, number in matches}
-        if largest and numbers:
-            numbers = {max(numbers)}
-        if numbers != {expected}:
-            raise UnitMappingError("Financial source value is absent or contradictory.")
-        return tuple(sorted({context_id for context_id, _ in matches}))
+        return matches
+
+
+def _only_class(context: _Context) -> tuple[str, ...] | None:
+    """Return the one share class a context is about, nothing for the whole company, or ``None`` for anything else.
+
+    A series inside the preferred stock column of the equity statement is that series.
+    """
+    dimensions = [(axis.rsplit(":", 1)[-1], member.rsplit(":", 1)[-1]) for axis, member in context.dimensions]
+    if len(dimensions) > 1:
+        dimensions = [item for item in dimensions if item != (_COMPONENT_AXIS, "PreferredStockMember")]
+    if not dimensions:
+        return ()
+    if len(dimensions) == 1 and dimensions[0][0] in (_CLASS_AXIS, _COMPONENT_AXIS):
+        return (dimensions[0][1],)
+    return None
+
+
+def _class_parts(value: ResolvedInput, concept: str) -> tuple[tuple[str, Decimal], ...]:
+    """Return the amount of each series that a preferred equity amount adds up, or nothing when it is one fact."""
+    prefix = f"share_classes[{concept}]="
+    text = next((note.removeprefix(prefix) for note in value.notes if note.startswith(prefix)), "")
+    parts = []
+    for part in text.split("; ") if text else ():
+        member, _, amount = part.partition("=")
+        try:
+            parts.append((member, Decimal(amount)))
+        except InvalidOperation as exc:
+            raise UnitMappingError("Invalid preferred amount evidence.") from exc
+    return tuple(parts)
 
 
 def _note(value: ResolvedInput, key: str) -> str:
@@ -315,12 +431,22 @@ def _note(value: ResolvedInput, key: str) -> str:
     return found
 
 
-def _member_names(context: _Context) -> tuple[str, ...]:
-    """Return the lower-case names of the share-class members of a context."""
-    return tuple(
-        member.rsplit(":", 1)[-1].lower()
-        for axis, member in context.dimensions
-        if axis.endswith(":StatementClassOfStockAxis")
+def _is_about_preferred(concept: str, context: _Context) -> bool:
+    """Return whether a figure for a share class is about preferred shares, which have no part in the share unit."""
+    classes = context.members(_CLASS_AXIS)
+    return bool(classes) and (
+        concept in _PREFERRED_FIGURES
+        or "PreferredStockMember" in context.members(_COMPONENT_AXIS)
+        or all(re.search(r"preferred|preference", name, re.IGNORECASE) for name in classes)
+    )
+
+
+def _is_common_stock_evidence(concept: str, context: _Context) -> bool:
+    """Return whether a figure counts or values common stock, for the whole company or for one class."""
+    return (
+        concept in _COMMON_STOCK_EVIDENCE
+        and len(context.dimensions) == len(context.members(_CLASS_AXIS)) <= 1
+        and not _is_about_preferred(concept, context)
     )
 
 
@@ -336,11 +462,36 @@ def _is_other_security(title: str, context: _Context) -> bool:
         return False
     if _PREFERRED_OR_DEBT.search(title):
         return True
-    return bool(_FRACTIONAL_DEPOSITARY.search(title)) and any("preferred" in name for name in _member_names(context))
+    return bool(_FRACTIONAL_DEPOSITARY.search(title)) and any(
+        "preferred" in name.lower() for name in context.members(_CLASS_AXIS)
+    )
+
+
+def _require_one_eps(financial: list[_Node], contexts: dict[str, _Context]) -> None:
+    """Require one diluted EPS for the whole company, which the EPS of no class contradicts.
+
+    Each share then has the same claim on the earnings, whatever its class, so the price of the one traded class can be
+    compared with the per-share figures of the company.
+    """
+    stated: dict[tuple[str | None, str], Decimal] = {}
+    by_class: list[tuple[tuple[str | None, str], Decimal]] = []
+    for fact in financial:
+        if fact.name(fact.attrs["name"])[1] != _EPS:
+            continue
+        context = contexts[fact.attrs.get("contextref", "")]
+        period = (context.start, context.end)
+        if not context.dimensions:
+            stated[period] = _number(fact)
+        elif len(context.dimensions) == 1 and context.members(_CLASS_AXIS):
+            by_class.append((period, _number(fact)))
+    if not stated or any(stated.get(period) != amount for period, amount in by_class):
+        raise UnitMappingError("The classes of common stock do not share one EPS.")
 
 
 def parse_unit_document(markup: str, *, cik: str, ticker: str) -> ParsedUnitDocument:  # noqa: PLR0912, PLR0915
-    """Affirm only an explicitly registered single ordinary common-stock class.
+    """Affirm only one explicitly registered and traded class of ordinary common stock.
+
+    The company can have other classes that are not registered. The filing must then state one diluted EPS for all.
 
     ``ticker`` is the trading symbol the cover page must register the class under: the quoted ticker itself, or the US
     ticker a linked listing shares its class with.
@@ -397,7 +548,7 @@ def parse_unit_document(markup: str, *, cik: str, ticker: str) -> ParsedUnitDocu
         if not _family(node.name()[0], "ix") or "name" not in node.attrs:
             continue
         namespace, concept = node.name(node.attrs["name"])
-        if _family(namespace, "us-gaap") and concept in _NUMERIC:
+        if _is_figure(namespace, concept):
             financial.append(node)
         if _family(namespace, "dei") and concept in _COVER:
             context_id = node.attrs.get("contextref", "")
@@ -407,6 +558,7 @@ def parse_unit_document(markup: str, *, cik: str, ticker: str) -> ParsedUnitDocu
                 raise UnitMappingError("Conflicting registration facts.")
             fields[concept] = text
     common: list[tuple[str, str, _Context]] = []
+    shared_earnings = False
     for context_id, fields in titles.items():
         registered = {
             fields[key].lower()
@@ -424,32 +576,29 @@ def parse_unit_document(markup: str, *, cik: str, ticker: str) -> ParsedUnitDocu
             raise UnitMappingError("Registration issuer is unavailable or mismatched.")
         if _is_other_security(normalized, context):
             continue
-        if not _COMMON.fullmatch(normalized):
+        if classify_title(normalized) is not SecurityKind.SHARE:
             raise UnitMappingError("Unsupported registered class.")
-        if any(not axis.endswith(":StatementClassOfStockAxis") for axis, _ in context.dimensions):
+        shared_earnings = shared_earnings or normalized.startswith("class ")
+        if len(context.dimensions) != len(context.members(_CLASS_AXIS)) + len(context.members(_EXCHANGE_AXIS)):
             raise UnitMappingError("Unsupported common class dimension.")
         if fields.get("TradingSymbol") != ticker or not fields.get("SecurityExchangeName"):
             raise UnitMappingError("Common stock symbol or exchange is unverified.")
         common.append((context_id, normalized, context))
     if (
         not common
-        or len({(title, context.dimensions, context.start, context.end) for _, title, context in common}) != 1
+        or len({(title, context.members(_CLASS_AXIS), context.start, context.end) for _, title, context in common}) != 1
     ):
         raise UnitMappingError("Single common class is not established.")
     for fact in financial:
         context = contexts.get(fact.attrs.get("contextref", ""))
         if context is None or context.cik != cik.zfill(10):
             raise UnitMappingError("Ambiguous financial share context.")
-        members = _member_names(context)
-        preferred_series = fact.name(fact.attrs["name"])[1] in _PREFERRED_FIGURES and all(
-            "preferred" in name for name in members
-        )
-        if members and not preferred_series:
-            raise UnitMappingError("Class-specific financial input.")
+        if context.members(_CLASS_AXIS) and not _is_about_preferred(fact.name(fact.attrs["name"])[1], context):
+            shared_earnings = True
+    if shared_earnings:
+        _require_one_eps(financial, contexts)
     if not any(
-        fact.name(fact.attrs["name"])[1]
-        in ("CommonStockValue", "CommonStockSharesIssued", "CommonStockSharesOutstanding")
-        and not contexts[fact.attrs.get("contextref", "")].dimensions
+        _is_common_stock_evidence(fact.name(fact.attrs["name"])[1], contexts[fact.attrs.get("contextref", "")])
         and _number(fact) > 0
         for fact in financial
     ):
@@ -489,6 +638,6 @@ def source_accession(value: ResolvedInput) -> str:
     field_name = value.provider_field or ""
     if value.field_name == FinancialField.PREFERRED_EQUITY.value:
         field_name = field_name.removeprefix("derived:")  # the amount with unpaid dividends added
-    if not field_name.startswith("us-gaap:"):
+    if not field_name.startswith(("us-gaap:", f"dei:{_COVER_COUNT}")):
         raise UnitMappingError("Unsupported source concept.")
     return accession

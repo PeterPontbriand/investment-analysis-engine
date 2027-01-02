@@ -580,10 +580,12 @@ def calculate_f_score(inputs: PiotroskiInputs) -> PiotroskiScoreResult:
     decided = [item for item in tests if item.outcome is not CheckOutcome.UNAVAILABLE]
     unavailable_numbers = tuple(item.number for item in tests if item.outcome is CheckOutcome.UNAVAILABLE)
     if len(decided) < MINIMUM_AVAILABLE_TESTS:
+        held = f"only {len(decided)}" if decided else "none"
         score = MetricResult.failure(
             MetricStatus.UNAVAILABLE,
             ReasonCode.INSUFFICIENT_TESTS,
-            f"{len(decided)} of {TEST_COUNT} tests are available; at least {MINIMUM_AVAILABLE_TESTS} are required.",
+            f"The company's filings give the figures for {held} of the {TEST_COUNT} tests, and the score "
+            f"needs at least {MINIMUM_AVAILABLE_TESTS}.",
         )
         return PiotroskiScoreResult(tests, score, None, len(decided), unavailable_numbers)
     passed = sum(1 for item in decided if item.outcome is CheckOutcome.PASS)
