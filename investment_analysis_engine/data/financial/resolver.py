@@ -20,8 +20,10 @@ from investment_analysis_engine.data.exchange_rate import ExchangeRates
 from investment_analysis_engine.data.financial.cache import ResolvedInputCacheKey, ResolvedInputCacheProtocol
 from investment_analysis_engine.data.financial.facts import (
     ANNUAL_PERIOD_FIELDS,
+    COVER_PAGE_BASIS,
     FINANCIAL_FIELD_LABELS,
     INSTANT_SERIES_FIELDS,
+    MAX_COVER_PAGE_DAYS,
     PREFERRED_ARREARS_NOTE,
     PREFERRED_CLASSES_NOTE,
     UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE,
@@ -64,6 +66,7 @@ from investment_analysis_engine.data.financial.resolution_trace import (
     ResolutionStage,
     ResolutionTrace,
 )
+from investment_analysis_engine.data.market_data import DatedSplitAdjustedHistoryProvider
 from investment_analysis_engine.data.provider_failure import failure_record
 from investment_analysis_engine.data.provider_names import provider_display_name
 from investment_analysis_engine.data.quality import QualityContext, QualityDecision, QualityOutcome
@@ -350,7 +353,8 @@ class InputResolutionResult:
 # The version of every financial fact stored through ``InputResolver``. It is bumped when a stored shape or a
 # value-bearing enumeration changes, and an entry stored under an older version is refused and fetched again.
 # Version 2: ``PeriodKind`` gained ``instant`` and the share-count fact gained the IFRS and cover-page paths.
-DEFAULT_CACHE_SCHEMA_VERSION = 2
+# Version 3: a preferred share count is that of the newest annual report, never of an older one.
+DEFAULT_CACHE_SCHEMA_VERSION = 3
 
 _FISCAL_YEAR_BASIS = "fiscal_year"
 
@@ -388,6 +392,7 @@ class InputResolver:
         clock: Callable[[], datetime],
         quote_freshness_policy: QuoteFreshnessPolicy = DEFAULT_QUOTE_FRESHNESS_POLICY,
         exchange_rates: ExchangeRates | None = None,
+        split_history: DatedSplitAdjustedHistoryProvider | None = None,
     ) -> None:
         """Create an ``InputResolver``.
 
@@ -396,6 +401,8 @@ class InputResolver:
             quote_freshness_policy: Independent maximum age for quote-response reuse.
             exchange_rates: Where a price comparison finds the rate to convert a quote in another currency; ``None``
                 leaves such a comparison unavailable.
+            split_history: Where a price comparison finds the stock splits since a filing; ``None`` compares the quote
+                as it is.
             cache: Optional resolved-input cache.
             clock: Required clock callable returning a timezone-aware datetime.
             cache_schema_version: Positive integer schema version for cache keys.
@@ -412,6 +419,12 @@ class InputResolver:
         self._schema_version = cache_schema_version
         self._quote_freshness_policy = quote_freshness_policy
         self._exchange_rates = exchange_rates
+        self._split_history = split_history
+
+    @property
+    def split_history(self) -> DatedSplitAdjustedHistoryProvider | None:
+        """Return where a price comparison finds stock splits, or ``None`` when it does not look for them."""
+        return self._split_history
 
     @property
     def exchange_rates(self) -> ExchangeRates | None:
@@ -1183,8 +1196,8 @@ class InputResolver:
                 left_out.extend(records)
             left_out.sort(key=lambda item: item.observation_period_end or resolver_now)
             reason = (
-                "Insufficient eligible fiscal-year EPS observations: "
-                f"found {len(sorted_ends)} distinct period(s), need 3."
+                "The average needs earnings per share for three fiscal years, and the company's filings give "
+                f"{('none', 'only one', 'only two')[len(sorted_ends)]} that can be used."
             ) + _left_out_message(left_out)
             return InputResolutionResult(
                 status=CalculationStatus.INPUT_UNAVAILABLE,
@@ -1427,6 +1440,17 @@ class InputResolver:
             use_cache=use_cache,
         )
         trace = trace.extend(shares_result.resolution_trace)
+        if _lacks_year_end_count(shares_result, equity):
+            # The filing states no count at the year-end: the cover page of the same report gives one a few weeks later.
+            cover_result = self.resolve(
+                replace(
+                    _bvps_component_request(request, FinancialField.COMMON_SHARES_OUTSTANDING), basis=COVER_PAGE_BASIS
+                ),
+                use_cache=use_cache,
+            )
+            trace = trace.extend(cover_result.resolution_trace)
+            if cover_result.status is CalculationStatus.OK or cover_result.reason_code not in _ABSENT_ANSWER_CODES:
+                shares_result = cover_result
         if shares_result.status is not CalculationStatus.OK:
             return _bvps_component_failure("common_shares_outstanding", shares_result, trace, now=now)
         shares = shares_result.resolved_input
@@ -1628,6 +1652,7 @@ class InputResolver:
             lineage=ComponentLineage(transformation=transformation, components=components),
             notes=(
                 *notes,
+                *_cover_count_notes(shares),
                 "goodwill and other intangible assets deducted in full; related deferred taxes are not added back",
                 "no independent split normalization applied; source filing share/EPS "
                 "restatement semantics are retained",
@@ -2333,6 +2358,16 @@ def _instant_answer_error(
     return None
 
 
+def _cover_count_notes(shares: ResolvedInput) -> tuple[str, ...]:
+    """Return the note that a book value per share rests on a cover-page share count, with the date of the count."""
+    if shares.basis != COVER_PAGE_BASIS or shares.observation_period_end is None:
+        return ()
+    return (
+        "the annual report states no share count at its year-end; the count on its cover page is used, dated "
+        f"{shares.observation_period_end.date().isoformat()}",
+    )
+
+
 def _rejected_answer(request: FinancialFactRequest) -> ProviderFailureRecord:
     """Record that the provider the request named answered and the project rejected the answer."""
     return ProviderFailureRecord(kind=ProviderFailureKind.UNEXPECTED_RESPONSE, provider_id=request.provider_id)
@@ -2369,6 +2404,29 @@ def _is_unchecked_preferred_zero(field_name: str, provider_field: str | None, no
         and (provider_field or "").startswith("inferred:")
         and not any(note.startswith(PREFERRED_CLASSES_NOTE) for note in notes)
     )
+
+
+def _lacks_year_end_count(shares_result: InputResolutionResult, equity: ResolvedInput) -> bool:
+    """Return whether there is no common share count at the year-end of ``equity``."""
+    if shares_result.status is CalculationStatus.OK:
+        assert shares_result.resolved_input is not None
+        return shares_result.resolved_input.observation_period_end != equity.observation_period_end
+    return (
+        shares_result.status is CalculationStatus.INPUT_UNAVAILABLE
+        and shares_result.reason_code in _ABSENT_ANSWER_CODES
+    )
+
+
+def _share_count_year_end(shares: ResolvedInput, equity: ResolvedInput) -> datetime | None:
+    """Return the year-end a share count belongs to: its own date, or for a cover-page count the year-end before it.
+
+    The cover page of an annual report is dated when the report is filed, which is at most ``MAX_COVER_PAGE_DAYS``
+    after the year-end.
+    """
+    end, year_end = shares.observation_period_end, equity.observation_period_end
+    if shares.basis != COVER_PAGE_BASIS or end is None or year_end is None:
+        return end
+    return year_end if timedelta(0) <= end - year_end <= timedelta(days=MAX_COVER_PAGE_DAYS) else end
 
 
 def _bvps_component_request(request: FinancialFactRequest, field_name: FinancialField) -> FinancialFactRequest:
@@ -2452,7 +2510,7 @@ def _bvps_preferred_equity_alignment_failure(  # noqa: PLR0911
     shares: ResolvedInput,
 ) -> tuple[ReasonCode, str] | None:
     """Return the code and message when equity, preferred equity and common shares do not fit together."""
-    ends = {component.observation_period_end for component in (equity, amount, shares)}
+    ends = {equity.observation_period_end, amount.observation_period_end, _share_count_year_end(shares, equity)}
     if None in ends or len(ends) != 1:
         return (ReasonCode.INCOMPATIBLE_PERIOD, "Equity and the share counts are not for one reporting-period end.")
     if equity.currency is None or equity.currency != amount.currency:
@@ -2490,8 +2548,11 @@ def _bvps_component_alignment_failure(
     shares: ResolvedInput,
 ) -> tuple[ReasonCode, str] | None:
     """Return the code and message when BVPS derivation components are not safely compatible, else ``None``."""
-    components = (equity, preferred, shares)
-    period_ends = {component.observation_period_end for component in components}
+    period_ends = {
+        equity.observation_period_end,
+        preferred.observation_period_end,
+        _share_count_year_end(shares, equity),
+    }
     if None in period_ends or len(period_ends) != 1:
         return (ReasonCode.INCOMPATIBLE_PERIOD, "Equity and the share counts are not for one reporting-period end.")
     if equity.currency is None:

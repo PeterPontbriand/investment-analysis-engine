@@ -2,8 +2,9 @@
 
 With no command, or with ``serve``, it serves an MCP host over standard input and output; the host starts it this way.
 ``setup`` registers the adapter with the engine service once and shows the lines for a host's configuration.
-``status`` says whether the adapter can reach the engine, with which scopes, and in which data-use mode.
-``data-use`` changes the data-use mode, only after the person types ``yes``.
+``status`` says whether the adapter can reach the engine, with which scopes, and with which sharing settings.
+``data-use`` changes the data-use mode, and ``records`` changes whether an MCP host sees the person's own records,
+each only after the person types ``yes``.
 """
 
 import argparse
@@ -13,6 +14,7 @@ import os
 import shutil
 import sys
 from collections.abc import Callable, Mapping
+from enum import StrEnum
 from pathlib import Path, PureWindowsPath
 from typing import Any, Final
 
@@ -20,6 +22,7 @@ from investment_analysis_mcp.connection import Connection, connect
 from investment_analysis_mcp.data_use import DataUse, read_data_use, write_data_use
 from investment_analysis_mcp.engine_client import adapter_version
 from investment_analysis_mcp.folders import FolderError, adapter_settings_folder, runtime_folder
+from investment_analysis_mcp.records import RecordsAccess, read_records_access, write_records_access
 from investment_analysis_mcp.registration import SetupOutcome, set_up
 from investment_analysis_mcp.server import SERVER_NAME
 from investment_analysis_mcp.transport import run_stdio
@@ -27,7 +30,7 @@ from investment_analysis_mcp.transport import run_stdio
 SUCCESSFUL_SETUP = frozenset({SetupOutcome.REGISTERED, SetupOutcome.ALREADY_SET_UP})
 
 CONFIRMATION_WORD: Final = "yes"
-"""The word the person types to change the data-use mode."""
+"""The word the person types to change a sharing setting."""
 
 MODE_EXPLANATIONS: Final = {
     DataUse.SHARE: (
@@ -43,6 +46,21 @@ MODE_EXPLANATIONS: Final = {
     ),
 }
 """The two sentences the ``data-use`` command shows for each mode."""
+
+RECORDS_EXPLANATIONS: Final = {
+    RecordsAccess.SHARE: (
+        "In the setting share, an MCP host can read your watchlists, saved runs and portfolio analyses, including "
+        "your holdings with their values and weights, as the adapter's scopes allow.\n"
+        "Choose it when your MCP host runs its model on your own computers, or when you accept that this data goes "
+        "to a cloud model provider.\n"
+    ),
+    RecordsAccess.HIDE: (
+        "In the setting hide, the adapter offers no tool that reads or returns your watchlists, saved runs or "
+        "portfolio analyses.\n"
+        "Choose it when your MCP host sends data to a cloud model provider.\n"
+    ),
+}
+"""The two sentences the ``records`` command shows for each setting."""
 
 
 def shim_path(runtime: Path, *, windows: bool) -> Path:
@@ -112,12 +130,17 @@ def _parser() -> argparse.ArgumentParser:
     data_use = commands.add_parser("data-use", help="show or change the data-use mode")
     data_use.add_argument("--json", action="store_true", help="write one JSON object instead of text")
     data_use.add_argument("mode", nargs="?", choices=[mode.value for mode in DataUse], help="the mode to set")
+    records = commands.add_parser("records", help="show or change whether an MCP host sees your own records")
+    records.add_argument("--json", action="store_true", help="write one JSON object instead of text")
+    records.add_argument(
+        "access", nargs="?", choices=[access.value for access in RecordsAccess], help="the setting to keep"
+    )
     return parser
 
 
 def status_lines(connection: Connection) -> list[str]:
     """Return the lines that ``ian-mcp status`` shows for ``connection``."""
-    lines = [f"Data-use mode: {connection.data_use.value}"]
+    lines = [f"Data-use mode: {connection.data_use.value}", f"Your records: {connection.records.value}"]
     if connection.problem is not None:
         return [f"Not connected ({connection.problem.code.value}): {connection.problem.reason}", *lines]
     scopes = ", ".join(sorted(scope.value for scope in connection.scopes)) or "none"
@@ -131,6 +154,7 @@ def status_document(connection: Connection) -> dict[str, Any]:
         "problem": None if connection.problem is None else connection.problem.code.value,
         "scopes": sorted(scope.value for scope in connection.scopes),
         "data_use": connection.data_use.value,
+        "records": connection.records.value,
     }
 
 
@@ -166,6 +190,29 @@ def change_data_use(folder: Path, requested: str | None, answer: Callable[[str],
     return f"The data-use mode is now {mode.value}. Restart the MCP host to use it.\n", 0
 
 
+def change_records(folder: Path, requested: str | None, answer: Callable[[str], str]) -> tuple[str, int]:
+    """Show or change the records setting kept in ``folder``, and return the text to show and the exit code.
+
+    Args:
+        folder: The adapter's settings folder.
+        requested: The setting to keep, or ``None`` to show the current one.
+        answer: Asks the person a question and returns the typed answer.
+    """
+    current = read_records_access(folder)
+    if requested is None:
+        return f"Your records: {current.value}\n{RECORDS_EXPLANATIONS[current]}", 0
+    access = RecordsAccess(requested)
+    if access is current:
+        return f"The records setting is already {access.value}.\n", 0
+    typed = answer(
+        f"{RECORDS_EXPLANATIONS[access]}Type {CONFIRMATION_WORD} to set the records setting to {access.value}: "
+    )
+    if typed.strip() != CONFIRMATION_WORD:
+        return f"The records setting stays {current.value}.\n", 1
+    write_records_access(folder, access)
+    return f"The records setting is now {access.value}. Restart the MCP host to use it.\n", 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the command and return its exit code."""
     arguments = _parser().parse_args(argv)
@@ -178,11 +225,30 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if connected else 1
     if arguments.command == "data-use":
         return _data_use_command(arguments.mode, as_json=arguments.json)
+    if arguments.command == "records":
+        return _records_command(arguments.access, as_json=arguments.json)
     return _setup_command(arguments.workspace, as_json=arguments.json)
 
 
 def _data_use_command(mode: str | None, *, as_json: bool) -> int:
-    """Run ``ian-mcp data-use`` and return its exit code.
+    """Run ``ian-mcp data-use`` and return its exit code."""
+    return _setting_command("data_use", read_data_use, change_data_use, mode, as_json=as_json)
+
+
+def _records_command(access: str | None, *, as_json: bool) -> int:
+    """Run ``ian-mcp records`` and return its exit code."""
+    return _setting_command("records", read_records_access, change_records, access, as_json=as_json)
+
+
+def _setting_command(
+    key: str,
+    read: Callable[[Path], StrEnum],
+    change: Callable[[Path, str | None, Callable[[str], str]], tuple[str, int]],
+    requested: str | None,
+    *,
+    as_json: bool,
+) -> int:
+    """Run the command of one sharing setting and return its exit code.
 
     With ``--json`` the command writes no question; it reads the confirmation word from the first line of standard
     input, so that another program can confirm the change for the person who clicked a button.
@@ -191,18 +257,18 @@ def _data_use_command(mode: str | None, *, as_json: bool) -> int:
         folder = adapter_settings_folder(os.environ)
     except FolderError as error:
         if as_json:
-            _write_json({"data_use": None, "changed": False, "detail": str(error)})
+            _write_json({key: None, "changed": False, "detail": str(error)})
         else:
             sys.stderr.write(f"{error}\n")
         return 1
     if not as_json:
-        text, code = change_data_use(folder, mode, input)
+        text, code = change(folder, requested, input)
         sys.stdout.write(text)
         return code
-    before = read_data_use(folder)
-    _, code = change_data_use(folder, mode, lambda _question: sys.stdin.readline())
-    after = read_data_use(folder)
-    _write_json({"data_use": after.value, "changed": after is not before})
+    before = read(folder)
+    _, code = change(folder, requested, lambda _question: sys.stdin.readline())
+    after = read(folder)
+    _write_json({key: after.value, "changed": after is not before})
     return code
 
 

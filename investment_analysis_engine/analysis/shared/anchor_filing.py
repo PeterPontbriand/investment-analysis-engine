@@ -21,7 +21,7 @@ from datetime import UTC, date, datetime, timedelta
 from enum import Enum
 from typing import Final
 
-from investment_analysis_engine.data.financial.facts import READ_FROM_FILING_NOTE
+from investment_analysis_engine.data.financial.facts import EARLIER_COMPANY_NOTE, READ_FROM_FILING_NOTE
 from investment_analysis_engine.data.financial.provenance import ResolvedInput
 from investment_analysis_engine.data.sec_edgar.financial_facts import AnchorYearEnd
 
@@ -180,7 +180,10 @@ READ_FROM_FILING_WARNING: Final = (
 
 
 def filing_source_warnings(*evidence: object) -> tuple[str, ...]:
-    """Return the warning a result carries when a figure it rests on was read from an annual report's own data.
+    """Return the warnings a result carries for where its figures were read.
+
+    One says that a figure was read from an annual report's own data. The other says that the figures come from the
+    annual report of the company that a new holding company replaced.
 
     Args:
         evidence: The inputs or results to search. Dataclasses, mappings and sequences are searched for resolved
@@ -188,20 +191,39 @@ def filing_source_warnings(*evidence: object) -> tuple[str, ...]:
     """
     pending: list[object] = list(evidence)
     seen: set[int] = set()
+    from_filing = False
+    earlier: dict[str, None] = {}
     while pending:
         value = pending.pop()
         if value is None or isinstance(value, (str, bytes, int, float, Enum, date)) or id(value) in seen:
             continue
         seen.add(id(value))
-        if isinstance(value, ResolvedInput) and READ_FROM_FILING_NOTE in value.notes:
-            return (READ_FROM_FILING_WARNING,)
+        if isinstance(value, ResolvedInput):
+            from_filing = from_filing or READ_FROM_FILING_NOTE in value.notes
+            prefix = f"{EARLIER_COMPANY_NOTE}="
+            earlier.update((note.removeprefix(prefix), None) for note in value.notes if note.startswith(prefix))
         if is_dataclass(value) and not isinstance(value, type):
             pending.extend(getattr(value, item.name) for item in fields(value))
         elif isinstance(value, Mapping):
             pending.extend(value.values())
         elif isinstance(value, (tuple, list, frozenset, set)):
             pending.extend(value)
-    return ()
+    return (*earlier, *((READ_FROM_FILING_WARNING,) if from_filing else ()))
+
+
+PER_ORDINARY_SHARE_WARNING: Final = "Figures are per ordinary share. The listed share may stand for more than one."
+_DEPOSITARY_FORMS: Final = frozenset({"20-F", "20-F/A"})
+
+
+def per_ordinary_share_warnings(evidence: AnchorFilingEvidence | None) -> tuple[str, ...]:
+    """Return the warning for per-share figures of a filer whose listed unit may be a depositary share.
+
+    A 20-F filer often lists depositary shares, and no check says how many ordinary shares one stands for. A 40-F filer
+    lists its ordinary shares, and a 10-K filer's unit is checked before a price is compared.
+    """
+    if evidence is None or evidence.form.strip().upper() not in _DEPOSITARY_FORMS:
+        return ()
+    return (PER_ORDINARY_SHARE_WARNING,)
 
 
 PER_ORDINARY_SHARE_WARNING: Final = "Figures are per ordinary share. The listed share may stand for more than one."

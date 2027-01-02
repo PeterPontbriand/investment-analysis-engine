@@ -143,10 +143,12 @@ def test_status_names_the_scopes_the_mode_or_the_problem() -> None:
         "Connected to the engine service.",
         "Scopes: analyze, read",
         "Data-use mode: withhold",
+        "Your records: hide",
     ]
     problem = ConnectionProblem(AdapterFailureCode.SERVICE_NOT_RUNNING, "No engine service runs.")
     failed = Connection(client=None, scopes=frozenset(), problem=problem, data_use=DataUse.SHARE)
     assert status_lines(failed) == [
         "Not connected (service_not_running): No engine service runs.",
         "Data-use mode: share",
+        "Your records: hide",
     ]

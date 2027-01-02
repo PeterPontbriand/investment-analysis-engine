@@ -23,9 +23,12 @@ from investment_analysis_engine.data.base_client import DataFetchError
 from investment_analysis_engine.data.financial.facts import (
     ANNUAL_PERIOD_FIELDS,
     COVER_PAGE_BASIS,
+    EARLIER_COMPANY_CIK_NOTE,
+    EARLIER_COMPANY_NOTE,
     PREFERRED_ARREARS_NOTE,
     PREFERRED_CLASSES_NOTE,
     READ_FROM_FILING_NOTE,
+    SHARE_COUNT_SERIES_FIELD,
     UNESTABLISHED_INTANGIBLE_AMOUNT_MESSAGE,
     UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE,
     AnnualSeriesFacts,
@@ -66,6 +69,11 @@ from investment_analysis_engine.data.listing_link import (
 from investment_analysis_engine.data.provider_failure import failure_record
 from investment_analysis_engine.data.request_limiter import RequestLimiter, limited
 from investment_analysis_engine.data.sec_edgar.annual_series import annual_concepts, select_annual_period_facts
+from investment_analysis_engine.data.sec_edgar.common_class_shares_instance import (
+    ClassShareCount,
+    read_class_shares_at,
+    read_cover_class_shares,
+)
 from investment_analysis_engine.data.sec_edgar.cover_listing import (
     CommonShareFinding,
     CoverFetcher,
@@ -80,6 +88,12 @@ from investment_analysis_engine.data.sec_edgar.cover_listing import (
     read_common_share_finding,
     read_cover_listing,
     read_renamed_listing,
+)
+from investment_analysis_engine.data.sec_edgar.earlier_company import (
+    QUARTERLY_FORM,
+    EarlierCompany,
+    candidate_ciks,
+    states_the_same_year_end,
 )
 from investment_analysis_engine.data.sec_edgar.filing_document import (
     FilingFetcher,
@@ -109,6 +123,7 @@ from investment_analysis_engine.data.sec_edgar.filing_instance import (
     fetch_instance_text,
     filing_folder_url,
     instance_file_name,
+    parse_instance,
 )
 from investment_analysis_engine.data.sec_edgar.ifrs_equity_instance import (
     IfrsEquityEvidence,
@@ -116,12 +131,15 @@ from investment_analysis_engine.data.sec_edgar.ifrs_equity_instance import (
     parse_ifrs_equity,
 )
 from investment_analysis_engine.data.sec_edgar.instant_series import (
+    CLASS_SHARES_TRANSFORMATION,
     IFRS_SHARES_OUTSTANDING_CONCEPT,
+    SEC_CLASS_COMMON_SHARES_FIELD,
     SEC_DERIVED_COMMON_SHARES_FIELD,
     SHARES_ISSUED_CONCEPT,
     TREASURY_SHARES_CONCEPT,
     US_GAAP_SHARES_OUTSTANDING_CONCEPT,
     InstantSource,
+    points_to_outside_owners,
     select_instant_series,
 )
 from investment_analysis_engine.data.sec_edgar.intangible_assets import (
@@ -133,10 +151,12 @@ from investment_analysis_engine.data.sec_edgar.intangible_assets import (
 from investment_analysis_engine.data.sec_edgar.preferred_equity_instance import (
     PREFERRED_AMOUNT_CONCEPTS,
     PREFERRED_LIQUIDATION_CONCEPT,
+    PREFERRED_LIQUIDATION_PER_SHARE_CONCEPT,
     PREFERRED_PLAIN_CONCEPT,
     PREFERRED_SHARE_COUNT_CONCEPTS,
     PREFERRED_WITH_PAID_IN_CONCEPTS,
     PreferredShareReading,
+    names_preferred_shares,
     read_preferred_shares,
 )
 from investment_analysis_engine.data.sec_edgar.reporting_currency import drop_convenience_translations
@@ -170,8 +190,12 @@ LISTING_LINK_RESOLVED_NOTE = "listing_link_resolved_at"
 SEC_EPS_FIELD = "us-gaap:EarningsPerShareDiluted"
 SEC_WEIGHTED_AVERAGE_DILUTED_SHARES_FIELD = "us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding"
 SEC_OPERATING_CASH_FLOW_FIELD = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
+SEC_CONTINUING_OPERATING_CASH_FLOW_FIELD = "us-gaap:NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"
+"""Operating cash flow of continuing operations: read for a fiscal year that no filing states a total for."""
 SEC_CAPITAL_EXPENDITURES_FIELD = "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment"
 SEC_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD = "us-gaap:PaymentsToAcquireProductiveAssets"
+SEC_OTHER_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD = "us-gaap:PaymentsToAcquireOtherProductiveAssets"
+"""Capital expenditures of a filer whose newest fiscal year has neither of the two usual concepts."""
 SEC_IFRS_EPS_FIELD = "ifrs-full:DilutedEarningsLossPerShare"
 SEC_IFRS_WEIGHTED_AVERAGE_DILUTED_SHARES_FIELD = "ifrs-full:AdjustedWeightedAverageShares"
 SEC_IFRS_OPERATING_CASH_FLOW_FIELD = "ifrs-full:CashFlowsFromUsedInOperatingActivities"
@@ -186,6 +210,8 @@ SEC_DERIVED_STOCKHOLDERS_EQUITY_FIELD = (
 )
 _STOCKHOLDERS_EQUITY_DERIVATION = "total equity including noncontrolling interest - noncontrolling interest"
 SEC_COVER_PAGE_SHARES_FIELD = "dei:EntityCommonStockSharesOutstanding"
+SEC_COVER_PAGE_CLASS_SHARES_FIELD = f"classes:{SEC_COVER_PAGE_SHARES_FIELD}"
+"""The provider field of a cover-page share count added up from the counts of each share class."""
 _IFRS_FULL = "ifrs-full"
 # An IFRS filer states no preferred share count this application can use; its book value per share reads the
 # filing instance instead (``ifrs_equity_instance``), so only the count stays unmapped.
@@ -206,6 +232,13 @@ _IFRS_ONLY_FIELDS = frozenset({FinancialField.PREFERENCE_CAPITAL, FinancialField
 _IFRS_EVIDENCE_PATTERN = "evidence_pattern=ifrs share-class capital reconciles exactly to total equity"
 _IFRS_ONE_CLASS_PATTERN = "evidence_pattern=ifrs one share class, share capital equals par value times shares"
 _US_GAAP = "us-gaap"
+_US_GAAP_CAPITAL_EXPENDITURE_FIELDS = (
+    SEC_CAPITAL_EXPENDITURES_FIELD,
+    SEC_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD,
+    SEC_OTHER_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD,
+)
+_USUAL_CAPITAL_EXPENDITURE_CONCEPTS = 2
+"""How many of the capital-expenditure concepts, from the first, are a filer's whole capital expenditures."""
 _TAXONOMY_PART = r"(?:us-gaap|ifrs-full):[A-Za-z][A-Za-z0-9]*"
 _PLAIN_PROVIDER_FIELD = re.compile(rf"(?P<part>{_TAXONOMY_PART})")
 _DERIVED_PROVIDER_FIELD = re.compile(rf"derived:(?P<parts>{_TAXONOMY_PART}(?:-{_TAXONOMY_PART})+)")
@@ -246,6 +279,7 @@ _PREFERRED_DIVIDEND_CONCEPTS = (
     "PreferredStockDividendsIncomeStatementImpact",
 )
 _PREFERRED_NEUTRAL_CONCEPTS = frozenset({"PreferredStockSharesAuthorized", "PreferredStockParOrStatedValuePerShare"})
+_PREFERRED_VALUE_OUTSTANDING_CONCEPT = "PreferredStockValueOutstanding"
 _NO_INTANGIBLES_FIELD = "inferred:sec-filing:no-goodwill-or-intangible-assets-stated"
 _COMPANY_TICKERS_URL = "https://www.sec.gov/files/company_tickers_exchange.json"
 _COMPANY_FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
@@ -587,6 +621,8 @@ class SecEdgarFinancialFactsAdapter:
         self._read_from_filing: set[str] = set()
         self._no_filing_facts: set[str] = set()
         self._ifrs_evidence: dict[str, IfrsEquityEvidence | IfrsEquityRefusal] = {}
+        self._last_instance: tuple[str, bytes | None] | None = None
+        self._class_shares: dict[tuple[str, date | None], ClassShareCount | None] = {}
         self._preferred_readings: dict[tuple[str, date], PreferredShareReading] = {}
         self._submission_page_documents: dict[tuple[str, str], object] = {}
         self._clock = clock or utc_now
@@ -597,6 +633,8 @@ class SecEdgarFinancialFactsAdapter:
             listing_links if listing_links is not None else InMemoryListingLinkStore()
         )
         self._linked: dict[str, ListingLinkRecord] = {}
+        self._earlier_companies: dict[str, EarlierCompany] = {}
+        """The earlier company of each new holding company found so far, by the new company's CIK."""
         self._ticker_to_cik: dict[str, str] | None = None
         self._ambiguous_tickers: dict[str, tuple[str, ...]] = {}
         self._cik_to_tickers: dict[str, frozenset[str]] | None = None
@@ -623,8 +661,7 @@ class SecEdgarFinancialFactsAdapter:
                 eligible_annual_accessions=(),
                 taxonomy=None,
             )
-        company_facts_raw = self._fetch_registrant_document(_COMPANY_FACTS_URL.format(cik=cik), ticker, cik)
-        submissions_raw = self._fetch_registrant_document(_SUBMISSIONS_URL.format(cik=cik), ticker, cik)
+        cik, company_facts_raw, submissions_raw = self._registrant_documents(ticker, cik)
         pages = _submission_pages(submissions_raw, cik)
         filings = _FilingColumns(submissions_raw)
         anchor_search_message = self._add_anchor_pages(filings, cik=cik, pages=pages, boundary=effective_as_of)
@@ -670,7 +707,7 @@ class SecEdgarFinancialFactsAdapter:
             filing_forms=MappingProxyType(filings.forms),
             filing_dates=MappingProxyType(filing_dates),
             report_dates=MappingProxyType(filings.report_dates),
-            current_tickers=_submission_tickers(submissions_raw),
+            current_tickers=self._current_tickers(cik, submissions_raw),
             submission_pages=pages,
             cik_source=self._cik_source(ticker),
             linked_us_ticker=self._linked_us_ticker(ticker),
@@ -1104,8 +1141,8 @@ class SecEdgarFinancialFactsAdapter:
     def fetch_instant_series(self, request: InstantSeriesRequest, *, effective_as_of: datetime) -> InstantSeriesFacts:
         """Return the balance-sheet value the eligible annual filings report at each requested year-end.
 
-        The anchor filing is the newest annual filing accepted at or before the boundary, and the taxonomy is the one
-        it tags. A year-end it does not report may come from an earlier eligible filing on the same taxonomy; see
+        The anchor filing is the snapshot's (``_anchor_accession``), and the taxonomy is the one it
+        tags. A year-end it does not report may come from an earlier eligible filing on the same taxonomy; see
         ``select_instant_series`` for the selection rules.
 
         Args:
@@ -1128,7 +1165,7 @@ class SecEdgarFinancialFactsAdapter:
             snapshot = _ACTIVE_SNAPSHOT.get()
             if snapshot is None or snapshot.subject_id != request.subject_id:
                 snapshot = self.create_analysis_snapshot(subject_id=request.subject_id, as_of=boundary)
-            if snapshot.cik != cik:
+            if snapshot.cik != self._resolve_cik(request.subject_id):
                 return _all_absent(
                     request, InstantAbsenceReason.UNSUPPORTED, "The analysis snapshot is for another issuer."
                 )
@@ -1138,7 +1175,11 @@ class SecEdgarFinancialFactsAdapter:
                 for accession, accepted in acceptance.items()
                 if forms.get(accession) in _COMPLETED_ANNUAL_FORMS and accepted <= boundary
             }
-            anchor = max(eligible, key=lambda accession: eligible[accession], default=None)
+            # The snapshot passed over an amendment that holds no financial data. It may have been made for a later
+            # boundary than this request names; the newest eligible filing is then the anchor.
+            anchor = snapshot.latest_annual_accession
+            if anchor not in eligible:
+                anchor = max(eligible, key=lambda accession: eligible[accession], default=None)
             if anchor is None:
                 gap = self._annual_filing_gap(
                     ticker=normalize_ticker(request.subject_id),
@@ -1166,6 +1207,8 @@ class SecEdgarFinancialFactsAdapter:
                     boundary=boundary,
                 ),
             )
+            if request.field_name is SHARE_COUNT_SERIES_FIELD and namespaces == frozenset({_US_GAAP}):
+                series = self._with_class_share_counts(series, request, snapshot, cik, cast(str, anchor))
             return replace(series, facts=self._with_filing_note(series.facts))
         except FinancialProviderError:
             raise
@@ -1174,6 +1217,54 @@ class SecEdgarFinancialFactsAdapter:
             raise FinancialProviderError(
                 msg, kind=ProviderFailureKind.UNEXPECTED_RESPONSE, provider_id=SEC_PROVIDER_ID
             ) from exc
+
+    def _with_class_share_counts(
+        self,
+        series: InstantSeriesFacts,
+        request: InstantSeriesRequest,
+        snapshot: SecEdgarAnalysisSnapshot,
+        cik: str,
+        anchor: str,
+    ) -> InstantSeriesFacts:
+        """Fill the year-ends with no share count from the counts the anchor filing states for each share class."""
+        facts = list(series.facts)
+        absences: list[InstantAbsence] = []
+        for absence in series.absences:
+            counted = None
+            if absence.reason is InstantAbsenceReason.NOT_TAGGED and anchor in snapshot.acceptance_by_accession:
+                counted = self._class_share_count(
+                    normalize_ticker(request.subject_id),
+                    day=absence.period_end,
+                    cik=cik,
+                    accession=anchor,
+                    company_facts=snapshot.company_facts,
+                    listed_tickers=self._listed_ticker_count(cik, snapshot.current_tickers),
+                    forms=snapshot.filing_forms,
+                    acceptance=snapshot.acceptance_by_accession,
+                    boundary=request.as_of or snapshot.as_of,
+                )
+            if counted is None:
+                absences.append(absence)
+                continue
+            facts.append(
+                replace(
+                    _class_shares_fact(
+                        request.subject_id,
+                        counted,
+                        accession=anchor,
+                        available_at=snapshot.acceptance_by_accession[anchor],
+                        retrieved_at=snapshot.retrieved_at,
+                        basis="fiscal_year_end",
+                    ),
+                    period_kind=PeriodKind.INSTANT,
+                )
+            )
+        return InstantSeriesFacts(facts=tuple(facts), absences=tuple(absences))
+
+    def _listed_ticker_count(self, cik: str, submission_tickers: Sequence[str]) -> int:
+        """Return how many tickers SEC lists for the company, by its ticker file or else its submissions data."""
+        listed = self._tickers_listed_under(cik)
+        return len(listed) if listed else len({item.strip().upper() for item in submission_tickers})
 
     def _filings_reaching_back(
         self, snapshot: SecEdgarAnalysisSnapshot, oldest: date, boundary: datetime
@@ -1342,13 +1433,25 @@ class SecEdgarFinancialFactsAdapter:
         return reading
 
     def _with_filing_note(self, facts: tuple[ProviderFact, ...]) -> tuple[ProviderFact, ...]:
-        """Return ``facts``, each one read from a filing's instance saying so in its notes."""
+        """Return ``facts``, each one from a filing's instance or from an earlier company saying so in its notes."""
+        facts = tuple(self._with_earlier_company_note(fact) for fact in facts)
         return tuple(
             replace(fact, notes=(*fact.notes, READ_FROM_FILING_NOTE))
             if any(f"accession={accession}" in fact.notes for accession in self._read_from_filing)
             else fact
             for fact in facts
         )
+
+    def _with_earlier_company_note(self, fact: ProviderFact) -> ProviderFact:
+        """Return the fact, which says so when it comes from the company that the ticker's company replaced."""
+        ticker = normalize_ticker(fact.subject_id)
+        if ticker in self._ticker_overrides or not self._earlier_companies:
+            return fact
+        earlier = self._earlier_companies.get(self._ticker_cik(ticker))
+        if earlier is None:
+            return fact
+        notes = (f"{EARLIER_COMPANY_NOTE}={earlier.explanation}", f"{EARLIER_COMPANY_CIK_NOTE}={earlier.cik}")
+        return replace(fact, notes=(*fact.notes, *notes))
 
     def fetch_facts(self, request: FinancialFactRequest, *, effective_as_of: datetime) -> tuple[ProviderFact, ...]:
         """Return supported SEC facts, or explicit unavailability; a fact of an overridden ticker says so in its notes.
@@ -1430,7 +1533,7 @@ class SecEdgarFinancialFactsAdapter:
             sensitive = request.field_name in _SEC_SECURITY_UNIT_SENSITIVE_COMPLETED_ANNUAL_FIELDS
             ticker_text = normalize_ticker(request.subject_id)
             tickers_from_submissions = sensitive and self._names_registrant(ticker_text) and not self._lists_cik(cik)
-            listed_tickers = 0 if tickers_from_submissions else len((self._cik_to_tickers or {}).get(cik, ()))
+            listed_tickers = 0 if tickers_from_submissions else len(self._tickers_listed_under(cik))
             if sensitive and not tickers_from_submissions and listed_tickers == 0:
                 return ()
             snapshot = _ACTIVE_SNAPSHOT.get()
@@ -1453,10 +1556,10 @@ class SecEdgarFinancialFactsAdapter:
                 pages = snapshot.submission_pages
                 submission_tickers = snapshot.current_tickers
                 filing_forms = snapshot.filing_forms
+                report_dates = snapshot.report_dates
                 boundary = snapshot.as_of
             else:
-                company_facts = self._fetch_registrant_document(_COMPANY_FACTS_URL.format(cik=cik), ticker_text, cik)
-                submissions = self._fetch_registrant_document(_SUBMISSIONS_URL.format(cik=cik), ticker_text, cik)
+                cik, company_facts, submissions = self._registrant_documents(ticker_text, cik)
                 acceptance_by_accession = _acceptance_times(submissions)
                 provider_now = self._clock()
                 recent_filings = _FilingColumns(submissions)
@@ -1483,8 +1586,9 @@ class SecEdgarFinancialFactsAdapter:
                 )
                 if gap is not None:
                     raise FactsNotAvailableAsOf(gap)
-                submission_tickers = _submission_tickers(submissions)
+                submission_tickers = self._current_tickers(cik, submissions)
                 filing_forms = recent_filings.forms
+                report_dates = recent_filings.report_dates
                 boundary = request.as_of or effective_as_of
             if tickers_from_submissions:
                 # SEC's own entry, which may be blank; compared as SEC writes it, not validated.
@@ -1566,12 +1670,16 @@ class SecEdgarFinancialFactsAdapter:
                                 acceptance_by_accession=acceptance_by_accession,
                                 retrieved_at=provider_now,
                                 taxonomy=taxonomy,
-                                productive_assets=productive_assets,
+                                provider_field=provider_field,
                             ),
                             request=request,
                             now=effective_as_of,
                         )
-                        for productive_assets in ((False, True) if taxonomy == "us-gaap" else (False,))
+                        for provider_field in (
+                            _US_GAAP_CAPITAL_EXPENDITURE_FIELDS
+                            if taxonomy == _US_GAAP
+                            else (SEC_IFRS_CAPITAL_EXPENDITURES_FIELD,)
+                        )
                     ]
                 )
                 return _enforce_snapshot_regime(facts, request=request, snapshot=snapshot)
@@ -1599,8 +1707,19 @@ class SecEdgarFinancialFactsAdapter:
                 return _enforce_snapshot_regime(facts, request=request, snapshot=snapshot)
 
             if request.field_name is FinancialField.COMMON_SHARES_OUTSTANDING:
+                count_classes = partial(
+                    self._class_share_count,
+                    ticker_text,
+                    cik=cik,
+                    accession=anchor_accession,
+                    company_facts=company_facts,
+                    listed_tickers=self._listed_ticker_count(cik, submission_tickers),
+                    forms=filing_forms,
+                    acceptance=acceptance_by_accession,
+                    boundary=boundary,
+                )
                 if request.basis == COVER_PAGE_BASIS:
-                    return _cover_page_shares_facts(
+                    whole = _cover_page_shares_facts(
                         company_facts,
                         request=request,
                         anchor_accession=anchor_accession,
@@ -1608,12 +1727,33 @@ class SecEdgarFinancialFactsAdapter:
                         retrieved_at=provider_now,
                         now=effective_as_of,
                     )
-                return _common_shares_facts(
-                    company_facts,
-                    request=request,
-                    acceptance_by_accession=acceptance_by_accession,
-                    retrieved_at=provider_now,
-                    now=effective_as_of,
+                    day = None
+                else:
+                    whole = _common_shares_facts(
+                        company_facts,
+                        request=request,
+                        acceptance_by_accession=acceptance_by_accession,
+                        retrieved_at=provider_now,
+                        now=effective_as_of,
+                    )
+                    day = report_dates.get(anchor_accession) if anchor_accession is not None else None
+                    if day is None:
+                        return whole
+                # A count of another year-end is not the anchor's: the classes may still give that one.
+                if whole and (day is None or _period_day(whole[0]) == day):
+                    return whole
+                counted = count_classes(day=day)
+                if counted is None or anchor_accession is None or taxonomy != _US_GAAP or counted.day > boundary.date():
+                    return whole
+                return (
+                    _class_shares_fact(
+                        request.subject_id,
+                        counted,
+                        accession=anchor_accession,
+                        available_at=acceptance_by_accession[anchor_accession],
+                        retrieved_at=provider_now,
+                        basis=COVER_PAGE_BASIS if day is None else "fiscal_year_end",
+                    ),
                 )
             if request.field_name is FinancialField.PREFERRED_SHARES_OUTSTANDING:
                 return _preferred_shares_facts(
@@ -1772,7 +1912,9 @@ class SecEdgarFinancialFactsAdapter:
         self._ifrs_evidence[accession] = result
         return result
 
-    def _preferred_share_reading(self, cik: str, accession: str, period_end: date) -> PreferredShareReading:
+    def _preferred_share_reading(
+        self, cik: str, accession: str, period_end: date, currency: str
+    ) -> PreferredShareReading:
         """Read the company's preferred shares from a filing's instance once and keep the result.
 
         A filing without an instance says nothing about them.
@@ -1783,17 +1925,74 @@ class SecEdgarFinancialFactsAdapter:
         cached = self._preferred_readings.get((accession, period_end))
         if cached is not None:
             return cached
-        try:
-            instance = self._filing_instance(cik=cik, accession=accession)
-        except FinancialProviderError as error:
-            if error.kind is not ProviderFailureKind.NO_DATA:
-                raise
-            instance = None
+        instance = self._filing_instance_if_any(cik=cik, accession=accession)
         reading = (
-            PreferredShareReading() if instance is None else read_preferred_shares(instance, period_end=period_end)
+            PreferredShareReading()
+            if instance is None
+            else read_preferred_shares(instance, period_end=period_end, currency=currency)
         )
         self._preferred_readings[accession, period_end] = reading
         return reading
+
+    def _filing_instance_if_any(self, *, cik: str, accession: str) -> bytes | None:
+        """Return a filing's XBRL instance, or ``None`` when SEC holds none that can be named.
+
+        The last one read is kept, because several inputs of one analysis read the same filing.
+
+        Raises:
+            FinancialProviderError: The filing's index or instance could not be read.
+        """
+        if self._last_instance is None or self._last_instance[0] != accession:
+            try:
+                instance = self._filing_instance(cik=cik, accession=accession)
+            except FinancialProviderError as error:
+                if error.kind is not ProviderFailureKind.NO_DATA:
+                    raise
+                instance = None
+            self._last_instance = (accession, instance)
+        return self._last_instance[1]
+
+    def _class_share_count(  # noqa: PLR0913
+        self,
+        ticker: str,
+        *,
+        day: date | None,
+        cik: str,
+        accession: str | None,
+        company_facts: object,
+        listed_tickers: int,
+        forms: Mapping[str, str],
+        acceptance: Mapping[str, datetime],
+        boundary: datetime,
+    ) -> ClassShareCount | None:
+        """Return the anchor filing's common shares of every class, or ``None`` when they may not be added up.
+
+        The count is that of the balance sheet at ``day``, or of the cover page when ``day`` is ``None``. Classes are
+        added only when the filing states one diluted EPS for the company, which shows that a share of each class has
+        an equal claim, and when the ticker is the company's only common share that is traded.
+
+        Raises:
+            FinancialProviderError: The filing's instance or cover could not be read.
+        """
+        if accession is None or not _states_one_eps(company_facts, accession):
+            return None
+        key = (accession, day)
+        if key not in self._class_shares:
+            instance = self._filing_instance_if_any(cik=cik, accession=accession)
+            root = parse_instance(instance) if instance is not None else None
+            counted = None
+            if root is not None:
+                counted = read_cover_class_shares(root) if day is None else read_class_shares_at(root, day)
+            self._class_shares[key] = counted
+        found = self._class_shares[key]
+        if found is not None and listed_tickers > 1:
+            try:
+                self._require_only_common_share(
+                    ticker, cik=cik, accession=accession, forms=forms, acceptance=acceptance, boundary=boundary
+                )
+            except UnprovenCommonShareError:
+                return None
+        return found
 
     def _filing_instance(self, *, cik: str, accession: str) -> bytes | None:
         """Return a filing's XBRL instance, or ``None`` when its index does not name exactly one."""
@@ -1841,6 +2040,12 @@ class SecEdgarFinancialFactsAdapter:
         return link is not None and link.outcome is ListingLinkOutcome.LINKED
 
     def _resolve_cik(self, ticker: str) -> str:
+        """Return the CIK whose filings stand for a ticker, which is the earlier company's once that is established."""
+        cik = self._ticker_cik(ticker)
+        earlier = None if ticker in self._ticker_overrides else self._earlier_companies.get(cik)
+        return cik if earlier is None else earlier.cik
+
+    def _ticker_cik(self, ticker: str) -> str:
         """Return the CIK a ticker names: its override, else SEC's ticker file, which must list it under one CIK."""
         overridden = self._ticker_overrides.get(ticker)
         if overridden is not None:
@@ -1934,7 +2139,75 @@ class SecEdgarFinancialFactsAdapter:
     def _lists_cik(self, cik: str) -> bool:
         """Return whether SEC's ticker file lists any ticker under the CIK."""
         self._load_ticker_metadata()
-        return bool(self._cik_to_tickers and cik in self._cik_to_tickers)
+        return bool(self._tickers_listed_under(cik))
+
+    def _tickers_listed_under(self, cik: str) -> frozenset[str]:
+        """Return the tickers SEC's ticker file lists under a company, or under the one that replaced it."""
+        successor = next((item.successor_cik for item in self._earlier_companies.values() if item.cik == cik), cik)
+        return (self._cik_to_tickers or {}).get(successor, frozenset())
+
+    def _current_tickers(self, cik: str, submissions: object) -> tuple[str, ...]:
+        """Return the company's tickers in its submissions data, or those of the company that replaced it."""
+        earlier = next((item for item in self._earlier_companies.values() if item.cik == cik), None)
+        return _submission_tickers(submissions) if earlier is None else earlier.tickers
+
+    def _registrant_documents(self, ticker: str, cik: str) -> tuple[str, object, object]:
+        """Return the CIK whose annual reports stand for the ticker, with its Company Facts and submissions data.
+
+        It is the CIK given, unless that company has only just replaced an earlier one and has filed no annual report.
+        """
+        facts = self._fetch_registrant_document(_COMPANY_FACTS_URL.format(cik=cik), ticker, cik)
+        submissions = self._fetch_registrant_document(_SUBMISSIONS_URL.format(cik=cik), ticker, cik)
+        if ticker not in self._ticker_overrides:
+            for candidate in _earlier_company_candidates(facts, submissions, cik):
+                found = self._earlier_company(candidate, facts, submissions, cik)
+                if found is not None:
+                    self._earlier_companies[cik] = found[0]
+                    return found[0].cik, found[1], found[2]
+        return cik, facts, submissions
+
+    def _earlier_company(
+        self, candidate: str, successor_facts: object, successor_submissions: object, successor_cik: str
+    ) -> tuple[EarlierCompany, object, object] | None:
+        """Return the company ``candidate`` with its documents when the filings prove that the successor replaced it."""
+        try:
+            submissions = self._fetch_company_document(_SUBMISSIONS_URL.format(cik=candidate))
+        except FinancialProviderError as exc:
+            if exc.kind is ProviderFailureKind.NO_DATA:
+                return None  # a filing agent, which has no filings of its own
+            raise
+        filings = _FilingColumns(submissions)
+        quarterly = {item for item, form in _submission_strings(successor_submissions, "form").items()} & {
+            item for item, form in filings.forms.items() if form == QUARTERLY_FORM
+        }
+        if not quarterly:
+            return None
+        now = self._clock()
+        self._add_anchor_pages(filings, cik=candidate, pages=_submission_pages(submissions, candidate), boundary=now)
+        annual = next(iter(_eligible_from(filings.forms, filings.acceptance, now)), None)
+        year_end = filings.report_dates.get(annual) if annual is not None else None
+        if annual is None or year_end is None:
+            return None
+        facts = self._fetch_company_document(_COMPANY_FACTS_URL.format(cik=candidate))
+        own = {
+            item
+            for item, form in _submission_strings(successor_submissions, "form").items()
+            if form == QUARTERLY_FORM and item not in filings.forms
+        }
+        if not states_the_same_year_end(
+            successor_facts, facts, own_reports=own, annual_report=annual, year_end=year_end
+        ):
+            return None
+        names = [_document_text(item, "name") for item in (submissions, successor_submissions)]
+        company = EarlierCompany(
+            cik=candidate,
+            name=names[0] or f"CIK {candidate}",
+            successor_cik=successor_cik,
+            successor_name=names[1] or f"CIK {successor_cik}",
+            tickers=_submission_tickers(successor_submissions),
+            year_end=year_end,
+        )
+        return company, facts, submissions
 
     def _fetch_registrant_document(self, url: str, ticker: str, cik: str) -> object:
         """Fetch one document of the registrant a ticker names; an override SEC lacks is named in the error."""
@@ -2105,6 +2378,24 @@ class SecEdgarFinancialFactsAdapter:
         if finding is not CommonShareFinding.ONLY_COMMON_SHARE:
             msg = _SEVERAL_TICKERS + _UNPROVEN_SHARE_MESSAGES[finding].format(ticker=ticker)
             raise UnprovenCommonShareError(msg)
+
+
+def _earlier_company_candidates(company_facts: object, submissions: object, cik: str) -> tuple[str, ...]:
+    """Return the companies that may have come before ``cik``, or nothing when it has filed an annual report itself."""
+    forms = _submission_strings(submissions, "form")
+    if (
+        _submission_pages(submissions, cik)
+        or any(form in _COMPLETED_ANNUAL_FORMS for form in forms.values())
+        or _reports_annual_form(company_facts)
+    ):
+        return ()
+    return candidate_ciks(forms, cik)
+
+
+def _document_text(document: object, name: str) -> str:
+    """Return one text of an SEC document, or an empty one."""
+    value = document.get(name) if isinstance(document, Mapping) else None
+    return " ".join(value.split()) if isinstance(value, str) else ""
 
 
 def _reports_annual_form(company_facts: object) -> bool:
@@ -2351,11 +2642,18 @@ def _submission_report_dates(payload: object) -> dict[str, date]:
 # The concepts each completed-annual field reads, per taxonomy, so that the filings that report them can be listed.
 _ANNUAL_CONCEPT_NAMES: Mapping[FinancialField, Mapping[str, tuple[str, ...]]] = {
     FinancialField.OPERATING_CASH_FLOW: {
-        "us-gaap": ("NetCashProvidedByUsedInOperatingActivities",),
+        "us-gaap": (
+            "NetCashProvidedByUsedInOperatingActivities",
+            "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+        ),
         "ifrs-full": ("CashFlowsFromUsedInOperatingActivities",),
     },
     FinancialField.CAPITAL_EXPENDITURES: {
-        "us-gaap": ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"),
+        "us-gaap": (
+            "PaymentsToAcquirePropertyPlantAndEquipment",
+            "PaymentsToAcquireProductiveAssets",
+            "PaymentsToAcquireOtherProductiveAssets",
+        ),
         "ifrs-full": ("PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities",),
     },
     FinancialField.EPS: {"us-gaap": ("EarningsPerShareDiluted",), "ifrs-full": ("DilutedEarningsLossPerShare",)},
@@ -2652,7 +2950,12 @@ def _enforce_snapshot_regime(
         return ()
     facts = tuple(fact for fact in facts if fact.observation_period_end in in_use or homogeneous(fact))
     if len(facts) < request.observation_count:
-        relevant = snapshot.eligible_annual_accessions[: request.observation_count]
+        # An amendment that holds no facts, such as one that only completes the report, says nothing about the taxonomy.
+        relevant = [
+            accession
+            for accession in snapshot.eligible_annual_accessions
+            if accession in snapshot.accession_taxonomies or not snapshot.filing_forms.get(accession, "").endswith("/A")
+        ][: request.observation_count]
         if any(
             snapshot.accession_taxonomies.get(accession, frozenset()) != expected_taxonomy for accession in relevant
         ):
@@ -2779,7 +3082,48 @@ def _annual_operating_cash_flow_candidates(  # noqa: PLR0913
     retrieved_at: datetime,
     taxonomy: str = "us-gaap",
 ) -> tuple[ProviderFact, ...]:
-    """Parse exact-concept completed-annual operating-cash-flow observations."""
+    """Return the completed-annual operating cash flow, with the continuing operations of a year that has no total.
+
+    A US-GAAP filer with discontinued operations can state only the cash flow of its continuing operations for a year.
+    That figure is used for a fiscal year-end that no observation of the total concept covers.
+    """
+    if taxonomy == _IFRS_FULL:
+        return _operating_cash_flow_observations(
+            payload,
+            request=request,
+            cik=cik,
+            acceptance_by_accession=acceptance_by_accession,
+            retrieved_at=retrieved_at,
+            provider_field=SEC_IFRS_OPERATING_CASH_FLOW_FIELD,
+        )
+    total, continuing = (
+        _operating_cash_flow_observations(
+            payload,
+            request=request,
+            cik=cik,
+            acceptance_by_accession=acceptance_by_accession,
+            retrieved_at=retrieved_at,
+            provider_field=provider_field,
+        )
+        for provider_field in (SEC_OPERATING_CASH_FLOW_FIELD, SEC_CONTINUING_OPERATING_CASH_FLOW_FIELD)
+    )
+    boundary = request.as_of or retrieved_at
+    covered = {
+        fact.observation_period_end for fact in total if fact.available_at is not None and fact.available_at <= boundary
+    }
+    return (*total, *(fact for fact in continuing if fact.observation_period_end not in covered))
+
+
+def _operating_cash_flow_observations(  # noqa: PLR0913
+    payload: object,
+    *,
+    request: FinancialFactRequest,
+    cik: str,
+    acceptance_by_accession: Mapping[str, datetime],
+    retrieved_at: datetime,
+    provider_field: str,
+) -> tuple[ProviderFact, ...]:
+    """Parse the completed-annual operating-cash-flow observations of the concept that ``provider_field`` names."""
     if not isinstance(payload, Mapping):
         msg = "SEC Company Facts payload is not an object."
         raise ValueError(msg)
@@ -2789,15 +3133,10 @@ def _annual_operating_cash_flow_candidates(  # noqa: PLR0913
     facts = payload.get("facts")
     if not isinstance(facts, Mapping):
         return ()
+    taxonomy, _, concept_name = provider_field.partition(":")
     namespace = facts.get(taxonomy)
     if not isinstance(namespace, Mapping):
         return ()
-    concept_name = (
-        "CashFlowsFromUsedInOperatingActivities"
-        if taxonomy == "ifrs-full"
-        else "NetCashProvidedByUsedInOperatingActivities"
-    )
-    provider_field = SEC_IFRS_OPERATING_CASH_FLOW_FIELD if taxonomy == "ifrs-full" else SEC_OPERATING_CASH_FLOW_FIELD
     concept = namespace.get(concept_name)
     if not isinstance(concept, Mapping):
         return ()
@@ -2840,12 +3179,9 @@ def _annual_capital_expenditure_candidates(  # noqa: PLR0912, PLR0913
     acceptance_by_accession: Mapping[str, datetime],
     retrieved_at: datetime,
     taxonomy: str = "us-gaap",
-    productive_assets: bool = False,
+    provider_field: str = SEC_CAPITAL_EXPENDITURES_FIELD,
 ) -> tuple[ProviderFact, ...]:
-    """Parse exact-concept completed-annual capital-expenditure payments of one concept.
-
-    The US-GAAP concept is property and equipment unless ``productive_assets`` asks for the broader concept.
-    """
+    """Parse the completed-annual capital-expenditure payments of the concept that ``provider_field`` names."""
     if not isinstance(payload, Mapping):
         msg = "SEC Company Facts payload is not an object."
         raise ValueError(msg)
@@ -2858,16 +3194,7 @@ def _annual_capital_expenditure_candidates(  # noqa: PLR0912, PLR0913
     namespace = facts.get(taxonomy)
     if not isinstance(namespace, Mapping):
         return ()
-    if taxonomy == "ifrs-full":
-        concept_name = "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"
-        provider_field = SEC_IFRS_CAPITAL_EXPENDITURES_FIELD
-    elif productive_assets:
-        concept_name = "PaymentsToAcquireProductiveAssets"
-        provider_field = SEC_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD
-    else:
-        concept_name = "PaymentsToAcquirePropertyPlantAndEquipment"
-        provider_field = SEC_CAPITAL_EXPENDITURES_FIELD
-    concept = namespace.get(concept_name)
+    concept = namespace.get(provider_field.partition(":")[2])
     if not isinstance(concept, Mapping):
         return ()
     units = concept.get("units")
@@ -2992,6 +3319,9 @@ _CAPEX_DEFINITIONS: Mapping[str, str] = {
     "non-negative raw value preserved",
     SEC_IFRS_CAPITAL_EXPENDITURES_FIELD: "definition=cash paid to acquire property, plant, and equipment; "
     "non-negative raw value preserved",
+    SEC_OTHER_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD: "definition=cash paid to acquire productive assets, under "
+    "the concept for other productive assets because the filer uses neither usual concept; non-negative raw value "
+    "preserved",
     SEC_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD: "definition=cash paid to acquire productive assets, which can "
     "include intangible assets the filer reports with property and equipment; non-negative raw value preserved",
 }
@@ -3101,14 +3431,18 @@ def _longest_capital_expenditure_run(
     """Return the facts of the one capital-expenditure concept that covers the longer run of the newest periods.
 
     ``concepts`` are in priority order; the first wins a tie. The run counts the consecutive annual periods a concept
-    covers back from the newest annual period either concept reports. Facts of two concepts are never returned
-    together, because the broader concept can include intangible assets the narrower one excludes.
+    covers back from the newest annual period any concept reports. Facts of two concepts are never returned
+    together, because the broader concept can include intangible assets the narrower one excludes. The third concept,
+    other productive assets, can be a small line beside either of the first two, so it is used only when neither of
+    them reports the newest period.
     """
     newest = [cast(datetime, fact.observation_period_end).date() for facts in concepts for fact in facts]
     if not newest:
         return ()
     newest_end = max(newest)
-    runs = [_concept_run(facts, newest_end) for facts in concepts]
+    runs = [_concept_run(facts, newest_end) for facts in concepts[:_USUAL_CAPITAL_EXPENDITURE_CONCEPTS]]
+    if not any(runs):
+        runs = [_concept_run(facts, newest_end) for facts in concepts]
     return concepts[runs.index(max(runs))]
 
 
@@ -3261,7 +3595,8 @@ def _derived_stockholders_equity(
     """Derive stockholders' equity for the year-ends where no filing knowable at the boundary tags it.
 
     Each value is total equity less the noncontrolling interest of one filing, at one date and in one currency. A
-    missing noncontrolling interest is never read as zero.
+    filing that tags no noncontrolling interest gives its total equity, and only when nothing else in it points to
+    outside owners: a missing noncontrolling interest alone is never read as zero.
     """
     filed_periods = {
         fact.observation_period_end
@@ -3280,11 +3615,24 @@ def _derived_stockholders_equity(
         )
         for concept in (_TOTAL_EQUITY_CONCEPT, _NONCONTROLLING_INTEREST_CONCEPT)
     )
-    return tuple(
-        _stockholders_equity_from(total[key], noncontrolling[key])
-        for key in sorted(total.keys() & noncontrolling.keys())
-        if total[key].observation_period_end not in filed_periods
-    )
+    found: list[ProviderFact] = []
+    for key in sorted(total):
+        accession, period_end, _ = key
+        if period_end in filed_periods:
+            continue
+        if key in noncontrolling:
+            found.append(_stockholders_equity_from(total[key], noncontrolling[key]))
+        elif not points_to_outside_owners(payload, accession, period_end.date()):
+            found.append(
+                replace(
+                    total[key],
+                    notes=(
+                        *total[key].notes,
+                        "the filing tags total equity only, and nothing in it belongs to outside owners",
+                    ),
+                )
+            )
+    return tuple(found)
 
 
 def _single_values(facts: Sequence[ProviderFact]) -> dict[tuple[str, datetime, str], ProviderFact]:
@@ -3600,6 +3948,78 @@ def _cover_page_shares_facts(  # noqa: PLR0913
     )
 
 
+def _period_day(fact: ProviderFact) -> date | None:
+    """Return the date a balance-sheet fact is for."""
+    return fact.observation_period_end.date() if fact.observation_period_end is not None else None
+
+
+def _states_one_eps(company_facts: object, accession: str) -> bool:
+    """Return whether a filing states a diluted EPS for the company as a whole.
+
+    Company Facts holds only what a filing states for the company as a whole, never what it states for one class.
+    """
+    units = (
+        _balance_sheet_concept_units(company_facts, "EarningsPerShareDiluted")
+        if isinstance(company_facts, Mapping)
+        else None
+    )
+    return any(
+        isinstance(observation, Mapping) and observation.get("accn") == accession
+        for observations in (units or {}).values()
+        if isinstance(observations, Sequence)
+        for observation in observations
+    )
+
+
+def _class_shares_fact(  # noqa: PLR0913
+    subject_id: str,
+    counted: ClassShareCount,
+    *,
+    accession: str,
+    available_at: datetime,
+    retrieved_at: datetime,
+    basis: str,
+) -> ProviderFact:
+    """Return the common share count that adds up the classes of one filing, keeping each class as a source."""
+    day = counted.day.isoformat()
+    provider_field = SEC_COVER_PAGE_CLASS_SHARES_FIELD if basis == COVER_PAGE_BASIS else SEC_CLASS_COMMON_SHARES_FIELD
+    concept = provider_field.partition(":")[2]
+    period_end = cast(datetime, _parse_date_end(day))
+    return ProviderFact(
+        subject_kind=FinancialSubjectKind.SECURITY,
+        subject_id=subject_id,
+        field_name=FinancialField.COMMON_SHARES_OUTSTANDING,
+        value=float(counted.total),
+        units=FinancialUnit.SHARES,
+        provider_id=SEC_PROVIDER_ID,
+        provider_field=provider_field,
+        retrieved_at=retrieved_at,
+        basis=basis,
+        observation_period_end=period_end,
+        available_at=available_at,
+        source_facts=tuple(
+            ProviderShareSource(
+                subject_id=subject_id,
+                provider_id=SEC_PROVIDER_ID,
+                provider_field=f"{concept}[{member}]",
+                value=float(count),
+                retrieved_at=retrieved_at,
+                observation_period_end=period_end,
+                available_at=available_at,
+                provider_fact_id=f"{accession}:{concept}[{member}]:shares:{day}",
+            )
+            for member, count in counted.classes
+        ),
+        source_transformation=CLASS_SHARES_TRANSFORMATION,
+        notes=(
+            f"accession={accession}",
+            "share_classes=" + "; ".join(f"{member}={count}" for member, count in counted.classes),
+            "the classes are added because the filing states one diluted EPS for all of them and one class is traded",
+        ),
+        provider_fact_id=f"{accession}:{provider_field}:shares:{day}",
+    )
+
+
 def _all_absent(request: InstantSeriesRequest, reason: InstantAbsenceReason, detail: str) -> InstantSeriesFacts:
     """Report every requested year-end as absent for one reason."""
     return InstantSeriesFacts(
@@ -3625,7 +4045,7 @@ def _preferred_shares_facts(  # noqa: PLR0911, PLR0912, PLR0913
     payload: object,
     *,
     request: FinancialFactRequest,
-    read_instance: Callable[[str, date], PreferredShareReading],
+    read_instance: Callable[[str, date, str], PreferredShareReading],
     acceptance_by_accession: Mapping[str, datetime],
     retrieved_at: datetime,
     now: datetime,
@@ -3634,6 +4054,8 @@ def _preferred_shares_facts(  # noqa: PLR0911, PLR0912, PLR0913
 
     Company Facts leaves out what a filing states for each share class, so its silence proves zero only when the
     equity lines add up. In the other shapes the filing's own instance must show no preferred shares either.
+    When nothing else settles it, an instance that gives no figure above zero about preferred shares for the year or its
+    end is the evidence that there are none.
     """
     if not isinstance(payload, Mapping):
         msg = "SEC Company Facts payload is not an object."
@@ -3653,95 +4075,126 @@ def _preferred_shares_facts(  # noqa: PLR0911, PLR0912, PLR0913
         request=request,
         now=now,
     )
-    if selected_direct:
-        return selected_direct
-
-    equity_request = FinancialFactRequest(
-        subject_kind=request.subject_kind,
-        subject_id=request.subject_id,
-        field_name=FinancialField.STOCKHOLDERS_EQUITY,
-        provider_id=request.provider_id,
-        basis=request.basis,
-        as_of=request.as_of,
-    )
-    equity_candidates = _balance_sheet_fact_candidates(
-        payload,
+    equity_request = replace(request, field_name=FinancialField.STOCKHOLDERS_EQUITY)
+    selected_equity = _select_latest_balance_sheet_fact(
+        _balance_sheet_fact_candidates(
+            payload,
+            request=equity_request,
+            acceptance_by_accession=acceptance_by_accession,
+            retrieved_at=retrieved_at,
+        ),
         request=equity_request,
-        acceptance_by_accession=acceptance_by_accession,
-        retrieved_at=retrieved_at,
+        now=now,
     )
-    selected_equity = _select_latest_balance_sheet_fact(equity_candidates, request=equity_request, now=now)
+    anchor = selected_equity[0] if len(selected_equity) == 1 else None
+    # A count of an older year-end says nothing about the newest annual report.
+    if selected_direct and (
+        anchor is None or selected_direct[0].observation_period_end == anchor.observation_period_end
+    ):
+        return selected_direct
+    if anchor is None or anchor.observation_period_end is None or anchor.available_at is None:
+        return ()
+    accession = _note_value(anchor.notes, "accession")
+    if accession is None:
+        return ()
     common = _common_shares_facts(
         payload,
-        request=FinancialFactRequest(
-            subject_kind=request.subject_kind,
-            subject_id=request.subject_id,
-            field_name=FinancialField.COMMON_SHARES_OUTSTANDING,
-            provider_id=request.provider_id,
-            basis=request.basis,
-            as_of=request.as_of,
-        ),
+        request=replace(request, field_name=FinancialField.COMMON_SHARES_OUTSTANDING),
         acceptance_by_accession=acceptance_by_accession,
         retrieved_at=retrieved_at,
         now=now,
     )
-    if len(selected_equity) != 1 or len(common) != 1:
-        return ()
-    anchor = selected_equity[0]
-    common_fact = common[0]
-    if anchor.observation_period_end != common_fact.observation_period_end:
-        return ()
-    if anchor.observation_period_end is None or anchor.available_at is None:
-        return ()
+    common_fact = common[0] if common and _period_day(common[0]) == _period_day(anchor) else None
 
     boundary = request.as_of or now
     anchor_period = anchor.observation_period_end
+    zero_concept = _stated_preferred_zero(payload, accession=accession, period_end=anchor_period, boundary=boundary)
     neutral_concepts, blocked, neutral_available = _classify_preferred_concepts(
         payload,
         boundary=boundary,
         anchor_period=anchor_period,
         acceptance_by_accession=acceptance_by_accession,
     )
-    if blocked:
+    if blocked and zero_concept is None:
         return ()
 
+    equity_lines = _equity_lines_summing_to_equity(payload, anchor=anchor, boundary=boundary)
+    reading: PreferredShareReading | None = None
+    classes = "the equity lines add up without any"
+    if zero_concept is not None or neutral_concepts or equity_lines is None:
+        reading = read_instance(accession, anchor_period.date(), anchor.currency or "USD")
+        if reading.outstanding:
+            return ()
+        classes = "the filing states none" if reading.outstanding is None else "the filing states that none is held"
+
     evidence_pattern: str | None = None
-    if not neutral_concepts:
-        if common_fact.provider_field == SEC_DERIVED_COMMON_SHARES_FIELD:
+    if zero_concept is not None:
+        evidence_pattern = f"the filing states {zero_concept} as zero"
+    elif not neutral_concepts:
+        if common_fact is not None and common_fact.provider_field == SEC_DERIVED_COMMON_SHARES_FIELD:
             evidence_pattern = "no preferred/preference concepts plus same-period issued-minus-treasury common shares"
     elif "PreferredStockSharesAuthorized" in neutral_concepts:
         evidence_pattern = "preferred concepts limited to shares-authorized/par-value-per-share disclosures"
-
-    equity_lines: tuple[tuple[str, Decimal], ...] | None = None
-    if evidence_pattern is None:
-        equity_lines = _equity_lines_summing_to_equity(
-            payload,
-            anchor=anchor,
-            boundary=boundary,
-        )
-        if equity_lines is None:
-            return ()
+    used_lines = None
+    if evidence_pattern is None and equity_lines is not None:
+        used_lines = equity_lines
         evidence_pattern = "equity lines add up exactly to stockholders' equity, no preferred concept"
-    classes = "the equity lines add up without any"
-    if neutral_concepts or (
-        equity_lines is None and _equity_lines_summing_to_equity(payload, anchor=anchor, boundary=boundary) is None
-    ):
-        accession = _note_value(anchor.notes, "accession")
-        if accession is None:
-            return ()
-        outstanding = read_instance(accession, anchor_period.date()).outstanding
-        if outstanding:
-            return ()
-        classes = "the filing states none" if outstanding is None else "the filing states that none is held"
-
+    if evidence_pattern is None and not neutral_concepts and reading is not None and reading.none_at_year_end:
+        evidence_pattern = (
+            "the filing's own data states no preferred share, amount or dividend for the year, for any share class"
+        )
+    if evidence_pattern is None:
+        return ()
     return _zero_preferred_fact(
         request,
-        sources=(anchor, common_fact),
+        sources=(anchor, common_fact) if common_fact is not None else (anchor,),
         neutral_available=neutral_available,
         evidence_pattern=evidence_pattern,
-        equity_lines=equity_lines,
+        equity_lines=used_lines,
         classes=classes,
     )
+
+
+def _stated_preferred_zero(
+    payload: Mapping[object, object], *, accession: str, period_end: datetime, boundary: datetime
+) -> str | None:
+    """Return the concept by which the filing states that it has no preferred shares, or ``None``.
+
+    That is a count of shares issued, or a balance-sheet amount, of zero at the year-end. Any other count or amount
+    above zero, or dividends on preferred shares, contradicts it.
+    """
+    facts = payload.get("facts")
+    namespace = facts.get(_US_GAAP) if isinstance(facts, Mapping) else None
+    if not isinstance(namespace, Mapping):
+        return None
+    zero: str | None = None
+    for names, unit in (
+        (PREFERRED_SHARE_COUNT_CONCEPTS, "shares"),
+        ((*PREFERRED_AMOUNT_CONCEPTS, _PREFERRED_VALUE_OUTSTANDING_CONCEPT), "USD"),
+    ):
+        for name in names:
+            value = _equity_line_value(
+                namespace.get(name), accession=accession, period_end=period_end, boundary=boundary, unit=unit
+            )
+            if value is None:
+                continue
+            if value is _UNUSABLE_LINE or value != 0:
+                return None
+            zero = zero or name
+    if _states_preferred_dividends(namespace, accession=accession, period_end=period_end, boundary=boundary):
+        return None
+    return zero
+
+
+def _money_observations(units: object) -> Iterator[object]:
+    """Yield the observations of a concept in every currency it is stated in."""
+    for unit_name, observations in units.items() if isinstance(units, Mapping) else ():
+        if (
+            _currency_from_sec_monetary_unit(unit_name) is not None
+            and isinstance(observations, Sequence)
+            and not isinstance(observations, (str, bytes))
+        ):
+            yield from observations
 
 
 def _states_preferred_dividends(
@@ -3751,10 +4204,7 @@ def _states_preferred_dividends(
     for name in _PREFERRED_DIVIDEND_CONCEPTS:
         concept = namespace.get(name)
         units = concept.get("units") if isinstance(concept, Mapping) else None
-        observations = units.get("USD") if isinstance(units, Mapping) else None
-        if not isinstance(observations, Sequence) or isinstance(observations, (str, bytes)):
-            continue
-        for observation in observations:
+        for observation in _money_observations(units):
             if not isinstance(observation, Mapping) or observation.get("accn") != accession:
                 continue
             end = observation.get("end")
@@ -3802,7 +4252,7 @@ def _preferred_equity_facts(  # noqa: PLR0911, PLR0912, PLR0913
     payload: object,
     *,
     request: FinancialFactRequest,
-    read_instance: Callable[[str, date], PreferredShareReading],
+    read_instance: Callable[[str, date, str], PreferredShareReading],
     acceptance_by_accession: Mapping[str, datetime],
     retrieved_at: datetime,
     now: datetime,
@@ -3810,8 +4260,10 @@ def _preferred_equity_facts(  # noqa: PLR0911, PLR0912, PLR0913
     """Return the preferred equity amount of the filing that gives stockholders' equity.
 
     The amount is the larger of the liquidation preference and the balance sheet amount, or the one that the filing
-    states. The balance sheet amount is the one that includes paid-in capital, or else the plain preferred stock amount
-    where the equity lines prove that it is whole. Unpaid cumulative dividends that the filing states are added.
+    states. A liquidation preference stated for one share is multiplied by the shares of each series. The balance sheet
+    amount is the one that includes paid-in capital, or else the plain preferred stock amount where the equity lines
+    prove that it is whole, or where the shares have no par value. Unpaid cumulative dividends that the
+    filing states are added.
 
     Company Facts leaves out what a filing states for each share class. The filing's own instance is read when Company
     Facts shows preferred shares without an amount that can be trusted, and when its silence does not prove that there
@@ -3838,7 +4290,8 @@ def _preferred_equity_facts(  # noqa: PLR0911, PLR0912, PLR0913
         return ()
     accession = _note_value(anchor.notes, "accession")
     period_end = anchor.observation_period_end
-    if accession is None or period_end is None or anchor.available_at is None:
+    currency = anchor.currency
+    if accession is None or period_end is None or anchor.available_at is None or currency is None:
         return ()
 
     boundary = request.as_of or now
@@ -3846,7 +4299,7 @@ def _preferred_equity_facts(  # noqa: PLR0911, PLR0912, PLR0913
         name: _equity_line_value(
             namespace.get(name), accession=accession, period_end=period_end, boundary=boundary, unit=unit
         )
-        for names, unit in ((PREFERRED_AMOUNT_CONCEPTS, "USD"), (PREFERRED_SHARE_COUNT_CONCEPTS, "shares"))
+        for names, unit in ((PREFERRED_AMOUNT_CONCEPTS, currency), (PREFERRED_SHARE_COUNT_CONCEPTS, "shares"))
         for name in names
     }
     shown = any(value is _UNUSABLE_LINE or (isinstance(value, Decimal) and value > 0) for value in stated.values())
@@ -3863,9 +4316,7 @@ def _preferred_equity_facts(  # noqa: PLR0911, PLR0912, PLR0913
             and _equity_lines_summing_to_equity(payload, anchor=anchor, boundary=boundary) is not None
         ):
             return ()
-    if (shown or dividends) and (
-        anchor.currency != "USD" or any(stated[name] is _UNUSABLE_LINE for name in PREFERRED_AMOUNT_CONCEPTS)
-    ):
+    if (shown or dividends) and any(stated[name] is _UNUSABLE_LINE for name in PREFERRED_AMOUNT_CONCEPTS):
         raise UnestablishedPreferredAmountError(UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE)
 
     balance_sheet_concept = next((name for name in PREFERRED_WITH_PAID_IN_CONCEPTS if stated[name] is not None), None)
@@ -3880,7 +4331,7 @@ def _preferred_equity_facts(  # noqa: PLR0911, PLR0912, PLR0913
     }
     class_notes: tuple[str, ...] = ()
     if not amounts:
-        reading = read_instance(accession, period_end.date())
+        reading = read_instance(accession, period_end.date(), currency)
         if not shown and (reading.outstanding is False or (reading.outstanding is None and not dividends)):
             return ()
         if not reading.amounts:
@@ -3892,6 +4343,11 @@ def _preferred_equity_facts(  # noqa: PLR0911, PLR0912, PLR0913
                 f"share_classes[{name}]=" + "; ".join(f"{member}={value}" for member, value in amount.classes)
                 for name, amount in reading.amounts.items()
                 if amount.classes
+            ),
+            *(
+                ("the liquidation preference is the amount stated for one share times the shares outstanding",)
+                if PREFERRED_LIQUIDATION_PER_SHARE_CONCEPT in amounts
+                else ()
             ),
         )
 
@@ -4092,15 +4548,15 @@ def _intangible_asset_fact(
 def _zero_preferred_fact(  # noqa: PLR0913
     request: FinancialFactRequest,
     *,
-    sources: tuple[ProviderFact, ProviderFact],
+    sources: tuple[ProviderFact, ...],
     neutral_available: datetime | None,
     evidence_pattern: str,
     equity_lines: tuple[tuple[str, Decimal], ...] | None,
     classes: str,
 ) -> tuple[ProviderFact, ...]:
-    """Return the zero preferred-share fact, given the equity and common-share facts it rests on."""
-    anchor, common_fact = sources
-    inferred_available_at = max(cast(datetime, anchor.available_at), cast(datetime, common_fact.available_at))
+    """Return the zero preferred-share fact, given the facts it rests on, the equity first."""
+    anchor = sources[0]
+    inferred_available_at = max(cast(datetime, fact.available_at) for fact in sources)
     if neutral_available is not None:
         inferred_available_at = max(inferred_available_at, neutral_available)
 
@@ -4251,7 +4707,8 @@ def _classify_preferred_concepts(
 
     Returns a tuple of (neutral_concept_names, blocked, neutral_evidence_available_at).
     ``blocked`` is True when any non-neutral preferred-equity concept has an
-    eligible observation known at the boundary.
+    eligible observation known at the boundary. An observation of zero, such as
+    a repurchase of nothing, blocks nothing.
     ``neutral_evidence_available_at`` is the latest ``available_at`` across all
     qualifying neutral observations (or None when no neutral concepts qualify).
     """
@@ -4267,17 +4724,19 @@ def _classify_preferred_concepts(
         for concept_name, metadata in namespace.items():
             if not isinstance(concept_name, str) or not isinstance(metadata, Mapping):
                 continue
-            if not _concept_is_preferred_equity(concept_name):
+            if not names_preferred_shares(concept_name):
                 continue
+            neutral_name = concept_name in _PREFERRED_NEUTRAL_CONCEPTS and namespace_name == "us-gaap"
             available = _concept_eligible_annual_observation_available_at(
                 metadata,
                 boundary=boundary,
                 anchor_period=anchor_period,
                 acceptance_by_accession=acceptance_by_accession,
+                zero_counts=neutral_name,
             )
             if available is None:
                 continue
-            if concept_name in _PREFERRED_NEUTRAL_CONCEPTS and namespace_name == "us-gaap":
+            if neutral_name:
                 neutral.add(concept_name)
                 if neutral_available is None or available > neutral_available:
                     neutral_available = available
@@ -4286,18 +4745,13 @@ def _classify_preferred_concepts(
     return frozenset(neutral), False, neutral_available
 
 
-def _concept_is_preferred_equity(concept_name: str) -> bool:
-    """Return True when a concept name indicates preferred/preference equity."""
-    lower = concept_name.lower()
-    return "preferred" in lower or "preference" in lower
-
-
 def _concept_eligible_annual_observation_available_at(
     metadata: Mapping[object, object],
     *,
     boundary: datetime,
     anchor_period: datetime,
     acceptance_by_accession: Mapping[str, datetime],
+    zero_counts: bool,
 ) -> datetime | None:
     """Return the available_at of a 10-K observation at the anchor period, or None."""
     units = metadata.get("units")
@@ -4309,6 +4763,8 @@ def _concept_eligible_annual_observation_available_at(
             continue
         for observation in observations:
             if not isinstance(observation, Mapping) or observation.get("form") not in _BALANCE_SHEET_FORMS:
+                continue
+            if observation.get("val") == 0 and not zero_counts:
                 continue
             end = observation.get("end")
             accession = observation.get("accn")

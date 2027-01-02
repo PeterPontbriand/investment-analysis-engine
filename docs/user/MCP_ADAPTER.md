@@ -66,33 +66,57 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 adapter add
    ian-mcp status
    ```
 
-   It shows whether the adapter reaches the engine service, the adapter's scopes and the data-use mode. It exits 1 when
-   the adapter cannot connect.
+   It shows whether the adapter reaches the engine service, the adapter's scopes, the data-use mode and the
+   [records setting](#your-own-records). It exits 1 when the adapter cannot connect.
 
 ### Commands for another program
 
-`ian-mcp setup`, `ian-mcp status` and `ian-mcp data-use` accept `--json`. The command then writes one JSON object on
+`ian-mcp setup`, `ian-mcp status`, `ian-mcp data-use` and `ian-mcp records` accept `--json`. The command then writes one JSON object on
 standard output and nothing else. The exit codes stay the same as in the text form.
 
 | Command | Fields |
 | :--- | :--- |
 | `ian-mcp setup --json` | `outcome` (`registered`, `already_set_up`, `service_not_running`, `no_credential`, `engine_not_supported` or `refused`), `detail` (a message), and `host_entry` (the `command` and `args` of the MCP host's entry; only after `registered` or `already_set_up`) |
-| `ian-mcp status --json` | `connected`, `problem` (a failure code, or `null`), `scopes` and `data_use` |
+| `ian-mcp status --json` | `connected`, `problem` (a failure code, or `null`), `scopes`, `data_use` and `records` |
 | `ian-mcp data-use --json` | `data_use` (the mode now kept) and `changed` |
+| `ian-mcp records --json` | `records` (the setting now kept) and `changed` |
 
 With a mode, `ian-mcp data-use <mode> --json` asks no question. It reads the confirmation word from the first line of
 standard input, and it changes the mode only when that line is `yes`. The program that runs it must show the person the
-explanation of the mode first, and run the command only after the person confirms.
+explanation of the mode first, and run the command only after the person confirms. `ian-mcp records <setting> --json`
+works the same way.
 
 The adapter's settings folder is `%APPDATA%\investment-analysis-mcp` on Windows,
 `~/Library/Application Support/investment-analysis-mcp` on macOS and `~/.config/investment-analysis-mcp` on Linux. The
 variable `IAN_MCP_CONFIG_DIR` names another folder; it must be an absolute path. The engine ignores every variable that
 starts with `IAN_MCP_`.
 
+## Your own records
+
+Your watchlists, saved runs and portfolio analyses show the companies that interest you. A portfolio analysis also
+holds your holdings with their values and weights. An MCP host may send what it reads to a cloud model, so the adapter
+hides these records by default. It then offers no tool that reads or returns them, whatever its scopes are: no
+watchlist, schedule, saved run, refresh or portfolio analysis tool. A call to one answers `records_hidden`. The other
+tools work as before, including `analyze`.
+
+To show or change the setting:
+
+```powershell
+ian-mcp records
+ian-mcp records share
+ian-mcp records hide
+```
+
+The command explains the setting and changes it only when you type `yes`. Restart the MCP host after a change. No tool
+can change the setting. It is kept in `records.json` in the adapter's settings folder. A missing or unreadable file
+means `hide`. This setting is separate from the [data-use mode](#the-data-use-mode): `ian-mcp data-use share` does not
+show your records.
+
 ## Scopes decide the tools
 
 The adapter offers only the tools that its client's scopes allow (see
-[Users, clients and scopes](API.md#users-clients-and-scopes)):
+[Users, clients and scopes](API.md#users-clients-and-scopes)). The tools that reach [your own records](#your-own-records)
+also need the records setting `share`:
 
 - `read`: tools that read the engine's data and change none of your records. One of them, `get_prices`, gives the
   current prices or the prices as of a date of up to 50 tickers; a price it has to fetch is kept in the engine's cache,
@@ -162,6 +186,7 @@ cannot answer, it answers a document with `"source": "adapter"` and one of these
 | Code | Meaning | What to do |
 | --- | --- | --- |
 | `service_not_running` | No engine service answers on this computer. | Run `ian service start`, then restart the host. |
+| `records_hidden` | The tool reads or returns your own records, which the adapter hides. | See [Your own records](#your-own-records). |
 | `adapter_not_set_up` | The adapter has no token, or the engine no longer accepts it. | Run `ian-mcp setup`, then restart the host. |
 | `engine_not_supported` | The engine does not serve API `v1` or does not mark license classes. | Install the engine and the adapter of the same release. |
 | `confirmation_declined` | You did not confirm the change. | Nothing. Ask the assistant again if you want the change. |

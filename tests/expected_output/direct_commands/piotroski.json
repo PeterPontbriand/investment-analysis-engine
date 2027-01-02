@@ -97,7 +97,7 @@
               "form=10-K",
               "provider_fiscal_year=2024",
               "fiscal_year_source=calendar year containing exact SEC period end",
-              "concept_priority=NetIncomeLoss",
+              "concept_priority=NetIncomeLoss>NetIncomeLossAvailableToCommonStockholdersBasic",
               "availability_source=SEC submissions acceptanceDateTime, normalized to UTC"
             ],
             "lineage": null
@@ -274,7 +274,7 @@
               "form=10-K",
               "provider_fiscal_year=2024",
               "fiscal_year_source=calendar year containing exact SEC period end",
-              "concept_priority=NetIncomeLoss",
+              "concept_priority=NetIncomeLoss>NetIncomeLossAvailableToCommonStockholdersBasic",
               "availability_source=SEC submissions acceptanceDateTime, normalized to UTC"
             ],
             "lineage": null
@@ -335,7 +335,7 @@
               "form=10-K",
               "provider_fiscal_year=2024",
               "fiscal_year_source=calendar year containing exact SEC period end",
-              "concept_priority=NetIncomeLoss",
+              "concept_priority=NetIncomeLoss>NetIncomeLossAvailableToCommonStockholdersBasic",
               "availability_source=SEC submissions acceptanceDateTime, normalized to UTC"
             ],
             "lineage": null
@@ -441,7 +441,7 @@
               "form=10-K",
               "provider_fiscal_year=2024",
               "fiscal_year_source=calendar year containing exact SEC period end",
-              "concept_priority=NetIncomeLoss",
+              "concept_priority=NetIncomeLoss>NetIncomeLossAvailableToCommonStockholdersBasic",
               "availability_source=SEC submissions acceptanceDateTime, normalized to UTC"
             ],
             "lineage": null

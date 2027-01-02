@@ -3,7 +3,8 @@
 A tool answers the engine's document as compact JSON text. In the data-use mode ``withhold`` the adapter first replaces
 each value marked ``personal_use_only`` with null, and a second text says which ones. An engine failure reaches the
 host as a tool error that carries the engine's failure document, so its ``reason_code`` reaches the model. A call that
-changes the investor's records runs only after the investor confirms it.
+changes the investor's records runs only after the investor confirms it. A tool that reads or returns the investor's
+watchlists, saved runs or portfolio analyses is offered only when the investor turned that on.
 """
 
 import json
@@ -18,7 +19,9 @@ from investment_analysis_mcp.adapter_failures import AdapterFailureCode, failure
 from investment_analysis_mcp.confirmation import Answer, Asked, confirm
 from investment_analysis_mcp.connection import START_SERVICE_HINT, Connection
 from investment_analysis_mcp.data_use import CHANGE_HINT, DataUse, withhold_personal_use
+from investment_analysis_mcp.engine_client import EngineAnswer
 from investment_analysis_mcp.operations import Operation, operations
+from investment_analysis_mcp.records import RECORDS_HINT, RecordsAccess
 from investment_analysis_mcp.tool_selection import TOOL_RULES, Change, Scope, ToolRule
 
 MAX_DOCUMENT_CHARACTERS: Final = 60_000
@@ -37,17 +40,22 @@ def needs_confirmation(rule: ToolRule, arguments: Mapping[str, Any]) -> bool:
     return False
 
 
-def offered_tool_names(scopes: frozenset[Scope], *, can_confirm: bool) -> tuple[str, ...]:
+def offered_tool_names(
+    scopes: frozenset[Scope], *, can_confirm: bool, records: RecordsAccess = RecordsAccess.HIDE
+) -> tuple[str, ...]:
     """Return the names of the tools the adapter offers with ``scopes``, in a fixed order.
 
     A tool that always changes the investor's records is offered only when the adapter can ask the investor to
     confirm. A tool that changes them only on request is offered either way, and refuses that request without a
-    confirmation.
+    confirmation. A tool that reads or returns the investor's own records is offered only when ``records`` is
+    ``share``.
     """
     return tuple(
         name
         for name, rule in TOOL_RULES.items()
-        if rule.scope in scopes and (can_confirm or rule.change is not Change.RECORDS)
+        if rule.scope in scopes
+        and (can_confirm or rule.change is not Change.RECORDS)
+        and (records is RecordsAccess.SHARE or not rule.records)
     )
 
 
@@ -83,12 +91,13 @@ def tool_definition(operation: Operation, rule: ToolRule) -> types.Tool:
     )
 
 
-def list_tools(scopes: frozenset[Scope], *, can_confirm: bool) -> list[types.Tool]:
+def list_tools(
+    scopes: frozenset[Scope], *, can_confirm: bool, records: RecordsAccess = RecordsAccess.HIDE
+) -> list[types.Tool]:
     """Return the tool definitions the adapter offers with ``scopes``."""
     table = operations()
-    return [
-        tool_definition(table[name], TOOL_RULES[name]) for name in offered_tool_names(scopes, can_confirm=can_confirm)
-    ]
+    names = offered_tool_names(scopes, can_confirm=can_confirm, records=records)
+    return [tool_definition(table[name], TOOL_RULES[name]) for name in names]
 
 
 def _text_result(text: str, *, is_error: bool) -> types.CallToolResult:
@@ -109,12 +118,15 @@ def withheld_note(paths: Sequence[str]) -> str:
     )
 
 
-def _engine_result(document: Any, text: str, *, is_error: bool, name: str, data_use: DataUse) -> types.CallToolResult:
+def _engine_result(
+    reply: EngineAnswer, *, name: str, data_use: DataUse, offered: Sequence[str]
+) -> types.CallToolResult:
     """Return the engine's answer as a tool result, without personal-use data in the mode ``withhold``.
 
     A document too long to answer gets ``document_too_long``; a document that is personal-use data as a whole gets
     ``personal_use_data_withheld``.
     """
+    document, is_error = reply.document, not reply.succeeded
     withheld: list[str] = []
     if document is not None and not is_error and data_use is DataUse.WITHHOLD:
         withholding = withhold_personal_use(document)
@@ -125,14 +137,13 @@ def _engine_result(document: Any, text: str, *, is_error: bool, name: str, data_
                 f"withhold. {CHANGE_HINT}",
             )
         withheld = withholding.withheld
-    body = json.dumps(document, ensure_ascii=False, separators=(",", ":")) if document is not None else text
+    body = json.dumps(document, ensure_ascii=False, separators=(",", ":")) if document is not None else reply.text
     if len(body) > MAX_DOCUMENT_CHARACTERS:
-        shorter = [tool for tool in SHORTER_TOOLS if tool != name]
-        return adapter_failure(
-            AdapterFailureCode.DOCUMENT_TOO_LONG,
-            f"The document has {len(body)} characters; a tool answers at most {MAX_DOCUMENT_CHARACTERS}. "
-            f"Use {' or '.join(shorter)} for a shorter form.",
-        )
+        shorter = [tool for tool in SHORTER_TOOLS if tool != name and tool in offered]
+        reason = f"The document has {len(body)} characters; a tool answers at most {MAX_DOCUMENT_CHARACTERS}."
+        if shorter:
+            reason = f"{reason} Use {' or '.join(shorter)} for a shorter form."
+        return adapter_failure(AdapterFailureCode.DOCUMENT_TOO_LONG, reason)
     result = _text_result(body, is_error=is_error)
     if withheld:
         result.content.append(types.TextContent(type="text", text=withheld_note(withheld)))
@@ -164,6 +175,13 @@ async def call_tool(  # noqa: PLR0911 - each return is one documented outcome of
         offered: The names of the tools the adapter offers to this host.
     """
     name, arguments = params.name, params.arguments
+    rule = TOOL_RULES.get(name)
+    if rule is not None and rule.records and connection.records is RecordsAccess.HIDE:
+        return adapter_failure(
+            AdapterFailureCode.RECORDS_HIDDEN,
+            f"The tool {name} reads or returns the investor's own records, which the adapter does not share with "
+            f"an MCP host by default. {RECORDS_HINT}",
+        )
     if name not in offered:
         return adapter_failure(AdapterFailureCode.UNKNOWN_TOOL, f"The adapter offers no tool named {name}.")
     if connection.problem is not None or connection.client is None:
@@ -198,6 +216,4 @@ async def call_tool(  # noqa: PLR0911 - each return is one documented outcome of
         return adapter_failure(
             AdapterFailureCode.SERVICE_NOT_RUNNING, f"The engine service stopped answering. {START_SERVICE_HINT}"
         )
-    return _engine_result(
-        reply.document, reply.text, is_error=not reply.succeeded, name=name, data_use=connection.data_use
-    )
+    return _engine_result(reply, name=name, data_use=connection.data_use, offered=offered)

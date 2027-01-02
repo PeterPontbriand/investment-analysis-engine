@@ -12,6 +12,7 @@ apply to every strategy, not only ones that compare a reference value against a 
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from typing import Final
 
 from investment_analysis_engine.analysis.shared.financial_resolution import PriceComparison
@@ -23,6 +24,13 @@ from investment_analysis_engine.analysis.shared.quote_conversion import (
     CONVERSION_RATE_DATE_NOTE,
     CONVERSION_RATE_NOTE,
     CONVERSION_SOURCE_NOTE,
+)
+from investment_analysis_engine.analysis.shared.quote_split_adjustment import (
+    SHARE_BASIS_CHANGED,
+    SHARE_BASIS_MIXED,
+    SPLIT_EVENT_NOTE,
+    SPLIT_HISTORY_UNAVAILABLE,
+    SPLIT_ORIGINAL_QUOTE_NOTE,
 )
 from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.data.exchange_rate import RateFailure
@@ -136,6 +144,28 @@ def conversion_lines(current_price: ResolvedInput) -> list[str]:
     ]
 
 
+def split_lines(current_price: ResolvedInput) -> list[str]:
+    """Return the line that says a quote was put on the share basis of the annual report; none if it was not."""
+    notes = [note.split("=", 1) for note in current_price.notes if "=" in note]
+    original = next((value for name, value in notes if name == SPLIT_ORIGINAL_QUOTE_NOTE), None)
+    splits = [value.split(" ") for name, value in notes if name == SPLIT_EVENT_NOTE]
+    if original is None or not splits:
+        return []
+    factor = math.prod(float(ratio) for _, ratio in splits)
+    named = ", ".join(f"{day} ({split_ratio_text(float(ratio))})" for day, ratio in splits)
+    return [
+        f"Quote multiplied by {factor:g}, from {format_number(float(original))} to "
+        f"{format_number(float(original) * factor)}, because the stock split after the annual report was filed: "
+        f"{named}."
+    ]
+
+
+def split_ratio_text(ratio: float) -> str:
+    """Return a split ratio in words, such as ``10-for-1`` or ``1-for-8``."""
+    fraction = Fraction(ratio).limit_denominator(100)
+    return f"{fraction.numerator}-for-{fraction.denominator}"
+
+
 def price_conversion_lines(conversion: PriceConversion | None, price: float | None, currency: str | None) -> list[str]:
     """Return the lines that say a market price was converted, with the rate, its date and its source.
 
@@ -173,6 +203,14 @@ def comparison_reason(reason: str) -> str:
         ),
         "exchange_rate_stale": (
             "the newest Bank of Canada exchange rate is more than 7 days old, so the quote was not converted"
+        ),
+        SPLIT_HISTORY_UNAVAILABLE: "the stock splits since the annual report could not be read",
+        SHARE_BASIS_CHANGED: (
+            "the share changed after the annual report, and the change is not an ordinary stock split; "
+            "it may be a spin-off"
+        ),
+        SHARE_BASIS_MIXED: (
+            "a stock split falls between the figures used, or after the report while one figure was entered by hand"
         ),
         "missing_quote": "no current quote",
         "nonpositive_reference": "the reference value is non-positive",
@@ -229,6 +267,7 @@ def comparison_lines(  # noqa: PLR0913
 
     label = "User-supplied price" if current_price.source_kind is SourceKind.OVERRIDE else "Latest available quote"
     lines = [f"{label}: {format_money(current_price.value, current_price.currency)}"]
+    lines.extend(split_lines(current_price))
     lines.extend(conversion_lines(current_price))
     if current_price.source_kind is not SourceKind.OVERRIDE:
         lines.append(f"Quote retrieved: {format_utc_minute(current_price.retrieved_at)}")

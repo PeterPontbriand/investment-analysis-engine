@@ -247,5 +247,17 @@ def test_the_broader_concept_wins_only_by_a_longer_run_and_the_two_are_never_com
     assert {fact.provider_field for fact in facts} == {"us-gaap:PaymentsToAcquireProductiveAssets"}
 
 
+def test_the_other_productive_assets_name_is_used_only_when_neither_usual_one_reports_the_newest_year() -> None:
+    other = "PaymentsToAcquireOtherProductiveAssets"
+    rows = [(start, end, value) for start, end, value in _NVDA_ENDS[-3:]]
+
+    alone = _capex({**_concept(other, rows), **_concept(_PPE, rows[:1])})
+    assert [fact.value for fact in alone] == pytest.approx([row[2] for row in rows])
+    assert {fact.provider_field for fact in alone} == {f"us-gaap:{other}"}
+
+    beside = _capex({**_concept(other, rows), **_concept(_PPE, rows[-1:])})
+    assert {fact.provider_field for fact in beside} == {f"us-gaap:{_PPE}"}
+
+
 def test_a_negative_productive_assets_value_is_rejected() -> None:
     assert _capex(_concept(_PRODUCTIVE, [("2024-01-29", "2025-01-26", -5.0)])) == ()

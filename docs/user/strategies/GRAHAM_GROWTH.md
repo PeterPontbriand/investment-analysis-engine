@@ -82,11 +82,18 @@ set of current SEC US GAAP domestic `10-K` inputs and Yahoo Finance quotes. The
 verification matches the original financial source filings and current eligible
 annual filing to a single registered ordinary common-stock class, with matching
 issuer, ticker, currency, periods, and source values. The class may be written
-"Common Stock" or, as Canadian companies write it, "Common Shares". A filing
+"Common Stock" or, as Canadian companies write it, "Common Shares" or
+"Subordinate Voting Shares". A filing
 may also register preferred stock and debt securities, which are not counted as
-a second class. The 1:1
+a second class. Classes of common stock that are not traded are allowed when
+the company states one diluted EPS for all its classes. The 1:1
 relationship is a documented inference from that evidence, not an upstream ratio
-field. It does not establish exhaustive coverage of intervening corporate actions.
+field.
+
+When the company split its stock after the annual report, the quote is first put
+on the report's share basis, and the result shows the split. After another
+adjustment, such as a spin-off, there is no comparison, and the result says why.
+See [A stock split after the annual report](../FINANCE_MATH.md#a-stock-split-after-the-annual-report).
 
 A ticker listed in Canada, such as `WCN.TO`, is matched through its
 [linked listing](../GLOSSARY.md#listing-link): the filing must register the
@@ -94,7 +101,7 @@ class under the US ticker that the link ties the same share class to. A
 registrant named in the settings folder names a company, not a share class, so
 it does not support the comparison for a Canadian ticker.
 
-Unsupported classes (including ADR/ADS and multiple common classes), ambiguous
+Unsupported classes (including ADR/ADS and two traded common classes), ambiguous
 filings, data source failures, and explicit historical requests leave the comparison
 unavailable with a reason. They do not invalidate an otherwise valid growth value.
 

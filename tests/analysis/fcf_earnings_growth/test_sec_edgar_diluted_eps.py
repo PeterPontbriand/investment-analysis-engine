@@ -405,7 +405,8 @@ def test_the_three_year_average_says_how_many_periods_a_shortened_series_has() -
 
     assert result.status is CalculationStatus.INPUT_UNAVAILABLE
     assert result.reason == (
-        "Insufficient eligible fiscal-year EPS observations: found 2 distinct period(s), need 3. "
+        "The average needs earnings per share for three fiscal years, and the company's filings give only two that can "
+        "be used. "
         f"Years left out: FY2017 (ended 2017-09-30): {EARLIER_BASIS_MESSAGE}"
     )
     assert [
