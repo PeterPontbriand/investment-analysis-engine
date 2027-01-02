@@ -286,7 +286,7 @@ Pytest runs on up to four worker processes by default (`-Workers <n>` /
 one process). The mypy cache is shared by every run at `.tmp/mypy-cache`, so only
 the first run after a change is slow; deleting that folder resets it. A failure
 with `winerror` 10055, or a `socket snapshot` section in the output, is evidence
-for issue #116: copy the whole run directory outside `.tmp/quality-runs/` before 20
+for issue #116, which is closed because the failure did not recur: copy the whole run directory outside `.tmp/quality-runs/` before 20
 more gate runs, report the evidence to the project owner, and re-run nothing
 instead of retrying.
 
@@ -465,7 +465,7 @@ It applies to every unit handed off through a spec ([spec workflow](docs/project
 | The work would change an architectural invariant, a financial formula or convention, provenance, or a persisted shape or the local HTTP API beyond what the spec names | Stops and escalates to the spec author, who takes it to the project owner |
 | The work needs a new dependency, a `pyproject.toml` or `uv.lock` change, a migration against user data, or a step this section or §3 reserves for the project owner | Stops and escalates to the spec author, who takes it to the project owner |
 | The work needs a GitHub action other than pushing the unit's branch, opening its pull request after a clean review, starting or cancelling a CI run on that branch, or filing an issue for a repeated or persistent flake (the flake rule, §7) | Stops and escalates to the spec author, who takes it to the project owner |
-| A run shows evidence for issue #116 | Stops and keeps the evidence (§10) |
+| A run shows evidence for issue #116 (§10) | Stops and keeps the evidence (§10) |
 
 An escalation names the table row, the step, and what was found. The spec author settles what the approved decisions already cover and records it in the spec, including spec corrections and added allowed files; a change to a decision, a stored format, a dependency, the API contract or a step that cannot be undone goes to the project owner.
 

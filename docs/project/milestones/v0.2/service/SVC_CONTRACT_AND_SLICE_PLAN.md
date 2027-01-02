@@ -279,6 +279,10 @@ shape or a document lists the change for the release notes of SVC.8.
   `GET /v1/databases`, which lists the user's chain in order; an archived database that refuses a refresh, a new run
   and an edit; one backup for an archived database; an archive that the user erased is reported as erased. The desktop
   application says that a new period starts with no runs.
+  The user documents gain a glossary term for a database period, in investor-facing words, a section about periods in
+  "Your data and backups" and a sentence about archived runs in "Watchlists, runs and refreshes" (300 words or fewer
+  per section). The unit updates the heading list in `tests/help/test_concept_guides.py`, regenerates the help bundle
+  and tells the desktop plan, whose Learn more links point at those sections.
 - **Branch:** `feat/svc-10a-new-period`.
 - **Detail:** ⚠ no slice plan yet.
 

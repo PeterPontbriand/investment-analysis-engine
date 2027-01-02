@@ -108,7 +108,7 @@
       "field_name": "security_identity",
       "stage": "provider",
       "outcome": "resolved",
-      "message": "Resolved current descriptive security identity via 'yfinance'.",
+      "message": "Resolved current descriptive instrument identity via 'yfinance'.",
       "provider_id": "yfinance"
     },
     {

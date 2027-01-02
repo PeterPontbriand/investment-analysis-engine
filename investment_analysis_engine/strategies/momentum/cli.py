@@ -115,7 +115,7 @@ def _selection(  # noqa: PLR0913
 
 
 def command(  # noqa: PLR0913
-    ticker: Annotated[str | None, typer.Argument(help="Target stock/asset ticker symbol (e.g., AAPL, BTC-USD)")] = None,
+    ticker: Annotated[str | None, typer.Argument(help="Target stock/asset ticker (e.g., AAPL, BTC-USD)")] = None,
     *,
     ticker_option: Annotated[
         str | None,

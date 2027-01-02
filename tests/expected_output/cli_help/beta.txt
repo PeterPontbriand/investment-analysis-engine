@@ -2,7 +2,7 @@ Usage: root beta [OPTIONS] {ticker}
 Measure how strongly a ticker's monthly returns move with a benchmark's
 (Market beta).
 Arguments
-* ticker <str> Target ticker symbol [required]
+* ticker <str> Target ticker [required]
 Options
 --periods <int> Calendar months of returns, ending with
 the last complete month

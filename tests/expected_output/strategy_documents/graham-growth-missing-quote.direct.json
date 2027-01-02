@@ -192,14 +192,14 @@
       "field_name": "security_identity",
       "stage": "provider",
       "outcome": "unsupported",
-      "message": "Provider 'sec_edgar' does not expose security identity metadata.",
+      "message": "Provider 'sec_edgar' does not expose instrument identity metadata.",
       "provider_id": "sec_edgar"
     },
     {
       "field_name": "security_identity",
       "stage": "provider",
       "outcome": "unavailable",
-      "message": "Provider 'yfinance' returned no security identity metadata.",
+      "message": "Provider 'yfinance' returned no instrument identity metadata.",
       "provider_id": "yfinance"
     },
     {

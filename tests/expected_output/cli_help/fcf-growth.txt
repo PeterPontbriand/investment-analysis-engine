@@ -1,8 +1,7 @@
 Usage: root fcf-growth [OPTIONS] {ticker}
 Execute the historical free-cash-flow and diluted-EPS growth screen.
 Arguments
-* ticker <str> Target stock ticker symbol (e.g., AAPL, KO)
-[required]
+* ticker <str> Target stock ticker (e.g., AAPL, KO) [required]
 Options
 --growth-years <int> Strict elapsed-year horizon (3, 4, or
 5); omit for automatic 5 → 4 → 3

@@ -38,6 +38,6 @@ Execution status: ok
 - Window: 24 calendar months from 2023-01 to 2024-12, the last month that ended before 2025-01-15.
 - BETAX: 25 daily closes from fixture_market (adjusted), usable through 2025-01-14; 25 month-end closes.
 - SPY: 25 daily closes from fixture_market (adjusted), usable through 2025-01-14; 25 month-end closes.
-- security_identity: sec_edgar/unavailable — Provider 'sec_edgar' returned no security identity metadata.
-- security_identity: yfinance/unavailable — Provider 'yfinance' returned no security identity metadata.
+- security_identity: sec_edgar/unavailable — Provider 'sec_edgar' returned no instrument identity metadata.
+- security_identity: yfinance/unavailable — Provider 'yfinance' returned no instrument identity metadata.
 - instrument_kind: yfinance/unavailable — Provider 'yfinance' returned no instrument-kind metadata.

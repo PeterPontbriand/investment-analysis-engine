@@ -33,7 +33,7 @@ _YAHOO_ID: Final = "yfinance"
 _EARLIER_RESULT_STAYS: Final = "Any earlier saved result stays in the history, with its own date."
 _SEC_EDGAR_ID: Final = "sec_edgar"
 _SEC_EDGAR_US_ONLY: Final = (
-    "SEC EDGAR lists companies under their US ticker symbols only, so a company listed outside the United States "
+    "SEC EDGAR lists companies under their US tickers only, so a company listed outside the United States "
     "is found there only by its US ticker."
 )
 _CODES_TAKING_THE_INPUTS_YOU_CAN: Final = frozenset(
@@ -266,7 +266,7 @@ REASON_CODE_TEXTS: Final[Mapping[ReasonCode, _CodeTexts]] = MappingProxyType(
             "Correct the value and run the analysis again.",
         ),
         ReasonCode.INSTRUMENT_KIND_NOT_APPLICABLE: _texts(
-            "{company} is a fund or another security that is not an operating company.",
+            "{company} is a fund or another instrument that is not an operating company.",
             "The method reads one company's financial statements, which a fund does not have.",
             "Use a strategy that reads prices only.",
         ),

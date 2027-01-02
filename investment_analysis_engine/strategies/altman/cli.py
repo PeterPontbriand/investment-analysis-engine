@@ -43,7 +43,7 @@ def _selection(*, as_of: str | None, no_cache: bool) -> SelectionMember:
 
 
 def command(  # noqa: PLR0913
-    ticker: Annotated[str, typer.Argument(help="Target ticker symbol")],
+    ticker: Annotated[str, typer.Argument(help="Target ticker")],
     *,
     as_of: AS_OF_OPTION = None,
     no_cache: NO_CACHE_OPTION = False,

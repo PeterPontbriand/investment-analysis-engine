@@ -100,7 +100,7 @@
       "field_name": "security_identity",
       "stage": "provider",
       "outcome": "unavailable",
-      "message": "Provider 'yfinance' returned no security identity metadata.",
+      "message": "Provider 'yfinance' returned no instrument identity metadata.",
       "provider_id": "yfinance"
     },
     {

@@ -41,8 +41,8 @@ PROVIDER_ERROR_MESSAGE = (
     f"Unable to analyze {SECURITY_ID}: the configured provider could not retrieve required security data."
 )
 UNVERIFIED_MESSAGE = (
-    f"Unable to analyze {SECURITY_ID}: no provider-backed security fact or quote was resolved. "
-    "Fully override-driven security analysis is not accepted in v0.2."
+    f"Unable to analyze {SECURITY_ID}: no provider-backed company fact or quote was resolved. "
+    "Fully override-driven analysis is not accepted in v0.2."
 )
 
 

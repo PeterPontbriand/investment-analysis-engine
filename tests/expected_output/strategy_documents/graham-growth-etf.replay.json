@@ -39,7 +39,7 @@
   "reason": "Graham growth-value method is a company-level valuation method and does not apply directly to an ETF. No constituent-level or aggregate ETF valuation was performed.",
   "explanation": {
     "needs": "Graham's growth formula values an operating company from its earnings per share, an expected growth rate and the current AAA corporate bond yield.",
-    "found": "Fixture Holdings Inc. is a fund or another security that is not an operating company.",
+    "found": "Fixture Holdings Inc. is a fund or another instrument that is not an operating company.",
     "why_no_number": "The method reads one company's financial statements, which a fund does not have.",
     "you_can": "Use a strategy that reads prices only.",
     "term": "unavailable-by-design"
@@ -74,14 +74,14 @@
       "field_name": "security_identity",
       "stage": "provider",
       "outcome": "unsupported",
-      "message": "Provider 'sec_edgar' does not expose security identity metadata.",
+      "message": "Provider 'sec_edgar' does not expose instrument identity metadata.",
       "provider_id": "sec_edgar"
     },
     {
       "field_name": "security_identity",
       "stage": "provider",
       "outcome": "resolved",
-      "message": "Resolved current descriptive security identity via 'yfinance'.",
+      "message": "Resolved current descriptive instrument identity via 'yfinance'.",
       "provider_id": "yfinance"
     },
     {

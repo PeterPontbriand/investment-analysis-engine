@@ -24,7 +24,7 @@ Currency: USD
 Retrieval source: provider
 Originally retrieved: 2026-11-04T23:56:45.170498+00:00
 Historical timing: daily labels are not verified exchange-close timestamps; adjusted-price vintages are not retained.
-Security identity: unavailable
+Instrument identity: unavailable
 Instrument kind: unavailable
 
 Diagnostics
@@ -36,5 +36,5 @@ historical_close: provider -> attempted — Requested historical market observat
 historical_close: provider -> success — Resolved 5 historical observations with retained source provenance.
 historical_close: validation -> success — Applied the requested point-in-time boundary before calculation.
 momentum: derivation -> success — Calculated Momentum metrics from the point-in-time price series.
-security_identity: yfinance/unavailable — Provider 'yfinance' returned no security identity metadata.
+security_identity: yfinance/unavailable — Provider 'yfinance' returned no instrument identity metadata.
 instrument_kind: yfinance/unavailable — Provider 'yfinance' returned no instrument-kind metadata.

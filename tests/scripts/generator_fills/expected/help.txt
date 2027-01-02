@@ -1,7 +1,7 @@
 Usage: root ci-probe [OPTIONS] {ticker}
 Run the CI Probe analysis.
 Arguments
-* ticker <str> Target ticker symbol [required]
+* ticker <str> Target ticker [required]
 Options
 --as-of <str> Point-in-time boundary as YYYY-MM-DD or
 timezone-aware ISO-8601 timestamp

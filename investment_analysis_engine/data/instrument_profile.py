@@ -282,7 +282,7 @@ def profile_identity_resolution(profile: InstrumentProfile) -> SecurityIdentityR
         return SecurityIdentityResolution(
             IdentityResolutionStatus.RESOLVED,
             profile.identity,
-            f"Resolved current descriptive security identity via {profile.identity.provider_id!r}.",
+            f"Resolved current descriptive instrument identity via {profile.identity.provider_id!r}.",
         )
     identity_diagnostics = tuple(
         item for item in profile.diagnostics if item.capability is InstrumentProfileCapability.SECURITY_IDENTITY
@@ -293,7 +293,7 @@ def profile_identity_resolution(profile: InstrumentProfile) -> SecurityIdentityR
     return SecurityIdentityResolution(
         IdentityResolutionStatus.PROVIDER_ERROR if failed else IdentityResolutionStatus.UNAVAILABLE,
         None,
-        "No security identity metadata was resolved by the instrument-profile candidates.",
+        "No instrument identity metadata was resolved by the instrument-profile candidates.",
         # The highest-precedence kind among the failed candidates; candidate order breaks a tie.
         min(
             (item.provider_failure for item in failed if item.provider_failure is not None),
@@ -387,7 +387,7 @@ def _resolve_identity_candidate(
             InstrumentProfileCapability.SECURITY_IDENTITY,
             provider_id,
             InstrumentProfileResolutionStatus.UNSUPPORTED,
-            f"Provider {provider_id!r} does not expose security identity metadata.",
+            f"Provider {provider_id!r} does not expose instrument identity metadata.",
         )
     try:
         identity = candidate.provider.resolve_security_identity(SecurityIdentityRequest(ticker, provider_id))
@@ -396,7 +396,7 @@ def _resolve_identity_candidate(
             InstrumentProfileCapability.SECURITY_IDENTITY,
             provider_id,
             InstrumentProfileResolutionStatus.PROVIDER_ERROR,
-            f"Provider {provider_id!r} could not resolve security identity metadata.",
+            f"Provider {provider_id!r} could not resolve instrument identity metadata.",
             failure_record(exc),
         )
     if identity is None:
@@ -404,21 +404,21 @@ def _resolve_identity_candidate(
             InstrumentProfileCapability.SECURITY_IDENTITY,
             provider_id,
             InstrumentProfileResolutionStatus.UNAVAILABLE,
-            f"Provider {provider_id!r} returned no security identity metadata.",
+            f"Provider {provider_id!r} returned no instrument identity metadata.",
         )
     if identity.ticker != ticker or identity.provider_id != provider_id:
         return None, _diagnostic(
             InstrumentProfileCapability.SECURITY_IDENTITY,
             provider_id,
             InstrumentProfileResolutionStatus.PROVIDER_ERROR,
-            f"Provider {provider_id!r} returned mismatched security identity metadata.",
+            f"Provider {provider_id!r} returned mismatched instrument identity metadata.",
             _rejected_answer(provider_id),
         )
     return identity, _diagnostic(
         InstrumentProfileCapability.SECURITY_IDENTITY,
         provider_id,
         InstrumentProfileResolutionStatus.RESOLVED,
-        f"Resolved current descriptive security identity via {provider_id!r}.",
+        f"Resolved current descriptive instrument identity via {provider_id!r}.",
     )
 
 

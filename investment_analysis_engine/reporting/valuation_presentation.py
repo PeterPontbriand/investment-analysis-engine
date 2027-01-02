@@ -190,7 +190,7 @@ def comparison_reason(reason: str) -> str:
         "provider_unsupported": "share-unit evidence is unsupported by this provider",
         "provider_error": "share-unit evidence could not be retrieved",
         "unsupported_temporal_evidence": "historical share-unit evidence is unsupported",
-        "source_mismatch": "filing and quoted security identities could not be matched",
+        "source_mismatch": "filing and quoted instrument identities could not be matched",
         "ambiguous_class": "filing and quoted share classes could not be matched",
         "multi_class_ambiguity": "filing and quoted share classes could not be matched",
         "unsupported_evidence": "filing share-unit evidence is unsupported or inconsistent",

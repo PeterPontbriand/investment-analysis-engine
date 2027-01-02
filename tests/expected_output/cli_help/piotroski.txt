@@ -1,8 +1,7 @@
 Usage: root piotroski [OPTIONS] {ticker}
 Run the Piotroski F-Score analysis.
 Arguments
-* ticker <str> Target stock ticker symbol (e.g., AAPL, KO)
-[required]
+* ticker <str> Target stock ticker (e.g., AAPL, KO) [required]
 Options
 --as-of <str> Point-in-time boundary as YYYY-MM-DD or
 timezone-aware ISO-8601 timestamp

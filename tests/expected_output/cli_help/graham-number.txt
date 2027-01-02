@@ -1,7 +1,7 @@
 Usage: root graham-number [OPTIONS] [ticker]
 Execute the Graham Number earnings-and-book-value screen.
 Arguments
-ticker <str> Target stock ticker symbol (e.g., AAPL, KO)
+ticker <str> Target stock ticker (e.g., AAPL, KO)
 Options
 --ticker -t <str> Legacy ticker option; prefer the
 positional TICKER argument

@@ -284,7 +284,7 @@ The goal is not to force every external calculator to match. It is to make this 
 
 Graham Growth Value depends materially on a user-supplied forecast and current AAA-yield assumption.
 
-Accurate arithmetic does not guarantee that this strategy is appropriate for a particular security.
+Accurate arithmetic does not guarantee that this strategy is appropriate for a particular instrument.
 
 Nothing produced by this strategy is investment advice.
 
@@ -304,7 +304,7 @@ Whenever the status is anything other than `ok`, the analysis also gives a reaso
 - [Ambiguous fact](../GLOSSARY.md#reason-ambiguous-fact) (`ambiguous_fact`): the filings give two values for one fiscal year, or share counts that cannot be used.
 - [Incompatible inputs](../GLOSSARY.md#reason-incompatible-inputs) (`incompatible_period`, `incompatible_currency`, `incompatible_units` or `incompatible_scope`): the earnings are not for the anchor filing's fiscal year, or the earnings years differ in currency, units or scope.
 - [Data source error](../GLOSSARY.md#status-provider-error) (`provider_error`): the data source could not be reached or its answer was rejected.
-- [Security not applicable](../GLOSSARY.md#reason-security-not-applicable) (`instrument_kind_not_applicable`): the security is an ETF, and the method is a company-level valuation.
+- [Instrument not applicable](../GLOSSARY.md#reason-security-not-applicable) (`instrument_kind_not_applicable`): the instrument is an ETF, and the method is a company-level valuation.
 - [Override only](../GLOSSARY.md#reason-override-only) (`override_only`): every input was supplied as an override and none came from a data source, so the analysis is not run.
 - [Invalid request](../GLOSSARY.md#reason-invalid-request) (`invalid_request`): the valuation P/E, which is the base P/E plus the growth multiplier times the expected growth, is zero or negative, or the value is too large to compute.
 

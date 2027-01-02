@@ -103,7 +103,7 @@ def test_ticker_provider_and_presentation_normalization() -> None:
     assert missing_momentum.value.parameters == ("TICKER",)
     with pytest.raises(InvalidParameterError) as blank:
         resolve_ticker(" ", None, command="momentum")
-    assert (str(blank.value), blank.value.parameters) == ("TICKER must be a non-empty symbol.", ("TICKER",))
+    assert (str(blank.value), blank.value.parameters) == ("TICKER must be a non-empty ticker.", ("TICKER",))
     with pytest.raises(InvalidParameterError) as blank_option:
         resolve_ticker(None, " ", command="momentum")
     assert blank_option.value.parameters == ("--ticker",)

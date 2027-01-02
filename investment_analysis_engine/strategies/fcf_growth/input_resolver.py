@@ -325,7 +325,7 @@ def _fact_rejection(  # noqa: PLR0911
     fact: ProviderFact, field: FinancialField, subject_id: str, currency: str, as_of: datetime
 ) -> tuple[ReasonCode, str] | None:
     if fact.subject_kind is not FinancialSubjectKind.SECURITY or fact.subject_id != subject_id:
-        return ReasonCode.MISSING_FACT, "The provider fact does not belong to the requested security."
+        return ReasonCode.MISSING_FACT, "The provider fact does not belong to the requested instrument."
     if fact.field_name is not field:
         return ReasonCode.MISSING_FACT, "The provider fact has the wrong semantic field."
     if fact.basis != "fiscal_year" or fact.period_kind is not PeriodKind.COMPLETED_ANNUAL:

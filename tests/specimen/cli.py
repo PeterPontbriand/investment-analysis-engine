@@ -49,7 +49,7 @@ def _selection(*, value: float, as_of: str | None, no_cache: bool) -> SpecimenSe
 
 
 def command(  # noqa: PLR0913
-    ticker: Annotated[str, typer.Argument(help="Target ticker symbol")],
+    ticker: Annotated[str, typer.Argument(help="Target ticker")],
     *,
     value: VALUE_OPTION = DEFAULT_VALUE,
     as_of: AS_OF_SPECIMEN_OPTION = None,

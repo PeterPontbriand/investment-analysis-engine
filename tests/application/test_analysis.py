@@ -483,7 +483,7 @@ def test_a_blank_ticker_is_rejected_before_any_database_or_provider_work(context
         analyze(context, "  ", selection, save=True, provider_check=True)
 
     assert (str(caught.value), caught.value.parameters, caught.value.rule) == (
-        "ticker must be a non-empty symbol.",
+        "ticker must be a non-empty ticker.",
         ("ticker",),
         "analysis.blank_ticker",
     )

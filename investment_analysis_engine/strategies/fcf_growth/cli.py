@@ -138,7 +138,7 @@ def _selection(  # noqa: PLR0913
 
 
 def command(  # noqa: PLR0913
-    ticker: Annotated[str, typer.Argument(help="Target stock ticker symbol (e.g., AAPL, KO)")],
+    ticker: Annotated[str, typer.Argument(help="Target stock ticker (e.g., AAPL, KO)")],
     *,
     growth_years: GROWTH_YEARS_OPTION = None,
     forward_policy: FORWARD_POLICY_OPTION = DEFAULT_FORWARD_POLICY,

@@ -213,6 +213,6 @@ def _etf_not_applicable_reason(method_name: str) -> str:
 def _unverified_ticker_reason(ticker: str) -> str:
     """Return the public failure used when only overrides support a ticker."""
     return (
-        f"Unable to analyze {ticker}: no provider-backed security fact or quote was resolved. "
-        "Fully override-driven security analysis is not accepted in v0.2."
+        f"Unable to analyze {ticker}: no provider-backed company fact or quote was resolved. "
+        "Fully override-driven analysis is not accepted in v0.2."
     )

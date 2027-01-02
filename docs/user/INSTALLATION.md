@@ -408,7 +408,7 @@ details.
 
 ### A ticker returns no usable result
 
-That does not necessarily mean installation failed. A security may lack data required by a particular method. See the relevant [Analysis Strategy Guide](strategies/README.md) and use `--details` / `--diagnostics` where appropriate.
+That does not necessarily mean installation failed. An instrument may lack data required by a particular method. See the relevant [Analysis Strategy Guide](strategies/README.md) and use `--details` / `--diagnostics` where appropriate.
 
 ---
 

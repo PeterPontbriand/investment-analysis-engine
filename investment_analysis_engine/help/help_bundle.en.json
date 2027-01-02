@@ -109,7 +109,7 @@
           "heading": "Words you'll meet first",
           "id": "words-youll-meet-first",
           "level": 2,
-          "markdown": "A few everyday investing words appear throughout this guide and the rest of the documentation:\n\n- **Share (stock):** a small unit of ownership in a company. Owning shares means owning a slice of the company; “stock” usually means shares in general.\n- **Stock exchange:** a regulated marketplace where shares of publicly traded companies are bought and sold, such as the New York Stock Exchange.\n- **Ticker symbol:** the short code that identifies a company's shares on an exchange, such as KO for Coca-Cola. You give this application a [ticker](help:terms/ticker) to say which company to analyze.\n- **Market price and quote:** the market price is what shares have recently been bought and sold for. A [quote](help:terms/current-quote) is the price a data service reports at a given moment; it changes throughout the trading day.\n- **Valuation:** estimating what a share might be worth by a stated method, usually to compare that estimate with the market price. Different methods give different answers, and no [valuation](help:terms/valuation) is a prediction or a recommendation.\n- **Financial report (filing):** a document a company publishes about its finances. In the United States, companies file these reports with the [SEC](help:terms/sec).\n- **Fiscal year:** a company's twelve-month accounting year, which need not match the calendar year. See [fiscal year](help:terms/fiscal-year).\n- **Data source:** a service this application gets information from. It uses Yahoo Finance for share prices and the SEC's [EDGAR](help:terms/edgar) system for company reports.\n\nFor more everyday investing terms, the SEC's investor-education site has a plain-language [glossary](https://www.investor.gov/introduction-investing/investing-basics/glossary)."
+          "markdown": "A few everyday investing words appear throughout this guide and the rest of the documentation:\n\n- **Share (stock):** a small unit of ownership in a company. Owning shares means owning a slice of the company; “stock” usually means shares in general.\n- **Stock exchange:** a regulated marketplace where shares of publicly traded companies are bought and sold, such as the New York Stock Exchange.\n- **Ticker:** the short code that identifies a company's shares on an exchange, such as KO for Coca-Cola. You give this application a [ticker](help:terms/ticker) to say which company to analyze.\n- **Market price and quote:** the market price is what shares have recently been bought and sold for. A [quote](help:terms/current-quote) is the price a data service reports at a given moment; it changes throughout the trading day.\n- **Valuation:** estimating what a share might be worth by a stated method, usually to compare that estimate with the market price. Different methods give different answers, and no [valuation](help:terms/valuation) is a prediction or a recommendation.\n- **Financial report (filing):** a document a company publishes about its finances. In the United States, companies file these reports with the [SEC](help:terms/sec).\n- **Fiscal year:** a company's twelve-month accounting year, which need not match the calendar year. See [fiscal year](help:terms/fiscal-year).\n- **Data source:** a service this application gets information from. It uses Yahoo Finance for share prices and the SEC's [EDGAR](help:terms/edgar) system for company reports.\n\nFor more everyday investing terms, the SEC's investor-education site has a plain-language [glossary](https://www.investor.gov/introduction-investing/investing-basics/glossary)."
         },
         {
           "heading": "Investment analysis, in everyday terms",
@@ -1075,13 +1075,13 @@
           "heading": "Important limitations",
           "id": "important-limitations",
           "level": 2,
-          "markdown": "Graham Growth Value depends materially on a user-supplied forecast and current AAA-yield assumption.\n\nAccurate arithmetic does not guarantee that this strategy is appropriate for a particular security.\n\nNothing produced by this strategy is investment advice."
+          "markdown": "Graham Growth Value depends materially on a user-supplied forecast and current AAA-yield assumption.\n\nAccurate arithmetic does not guarantee that this strategy is appropriate for a particular instrument.\n\nNothing produced by this strategy is investment advice."
         },
         {
           "heading": "Reason codes",
           "id": "reason-codes",
           "level": 2,
-          "markdown": "Whenever the status is anything other than `ok`, the analysis also gives a reason code and a message that says the same thing in words. A script or the desktop app can act on the code; the message is for reading. A successful analysis has no code. These are the codes this strategy can give, with when each happens:\n\n- [Missing input](help:terms/reason-missing-input) (`missing_fact`): the data source has no value for earnings per share, or for the anchor filing.\n- [Not available as of](help:terms/reason-not-available-as-of) (`not_available_as_of`): a value exists, but it was not public at the as-of date, or the data source gave no date when it became public.\n- [Insufficient history](help:terms/reason-insufficient-history) (`insufficient_history`): fewer than three fiscal years of earnings are available and none was left out for a reason of its own.\n- [Earlier basis](help:terms/reason-earlier-basis) (`earlier_basis`): the earnings of the older years are on a different basis from the newest, so they are not combined.\n- [Ambiguous fact](help:terms/reason-ambiguous-fact) (`ambiguous_fact`): the filings give two values for one fiscal year, or share counts that cannot be used.\n- [Incompatible inputs](help:terms/reason-incompatible-inputs) (`incompatible_period`, `incompatible_currency`, `incompatible_units` or `incompatible_scope`): the earnings are not for the anchor filing's fiscal year, or the earnings years differ in currency, units or scope.\n- [Data source error](help:terms/status-provider-error) (`provider_error`): the data source could not be reached or its answer was rejected.\n- [Security not applicable](help:terms/reason-security-not-applicable) (`instrument_kind_not_applicable`): the security is an ETF, and the method is a company-level valuation.\n- [Override only](help:terms/reason-override-only) (`override_only`): every input was supplied as an override and none came from a data source, so the analysis is not run.\n- [Invalid request](help:terms/reason-invalid-request) (`invalid_request`): the valuation P/E, which is the base P/E plus the growth multiplier times the expected growth, is zero or negative, or the value is too large to compute."
+          "markdown": "Whenever the status is anything other than `ok`, the analysis also gives a reason code and a message that says the same thing in words. A script or the desktop app can act on the code; the message is for reading. A successful analysis has no code. These are the codes this strategy can give, with when each happens:\n\n- [Missing input](help:terms/reason-missing-input) (`missing_fact`): the data source has no value for earnings per share, or for the anchor filing.\n- [Not available as of](help:terms/reason-not-available-as-of) (`not_available_as_of`): a value exists, but it was not public at the as-of date, or the data source gave no date when it became public.\n- [Insufficient history](help:terms/reason-insufficient-history) (`insufficient_history`): fewer than three fiscal years of earnings are available and none was left out for a reason of its own.\n- [Earlier basis](help:terms/reason-earlier-basis) (`earlier_basis`): the earnings of the older years are on a different basis from the newest, so they are not combined.\n- [Ambiguous fact](help:terms/reason-ambiguous-fact) (`ambiguous_fact`): the filings give two values for one fiscal year, or share counts that cannot be used.\n- [Incompatible inputs](help:terms/reason-incompatible-inputs) (`incompatible_period`, `incompatible_currency`, `incompatible_units` or `incompatible_scope`): the earnings are not for the anchor filing's fiscal year, or the earnings years differ in currency, units or scope.\n- [Data source error](help:terms/status-provider-error) (`provider_error`): the data source could not be reached or its answer was rejected.\n- [Instrument not applicable](help:terms/reason-security-not-applicable) (`instrument_kind_not_applicable`): the instrument is an ETF, and the method is a company-level valuation.\n- [Override only](help:terms/reason-override-only) (`override_only`): every input was supplied as an override and none came from a data source, so the analysis is not run.\n- [Invalid request](help:terms/reason-invalid-request) (`invalid_request`): the valuation P/E, which is the base P/E plus the growth multiplier times the expected growth, is zero or negative, or the value is too large to compute."
         },
         {
           "heading": "Design decisions",
@@ -1249,13 +1249,13 @@
           "heading": "Important limitations",
           "id": "important-limitations",
           "level": 2,
-          "markdown": "The Graham Number uses only earnings and book value. It does not test Graham's complete defensive-investor criteria and may be economically inappropriate for some businesses.\n\nAccurate arithmetic does not guarantee that this strategy is appropriate for a particular security.\n\nNothing produced by this strategy is investment advice."
+          "markdown": "The Graham Number uses only earnings and book value. It does not test Graham's complete defensive-investor criteria and may be economically inappropriate for some businesses.\n\nAccurate arithmetic does not guarantee that this strategy is appropriate for a particular instrument.\n\nNothing produced by this strategy is investment advice."
         },
         {
           "heading": "Reason codes",
           "id": "reason-codes",
           "level": 2,
-          "markdown": "Whenever the status is anything other than `ok`, the analysis also gives a reason code and a message that says the same thing in words. A script or the desktop app can act on the code; the message is for reading. A successful analysis has no code. These are the codes this strategy can give, with when each happens:\n\n- [Missing input](help:terms/reason-missing-input) (`missing_fact`): the data source has no value for earnings per share or book value per share, or for the anchor filing.\n- [Not available as of](help:terms/reason-not-available-as-of) (`not_available_as_of`): a value exists, but it was not public at the as-of date, or the data source gave no date when it became public.\n- [Insufficient history](help:terms/reason-insufficient-history) (`insufficient_history`): fewer than three fiscal years of earnings are available and none was left out for a reason of its own.\n- [Earlier basis](help:terms/reason-earlier-basis) (`earlier_basis`): the earnings of the older years are on a different basis from the newest, so they are not combined.\n- [Ambiguous fact](help:terms/reason-ambiguous-fact) (`ambiguous_fact`): the filings give two values for one fiscal year, or share counts that cannot be used.\n- [Incompatible inputs](help:terms/reason-incompatible-inputs) (`incompatible_period`, `incompatible_currency`, `incompatible_units` or `incompatible_scope`): an input is not for the anchor filing's fiscal year, the book value inputs are not for one period end, not in one currency or in shares, or include preferred shares or intangible assets whose amount cannot be established; or the earnings years differ in currency, units or scope.\n- [Data source error](help:terms/status-provider-error) (`provider_error`): the data source could not be reached or its answer was rejected.\n- [Security not applicable](help:terms/reason-security-not-applicable) (`instrument_kind_not_applicable`): the security is an ETF, and the method is a company-level valuation.\n- [Override only](help:terms/reason-override-only) (`override_only`): every input was supplied as an override and none came from a data source, so the analysis is not run.\n- [Invalid request](help:terms/reason-invalid-request) (`invalid_request`): the product of the earnings and book value is too large to compute.\n- [Nonpositive input](help:terms/reason-nonpositive-input) (`nonpositive_input`): earnings per share, or book value per share after intangible assets are subtracted, is zero or negative, so the Graham Number does not apply to this company."
+          "markdown": "Whenever the status is anything other than `ok`, the analysis also gives a reason code and a message that says the same thing in words. A script or the desktop app can act on the code; the message is for reading. A successful analysis has no code. These are the codes this strategy can give, with when each happens:\n\n- [Missing input](help:terms/reason-missing-input) (`missing_fact`): the data source has no value for earnings per share or book value per share, or for the anchor filing.\n- [Not available as of](help:terms/reason-not-available-as-of) (`not_available_as_of`): a value exists, but it was not public at the as-of date, or the data source gave no date when it became public.\n- [Insufficient history](help:terms/reason-insufficient-history) (`insufficient_history`): fewer than three fiscal years of earnings are available and none was left out for a reason of its own.\n- [Earlier basis](help:terms/reason-earlier-basis) (`earlier_basis`): the earnings of the older years are on a different basis from the newest, so they are not combined.\n- [Ambiguous fact](help:terms/reason-ambiguous-fact) (`ambiguous_fact`): the filings give two values for one fiscal year, or share counts that cannot be used.\n- [Incompatible inputs](help:terms/reason-incompatible-inputs) (`incompatible_period`, `incompatible_currency`, `incompatible_units` or `incompatible_scope`): an input is not for the anchor filing's fiscal year, the book value inputs are not for one period end, not in one currency or in shares, or include preferred shares or intangible assets whose amount cannot be established; or the earnings years differ in currency, units or scope.\n- [Data source error](help:terms/status-provider-error) (`provider_error`): the data source could not be reached or its answer was rejected.\n- [Instrument not applicable](help:terms/reason-security-not-applicable) (`instrument_kind_not_applicable`): the instrument is an ETF, and the method is a company-level valuation.\n- [Override only](help:terms/reason-override-only) (`override_only`): every input was supplied as an override and none came from a data source, so the analysis is not run.\n- [Invalid request](help:terms/reason-invalid-request) (`invalid_request`): the product of the earnings and book value is too large to compute.\n- [Nonpositive input](help:terms/reason-nonpositive-input) (`nonpositive_input`): earnings per share, or book value per share after intangible assets are subtracted, is zero or negative, so the Graham Number does not apply to this company."
         },
         {
           "heading": "Design decisions",
@@ -1363,7 +1363,7 @@
           "heading": "What this strategy does",
           "id": "what-this-strategy-does",
           "level": 2,
-          "markdown": "Momentum compares a short [SMA](help:terms/sma) with a longer [SMA](help:terms/sma) over historical closing prices and reports the current relationship plus [crossover](help:terms/crossover) state.\n\nIt is a price-series analysis. It does not determine business quality, intrinsic value, or whether a security should be bought or sold."
+          "markdown": "Momentum compares a short [SMA](help:terms/sma) with a longer [SMA](help:terms/sma) over historical closing prices and reports the current relationship plus [crossover](help:terms/crossover) state.\n\nIt is a price-series analysis. It does not determine business quality, intrinsic value, or whether an instrument should be bought or sold."
         },
         {
           "heading": "Default windows",
@@ -1825,6 +1825,11 @@
         "historical-market-data",
         "current-quote",
         "ticker",
+        "instrument",
+        "holding",
+        "holdings-report",
+        "activity-report",
+        "journal",
         "security-identity",
         "instrument-profile",
         "company-about",
@@ -2210,6 +2215,12 @@
       "group": "market-data-and-timing",
       "name": "Accounting Scope"
     },
+    "activity-report": {
+      "body": "The transactions include a [journal](help:terms/journal) when one happened in the period. See [holdings report](help:terms/holdings-report).",
+      "definition": "A file from a broker that lists the transactions of accounts over a period.",
+      "group": "market-data-and-timing",
+      "name": "Activity Report"
+    },
     "adjusted-beta": {
       "body": "",
       "definition": "A beta moved one third of the way toward 1: 0.67 × beta + 0.33. Measured betas tend to move toward 1 over time, so many data services show this adjusted value next to the measured one.",
@@ -2284,7 +2295,7 @@
     },
     "analysis-strategy": {
       "body": "A strategy never leaves a calculation to an AI model. This glossary and the guides call the idea an analysis strategy.\n\nRelated terms: [method](help:terms/method), [structured evidence](help:terms/typed-evidence).",
-      "definition": "A rule-based way of analyzing a security, with its own inputs, calculation and way of reading the result. The same inputs always give the same result.",
+      "definition": "A rule-based way of analyzing an instrument, with its own inputs, calculation and way of reading the result. The same inputs always give the same result.",
       "group": "analysis-strategies-and-results",
       "name": "Analysis Strategy"
     },
@@ -2308,7 +2319,7 @@
     },
     "applicability-status": {
       "body": "A result can be calculated, not applicable, unavailable because an input is missing, not calculated because an input was invalid, or unavailable because a data source failed. See [not applicable](help:terms/not-applicable).",
-      "definition": "Whether a method can be meaningfully calculated for a security, instead of forcing every security into a numeric result.",
+      "definition": "Whether a method can be meaningfully calculated for an instrument, instead of forcing every instrument into a numeric result.",
       "group": "analysis-strategies-and-results",
       "name": "Applicability Status"
     },
@@ -2427,8 +2438,8 @@
       "name": "Capital Expenditures (CapEx)"
     },
     "cik": {
-      "body": "A company keeps one CIK for as long as it files, even if its name or ticker symbol changes, so the CIK is a steadier way to name a company than its symbol. The number is written with leading zeros, ten digits in all. See [SEC EDGAR ticker list](help:terms/sec-ticker-list) and [EDGAR](help:terms/edgar).",
-      "definition": "The number the SEC assigns to each company, fund or person that files with it. It identifies the filer in every SEC record, whatever symbol the company trades under.",
+      "body": "A company keeps one CIK for as long as it files, even if its name or ticker changes, so the CIK is a steadier way to name a company than its ticker. The number is written with leading zeros, ten digits in all. See [SEC EDGAR ticker list](help:terms/sec-ticker-list) and [EDGAR](help:terms/edgar).",
+      "definition": "The number the SEC assigns to each company, fund or person that files with it. It identifies the filer in every SEC record, whatever ticker the company trades under.",
       "group": "market-data-and-timing",
       "name": "CIK (Central Index Key)"
     },
@@ -2619,7 +2630,7 @@
       "name": "Ticker Not Checked"
     },
     "entry-warning-ticker-not-in-sec-list": {
-      "body": "The strategies of the new entries that read financial statements from SEC filings will be unavailable for this ticker. Strategies that use only prices still work. A company listed outside the United States may file with the SEC under its US ticker symbol; see [SEC EDGAR ticker list](help:terms/sec-ticker-list).",
+      "body": "The strategies of the new entries that read financial statements from SEC filings will be unavailable for this ticker. Strategies that use only prices still work. A company listed outside the United States may file with the SEC under its US ticker; see [SEC EDGAR ticker list](help:terms/sec-ticker-list).",
       "definition": "When an entry was added, the ticker was recognized but is not in SEC EDGAR's ticker list. The entry was still added.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Ticker Not in SEC EDGAR's List"
@@ -2859,7 +2870,7 @@
       "name": "FCF Yield"
     },
     "figi": {
-      "body": "That makes the share-class FIGI a safe way to tell that two ticker symbols on different exchanges are the same shares, which a company name cannot do reliably. See [share class](help:terms/share-class) and [linked listing](help:terms/listing-link).",
+      "body": "That makes the share-class FIGI a safe way to tell that two tickers on different exchanges are the same shares, which a company name cannot do reliably. See [share class](help:terms/share-class) and [linked listing](help:terms/listing-link).",
       "definition": "An open, free identifier for a financial instrument. A share class has one FIGI that is the same on every exchange where it trades.",
       "group": "market-data-and-timing",
       "name": "FIGI (Financial Instrument Global Identifier)"
@@ -3068,6 +3079,18 @@
       "group": "market-data-and-timing",
       "name": "Historical Market Data"
     },
+    "holding": {
+      "body": "A broker can list holdings in a [holdings report](help:terms/holdings-report), and the transactions that change them in an [activity report](help:terms/activity-report).",
+      "definition": "An instrument or an amount of cash that an account holds.",
+      "group": "market-data-and-timing",
+      "name": "Holding"
+    },
+    "holdings-report": {
+      "body": "It shows a position on that day, not how the accounts came to hold it. See [holding](help:terms/holding) and [activity report](help:terms/activity-report).",
+      "definition": "A file from a broker that lists what accounts held on one day.",
+      "group": "market-data-and-timing",
+      "name": "Holdings Report"
+    },
     "ifrs": {
       "body": "A company based outside the United States may file its statements with the SEC under IFRS instead of [US GAAP](help:terms/us-gaap). The two standards name and group some figures differently. This application reads a figure from an IFRS filing only when it has already established which IFRS line corresponds to that figure; other figures are [not supported for this filing basis](help:terms/reason-unsupported-mapping). Book value per share is read only when the filing states its [ordinary shares](help:terms/ordinary-shares) and any [preference shares](help:terms/preference-shares) separately and the amounts add up exactly to total equity.",
       "definition": "International Financial Reporting Standards: the accounting rules that most companies outside the United States, including in Canada and Europe, follow in their financial statements.",
@@ -3080,9 +3103,15 @@
       "group": "analysis-strategies-and-results",
       "name": "Industry Class"
     },
+    "instrument": {
+      "body": "An instrument is named by its [ticker](help:terms/ticker). Its [instrument kind](help:terms/instrument-kind) says which of these it is. An account's instruments and cash are its [holdings](help:terms/holding).",
+      "definition": "Something other than cash that an account can hold: a share of a company, a fund (ETF) or a cryptocurrency.",
+      "group": "market-data-and-timing",
+      "name": "Instrument"
+    },
     "instrument-kind": {
       "body": "A strategy that is built for company financial statements reports an instrument kind it does not cover as not applicable. See [instrument profile](help:terms/instrument-profile).\n\nThe kinds are explained in [Equity](help:terms/instrument-kind-equity), [ETF](help:terms/instrument-kind-etf) and [Cryptocurrency](help:terms/instrument-kind-cryptocurrency).",
-      "definition": "The kind of security a ticker names: an equity, an exchange-traded fund or a cryptocurrency.",
+      "definition": "The kind of instrument a ticker names: an equity, an exchange-traded fund or a cryptocurrency.",
       "group": "market-data-and-timing",
       "name": "Instrument Kind"
     },
@@ -3106,7 +3135,7 @@
     },
     "instrument-profile": {
       "body": "This application keeps a durable copy of an instrument profile and can show it without contacting a data source. A stored profile expires after a configured freshness window. When it expires, the application looks it up again live. You can also ask for a lookup directly. A profile includes the [quote currency](help:terms/quote-currency) of the listing. The current description of the company is kept apart from it; see [About the Company](help:terms/company-about). Sometimes a refresh finds a different company behind the same ticker. This is a **ticker reuse**, for example a delisting followed by a new listing under the same symbol. The application then retires the earlier profile instead of overwriting it. Every Analysis Run that used the earlier profile keeps showing the original company. Opening an old result never relabels it with the current meaning of the ticker.",
-      "definition": "A security's identity plus a normalized kind of instrument, such as equity or ETF, each with its own provenance. It is kept so that repeated analyses do not look up details that rarely change.",
+      "definition": "An instrument's identity plus a normalized kind of instrument, such as equity or ETF, each with its own provenance. It is kept so that repeated analyses do not look up details that rarely change.",
       "group": "market-data-and-timing",
       "name": "Instrument Profile"
     },
@@ -3121,6 +3150,12 @@
       "definition": "The tangible capital employed: net working capital plus net property, plant and equipment, with goodwill and intangibles excluded.",
       "group": "company-financial-measures",
       "name": "Invested Capital"
+    },
+    "journal": {
+      "body": "See [instrument](help:terms/instrument) and [linked listing](help:terms/listing-link).",
+      "definition": "A move of an instrument inside one account, from one of its listings to another, such as from Canadian to US dollars. The quantity stays the same.",
+      "group": "market-data-and-timing",
+      "name": "Journal"
     },
     "license-attribution-required": {
       "body": "See [License Class](help:terms/license-class) for the whole set of values.",
@@ -3160,7 +3195,7 @@
     },
     "listing-match": {
       "body": "`same` means that both tickers carry one share-class [FIGI](help:terms/figi). `different` means that both are company shares and their identifiers differ. A fund can give its Canadian-dollar and US-dollar listings different identifiers, so two differing identifiers of a fund prove nothing, and the answer is [unknown](help:terms/listing-match-unknown). The answer is about today's listings, because an old ticker can have been reused.",
-      "definition": "The answer to whether two ticker symbols are listings of one instrument: the same, different or unknown. It comes from share-class identifiers, never from names.",
+      "definition": "The answer to whether two tickers are listings of one instrument: the same, different or unknown. It comes from share-class identifiers, never from names.",
       "group": "outcomes-statuses-and-reasons",
       "name": "Listing Match"
     },
@@ -3171,13 +3206,13 @@
       "name": "Unknown Listing Match"
     },
     "listing-venue": {
-      "body": "You see the data source's own wording and, when this application recognizes that wording, the name of the market it stands for. A venue it does not recognize is shown in the data source's words alone, and this entry explains it. The venue is as the data source reports it, and two data sources can report different venues for the same ticker. A cryptocurrency is not listed on an exchange, and a data source's venue text for one may name where its price comes from rather than an exchange. See [instrument profile](help:terms/instrument-profile) and [security identity](help:terms/security-identity).\n\nThe markets this application recognizes are explained in [Nasdaq Stock Market](help:terms/listing-venue-nasdaq), [New York Stock Exchange](help:terms/listing-venue-nyse), [NYSE Group Exchange](help:terms/listing-venue-nyse-group), [NYSE Arca](help:terms/listing-venue-nyse-arca), [NYSE American](help:terms/listing-venue-nyse-american), [Cboe U.S. Equities Exchange](help:terms/listing-venue-cboe), [Cboe BZX Exchange](help:terms/listing-venue-cboe-bzx), [Texas Stock Exchange](help:terms/listing-venue-txse), [Over-the-Counter Market](help:terms/listing-venue-otc), [Toronto Stock Exchange](help:terms/listing-venue-tsx), [TSX Venture Exchange](help:terms/listing-venue-tsxv), [Cboe Canada](help:terms/listing-venue-cboe-canada) and [Canadian Securities Exchange](help:terms/listing-venue-cse).",
+      "body": "You see the data source's own wording and, when this application recognizes that wording, the name of the market it stands for. A venue it does not recognize is shown in the data source's words alone, and this entry explains it. The venue is as the data source reports it, and two data sources can report different venues for the same ticker. A cryptocurrency is not listed on an exchange, and a data source's venue text for one may name where its price comes from rather than an exchange. See [instrument profile](help:terms/instrument-profile) and [instrument identity](help:terms/security-identity).\n\nThe markets this application recognizes are explained in [Nasdaq Stock Market](help:terms/listing-venue-nasdaq), [New York Stock Exchange](help:terms/listing-venue-nyse), [NYSE Group Exchange](help:terms/listing-venue-nyse-group), [NYSE Arca](help:terms/listing-venue-nyse-arca), [NYSE American](help:terms/listing-venue-nyse-american), [Cboe U.S. Equities Exchange](help:terms/listing-venue-cboe), [Cboe BZX Exchange](help:terms/listing-venue-cboe-bzx), [Texas Stock Exchange](help:terms/listing-venue-txse), [Over-the-Counter Market](help:terms/listing-venue-otc), [Toronto Stock Exchange](help:terms/listing-venue-tsx), [TSX Venture Exchange](help:terms/listing-venue-tsxv), [Cboe Canada](help:terms/listing-venue-cboe-canada) and [Canadian Securities Exchange](help:terms/listing-venue-cse).",
       "definition": "The market where an instrument's shares or units are listed for trading, written as the data source reports it.",
       "group": "market-data-and-timing",
       "name": "Listing Venue"
     },
     "listing-venue-cboe": {
-      "body": "The Cboe group runs four such exchanges: Cboe BZX (market identifier code BATS), Cboe BYX (BATY), Cboe EDGX (EDGX) and Cboe EDGA (EDGA). The data source does not say which of them the security is listed on, so only the group is shown. Many bitcoin and volatility funds are listed there. See [Cboe BZX Exchange](help:terms/listing-venue-cboe-bzx) and [listing venue](help:terms/listing-venue).",
+      "body": "The Cboe group runs four such exchanges: Cboe BZX (market identifier code BATS), Cboe BYX (BATY), Cboe EDGX (EDGX) and Cboe EDGA (EDGA). The data source does not say which of them the instrument is listed on, so only the group is shown. Many bitcoin and volatility funds are listed there. See [Cboe BZX Exchange](help:terms/listing-venue-cboe-bzx) and [listing venue](help:terms/listing-venue).",
       "definition": "One of the Cboe group's national securities exchanges for stocks in the United States, which the data source names as Cboe without saying which one.",
       "group": "market-data-and-timing",
       "name": "Cboe U.S. Equities Exchange"
@@ -3225,7 +3260,7 @@
       "name": "NYSE Arca"
     },
     "listing-venue-nyse-group": {
-      "body": "The group runs the New York Stock Exchange, NYSE American and NYSE Arca, all national securities exchanges in the United States. The data source does not say which of them the security is listed on, so only the group is shown. See [New York Stock Exchange](help:terms/listing-venue-nyse), [NYSE American](help:terms/listing-venue-nyse-american), [NYSE Arca](help:terms/listing-venue-nyse-arca) and [listing venue](help:terms/listing-venue).",
+      "body": "The group runs the New York Stock Exchange, NYSE American and NYSE Arca, all national securities exchanges in the United States. The data source does not say which of them the instrument is listed on, so only the group is shown. See [New York Stock Exchange](help:terms/listing-venue-nyse), [NYSE American](help:terms/listing-venue-nyse-american), [NYSE Arca](help:terms/listing-venue-nyse-arca) and [listing venue](help:terms/listing-venue).",
       "definition": "One of the exchanges of the NYSE group, which the data source names as NYSE without saying which one.",
       "group": "market-data-and-timing",
       "name": "NYSE Group Exchange"
@@ -3237,7 +3272,7 @@
       "name": "Over-the-Counter Market"
     },
     "listing-venue-tsx": {
-      "body": "Many of Canada's largest companies are listed there, and some are also listed in the United States under a US ticker symbol. See [listing venue](help:terms/listing-venue) and [SEC EDGAR ticker list](help:terms/sec-ticker-list) and [linked listing](help:terms/listing-link).",
+      "body": "Many of Canada's largest companies are listed there, and some are also listed in the United States under a US ticker. See [listing venue](help:terms/listing-venue) and [SEC EDGAR ticker list](help:terms/sec-ticker-list) and [linked listing](help:terms/listing-link).",
       "definition": "The Toronto Stock Exchange, Canada's main exchange for senior companies, with the market identifier code XTSE.",
       "group": "market-data-and-timing",
       "name": "Toronto Stock Exchange"
@@ -3718,9 +3753,9 @@
     },
     "reason-security-not-applicable": {
       "body": "A strategy built for company financial statements does not cover every instrument or every industry. See [instrument kind](help:terms/instrument-kind), [industry class](help:terms/industry-class) and [not applicable](help:terms/not-applicable).",
-      "definition": "The strategy does not apply to this kind of security or to its industry class.",
+      "definition": "The strategy does not apply to this kind of instrument or to its industry class.",
       "group": "outcomes-statuses-and-reasons",
-      "name": "Security Not Applicable"
+      "name": "Instrument Not Applicable"
     },
     "reason-stale-anchor": {
       "body": "The share count in that report is no longer the count at the as-of date. The run keeps its status, and a warning states the fiscal year, the form and the date the next report was due. See [anchor filing](help:terms/anchor-filing).",
@@ -3957,16 +3992,16 @@
       "name": "SEC Identity"
     },
     "sec-ticker-list": {
-      "body": "A company listed on an exchange outside the United States appears only under its US symbol, if it has one. Nutrien is NTR on the New York Stock Exchange, and NTR.TO on the Toronto Stock Exchange is not in the list under that symbol. This application can still link such a ticker to the company's US listing, as [linked listing](help:terms/listing-link) explains. A company that does not file with the SEC is not in the list at all, and an analysis that reads a company's financial statements from SEC filings is unavailable for it. A company that files only in Canada is not supported for that reason; a strategy that needs only prices, such as Momentum, still works for its ticker. See [EDGAR](help:terms/edgar) and [listing venue](help:terms/listing-venue).",
-      "definition": "The SEC's list of the companies that file with it, each under its US ticker symbol.",
+      "body": "A company listed on an exchange outside the United States appears only under its US ticker, if it has one. Nutrien is NTR on the New York Stock Exchange, and NTR.TO on the Toronto Stock Exchange is not in the list under that ticker. This application can still link such a ticker to the company's US listing, as [linked listing](help:terms/listing-link) explains. A company that does not file with the SEC is not in the list at all, and an analysis that reads a company's financial statements from SEC filings is unavailable for it. A company that files only in Canada is not supported for that reason; a strategy that needs only prices, such as Momentum, still works for its ticker. See [EDGAR](help:terms/edgar) and [listing venue](help:terms/listing-venue).",
+      "definition": "The SEC's list of the companies that file with it, each under its US ticker.",
       "group": "market-data-and-timing",
       "name": "SEC EDGAR Ticker List"
     },
     "security-identity": {
-      "body": "Security identity is best-effort metadata recorded at a resolution time. A ticker is not permanent identity and may be reused. Missing identity metadata never changes a financial result, and historical Analysis Runs retain their original identity snapshot rather than silently re-resolving the ticker later.",
+      "body": "Instrument identity is best-effort metadata recorded at a resolution time. A ticker is not permanent identity and may be reused. Missing identity metadata never changes a financial result, and historical Analysis Runs retain their original identity snapshot rather than silently re-resolving the ticker later.",
       "definition": "Descriptive details that associate a ticker with an instrument name and, when known, its listing venue and issuer identifiers. They never change a financial result.",
       "group": "market-data-and-timing",
-      "name": "Security Identity"
+      "name": "Instrument Identity"
     },
     "selection": {
       "body": "The same method may appear in more than one selection, for example to compare Graham Number computed from SEC EDGAR data under two different overrides.",
@@ -3975,8 +4010,8 @@
       "name": "Selection"
     },
     "share-class": {
-      "body": "Every listing of the same class, on any exchange, is the same ownership in the company. Teck Resources' Class B shares trade in Toronto as TECK-B.TO and in New York as TECK, and its Class A shares are a different share class with a different ticker symbol. See [FIGI](help:terms/figi) and [linked listing](help:terms/listing-link).",
-      "definition": "One of the kinds of shares a company issues, such as Class A and Class B shares. Classes of one company can carry different voting rights and trade under different ticker symbols.",
+      "body": "Every listing of the same class, on any exchange, is the same ownership in the company. Teck Resources' Class B shares trade in Toronto as TECK-B.TO and in New York as TECK, and its Class A shares are a different share class with a different ticker. See [FIGI](help:terms/figi) and [linked listing](help:terms/listing-link).",
+      "definition": "One of the kinds of shares a company issues, such as Class A and Class B shares. Classes of one company can carry different voting rights and trade under different tickers.",
       "group": "market-data-and-timing",
       "name": "Share Class"
     },
@@ -4113,8 +4148,8 @@
       "name": "Three-Year-Average EPS"
     },
     "ticker": {
-      "body": "A ticker is not permanent identity: it can be reassigned after a delisting (see [Security Identity](help:terms/security-identity)).",
-      "definition": "The short symbol that identifies a security on an exchange, such as KO for The Coca-Cola Company.",
+      "body": "A ticker is not permanent identity: it can be reassigned after a delisting (see [Instrument Identity](help:terms/security-identity)). See [instrument](help:terms/instrument).",
+      "definition": "The short code that identifies an instrument on an exchange, such as KO for The Coca-Cola Company.",
       "group": "market-data-and-timing",
       "name": "Ticker"
     },
@@ -4204,7 +4239,7 @@
     },
     "valuation": {
       "body": "Here a valuation result is one method's reference value, such as the Graham Number's maximum indicated price, not a complete intrinsic-value conclusion or a recommendation (see [Intrinsic Value](help:terms/intrinsic-value) and [Reference Value](help:terms/reference-value)).\n\nRelated terms: [book value](help:terms/book-value), [tangible book value](help:terms/tangible-book-value), [common shareholders' equity](help:terms/common-shareholders-equity), [EBITDA](help:terms/ebitda), [enterprise value](help:terms/enterprise-value), [invested capital](help:terms/invested-capital), [normalized EPS](help:terms/normalized-eps).",
-      "definition": "Estimating what a security may be worth under a stated method and assumptions, usually to compare with its market price.",
+      "definition": "Estimating what an instrument may be worth under a stated method and assumptions, usually to compare with its market price.",
       "group": "valuation-and-price-comparison",
       "name": "Valuation"
     },

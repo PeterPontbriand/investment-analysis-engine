@@ -8,7 +8,7 @@ This glossary defines the finance and analysis terms used in this application. F
 
 <a id="analysis-strategy"></a>
 ### Analysis Strategy
-A rule-based way of analyzing a security, with its own inputs, calculation and way of reading the result. The same inputs always give the same result.
+A rule-based way of analyzing an instrument, with its own inputs, calculation and way of reading the result. The same inputs always give the same result.
 
 A strategy never leaves a calculation to an AI model. This glossary and the guides call the idea an analysis strategy.
 
@@ -32,7 +32,7 @@ Structured evidence is distinct from free-form text written by an artificial int
 
 <a id="applicability-status"></a>
 ### Applicability Status
-Whether a method can be meaningfully calculated for a security, instead of forcing every security into a numeric result.
+Whether a method can be meaningfully calculated for an instrument, instead of forcing every instrument into a numeric result.
 
 A result can be calculated, not applicable, unavailable because an input is missing, not calculated because an input was invalid, or unavailable because a data source failed. See [not applicable](#not-applicable).
 
@@ -240,27 +240,27 @@ See the SEC's [EDGAR search resources](https://www.sec.gov/search-filings) and [
 
 <a id="sec-ticker-list"></a>
 ### SEC EDGAR Ticker List
-The SEC's list of the companies that file with it, each under its US ticker symbol.
+The SEC's list of the companies that file with it, each under its US ticker.
 
-A company listed on an exchange outside the United States appears only under its US symbol, if it has one. Nutrien is NTR on the New York Stock Exchange, and NTR.TO on the Toronto Stock Exchange is not in the list under that symbol. This application can still link such a ticker to the company's US listing, as [linked listing](#listing-link) explains. A company that does not file with the SEC is not in the list at all, and an analysis that reads a company's financial statements from SEC filings is unavailable for it. A company that files only in Canada is not supported for that reason; a strategy that needs only prices, such as Momentum, still works for its ticker. See [EDGAR](#edgar) and [listing venue](#listing-venue).
+A company listed on an exchange outside the United States appears only under its US ticker, if it has one. Nutrien is NTR on the New York Stock Exchange, and NTR.TO on the Toronto Stock Exchange is not in the list under that ticker. This application can still link such a ticker to the company's US listing, as [linked listing](#listing-link) explains. A company that does not file with the SEC is not in the list at all, and an analysis that reads a company's financial statements from SEC filings is unavailable for it. A company that files only in Canada is not supported for that reason; a strategy that needs only prices, such as Momentum, still works for its ticker. See [EDGAR](#edgar) and [listing venue](#listing-venue).
 
 <a id="cik"></a>
 ### CIK (Central Index Key)
-The number the SEC assigns to each company, fund or person that files with it. It identifies the filer in every SEC record, whatever symbol the company trades under.
+The number the SEC assigns to each company, fund or person that files with it. It identifies the filer in every SEC record, whatever ticker the company trades under.
 
-A company keeps one CIK for as long as it files, even if its name or ticker symbol changes, so the CIK is a steadier way to name a company than its symbol. The number is written with leading zeros, ten digits in all. See [SEC EDGAR ticker list](#sec-ticker-list) and [EDGAR](#edgar).
+A company keeps one CIK for as long as it files, even if its name or ticker changes, so the CIK is a steadier way to name a company than its ticker. The number is written with leading zeros, ten digits in all. See [SEC EDGAR ticker list](#sec-ticker-list) and [EDGAR](#edgar).
 
 <a id="share-class"></a>
 ### Share Class
-One of the kinds of shares a company issues, such as Class A and Class B shares. Classes of one company can carry different voting rights and trade under different ticker symbols.
+One of the kinds of shares a company issues, such as Class A and Class B shares. Classes of one company can carry different voting rights and trade under different tickers.
 
-Every listing of the same class, on any exchange, is the same ownership in the company. Teck Resources' Class B shares trade in Toronto as TECK-B.TO and in New York as TECK, and its Class A shares are a different share class with a different ticker symbol. See [FIGI](#figi) and [linked listing](#listing-link).
+Every listing of the same class, on any exchange, is the same ownership in the company. Teck Resources' Class B shares trade in Toronto as TECK-B.TO and in New York as TECK, and its Class A shares are a different share class with a different ticker. See [FIGI](#figi) and [linked listing](#listing-link).
 
 <a id="figi"></a>
 ### FIGI (Financial Instrument Global Identifier)
 An open, free identifier for a financial instrument. A share class has one FIGI that is the same on every exchange where it trades.
 
-That makes the share-class FIGI a safe way to tell that two ticker symbols on different exchanges are the same shares, which a company name cannot do reliably. See [share class](#share-class) and [linked listing](#listing-link).
+That makes the share-class FIGI a safe way to tell that two tickers on different exchanges are the same shares, which a company name cannot do reliably. See [share class](#share-class) and [linked listing](#listing-link).
 
 <a id="listing-link"></a>
 ### Linked Listing
@@ -296,19 +296,49 @@ The report calls this the latest available quote. Retrieval time records when th
 
 <a id="ticker"></a>
 ### Ticker
-The short symbol that identifies a security on an exchange, such as KO for The Coca-Cola Company.
+The short code that identifies an instrument on an exchange, such as KO for The Coca-Cola Company.
 
-A ticker is not permanent identity: it can be reassigned after a delisting (see [Security Identity](#security-identity)).
+A ticker is not permanent identity: it can be reassigned after a delisting (see [Instrument Identity](#security-identity)). See [instrument](#instrument).
+
+<a id="instrument"></a>
+### Instrument
+Something other than cash that an account can hold: a share of a company, a fund (ETF) or a cryptocurrency.
+
+An instrument is named by its [ticker](#ticker). Its [instrument kind](#instrument-kind) says which of these it is. An account's instruments and cash are its [holdings](#holding).
+
+<a id="holding"></a>
+### Holding
+An instrument or an amount of cash that an account holds.
+
+A broker can list holdings in a [holdings report](#holdings-report), and the transactions that change them in an [activity report](#activity-report).
+
+<a id="holdings-report"></a>
+### Holdings Report
+A file from a broker that lists what accounts held on one day.
+
+It shows a position on that day, not how the accounts came to hold it. See [holding](#holding) and [activity report](#activity-report).
+
+<a id="activity-report"></a>
+### Activity Report
+A file from a broker that lists the transactions of accounts over a period.
+
+The transactions include a [journal](#journal) when one happened in the period. See [holdings report](#holdings-report).
+
+<a id="journal"></a>
+### Journal
+A move of an instrument inside one account, from one of its listings to another, such as from Canadian to US dollars. The quantity stays the same.
+
+See [instrument](#instrument) and [linked listing](#listing-link).
 
 <a id="security-identity"></a>
-### Security Identity
+### Instrument Identity
 Descriptive details that associate a ticker with an instrument name and, when known, its listing venue and issuer identifiers. They never change a financial result.
 
-Security identity is best-effort metadata recorded at a resolution time. A ticker is not permanent identity and may be reused. Missing identity metadata never changes a financial result, and historical Analysis Runs retain their original identity snapshot rather than silently re-resolving the ticker later.
+Instrument identity is best-effort metadata recorded at a resolution time. A ticker is not permanent identity and may be reused. Missing identity metadata never changes a financial result, and historical Analysis Runs retain their original identity snapshot rather than silently re-resolving the ticker later.
 
 <a id="instrument-profile"></a>
 ### Instrument Profile
-A security's identity plus a normalized kind of instrument, such as equity or ETF, each with its own provenance. It is kept so that repeated analyses do not look up details that rarely change.
+An instrument's identity plus a normalized kind of instrument, such as equity or ETF, each with its own provenance. It is kept so that repeated analyses do not look up details that rarely change.
 
 This application keeps a durable copy of an instrument profile and can show it without contacting a data source. A stored profile expires after a configured freshness window. When it expires, the application looks it up again live. You can also ask for a lookup directly. A profile includes the [quote currency](#quote-currency) of the listing. The current description of the company is kept apart from it; see [About the Company](#company-about). Sometimes a refresh finds a different company behind the same ticker. This is a **ticker reuse**, for example a delisting followed by a new listing under the same symbol. The application then retires the earlier profile instead of overwriting it. Every Analysis Run that used the earlier profile keeps showing the original company. Opening an old result never relabels it with the current meaning of the ticker.
 
@@ -424,7 +454,7 @@ The convention is recorded so that free cash flow subtracts spending once, which
 
 <a id="instrument-kind"></a>
 ### Instrument Kind
-The kind of security a ticker names: an equity, an exchange-traded fund or a cryptocurrency.
+The kind of instrument a ticker names: an equity, an exchange-traded fund or a cryptocurrency.
 
 A strategy that is built for company financial statements reports an instrument kind it does not cover as not applicable. See [instrument profile](#instrument-profile).
 
@@ -452,7 +482,7 @@ A cryptocurrency has no financial statements, so a strategy built for company fi
 ### Listing Venue
 The market where an instrument's shares or units are listed for trading, written as the data source reports it.
 
-You see the data source's own wording and, when this application recognizes that wording, the name of the market it stands for. A venue it does not recognize is shown in the data source's words alone, and this entry explains it. The venue is as the data source reports it, and two data sources can report different venues for the same ticker. A cryptocurrency is not listed on an exchange, and a data source's venue text for one may name where its price comes from rather than an exchange. See [instrument profile](#instrument-profile) and [security identity](#security-identity).
+You see the data source's own wording and, when this application recognizes that wording, the name of the market it stands for. A venue it does not recognize is shown in the data source's words alone, and this entry explains it. The venue is as the data source reports it, and two data sources can report different venues for the same ticker. A cryptocurrency is not listed on an exchange, and a data source's venue text for one may name where its price comes from rather than an exchange. See [instrument profile](#instrument-profile) and [instrument identity](#security-identity).
 
 The markets this application recognizes are explained in [Nasdaq Stock Market](#listing-venue-nasdaq), [New York Stock Exchange](#listing-venue-nyse), [NYSE Group Exchange](#listing-venue-nyse-group), [NYSE Arca](#listing-venue-nyse-arca), [NYSE American](#listing-venue-nyse-american), [Cboe U.S. Equities Exchange](#listing-venue-cboe), [Cboe BZX Exchange](#listing-venue-cboe-bzx), [Texas Stock Exchange](#listing-venue-txse), [Over-the-Counter Market](#listing-venue-otc), [Toronto Stock Exchange](#listing-venue-tsx), [TSX Venture Exchange](#listing-venue-tsxv), [Cboe Canada](#listing-venue-cboe-canada) and [Canadian Securities Exchange](#listing-venue-cse).
 
@@ -472,7 +502,7 @@ It is the oldest and largest of the exchanges that carry the NYSE name, and it l
 ### NYSE Group Exchange
 One of the exchanges of the NYSE group, which the data source names as NYSE without saying which one.
 
-The group runs the New York Stock Exchange, NYSE American and NYSE Arca, all national securities exchanges in the United States. The data source does not say which of them the security is listed on, so only the group is shown. See [New York Stock Exchange](#listing-venue-nyse), [NYSE American](#listing-venue-nyse-american), [NYSE Arca](#listing-venue-nyse-arca) and [listing venue](#listing-venue).
+The group runs the New York Stock Exchange, NYSE American and NYSE Arca, all national securities exchanges in the United States. The data source does not say which of them the instrument is listed on, so only the group is shown. See [New York Stock Exchange](#listing-venue-nyse), [NYSE American](#listing-venue-nyse-american), [NYSE Arca](#listing-venue-nyse-arca) and [listing venue](#listing-venue).
 
 <a id="listing-venue-nyse-arca"></a>
 ### NYSE Arca
@@ -490,7 +520,7 @@ It lists mostly smaller companies, and it was formerly called the American Stock
 ### Cboe U.S. Equities Exchange
 One of the Cboe group's national securities exchanges for stocks in the United States, which the data source names as Cboe without saying which one.
 
-The Cboe group runs four such exchanges: Cboe BZX (market identifier code BATS), Cboe BYX (BATY), Cboe EDGX (EDGX) and Cboe EDGA (EDGA). The data source does not say which of them the security is listed on, so only the group is shown. Many bitcoin and volatility funds are listed there. See [Cboe BZX Exchange](#listing-venue-cboe-bzx) and [listing venue](#listing-venue).
+The Cboe group runs four such exchanges: Cboe BZX (market identifier code BATS), Cboe BYX (BATY), Cboe EDGX (EDGX) and Cboe EDGA (EDGA). The data source does not say which of them the instrument is listed on, so only the group is shown. Many bitcoin and volatility funds are listed there. See [Cboe BZX Exchange](#listing-venue-cboe-bzx) and [listing venue](#listing-venue).
 
 <a id="listing-venue-cboe-bzx"></a>
 ### Cboe BZX Exchange
@@ -514,7 +544,7 @@ OTC Markets Group operates the main US over-the-counter quotation system, which 
 ### Toronto Stock Exchange
 The Toronto Stock Exchange, Canada's main exchange for senior companies, with the market identifier code XTSE.
 
-Many of Canada's largest companies are listed there, and some are also listed in the United States under a US ticker symbol. See [listing venue](#listing-venue) and [SEC EDGAR ticker list](#sec-ticker-list) and [linked listing](#listing-link).
+Many of Canada's largest companies are listed there, and some are also listed in the United States under a US ticker. See [listing venue](#listing-venue) and [SEC EDGAR ticker list](#sec-ticker-list) and [linked listing](#listing-link).
 
 <a id="listing-venue-tsxv"></a>
 ### TSX Venture Exchange
@@ -788,7 +818,7 @@ A recognizable split between the share count and the price is applied to the sha
 
 <a id="valuation"></a>
 ### Valuation
-Estimating what a security may be worth under a stated method and assumptions, usually to compare with its market price.
+Estimating what an instrument may be worth under a stated method and assumptions, usually to compare with its market price.
 
 Here a valuation result is one method's reference value, such as the Graham Number's maximum indicated price, not a complete intrinsic-value conclusion or a recommendation (see [Intrinsic Value](#intrinsic-value) and [Reference Value](#reference-value)).
 
@@ -1837,7 +1867,7 @@ The check asks the data sources about each new ticker once. After the data sourc
 ### Ticker Not in SEC EDGAR's List
 When an entry was added, the ticker was recognized but is not in SEC EDGAR's ticker list. The entry was still added.
 
-The strategies of the new entries that read financial statements from SEC filings will be unavailable for this ticker. Strategies that use only prices still work. A company listed outside the United States may file with the SEC under its US ticker symbol; see [SEC EDGAR ticker list](#sec-ticker-list).
+The strategies of the new entries that read financial statements from SEC filings will be unavailable for this ticker. Strategies that use only prices still work. A company listed outside the United States may file with the SEC under its US ticker; see [SEC EDGAR ticker list](#sec-ticker-list).
 
 <a id="failure-watchlist-empty"></a>
 ### Empty Watchlist
@@ -2022,8 +2052,8 @@ A metric was asked for with an invalid input, or its result is too large to repr
 The metric is reported as not applicable. See [not applicable](#not-applicable).
 
 <a id="reason-security-not-applicable"></a>
-### Security Not Applicable
-The strategy does not apply to this kind of security or to its industry class.
+### Instrument Not Applicable
+The strategy does not apply to this kind of instrument or to its industry class.
 
 A strategy built for company financial statements does not cover every instrument or every industry. See [instrument kind](#instrument-kind), [industry class](#industry-class) and [not applicable](#not-applicable).
 
@@ -2167,7 +2197,7 @@ See [Missing Monthly Return](#missing-return) for the whole set of values.
 
 <a id="listing-match"></a>
 ### Listing Match
-The answer to whether two ticker symbols are listings of one instrument: the same, different or unknown. It comes from share-class identifiers, never from names.
+The answer to whether two tickers are listings of one instrument: the same, different or unknown. It comes from share-class identifiers, never from names.
 
 `same` means that both tickers carry one share-class [FIGI](#figi). `different` means that both are company shares and their identifiers differ. A fund can give its Canadian-dollar and US-dollar listings different identifiers, so two differing identifiers of a fund prove nothing, and the answer is [unknown](#listing-match-unknown). The answer is about today's listings, because an old ticker can have been reused.
 

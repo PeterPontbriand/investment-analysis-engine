@@ -6,7 +6,7 @@ This guide explains the **Momentum Strategy** from an investor/user perspective.
 
 Momentum compares a short [SMA](../GLOSSARY.md#sma) with a longer [SMA](../GLOSSARY.md#sma) over historical closing prices and reports the current relationship plus [crossover](../GLOSSARY.md#crossover) state.
 
-It is a price-series analysis. It does not determine business quality, intrinsic value, or whether a security should be bought or sold.
+It is a price-series analysis. It does not determine business quality, intrinsic value, or whether an instrument should be bought or sold.
 
 ## Quick start
 <!-- help:exclude -->
@@ -124,7 +124,7 @@ Explains the SMA windows, crossover requirement, the RSI averages in use, price 
 ian momentum AAPL --diagnostics
 ```
 
-Keeps a detailed record of each step, the data as first retrieved or reused from storage, and how the security was identified and classified. Machine-readable output keeps the same information as structured evidence.
+Keeps a detailed record of each step, the data as first retrieved or reused from storage, and how the instrument was identified and classified. Machine-readable output keeps the same information as structured evidence.
 
 ### `--json`
 
@@ -132,7 +132,7 @@ Keeps a detailed record of each step, the data as first retrieved or reused from
 ian momentum AAPL --json
 ```
 
-Produces [machine-readable output](../GLOSSARY.md#machine-readable-output) in [JSON](../GLOSSARY.md#json), including an explicit nullable security-identity snapshot.
+Produces [machine-readable output](../GLOSSARY.md#machine-readable-output) in [JSON](../GLOSSARY.md#json), including an explicit nullable instrument-identity snapshot.
 
 ## Sufficient history is required
 

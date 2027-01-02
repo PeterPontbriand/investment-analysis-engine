@@ -8,7 +8,7 @@ A few everyday investing words appear throughout this guide and the rest of the 
 
 - **Share (stock):** a small unit of ownership in a company. Owning shares means owning a slice of the company; “stock” usually means shares in general.
 - **Stock exchange:** a regulated marketplace where shares of publicly traded companies are bought and sold, such as the New York Stock Exchange.
-- **Ticker symbol:** the short code that identifies a company's shares on an exchange, such as KO for Coca-Cola. You give this application a [ticker](GLOSSARY.md#ticker) to say which company to analyze.
+- **Ticker:** the short code that identifies a company's shares on an exchange, such as KO for Coca-Cola. You give this application a [ticker](GLOSSARY.md#ticker) to say which company to analyze.
 - **Market price and quote:** the market price is what shares have recently been bought and sold for. A [quote](GLOSSARY.md#current-quote) is the price a data service reports at a given moment; it changes throughout the trading day.
 - **Valuation:** estimating what a share might be worth by a stated method, usually to compare that estimate with the market price. Different methods give different answers, and no [valuation](GLOSSARY.md#valuation) is a prediction or a recommendation.
 - **Financial report (filing):** a document a company publishes about its finances. In the United States, companies file these reports with the [SEC](GLOSSARY.md#sec).

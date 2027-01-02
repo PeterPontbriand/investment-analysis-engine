@@ -2507,7 +2507,7 @@ def _unlinked_message(ticker: str, record: ListingLinkRecord) -> str:
     example = _OVERRIDE_EXAMPLE.format(ticker=ticker, cik="<cik>")
     return (
         f"SEC EDGAR's ticker list does not include {ticker}, and {ticker} could not be linked to a US listing: "
-        f"{details[record.outcome]} SEC EDGAR lists companies under their US ticker symbols only. To read {ticker} "
+        f"{details[record.outcome]} SEC EDGAR lists companies under their US tickers only. To read {ticker} "
         f"as a registrant you name, set an override in {_OVERRIDE_FILE}: {example}."
     )
 

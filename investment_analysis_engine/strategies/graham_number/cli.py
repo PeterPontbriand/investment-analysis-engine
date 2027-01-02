@@ -60,7 +60,7 @@ def _selection(
 
 
 def command(  # noqa: PLR0913
-    ticker: Annotated[str | None, typer.Argument(help="Target stock ticker symbol (e.g., AAPL, KO)")] = None,
+    ticker: Annotated[str | None, typer.Argument(help="Target stock ticker (e.g., AAPL, KO)")] = None,
     *,
     ticker_option: Annotated[
         str | None,

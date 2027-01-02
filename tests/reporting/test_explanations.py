@@ -23,7 +23,7 @@ from investment_analysis_engine.reporting.explanations import (
 )
 
 _FORBIDDEN = re.compile(r"\b(provider|engine|resolved|field)\b", re.IGNORECASE)
-_SEC_ONLY = "SEC EDGAR lists companies under their US ticker symbols only"
+_SEC_ONLY = "SEC EDGAR lists companies under their US tickers only"
 
 _CATALOGUE = StrategyExplanations(
     inputs={

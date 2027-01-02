@@ -111,7 +111,7 @@ def _selection(  # noqa: PLR0913
 
 
 def command(  # noqa: PLR0913
-    ticker: Annotated[str, typer.Argument(help="Target ticker symbol")],
+    ticker: Annotated[str, typer.Argument(help="Target ticker")],
     *,
     periods: PERIODS_OPTION = None,
     minimum_periods: MINIMUM_PERIODS_OPTION = None,

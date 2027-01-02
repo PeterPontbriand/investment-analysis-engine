@@ -39,7 +39,7 @@
   "classification_reason": "Reported company free-cash-flow and diluted-EPS growth analysis does not apply directly to an ETF. No holdings-level or aggregate ETF analysis was performed.",
   "explanation": {
     "needs": "FCF Growth measures how a company's free cash flow and earnings grew over recent fiscal years.",
-    "found": "Fixture Holdings Inc. is a fund or another security that is not an operating company.",
+    "found": "Fixture Holdings Inc. is a fund or another instrument that is not an operating company.",
     "why_no_number": "The method reads one company's financial statements, which a fund does not have.",
     "you_can": "Use a strategy that reads prices only.",
     "term": "unavailable-by-design"
@@ -109,14 +109,14 @@
       "field_name": "security_identity",
       "stage": "provider",
       "outcome": "unavailable",
-      "message": "Provider 'sec_edgar' returned no security identity metadata.",
+      "message": "Provider 'sec_edgar' returned no instrument identity metadata.",
       "provider_id": "sec_edgar"
     },
     {
       "field_name": "security_identity",
       "stage": "provider",
       "outcome": "resolved",
-      "message": "Resolved current descriptive security identity via 'yfinance'.",
+      "message": "Resolved current descriptive instrument identity via 'yfinance'.",
       "provider_id": "yfinance"
     },
     {

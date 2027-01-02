@@ -1,7 +1,7 @@
 Usage: root graham-growth [OPTIONS] [ticker]
 Execute Graham Growth Value with explicit growth and AAA-yield assumptions.
 Arguments
-ticker <str> Target stock ticker symbol (e.g., AAPL, KO)
+ticker <str> Target stock ticker (e.g., AAPL, KO)
 Options
 --ticker -t <str> Legacy ticker option; prefer
 the positional TICKER

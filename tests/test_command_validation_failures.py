@@ -99,7 +99,7 @@ def _rows() -> list[Check]:  # noqa: PLR0912, PLR0915
             _check(
                 "SUP-2",
                 _direct(command, "--ticker", "MSFT"),
-                "Positional TICKER and --ticker refer to different symbols.",
+                "Positional TICKER and --ticker refer to different tickers.",
                 ("TICKER", "--ticker"),
                 json_flag=True,
             )
@@ -117,7 +117,7 @@ def _rows() -> list[Check]:  # noqa: PLR0912, PLR0915
     for command in _DIRECT_COMMANDS:
         add(
             _check(
-                "SUP-4", _direct(command, ticker=" "), "TICKER must be a non-empty symbol.", ("TICKER",), json_flag=True
+                "SUP-4", _direct(command, ticker=" "), "TICKER must be a non-empty ticker.", ("TICKER",), json_flag=True
             )
         )
     for command in ("momentum", *_GRAHAM):
@@ -125,7 +125,7 @@ def _rows() -> list[Check]:  # noqa: PLR0912, PLR0915
             _check(
                 "SUP-4",
                 _direct(command, "--ticker", " ", ticker=None),
-                "--ticker must be a non-empty symbol.",
+                "--ticker must be a non-empty ticker.",
                 ("--ticker",),
                 json_flag=True,
             )

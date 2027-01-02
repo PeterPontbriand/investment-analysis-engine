@@ -135,7 +135,7 @@ def resolve_security_identity(
         return SecurityIdentityResolution(
             IdentityResolutionStatus.UNAVAILABLE,
             None,
-            f"Provider {request.provider_id!r} does not expose security identity metadata.",
+            f"Provider {request.provider_id!r} does not expose instrument identity metadata.",
         )
     try:
         identity = provider.resolve_security_identity(request)
@@ -143,26 +143,26 @@ def resolve_security_identity(
         return SecurityIdentityResolution(
             IdentityResolutionStatus.PROVIDER_ERROR,
             None,
-            f"Provider {request.provider_id!r} could not resolve security identity metadata.",
+            f"Provider {request.provider_id!r} could not resolve instrument identity metadata.",
             failure_record(exc),
         )
     if identity is None:
         return SecurityIdentityResolution(
             IdentityResolutionStatus.UNAVAILABLE,
             None,
-            f"Provider {request.provider_id!r} returned no security identity metadata.",
+            f"Provider {request.provider_id!r} returned no instrument identity metadata.",
         )
     if identity.ticker != request.ticker or identity.provider_id != request.provider_id:
         return SecurityIdentityResolution(
             IdentityResolutionStatus.PROVIDER_ERROR,
             None,
-            f"Provider {request.provider_id!r} returned mismatched security identity metadata.",
+            f"Provider {request.provider_id!r} returned mismatched instrument identity metadata.",
             ProviderFailureRecord(kind=ProviderFailureKind.UNEXPECTED_RESPONSE, provider_id=request.provider_id),
         )
     return SecurityIdentityResolution(
         IdentityResolutionStatus.RESOLVED,
         identity,
-        f"Resolved current descriptive security identity via {request.provider_id!r}.",
+        f"Resolved current descriptive instrument identity via {request.provider_id!r}.",
     )
 
 

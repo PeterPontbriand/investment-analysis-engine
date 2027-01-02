@@ -151,7 +151,7 @@ def analyze(
         ticker = normalize_ticker(ticker)
     except ValueError:
         raise ActionParameterError(
-            "{ticker} must be a non-empty symbol.", parameters=("ticker",), rule="analysis.blank_ticker"
+            "{ticker} must be a non-empty ticker.", parameters=("ticker",), rule="analysis.blank_ticker"
         ) from None
     runner = analysis_runner_for(selection)
     executed_at = utc_now()

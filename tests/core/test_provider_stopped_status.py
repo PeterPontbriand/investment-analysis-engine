@@ -126,7 +126,7 @@ def test_a_no_data_message_for_a_ticker_absent_from_sec_edgars_list_names_the_in
 
     assert no_data_message(record, what="earnings per share", ticker="NTR.TO") == (
         "SEC EDGAR's ticker list does not include NTR.TO, so earnings per share could not be read from SEC filings. "
-        "SEC EDGAR lists companies under their US ticker symbols only."
+        "SEC EDGAR lists companies under their US tickers only."
     )
 
 
@@ -135,7 +135,7 @@ def test_a_no_data_message_for_an_unlisted_ticker_without_a_named_input_never_pr
 
     assert no_data_message(record, what="", ticker="ZZZZQ") == (
         "SEC EDGAR's ticker list does not include ZZZZQ, so the company's financial statements could not be read from "
-        "SEC filings. SEC EDGAR lists companies under their US ticker symbols only."
+        "SEC filings. SEC EDGAR lists companies under their US tickers only."
     )
 
 
@@ -144,7 +144,7 @@ def test_a_no_data_message_for_an_unlisted_ticker_names_the_statements_when_the_
 
     assert no_data_message(record, what="annual report filings", ticker="ZZZZQ") == (
         "SEC EDGAR's ticker list does not include ZZZZQ, so the company's financial statements could not be read from "
-        "SEC filings. SEC EDGAR lists companies under their US ticker symbols only."
+        "SEC filings. SEC EDGAR lists companies under their US tickers only."
     )
 
 
@@ -174,7 +174,7 @@ def test_graham_names_the_input_when_sec_edgars_list_lacks_the_ticker() -> None:
     assert outcome.code is ReasonCode.PROVIDER_NO_DATA
     assert outcome.message == (
         "SEC EDGAR's ticker list does not include NTR.TO, so book value per share could not be read from SEC "
-        "filings. SEC EDGAR lists companies under their US ticker symbols only."
+        "filings. SEC EDGAR lists companies under their US tickers only."
     )
 
 

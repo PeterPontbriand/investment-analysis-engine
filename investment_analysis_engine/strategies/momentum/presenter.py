@@ -306,7 +306,7 @@ def _diagnostic_lines(p: MomentumPresentation) -> list[str]:
 def _identity_detail_lines(resolution: SecurityIdentityResolution | None) -> list[str]:
     """Describe the retained current identity snapshot without historical implication."""
     if resolution is None or resolution.identity is None:
-        return ["Security identity: unavailable"]
+        return ["Instrument identity: unavailable"]
     identity = resolution.identity
     venue = identity_venue_text(identity.provider_id, identity.listing_venue)
     return [

@@ -343,7 +343,7 @@ def test_an_entry_error_is_named_by_its_index_and_every_error_is_listed(
     assert error.parameters == ("entries[2].selection.short_window", "entries[2].selection.long_window")
     assert str(error) == error.violations[0].message
     assert error.violations[2].rule == "refresh.blank_ticker"
-    assert error.violations[2].message == "entries[4].ticker must be a non-empty symbol."
+    assert error.violations[2].message == "entries[4].ticker must be a non-empty ticker."
 
 
 def test_a_repeated_entry_is_a_duplicate_but_another_selection_is_not(isolated_cli_settings: ProjectSettings) -> None:

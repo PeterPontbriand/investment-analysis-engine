@@ -763,5 +763,5 @@ def test_a_blank_ticker_is_rejected_by_the_analysis_naming_ticker(isolated_cli_s
 
     failure = _failure(blank, 400, "invalid_parameter")
     assert failure["parameters"] == ["ticker"]
-    assert failure["reason"] == "ticker must be a non-empty symbol."
+    assert failure["reason"] == "ticker must be a non-empty ticker."
     assert failure["errors"][0]["rule"] == "analysis.blank_ticker"  # type: ignore[index]

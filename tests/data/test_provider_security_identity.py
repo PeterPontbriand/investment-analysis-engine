@@ -1,4 +1,4 @@
-"""Deterministic provider evidence tests for security identity metadata."""
+"""Deterministic provider evidence tests for instrument identity metadata."""
 
 from __future__ import annotations
 

@@ -423,7 +423,7 @@
       "field_name": "security_identity",
       "stage": "provider",
       "outcome": "resolved",
-      "message": "Resolved current descriptive security identity via 'sec_edgar'.",
+      "message": "Resolved current descriptive instrument identity via 'sec_edgar'.",
       "provider_id": "sec_edgar"
     },
     {

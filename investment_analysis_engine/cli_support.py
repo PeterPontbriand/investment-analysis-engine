@@ -75,7 +75,7 @@ def resolve_ticker(positional: str | None, option: str | None, *, command: str) 
     """Resolve positional ticker with a transitional --ticker compatibility alias."""
     if positional is not None and option is not None and _comparable(positional) != _comparable(option):
         raise InvalidParameterError(
-            "Positional TICKER and --ticker refer to different symbols.", parameters=("TICKER", "--ticker")
+            "Positional TICKER and --ticker refer to different tickers.", parameters=("TICKER", "--ticker")
         )
     selected = positional if positional is not None else option
     if selected is None:
@@ -84,7 +84,7 @@ def resolve_ticker(positional: str | None, option: str | None, *, command: str) 
         return normalize_ticker(selected)
     except ValueError:
         name = "TICKER" if positional is not None else "--ticker"
-        raise InvalidParameterError(f"{name} must be a non-empty symbol.", parameters=(name,)) from None
+        raise InvalidParameterError(f"{name} must be a non-empty ticker.", parameters=(name,)) from None
 
 
 def production_database() -> SQLiteDatabase:

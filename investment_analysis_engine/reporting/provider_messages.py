@@ -5,7 +5,7 @@ only what the provider returned, never that the ticker does not exist. A ``no_da
 own message to be shown (it names the SEC override file) uses that message unchanged, found by the typed
 ``own_message`` of the failure record, never by reading text. A failure that says the provider's ticker list does not
 include the ticker (``ticker_unlisted``) says so; for SEC EDGAR it also names the input that needed the company
-identifier and says SEC lists companies under their US ticker symbols only. The messages of the other kinds stay with
+identifier and says SEC lists companies under their US tickers only. The messages of the other kinds stay with
 the strategy that writes them.
 """
 
@@ -50,7 +50,7 @@ def no_data_message(record: ProviderFailureRecord, *, what: str, ticker: str) ->
     Returns:
         The adapter's own message when it wrote one to be shown; when SEC EDGAR's ticker list does not include the
         ticker, ``"SEC EDGAR's ticker list does not include <ticker>, so <what> could not be read from SEC filings.
-        SEC EDGAR lists companies under their US ticker symbols only."``; ``"<provider>'s ticker list does not
+        SEC EDGAR lists companies under their US tickers only."``; ``"<provider>'s ticker list does not
         include <ticker>."`` for another provider's list; else
         ``"<provider> returned no <what> for <ticker>."``.
 
@@ -65,7 +65,7 @@ def no_data_message(record: ProviderFailureRecord, *, what: str, ticker: str) ->
         read = _UNNAMED_INPUT if not what or what == _ANNUAL_REPORTS else what
         return (
             f"{provider_display_name(record.provider_id)}'s ticker list does not include {ticker}, so {read} could not "
-            "be read from SEC filings. SEC EDGAR lists companies under their US ticker symbols only."
+            "be read from SEC filings. SEC EDGAR lists companies under their US tickers only."
         )
     if record.ticker_unlisted:
         return f"{provider_display_name(record.provider_id)}'s ticker list does not include {ticker}."

@@ -24,7 +24,7 @@ Limitation: Historical financial strength does not establish market opportunity,
 Details
 FCF yield: unavailable — Provider 'sec_edgar' does not give an anchor year-end.
 Forward EPS: unavailable — No evidence-approved FY1/FY2 consensus EPS provider mapping is available.
-Security identity: unavailable
+Instrument identity: unavailable
 Instrument kind: unavailable
 FY2020 (2019-01-01 to 2020-01-01)
   Operating cash flow: 100.000000
@@ -362,6 +362,6 @@ Execution status: ok
 - weighted_average_diluted_shares: provider/attempted — Requested the weighted_average_diluted_shares fiscal-year series from provider 'sec_edgar'.
 - weighted_average_diluted_shares: provider/success — 6 fiscal-year observation(s) resolved; 0 left out as ineligible.
 - annual_growth_series: derivation/success — Aligned annual observations and calculated the selected-span growth metrics.
-- security_identity: sec_edgar/unavailable — Provider 'sec_edgar' returned no security identity metadata.
-- security_identity: yfinance/unavailable — Provider 'yfinance' returned no security identity metadata.
+- security_identity: sec_edgar/unavailable — Provider 'sec_edgar' returned no instrument identity metadata.
+- security_identity: yfinance/unavailable — Provider 'yfinance' returned no instrument identity metadata.
 - instrument_kind: yfinance/unavailable — Provider 'yfinance' returned no instrument-kind metadata.

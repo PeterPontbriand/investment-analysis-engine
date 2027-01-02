@@ -213,7 +213,7 @@ def _snapshot_entries(context: ApplicationContext, target: RefreshEntries) -> tu
         except ValueError:
             errors.append(
                 ActionParameterError(
-                    f"{{entries[{index}].ticker}} must be a non-empty symbol.",
+                    f"{{entries[{index}].ticker}} must be a non-empty ticker.",
                     parameters=(f"entries[{index}].ticker",),
                     rule="refresh.blank_ticker",
                 )

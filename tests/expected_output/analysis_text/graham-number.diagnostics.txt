@@ -13,7 +13,7 @@ Limitation: The Graham Number is a maximum indicated price / screening ceiling, 
 
 Details
 -------
-Security identity: unavailable
+Instrument identity: unavailable
 Instrument kind: unavailable
 Price comparison status: unavailable (unsupported_temporal_evidence)
 EPS: 3.233333
@@ -118,8 +118,8 @@ current_price: override -> not_used — No explicit override was supplied.
 current_price: cache -> not_used — Cache use was disabled for this resolution.
 current_price: provider -> attempted — Requested current_price from provider 'yfinance'.
 current_price: provider -> success — Provider fact passed resolver validation and was accepted.
-security_identity: sec_edgar/unsupported — Provider 'sec_edgar' does not expose security identity metadata.
-security_identity: yfinance/unavailable — Provider 'yfinance' returned no security identity metadata.
+security_identity: sec_edgar/unsupported — Provider 'sec_edgar' does not expose instrument identity metadata.
+security_identity: yfinance/unavailable — Provider 'yfinance' returned no instrument identity metadata.
 instrument_kind: yfinance/unavailable — Provider 'yfinance' returned no instrument-kind metadata.
 security_unit: sec_edgar/unavailable — Share-unit evidence: unsupported_temporal_evidence.
 Price comparison status: unavailable (unsupported_temporal_evidence)

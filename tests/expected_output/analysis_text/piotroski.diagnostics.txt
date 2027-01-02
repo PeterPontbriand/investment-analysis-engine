@@ -99,5 +99,5 @@ Execution status: ok
 - Fiscal year-end t: 2024-09-28.
 - Fiscal year-end t-1: 2023-09-30.
 - Fiscal year-end t-2: 2022-09-24.
-- security_identity: sec_edgar/resolved — Resolved current descriptive security identity via 'sec_edgar'.
+- security_identity: sec_edgar/resolved — Resolved current descriptive instrument identity via 'sec_edgar'.
 - instrument_kind: yfinance/unavailable — Provider 'yfinance' returned no instrument-kind metadata.

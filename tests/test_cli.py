@@ -757,7 +757,7 @@ def test_cli_graham_fully_override_driven_unverified_ticker_is_rejected(
     assert result.exit_code == 1
     assert "Unable to analyze NOTREAL" in result.output
     assert "verify ticker" not in result.output.lower()
-    assert "no provider-backed security fact or quote was resolved" in result.output
+    assert "no provider-backed company fact or quote was resolved" in result.output
     assert "Graham Growth Value:" not in result.output
 
 
@@ -818,7 +818,7 @@ def test_cli_graham_conflicting_positional_and_option_tickers_are_an_invalid_par
     result = runner.invoke(app, ["graham-number", "AAPL", "--ticker", "MSFT"])
 
     assert result.exit_code == 1
-    assert "refer to different symbols" in result.output
+    assert "refer to different tickers" in result.output
 
 
 def test_cli_graham_unexpected_failure_does_not_leak_exception_text() -> None:

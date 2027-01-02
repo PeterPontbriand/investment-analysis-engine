@@ -55,7 +55,7 @@ _UNEXPECTED_TEMPLATE: Final = "{ticker} could not be checked, because a data pro
 
 _NOT_IN_SEC_LIST_TEMPLATE: Final = (
     "{ticker} is not in SEC EDGAR's ticker list, so {strategies} will be unavailable for it: they read the company's "
-    "financial statements from SEC filings. SEC EDGAR lists a company only under its US ticker symbol, so a ticker on "
+    "financial statements from SEC filings. SEC EDGAR lists a company only under its US ticker, so a ticker on "
     "an exchange outside the United States is not in the list even when the company files with the SEC."
 )
 

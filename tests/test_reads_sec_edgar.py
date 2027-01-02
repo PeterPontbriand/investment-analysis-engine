@@ -136,7 +136,7 @@ def test_a_run_agrees_with_the_predicate_when_sec_edgars_list_lacks_the_ticker(c
     if case.reads:
         assert document["status"] == "input_unavailable"
         assert document["reason_code"] == "provider_no_data"
-        assert document["reason"].endswith("SEC EDGAR lists companies under their US ticker symbols only.")
+        assert document["reason"].endswith("SEC EDGAR lists companies under their US tickers only.")
 
 
 def test_every_declared_strategy_has_a_case_for_each_answer_the_predicate_gives() -> None:

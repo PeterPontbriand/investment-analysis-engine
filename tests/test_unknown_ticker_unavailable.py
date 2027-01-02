@@ -134,7 +134,7 @@ def test_the_messages_name_the_provider_and_never_say_the_ticker_does_not_exist(
     for descriptor in _SEC_STRATEGIES:
         assert messages[descriptor.alias] == (
             f"SEC EDGAR's ticker list does not include {_TICKER}, so {_FIRST_INPUT[descriptor.alias]} could not be "
-            "read from SEC filings. SEC EDGAR lists companies under their US ticker symbols only."
+            "read from SEC filings. SEC EDGAR lists companies under their US tickers only."
         )
     assert not any("exist" in message for message in messages.values())
 
