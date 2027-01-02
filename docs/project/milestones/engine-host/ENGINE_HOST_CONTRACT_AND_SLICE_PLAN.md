@@ -34,8 +34,8 @@ This plan replaces the deferred slice [SVC.9, Remote access](../v0.2/service/SVC
 | 5 | [HOST.2c Remove the Engine's pairing and network port](#host2c--remove-the-engines-pairing-and-network-port) | Complete | 2026-12-30 |
 | 6 | [HOST.4a The connection between two Engines](#host4a--the-connection-between-two-engines) | Complete | 2026-12-30 |
 | 7 | [HOST.4b The connection target and forwarding](#host4b--the-connection-target-and-forwarding) | Complete | 2026-12-31 |
-| 8 | [HOST.5a Moving the role](#host5a--moving-the-role) | Next | |
-| 9 | [HOST.5b A replaced host and leaving](#host5b--a-replaced-host-and-leaving) | Planned | |
+| 8 | [HOST.5a Moving the role](#host5a--moving-the-role) | Complete | 2027-01-02 |
+| 9 | [HOST.5b A replaced host and leaving](#host5b--a-replaced-host-and-leaving) | Next | |
 | 10 | [HOST.7 The Suite and the apps](#host7--the-suite-and-the-apps) | Planned | |
 | 11 | [HOST.6 Discovery on the network](#host6--discovery-on-the-network) | Deferred | |
 
@@ -119,8 +119,8 @@ host (PI39).
 - **Decision:** HP1 to HP6 and HP8 to HP10, which settle PI11, PI13, PI36, PI37, PI40 and PI44 for the Suite link.
 - **Scope:** the failover counter; connected computers offering their backup copies; promotion after a failure; the
   planned move, and the computers that follow it; one host only.
-- **Branch:** `feat/host-5a-move-role`.
-- **Detail:** [Appendix A, Revision 13](#revision-13-moving-the-engine-host-hp1-to-hp12); ⚠ no slice plan yet.
+- **Branch:** `claude/project-thread-qjn5q1`.
+- **Detail:** the [spec](specs/host-5a.md).
 
 ### HOST.5b — A replaced host and leaving
 
