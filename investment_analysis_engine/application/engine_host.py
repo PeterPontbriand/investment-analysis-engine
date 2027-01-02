@@ -21,26 +21,20 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from investment_analysis_engine.application.clients import Caller, validate_client_name
-from investment_analysis_engine.application.database_care import engine_version
 from investment_analysis_engine.application.operation_targets import (
     COMPUTER_SCOPES,
     FORWARDED_OPERATIONS,
     MERGED_OPERATIONS,
 )
 from investment_analysis_engine.application.service import file_lock, write_private_file
-from investment_analysis_engine.application.service_store import ServiceStore, load_store, token_hash
-from investment_analysis_engine.config import ProjectSettings
+from investment_analysis_engine.application.service_store import ServiceStore, token_hash
 from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.scopes import Scope
-from investment_analysis_engine.data.repositories import fetched_backups as fetched
 from investment_analysis_engine.workspace_documents.engine_host import (
-    HostBackupDocument,
-    HostBackupListDocument,
     HostComputerDocument,
     HostConnectionDocument,
     HostConnectionRequestedDocument,
-    HostStateDocument,
 )
 
 HOST_FILE_NAME: Final = "host.json"
@@ -58,8 +52,8 @@ NUMBER_DIGITS: Final = 6
 BACKUP_OPERATIONS: Final = frozenset({"list_host_backups", "get_host_backup", "get_host_state"})
 """The operations a computer's credential and the backup key open."""
 
-REQUEST_OPERATIONS: Final = frozenset({"request_host_connection", "get_host_connection"})
-"""The operations that need no token: asking to connect and reading the outcome."""
+REQUEST_OPERATIONS: Final = frozenset({"request_host_connection", "get_host_connection", "get_host_role"})
+"""The operations that need no token: asking to connect, reading the outcome, and asking a computer's role."""
 
 _SECRET_BYTES: Final = 32
 
@@ -111,6 +105,28 @@ class PendingRequest(BaseModel):
     expires_at: datetime
 
 
+class OwnCredential(BaseModel):
+    """This computer's own credential on an Engine host, which it keeps for the day it hands the role on.
+
+    It travels with the backups as a confirmed computer, so the next Engine host accepts this computer without a number.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    computer_id: UUID
+    credential: str
+    added_at: datetime
+
+
+class Handover(BaseModel):
+    """The planned move a stopped Engine host waits for: its last backup and the counter it had."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    backup_id: str
+    counter: int
+
+
 class HostState(BaseModel):
     """What the host file holds."""
 
@@ -121,6 +137,10 @@ class HostState(BaseModel):
     backup_key: str | None = None
     computers: tuple[Computer, ...] = ()
     pending: PendingRequest | None = None
+    own: OwnCredential | None = None
+    planned_since: int = 0
+    """The lowest failover counter from which every move of the role to this computer was planned."""
+    handover: Handover | None = None
 
 
 def computer_name() -> str:
@@ -150,23 +170,73 @@ def _change[T](folder: Path, change: Callable[[HostState], tuple[HostState, T]])
         return answer
 
 
-def offer(folder: Path) -> None:
-    """Offer this computer's Engine to the user's other computers, and make the backup key the first time."""
+def _own_credential(state: HostState, clock: Callable[[], datetime]) -> OwnCredential:
+    if state.own is not None:
+        return state.own
+    return OwnCredential(computer_id=uuid4(), credential=secrets.token_urlsafe(_SECRET_BYTES), added_at=clock())
+
+
+def offer(folder: Path, *, clock: Callable[[], datetime] = utc_now) -> None:
+    """Offer this computer's Engine to the user's other computers, and make its keys the first time."""
 
     def change(state: HostState) -> tuple[HostState, None]:
         key = state.backup_key or secrets.token_urlsafe(_SECRET_BYTES)
-        return state.model_copy(update={"offering": True, "backup_key": key}), None
+        update = {
+            "offering": True,
+            "backup_key": key,
+            "own": _own_credential(state, clock),
+            "handover": None,
+        }
+        return state.model_copy(update=update), None
 
     _change(folder, change)
 
 
-def stop_offering(folder: Path) -> None:
-    """Stop offering this computer's Engine. The confirmed computers are kept, so offering again needs no number."""
+def take_over_role(
+    folder: Path,
+    *,
+    backup_key: str,
+    computers: tuple[Computer, ...],
+    planned_since: int,
+    clock: Callable[[], datetime] = utc_now,
+) -> None:
+    """Offer this computer's Engine as the successor of an Engine host, with that host's key and computers."""
 
     def change(state: HostState) -> tuple[HostState, None]:
-        return state.model_copy(update={"offering": False, "pending": None}), None
+        update = {
+            "offering": True,
+            "backup_key": backup_key,
+            "computers": computers,
+            "pending": None,
+            "own": _own_credential(state, clock),
+            "planned_since": planned_since,
+            "handover": None,
+        }
+        return state.model_copy(update=update), None
 
     _change(folder, change)
+
+
+def stop_offering(folder: Path, *, handover: Handover | None = None) -> None:
+    """Stop offering this computer's Engine. The confirmed computers are kept, so offering again needs no number.
+
+    With a ``handover``, this computer waits to follow the computer that takes over from its last backup.
+    """
+
+    def change(state: HostState) -> tuple[HostState, None]:
+        return state.model_copy(update={"offering": False, "pending": None, "handover": handover}), None
+
+    _change(folder, change)
+
+
+def forget_handover(folder: Path) -> None:
+    """Stop waiting for a successor, because this computer now follows one or was connected by the user."""
+
+    def change(state: HostState) -> tuple[HostState, None]:
+        return state.model_copy(update={"handover": None}), None
+
+    if read_host(folder).handover is not None:
+        _change(folder, change)
 
 
 def _live(pending: PendingRequest | None, now: datetime) -> PendingRequest | None:
@@ -282,29 +352,33 @@ def remove_computer(folder: Path, wanted: str) -> Computer:
 
 
 def caller_of_credential(folder: Path, store: ServiceStore, presented: str) -> Caller | None:
-    """Return the caller a computer's credential or the backup key stands for, or ``None``.
+    """Return the caller a computer's credential or this computer's backup key stands for, or ``None``.
 
-    Only a computer that offers its Engine accepts them. The backup key opens the reading of backups only. A confirmed
-    computer's credential also opens the operations its apps forward; the request then narrows its scopes to those of
-    the app that sent it.
+    Only a computer that offers its Engine accepts a credential. A confirmed computer's credential opens the reading of
+    backups and the operations its apps forward; the request then narrows its scopes to those of the app that sent it.
+    The backup key opens the reading of backups only, also while a stopped host waits for its successor.
     """
     state = read_host(folder)
-    if not state.offering:
-        return None
-    hashed = token_hash(presented)
-    computer = next(
-        (item.name for item in state.computers if secrets.compare_digest(item.credential_hash, hashed)),
-        None,
-    )
-    if computer is not None:
-        return Caller(
-            user_id=store.administrator().user_id,
-            scopes=COMPUTER_SCOPES,
-            name=computer,
-            operations=BACKUP_OPERATIONS | FORWARDED_OPERATIONS | MERGED_OPERATIONS,
-            computer=computer,
+    if state.offering:
+        hashed = token_hash(presented)
+        computer = next(
+            (item.name for item in state.computers if secrets.compare_digest(item.credential_hash, hashed)),
+            None,
         )
-    key = state.backup_key
+        if computer is not None:
+            return Caller(
+                user_id=store.administrator().user_id,
+                scopes=COMPUTER_SCOPES,
+                name=computer,
+                operations=BACKUP_OPERATIONS | FORWARDED_OPERATIONS | MERGED_OPERATIONS,
+                computer=computer,
+            )
+    key = state.backup_key if state.offering or state.handover is not None else None
+    return backup_key_caller(store, key, presented)
+
+
+def backup_key_caller(store: ServiceStore, key: str | None, presented: str) -> Caller | None:
+    """Return the caller that reads backups when ``presented`` is the backup key ``key``, or ``None``."""
     if key is None or not secrets.compare_digest(presented.encode("utf-8"), key.encode("utf-8")):
         return None
     return Caller(
@@ -315,55 +389,18 @@ def caller_of_credential(folder: Path, store: ServiceStore, presented: str) -> C
     )
 
 
-def require_offering(folder: Path) -> HostState:
-    """Return the host state of a computer that offers its Engine.
-
-    Raises:
-        HostConnectionNotFoundError: If it does not.
-    """
-    state = read_host(folder)
-    if not state.offering:
-        raise HostConnectionNotFoundError("This computer is not the Engine host.")
-    return state
-
-
-def build_backup_list(settings: ProjectSettings) -> HostBackupListDocument:
-    """Return the backups this computer made of the user's database, newest first.
-
-    Raises:
-        HostConnectionNotFoundError: If this computer does not offer its Engine.
-    """
-    require_offering(settings.config_dir)
-    backups = [
-        HostBackupDocument(
-            id=held.record.id,
-            created_at=held.record.created_at,
-            kind=held.record.kind.value,
-            engine_version=held.record.engine_version,
-            revision=held.record.revision,
-            size_bytes=held.record.size_bytes,
-            sha256=held.sha256,
+def state_computers(state: HostState) -> list[HostComputerDocument]:
+    """Return the computers that travel with this Engine host's backups: the confirmed ones and this one."""
+    documents = [HostComputerDocument.model_validate(item.model_dump(mode="json")) for item in state.computers]
+    if state.own is not None:
+        own = Computer(
+            computer_id=state.own.computer_id,
+            name=computer_name(),
+            credential_hash=token_hash(state.own.credential),
+            added_at=state.own.added_at,
         )
-        for held in fetched.offered_backups(settings)
-        if held.source is None
-    ]
-    return HostBackupListDocument(engine_name=computer_name(), engine_version=engine_version(), backups=backups)
-
-
-def build_state_document(settings: ProjectSettings) -> HostStateDocument:
-    """Return what travels with this computer's backups.
-
-    Raises:
-        HostConnectionNotFoundError: If this computer does not offer its Engine.
-    """
-    state = require_offering(settings.config_dir)
-    assert state.backup_key is not None  # offering makes it
-    return HostStateDocument(
-        engine_name=computer_name(),
-        backup_key=state.backup_key,
-        computers=[HostComputerDocument.model_validate(item.model_dump(mode="json")) for item in state.computers],
-        service_store=load_store(settings.config_dir).model_dump(mode="json"),
-    )
+        documents.append(HostComputerDocument.model_validate(own.model_dump(mode="json")))
+    return documents
 
 
 __all__ = [
@@ -379,10 +416,12 @@ __all__ = [
     "HostConnectionWaitingError",
     "HostState",
     "HostStateUnreadableError",
+    "Handover",
+    "OwnCredential",
     "PendingRequest",
     "answer_request",
-    "build_backup_list",
-    "build_state_document",
+    "backup_key_caller",
+    "forget_handover",
     "caller_of_credential",
     "computer_name",
     "connection_outcome",
@@ -390,7 +429,8 @@ __all__ = [
     "read_host",
     "remove_computer",
     "request_connection",
-    "require_offering",
+    "state_computers",
     "stop_offering",
+    "take_over_role",
     "waiting_request",
 ]

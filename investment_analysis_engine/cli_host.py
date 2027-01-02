@@ -11,64 +11,138 @@ import typer
 from investment_analysis_engine.application.engine_host import (
     ComputerNotFoundError,
     answer_request,
-    offer,
+    forget_handover,
     read_host,
     remove_computer,
-    stop_offering,
     waiting_request,
 )
 from investment_analysis_engine.application.host_connection import (
     connect,
-    forget_connection,
-    host_answers,
     pull_from_host,
     read_connection,
     use_this_computer,
 )
-from investment_analysis_engine.application.link import LinkError, share, unshare
-from investment_analysis_engine.application.service import running_service
+from investment_analysis_engine.application.host_move import (
+    HostMoveError,
+    designate,
+    promote_from,
+    serving_host,
+    stop_host,
+    survey,
+)
+from investment_analysis_engine.application.link import LinkError, share
+from investment_analysis_engine.application.service import running_service, work_is_running
 from investment_analysis_engine.cli_support import application_context, workspace_failures
+from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 
 host_app = typer.Typer(help="Make this computer the Engine host, or connect it to one through the Suite link.")
 
 
 @host_app.command("promote")
-def host_promote() -> None:
-    """Make this computer the Engine host, with its current data.
+def host_promote(
+    backup: Annotated[
+        str | None,
+        typer.Option("--backup", help="On a connected computer, start from this backup instead of the newest one."),
+    ] = None,
+    yes: Annotated[bool, typer.Option("--yes", help="Continue without a question when a computer does not answer.")] = (
+        False
+    ),
+) -> None:
+    """Make this computer the Engine host.
 
-    The user's other computers can then connect with `ian host use`. The link must be installed.
+    On a computer connected to a host, it takes the newest backup of that host's data that any paired computer holds,
+    backs up its own data and takes over. On another computer, it offers that computer's current data. Only one
+    computer can be the host: stop the old one first with `ian host stop`, unless it is gone.
     """
     with workspace_failures("host promote"):
         settings = application_context().settings
         folder = settings.config_dir
-        connection = read_connection(folder)
-        if connection is not None and host_answers(settings, connection):
-            raise InvalidParameterError(
-                f"The Engine host {connection.engine_name} still answers. Run `ian host stop` on it first.",
-                parameters=(),
-            )
-        offer(folder)
-        forget_connection(folder)
-        service = running_service(folder)
-        if service is None:
-            typer.echo("This computer is now the Engine host. Start its service with `ian service start`.")
+        if read_host(folder).offering:
+            _share_if_running(settings)
+            typer.echo("This computer already is the Engine host.")
             return
-        share(settings, service.port)
+        connection = read_connection(folder)
+        try:
+            serving = serving_host(settings)
+        except LinkError as exc:
+            if connection is not None:
+                raise
+            typer.echo(f"Could not check for another Engine host: {exc}", err=True)
+            serving = None
+        if serving is not None:
+            raise HostMoveError(f"{serving} is the Engine host. Run `ian host stop` on it first.")
+        if connection is None:
+            if backup is not None:
+                raise InvalidParameterError(
+                    "--backup applies to a computer connected to a host.", parameters=("--backup",)
+                )
+            designate(settings)
+        else:
+            _promote_connected(settings, backup, yes=yes)
+        _share_if_running(settings)
         typer.echo("This computer is now the Engine host. On another computer, run `ian host use` with its link name.")
+
+
+def _promote_connected(settings: ProjectSettings, backup: str | None, *, yes: bool) -> None:
+    found = survey(settings)
+    if not found.candidates:
+        raise HostMoveError(
+            "No computer that answers holds a copy of the Engine host's data, so there is nothing to start from."
+        )
+    chosen = found.candidates[0]
+    if backup is not None:
+        named = next((item for item in found.candidates if item.backup.record.id == backup), None)
+        if named is None:
+            raise InvalidParameterError("No computer that answers holds that backup.", parameters=("--backup",))
+        chosen = named
+    record = chosen.backup.record
+    typer.echo(f"Starting from the backup {record.id}, made {record.created_at:%Y-%m-%d %H:%M} UTC.")
+    if found.unanswered:
+        typer.echo(
+            f"These computers did not answer: {', '.join(found.unanswered)}. Start any that has the Engine, in case "
+            "it holds a newer backup."
+        )
+        if not yes and not typer.confirm("Continue with this backup?"):
+            typer.echo("Nothing changed.")
+            raise typer.Exit(1)
+    promote_from(settings, found, chosen)
+
+
+def _share_if_running(settings: ProjectSettings) -> None:
+    service = running_service(settings.config_dir)
+    if service is None:
+        typer.echo("Start the Engine's service with `ian service start`, so that other computers can reach it.")
+        return
+    try:
+        share(settings, service.port)
+    except LinkError as exc:
+        typer.echo(f"The link does not offer the engine yet: {exc}", err=True)
 
 
 @host_app.command("stop")
 def host_stop() -> None:
-    """Stop being the Engine host. This computer keeps its data and backups and the computers it confirmed."""
+    """Stop being the Engine host, to move the role to another computer or to keep this one to itself.
+
+    It makes a last backup and goes on offering it. When you then run `ian host promote` on another computer, the
+    other computers, this one included, follow it by themselves. This computer keeps its data and backups.
+    """
     with workspace_failures("host stop"):
         settings = application_context().settings
-        stop_offering(settings.config_dir)
-        try:
-            unshare(settings)
-        except LinkError as exc:
-            typer.echo(f"The link still lists the engine: {exc}", err=True)
-        typer.echo("This computer is no longer the Engine host.")
+        folder = settings.config_dir
+        if not read_host(folder).offering:
+            typer.echo("This computer is not the Engine host.")
+            return
+        service = running_service(folder)
+        if service is not None and work_is_running(folder, service):
+            raise HostMoveError("A refresh or an analysis runs. Wait for it to finish, then run `ian host stop` again.")
+        if stop_host(settings):
+            typer.echo(
+                "This computer is no longer the Engine host. To move the role, run `ian host promote` on the other "
+                "computer while this one stays on."
+            )
+        else:
+            typer.echo("This computer is no longer the Engine host.")
 
 
 @host_app.command("use")
@@ -103,6 +177,7 @@ def host_use(
                 f"Number: {number}\nRun `ian host allow` on {computer} and check that it shows the same number."
             ),
         )
+        forget_handover(settings.config_dir)
         typer.echo(
             f"Connected to {connection.engine_name}. Apps here now use its data, and this computer copies its backups. "
             "`ian host use --this-computer` switches back."

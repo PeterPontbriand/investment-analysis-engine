@@ -31,6 +31,7 @@ from investment_analysis_engine.application.host_connection import (
     HostRefusedError,
     HostUnreachableError,
 )
+from investment_analysis_engine.application.host_move import HostMoveError
 from investment_analysis_engine.application.instrument_profiles import InstrumentProfileNotFoundError
 from investment_analysis_engine.application.link import LinkError
 from investment_analysis_engine.application.login_start import LoginStartUnavailableError
@@ -200,6 +201,7 @@ PINNED_CLASSIFICATIONS: tuple[PinnedClassification, ...] = (
     _row(HostNotReachedError, "host_unreachable", "error"),
     _row(CommandWaitsForHostError, "configuration_error", "error"),
     _row(HostRefusedError, "configuration_error", "error"),
+    _row(HostMoveError, "configuration_error", "error"),
     _row(ConnectionNotAllowedError, "configuration_error", "error"),
     _row(LinkError, "configuration_error", "error"),
     _row(HostStateUnreadableError, "configuration_error", "error"),

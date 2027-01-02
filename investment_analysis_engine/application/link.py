@@ -102,6 +102,21 @@ def unshare(settings: ProjectSettings) -> None:
     _run(settings, "unshare", SERVICE_NAME)
 
 
+def other_computers(settings: ProjectSettings) -> tuple[str, ...]:
+    """Return the names of the paired computers, without this one.
+
+    Raises:
+        LinkError: If the link cannot be used.
+    """
+    reply = _run(settings, "list")
+    try:
+        listed = reply["computers"]
+        assert isinstance(listed, list)
+        return tuple(str(item["name"]) for item in listed if not item["this"])
+    except (AssertionError, KeyError, TypeError) as exc:
+        raise LinkError("Investment Analysis Link gave an answer that could not be read.") from exc
+
+
 def open_engine(settings: ProjectSettings, computer: str) -> OpenedAddress:
     """Return where the engine of ``computer`` answers on this computer.
 
@@ -122,6 +137,7 @@ __all__ = [
     "LinkError",
     "OpenedAddress",
     "open_engine",
+    "other_computers",
     "share",
     "unshare",
 ]

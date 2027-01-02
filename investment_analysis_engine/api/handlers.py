@@ -135,16 +135,19 @@ from investment_analysis_engine.application.database_care import (
 from investment_analysis_engine.application.database_identity import follow_database_identity
 from investment_analysis_engine.application.diagnostics import build_diagnostic_report
 from investment_analysis_engine.application.engine_host import (
-    build_backup_list,
-    build_state_document,
     connection_outcome,
     request_connection,
-    require_offering,
 )
 from investment_analysis_engine.application.entry_check import add_watchlist_entries_checked
 from investment_analysis_engine.application.exchange_rates import look_up_exchange_rates
 from investment_analysis_engine.application.failures import SavingFailureError, describe_failure
 from investment_analysis_engine.application.forwarding import HostForwarder
+from investment_analysis_engine.application.host_offer import (
+    build_backup_list,
+    build_state_document,
+    host_role,
+    offered_backup_file,
+)
 from investment_analysis_engine.application.instrument_profiles import (
     get_instrument_profile,
     lookup_instrument_profile,
@@ -225,7 +228,6 @@ from investment_analysis_engine.core.failure_classification import classify_fail
 from investment_analysis_engine.core.failure_codes import FailureReasonCode
 from investment_analysis_engine.core.operator_errors import InvalidParameterError
 from investment_analysis_engine.core.tickers import normalize_ticker
-from investment_analysis_engine.data.repositories.backups import backup_file
 from investment_analysis_engine.data.repositories.database_errors import DatabaseError
 from investment_analysis_engine.data.repositories.database_identity import read_database_facts
 from investment_analysis_engine.data.repositories.workspaces import WorkspaceKind
@@ -242,6 +244,7 @@ from investment_analysis_engine.reporting.presentation import PresentationMode
 from investment_analysis_engine.reporting.replay_inputs import TextPresentationMode
 from investment_analysis_engine.workspace.strategy_types import SelectionMember
 from investment_analysis_engine.workspace.watchlists import WATCHLIST_PAGE_DEFAULT_LIMIT, WatchlistId
+from investment_analysis_engine.workspace_documents.engine_host import HostWorkDocument
 from investment_analysis_engine.workspace_documents.portfolio_analyses import (
     build_portfolio_analyses_list_document,
     build_portfolio_record_document,
@@ -444,10 +447,20 @@ def _list_host_backups(context: ApplicationContext, parameters: RequestParameter
     return build_backup_list(context.settings)
 
 
+def _get_host_role(context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+    return host_role(context.settings)
+
+
+def _get_host_work(busy: Callable[[], bool]) -> Operation:
+    def operation(_context: ApplicationContext, _parameters: RequestParameters) -> BaseModel:
+        return HostWorkDocument(busy=busy())
+
+    return operation
+
+
 def _get_host_backup(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
     _computer(parameters)
-    require_offering(context.settings.config_dir)
-    return FileDownload(path=backup_file(context.settings, parameters.path["backup_id"]))
+    return FileDownload(path=offered_backup_file(context.settings, parameters.path["backup_id"]))
 
 
 def _get_host_state(context: ApplicationContext, parameters: RequestParameters) -> BaseModel:
@@ -1277,6 +1290,7 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
     portfolio_jobs: PortfolioJobsOfServer,
     backup_checks: BackupChecksSource,
     forwarder: HostForwarder | None = None,
+    busy: Callable[[], bool] = lambda: False,
 ) -> Mapping[str, Operation]:
     """Return the operation of each route in the table, keyed by the route's operation ID.
 
@@ -1361,6 +1375,8 @@ def operations(  # noqa: PLR0913 - each argument is one part of the server the c
         "list_host_backups": _list_host_backups,
         "get_host_backup": _get_host_backup,
         "get_host_state": _get_host_state,
+        "get_host_role": _get_host_role,
+        "get_host_work": _get_host_work(busy),
         "get_service_status": _get_service_status(sources, forwarder),
         "get_diagnostics": _get_diagnostics(sources),
         "stop_service": _stop_service(refresh_jobs, gate, stop_server),

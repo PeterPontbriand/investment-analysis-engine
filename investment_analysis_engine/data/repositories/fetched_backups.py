@@ -34,8 +34,13 @@ from investment_analysis_engine.data.repositories.backups import (
     BackupRecord,
     backup_file,
     backup_folder,
+    identity_of_file,
     list_backups,
+    restore_file,
 )
+
+HOST_SOURCE: Final = "host"
+"""The folder name of the backups copied from the Engine host."""
 
 FETCHED_FOLDER: Final = "fetched"
 """The folder, inside the backups folder of a database, that holds one folder of fetched backups per source."""
@@ -123,6 +128,9 @@ def _read_fetched(folder: Path, source: str, backup_id: str) -> HeldBackup:
             engine_version=str(data["engine_version"]),
             revision=None if revision is None else str(revision),
             size_bytes=database.stat().st_size,
+            database_id=None if data.get("database_id") is None else str(data["database_id"]),
+            failover_counter=int(data.get("failover_counter", 0)),
+            final=bool(data.get("final", False)),
         )
         return HeldBackup(record, str(data["sha256"]), source, str(data["source_name"]))
     except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -164,6 +172,18 @@ def offered_file(settings: ProjectSettings, backup_id: str, source: str | None) 
     if folder is None or backup_id not in {item.record.id for item in fetched_backups(settings, source)}:
         raise BackupNotFoundError("There is no backup with that identifier.")
     return folder / f"{backup_id}{_DATABASE_SUFFIX}"
+
+
+def restore_offered(settings: ProjectSettings, backup_id: str, source: str, engine_version: str) -> None:
+    """Replace the user's database with a backup fetched from another computer.
+
+    Raises:
+        BackupNotFoundError: If this Engine holds no such backup.
+        BackupIncompatibleError: If the backup is damaged or was made by a newer engine.
+        BackupFailedError: If the data being replaced could not be backed up; nothing is changed then.
+        DatabaseError: If the database is in use by another process.
+    """
+    restore_file(settings, offered_file(settings, backup_id, source), engine_version)
 
 
 def partial_path(settings: ProjectSettings, source: str) -> Path:
@@ -212,6 +232,9 @@ def keep_fetched(  # noqa: PLR0913 - each argument is one fact about the downloa
         "revision": record.revision,
         "sha256": sha256,
         "source_name": source_name,
+        "database_id": record.database_id or identity_of_file(partial),
+        "failover_counter": record.failover_counter,
+        "final": record.final,
     }
     os.replace(partial, folder / f"{record.id}{_DATABASE_SUFFIX}")
     description = folder / f"{record.id}{_DESCRIPTION_SUFFIX}"
@@ -257,6 +280,17 @@ def save_state(settings: ProjectSettings, source: str, text: str) -> None:
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         handle.write(text)
     os.replace(pending, folder / STATE_FILE)
+
+
+def read_state(settings: ProjectSettings, source: str) -> str | None:
+    """Return the state kept with ``source``'s backups as JSON text, or ``None`` when there is none."""
+    folder = fetched_folder(settings, source)
+    if folder is None:
+        return None
+    try:
+        return (folder / STATE_FILE).read_text(encoding="utf-8")
+    except OSError:
+        return None
 
 
 def source_name(settings: ProjectSettings, source: str) -> str:
@@ -351,6 +385,7 @@ def fetched_sources(settings: ProjectSettings) -> tuple[str, ...]:
 __all__ = [
     "FAILURES_FILE",
     "FETCHED_FOLDER",
+    "HOST_SOURCE",
     "STATE_FILE",
     "HeldBackup",
     "check_results",
@@ -368,8 +403,10 @@ __all__ = [
     "offered_backups",
     "offered_file",
     "partial_path",
+    "read_state",
     "record_failure",
     "remove_source",
+    "restore_offered",
     "save_check",
     "save_state",
     "source_name",

@@ -26,8 +26,8 @@ from investment_analysis_engine.application.host_connection import (
     connect,
     pull_from_host,
     read_connection,
-    sync_once,
 )
+from investment_analysis_engine.application.host_move import sync_once
 from investment_analysis_engine.application.service_store import load_store
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.core.clock import utc_now
@@ -76,8 +76,8 @@ def test_connect_confirms_a_number_and_copies_the_hosts_backup(
 
 
 def _shared_port(link_program: str) -> str:
-    state = Path(link_program).parent / "stand_in_link.json"
-    return str(json.loads(state.read_text(encoding="utf-8"))["port"])
+    state = Path(link_program).parent / "network.json"
+    return str(json.loads(state.read_text(encoding="utf-8"))["desk"]["port"])
 
 
 def test_a_refused_request_leaves_no_connection(host: ProjectSettings, tmp_path: Path, link_program: str) -> None:

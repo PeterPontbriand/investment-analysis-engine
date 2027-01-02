@@ -58,16 +58,23 @@ class HostBackupDocument(BaseModel):
     revision: str | None = Field(description="The revision of the database structure, when it is known.")
     size_bytes: int = Field(ge=0, description="The size of the database file.")
     sha256: str = Field(description="The SHA-256 of the database file, lower-case hexadecimal.")
+    database_id: str | None = Field(default=None, description="The identity of the database the backup holds.")
+    failover_counter: int = Field(
+        default=0, ge=0, description="The failover counter of the computer when the backup was made."
+    )
+    final: bool = Field(
+        default=False, description="Whether it is the last backup an Engine host made when the user stopped it."
+    )
 
 
 class HostBackupListDocument(BaseModel):
-    """The backups an Engine host offers, newest first."""
+    """The backups a computer offers, newest first: its own as the Engine host, or the copies it fetched."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
-    engine_name: str = outside_text(description="The name of the Engine host's computer.")
-    engine_version: str = Field(description="The version of the Engine host's engine.")
+    engine_name: str = outside_text(description="The name of the computer that answers.")
+    engine_version: str = Field(description="The version of the engine that answers.")
     backups: list[HostBackupDocument] = Field(description="The backups, newest first.")
 
 
@@ -115,6 +122,34 @@ class HostStateDocument(BaseModel):
     service_store: dict[str, JsonValue] = Field(
         description="The service store: users, databases, workspaces and clients, with token hashes and no token."
     )
+    counter: int = Field(default=0, ge=0, description="The failover counter of the Engine host.")
+    planned_since: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "The lowest failover counter from which every move of the Engine host was planned. A computer connected "
+            "at that counter or later follows the move by itself."
+        ),
+    )
+
+
+class HostRoleDocument(BaseModel):
+    """Whether a computer is an Engine host. It needs no token and answers nothing else."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
+    host: bool = Field(description="Whether the computer offers its Engine as the Engine host now.")
+    counter: int = Field(ge=0, description="The failover counter of an Engine host; zero for another computer.")
+
+
+class HostWorkDocument(BaseModel):
+    """Whether a refresh or a portfolio analysis runs or waits, which the move of the Engine host waits for."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1] = Field(default=1, description=SCHEMA_VERSION_TEXT)
+    busy: bool = Field(description="Whether a refresh or a portfolio analysis runs or waits.")
 
 
 __all__ = [
@@ -123,5 +158,7 @@ __all__ = [
     "HostComputerDocument",
     "HostConnectionDocument",
     "HostConnectionRequestedDocument",
+    "HostRoleDocument",
     "HostStateDocument",
+    "HostWorkDocument",
 ]

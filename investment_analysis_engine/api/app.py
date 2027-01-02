@@ -39,7 +39,8 @@ from investment_analysis_engine.application.backup_checks import NO_BACKUP_CHECK
 from investment_analysis_engine.application.backup_copies import BackupCopyError
 from investment_analysis_engine.application.context import ApplicationContext
 from investment_analysis_engine.application.forwarding import HostForwarder
-from investment_analysis_engine.application.host_connection import HostSync, active_connection
+from investment_analysis_engine.application.host_connection import active_connection
+from investment_analysis_engine.application.host_move import HostSync
 from investment_analysis_engine.application.jobs import JobLane
 from investment_analysis_engine.application.portfolio_jobs import PortfolioJobs
 from investment_analysis_engine.application.refresh import prepare_refresh
@@ -194,6 +195,7 @@ def create_app(  # noqa: PLR0913 - each argument is one part of the server the c
         portfolio_jobs=portfolio_jobs,
         backup_checks=(lambda: NO_BACKUP_CHECKS) if backup_checker is None else backup_checker.report,
         forwarder=forwarder,
+        busy=lane.is_busy,
     )
     app = Starlette(
         routes=[
