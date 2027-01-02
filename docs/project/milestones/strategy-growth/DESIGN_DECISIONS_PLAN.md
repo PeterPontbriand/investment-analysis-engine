@@ -21,8 +21,8 @@ sources. It serves the [Strategy growth](../../MASTER_PLAN.md#strategy-growth) w
 | 1 | [Plan record (DD.0)](#dd0-plan-record) | Complete | 2026-12-31 |
 | 2 | [Graham Number pilot (DD.1)](#dd1-graham-number-pilot) | Complete | 2027-01-01 |
 | 3 | [Every other strategy, and the checks (DD.2)](#dd2-every-other-strategy-and-the-checks) | Complete | 2027-01-02 |
-| 4 | [Results for well-known companies (DD.2a)](#dd2a-results-for-well-known-companies) | In progress | |
-| 5 | [Portfolio shows the section (DD.3)](#dd3-portfolio-shows-the-section) | Planned | |
+| 4 | [Results for well-known companies (DD.2a)](#dd2a-results-for-well-known-companies) | Complete | 2027-01-02 |
+| 5 | [Portfolio shows the section (DD.3)](#dd3-portfolio-shows-the-section) | Next | |
 | 6 | [Assistant shows the section (DD.4)](#dd4-assistant-shows-the-section) | Planned | |
 
 ## Work units
