@@ -35,8 +35,8 @@ This plan replaces the deferred slice [SVC.9, Remote access](../v0.2/service/SVC
 | 6 | [HOST.4a The connection between two Engines](#host4a--the-connection-between-two-engines) | Complete | 2026-12-30 |
 | 7 | [HOST.4b The connection target and forwarding](#host4b--the-connection-target-and-forwarding) | Complete | 2026-12-31 |
 | 8 | [HOST.5a Moving the role](#host5a--moving-the-role) | Complete | 2027-01-02 |
-| 9 | [HOST.5b A replaced host and leaving](#host5b--a-replaced-host-and-leaving) | Next | |
-| 10 | [HOST.7 The Suite and the apps](#host7--the-suite-and-the-apps) | Planned | |
+| 9 | [HOST.5b A replaced host and leaving](#host5b--a-replaced-host-and-leaving) | Complete | 2027-01-02 |
+| 10 | [HOST.7 The Suite and the apps](#host7--the-suite-and-the-apps) | Next | |
 | 11 | [HOST.6 Discovery on the network](#host6--discovery-on-the-network) | Deferred | |
 
 HOST.4a, HOST.4b, HOST.5a and HOST.5b use the Suite link, a separate service that pairs computers and carries requests between them
@@ -127,8 +127,8 @@ host (PI39).
 - **Problem:** an old host that returns still acts as the host, and a connected computer cannot leave.
 - **Decision:** HP7 and HP11.
 - **Scope:** the replaced host holds still; `ian host leave`.
-- **Branch:** `feat/host-5b-replaced-host`.
-- **Detail:** [Appendix A, Revision 13](#revision-13-moving-the-engine-host-hp1-to-hp12); ⚠ no slice plan yet.
+- **Branch:** `claude/project-thread-qjn5q1`.
+- **Detail:** the [spec](specs/host-5b.md).
 
 ### HOST.6 — Discovery on the network
 

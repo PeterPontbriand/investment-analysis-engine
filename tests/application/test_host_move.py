@@ -11,9 +11,17 @@ from typer.testing import CliRunner
 from investment_analysis_engine import cli, cli_support
 from investment_analysis_engine.application import host_connection
 from investment_analysis_engine.application.engine_host import caller_of_credential, read_host
-from investment_analysis_engine.application.host_connection import connect, read_connection
+from investment_analysis_engine.application.host_connection import (
+    BACKUPS_PATH,
+    HostClient,
+    HostRefusedError,
+    connect,
+    failover_headers,
+    read_connection,
+)
 from investment_analysis_engine.application.host_move import (
     HostMoveError,
+    client_to,
     designate,
     promote_from,
     role_of,
@@ -22,12 +30,13 @@ from investment_analysis_engine.application.host_move import (
     survey,
     sync_once,
 )
-from investment_analysis_engine.application.link import share
+from investment_analysis_engine.application.link import LinkError, open_engine, share
 from investment_analysis_engine.application.service_store import load_store
 from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.data.repositories import fetched_backups as fetched
 from investment_analysis_engine.data.repositories.backups import list_backups
 from investment_analysis_engine.data.repositories.failover import read_failover_counter
+from investment_analysis_engine.workspace_documents.engine_host import HostBackupListDocument, HostRoleDocument
 from tests._engine_pair import allow, served, settings_of, write_link_program
 
 
@@ -157,3 +166,87 @@ def test_the_commands_move_the_host(tmp_path: Path, monkeypatch: pytest.MonkeyPa
         assert promoted.startswith("0\n"), promoted
         assert "This computer is now the Engine host" in promoted
         assert read_host(lap.config_dir).offering
+
+
+def test_a_replaced_host_holds_still_until_the_user_says_which_data(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    desk, lap = (_computer(tmp_path, name) for name in ("desk", "lap"))
+    with _running(lap) as lap_port:
+        with _running(desk, offering=True) as desk_port:
+            _connect(lap, desk, desk_port)
+            sync_once(lap, lap_port)
+        _switch_off(tmp_path, "desk")
+        found = survey(lap)
+        promote_from(lap, found, found.candidates[0])
+        share(lap, lap_port)
+
+        backups_before = [item.id for item in list_backups(desk)]
+        with _running(desk) as desk_port:
+            sync_once(desk, desk_port)  # the old host returns, still marked as the host
+
+            state = read_host(desk.config_dir)
+            assert not state.offering
+            assert state.replaced is not None
+            assert (state.replaced.computer, state.replaced.counter) == ("lap", 1)
+            assert [item.id for item in list_backups(desk)] == backups_before
+            assert role_of(lap, "desk") == HostRoleDocument(host=False, counter=0)
+
+            def run(*arguments: str) -> str:
+                monkeypatch.setattr(cli_support, "settings", desk)
+                result = CliRunner().invoke(cli.app, list(arguments))
+                return f"{result.exit_code}\n{result.output}"
+
+            status = run("host", "status")
+            assert "lap replaced this computer" in status
+            kept = run("host", "use", "--this-computer")
+
+            assert kept.startswith("0\n"), kept
+            assert read_host(desk.config_dir).replaced is None
+            assert len(list_backups(desk)) == len(backups_before) + 1
+
+
+def test_a_computer_that_asks_with_a_higher_counter_makes_the_host_hold_still(tmp_path: Path) -> None:
+    desk, lap = (_computer(tmp_path, name) for name in ("desk", "lap"))
+    with _running(desk, offering=True) as desk_port, _running(lap):
+        _connect(lap, desk, desk_port)
+        connection = read_connection(lap.config_dir)
+        assert connection is not None
+        host_connection.save_connection(lap.config_dir, connection.model_copy(update={"counter": 5, "host": "tablet"}))
+        newer = read_connection(lap.config_dir)
+        assert newer is not None
+        client = client_to(lap, "desk", newer.credential)
+        with pytest.raises(HostRefusedError):
+            HostClient(open_engine(lap, "desk"), newer.credential, "desk", failover_headers(newer)).document(
+                "GET", BACKUPS_PATH, HostBackupListDocument
+            )
+
+        state = read_host(desk.config_dir)
+        assert state.replaced is not None
+        assert (state.replaced.computer, state.replaced.counter) == ("tablet", 5)
+        with pytest.raises(HostRefusedError):
+            client.document("GET", BACKUPS_PATH, HostBackupListDocument)
+
+
+def test_leaving_deletes_the_credential_and_keeps_the_copies(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    desk, lap = (_computer(tmp_path, name) for name in ("desk", "lap"))
+    with _running(desk, offering=True) as desk_port, _running(lap) as lap_port:
+        _connect(lap, desk, desk_port)
+        sync_once(lap, lap_port)
+        copies = [item.record.id for item in fetched.fetched_backups(lap, "host")]
+        assert copies
+        connection = read_connection(lap.config_dir)
+        assert connection is not None
+        assert connection.backup_key is not None
+
+        monkeypatch.setattr(cli_support, "settings", lap)
+        result = CliRunner().invoke(cli.app, ["host", "leave"])
+
+        assert result.exit_code == 0, result.output
+        assert read_connection(lap.config_dir) is None
+        assert fetched.read_state(lap, "host") is None
+        assert [item.record.id for item in fetched.fetched_backups(lap, "host")] == copies
+        store = load_store(lap.config_dir)
+        assert caller_of_credential(lap.config_dir, store, connection.backup_key) is None
+        with pytest.raises(LinkError):  # it no longer offers its engine on the link
+            open_engine(desk, "lap")

@@ -9,10 +9,11 @@ import http.client
 import json
 import logging
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import ClassVar, Final, Literal
+from urllib.parse import quote
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -44,6 +45,12 @@ CONNECTION_FILE_NAME: Final = "host-connection.json"
 CONNECTIONS_PATH: Final = "/v1/host/connections"
 BACKUPS_PATH: Final = "/v1/host/backups"
 STATE_PATH: Final = "/v1/host/state"
+
+FAILOVER_COUNTER_HEADER: Final = "IAN-Failover-Counter"
+"""The request header in which a connected computer says the failover counter of the host it knows."""
+
+FAILOVER_HOST_HEADER: Final = "IAN-Failover-Host"
+"""The request header that names the computer with that counter, as the link knows it."""
 
 REQUEST_TIMEOUT_SECONDS: Final = 30.0
 """How long one request to the Engine host may wait for the next bytes."""
@@ -110,6 +117,14 @@ def active_connection(folder: Path) -> Connection | None:
     return connection if connection is not None and connection.active else None
 
 
+def failover_headers(connection: Connection) -> dict[str, str]:
+    """Return the headers that tell a computer which failover counter this connected computer knows, and of whom."""
+    return {
+        FAILOVER_COUNTER_HEADER: str(connection.counter),
+        FAILOVER_HOST_HEADER: quote(connection.host, safe=" "),
+    }
+
+
 def use_this_computer(folder: Path) -> Connection | None:
     """Turn the apps back to this computer's own data. The connection and the copied backups stay.
 
@@ -140,17 +155,20 @@ def forget_connection(folder: Path) -> None:
 class HostClient:
     """Requests to the engine of another computer, at the address the link gave."""
 
-    def __init__(self, address: OpenedAddress, credential: str | None, name: str) -> None:
-        """Keep where to connect, the credential to present, and the host's name for messages."""
+    def __init__(
+        self, address: OpenedAddress, credential: str | None, name: str, headers: Mapping[str, str] | None = None
+    ) -> None:
+        """Keep where to connect, the credential to present, the host's name for messages and extra headers."""
         self._address = address
         self._credential = credential
         self._name = name
+        self._headers = dict(headers or {})
 
     def _open(
         self, method: str, path: str, body: bytes | None = None
     ) -> tuple[http.client.HTTPConnection, http.client.HTTPResponse]:
         host, _, port = self._address.address.rpartition(":")
-        headers = {"Host": self._address.host}
+        headers = {**self._headers, "Host": self._address.host}
         if self._credential is not None:
             headers["Authorization"] = f"Bearer {self._credential}"
         if body is not None:
@@ -261,7 +279,7 @@ def client_of(settings: ProjectSettings, connection: Connection) -> HostClient:
         LinkError: If the link cannot reach it.
     """
     address = open_engine(settings, connection.host)
-    return HostClient(address, connection.credential, connection.host)
+    return HostClient(address, connection.credential, connection.host, failover_headers(connection))
 
 
 def _host_counter(address: OpenedAddress, credential: str, computer: str) -> int:
@@ -278,6 +296,7 @@ def connect(
     *,
     show_number: Callable[[str], None],
     sleep: Callable[[float], None] = time.sleep,
+    previous: Connection | None = None,
 ) -> Connection:
     """Connect this computer to the Engine host ``computer``, by its name on the link.
 
@@ -289,6 +308,7 @@ def connect(
         computer: The host's name on the link.
         show_number: Shows the user the number to compare.
         sleep: Waits between two reads of the outcome.
+        previous: The credential and key a former host holds, tried like a kept connection when there is none.
 
     Raises:
         LinkError: If the link cannot reach the computer.
@@ -297,10 +317,10 @@ def connect(
     """
     folder = settings.config_dir
     address = open_engine(settings, computer)
-    kept = read_connection(folder)
+    kept = read_connection(folder) or previous
     if kept is not None:
         try:
-            listed = HostClient(address, kept.credential, computer).document(
+            listed = HostClient(address, kept.credential, computer, failover_headers(kept)).document(
                 "GET", BACKUPS_PATH, HostBackupListDocument
             )
         except HostRefusedError:
@@ -366,6 +386,8 @@ __all__ = [
     "BACKUPS_PATH",
     "CONNECTIONS_PATH",
     "CONNECTION_FILE_NAME",
+    "FAILOVER_COUNTER_HEADER",
+    "FAILOVER_HOST_HEADER",
     "STATE_PATH",
     "Connection",
     "ConnectionNotAllowedError",
@@ -376,6 +398,7 @@ __all__ = [
     "active_connection",
     "client_of",
     "connect",
+    "failover_headers",
     "forget_connection",
     "pull_from_host",
     "read_connection",

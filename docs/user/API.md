@@ -1249,6 +1249,15 @@ The new host takes over the old host's user, name and email, workspaces and conn
 registered applications, so no application registers again. Settings files, strategy settings included, do not travel.
 `promote` refuses while another computer is the host, and it never starts from an older or empty database by itself.
 
+A host that another computer replaced holds still. This happens when the role moved without it, for example while it
+was switched off. It learns this when it starts, every 10 minutes, and when a connected computer calls it. It then serves
+no other computer, its schedules wait, and `ian host status` names the computer that replaced it. It changes no data.
+`ian host use NAME` turns its applications to the host's data, and `ian host use --this-computer` keeps its own, which may
+be older. Either one backs up its data first. The engine never merges the two.
+
+`ian host leave` on a connected computer deletes its credential and backup key, stops offering its copies and returns to
+its own data. The copied backups stay. Run `ian host remove` on the host too.
+
 The engine service answers these calls. `POST /v1/host/connections` takes `{"computer_name": "..."}` and answers 202 with
 `request_id`, `number` and `expires_in_seconds`. `GET /v1/host/connections/{request_id}` answers `status`: `waiting`,
 `allowed`, `denied` or `expired`, and on `allowed`, once, the computer's `credential` and the `backup_key`. Neither call
@@ -1258,6 +1267,9 @@ is 409 `operation_in_progress`. A computer that does not offer its engine answer
 `GET /v1/host/backups`, `/v1/host/backups/{backup_id}` and `/v1/host/state` open only for a connected computer's
 credential or the backup key. An application's token gets 403 `scope_not_granted`. A connected computer answers them,
 with its copies of the host's backups, to the backup key only.
+
+A connected computer sends the failover counter it knows, and the host's name on the link, in the `IAN-Failover-Counter`
+and `IAN-Failover-Host` request headers. A host that reads a higher counter than its own answers 401 from then on.
 
 `GET /v1/host/role` takes no token and answers only `host` (whether the computer is the Engine host) and `counter`,
 which rises by one at each promotion. `GET /v1/host/work` answers `busy`, whether a refresh or a portfolio analysis runs

@@ -49,6 +49,9 @@ REQUEST_LIFETIME: Final = timedelta(minutes=2)
 NUMBER_DIGITS: Final = 6
 """The digits of the number both computers show."""
 
+BACKUP_KEY_CALLER_NAME: Final = "backup key"
+"""The name of the caller that presents the backup key."""
+
 BACKUP_OPERATIONS: Final = frozenset({"list_host_backups", "get_host_backup", "get_host_state"})
 """The operations a computer's credential and the backup key open."""
 
@@ -127,6 +130,15 @@ class Handover(BaseModel):
     counter: int
 
 
+class Replacement(BaseModel):
+    """Which computer took over this Engine host's role without it, and the failover counter it had."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    computer: str
+    counter: int
+
+
 class HostState(BaseModel):
     """What the host file holds."""
 
@@ -141,6 +153,8 @@ class HostState(BaseModel):
     planned_since: int = 0
     """The lowest failover counter from which every move of the role to this computer was planned."""
     handover: Handover | None = None
+    replaced: Replacement | None = None
+    """Set on a host that saw a higher counter: it holds still until the user says what to do."""
 
 
 def computer_name() -> str:
@@ -186,6 +200,7 @@ def offer(folder: Path, *, clock: Callable[[], datetime] = utc_now) -> None:
             "backup_key": key,
             "own": _own_credential(state, clock),
             "handover": None,
+            "replaced": None,
         }
         return state.model_copy(update=update), None
 
@@ -211,6 +226,7 @@ def take_over_role(
             "own": _own_credential(state, clock),
             "planned_since": planned_since,
             "handover": None,
+            "replaced": None,
         }
         return state.model_copy(update=update), None
 
@@ -236,6 +252,47 @@ def forget_handover(folder: Path) -> None:
         return state.model_copy(update={"handover": None}), None
 
     if read_host(folder).handover is not None:
+        _change(folder, change)
+
+
+def mark_replaced(folder: Path, computer: str, counter: int) -> None:
+    """Hold still as the Engine host, because ``computer`` took over the role with the higher ``counter``.
+
+    Nothing else changes: the data and the backups stay as they are.
+    """
+
+    def change(state: HostState) -> tuple[HostState, None]:
+        if not state.offering:
+            return state, None
+        update = {
+            "offering": False,
+            "pending": None,
+            "handover": None,
+            "replaced": Replacement(computer=computer, counter=counter),
+        }
+        return state.model_copy(update=update), None
+
+    _change(folder, change)
+
+
+def forget_replacement(folder: Path) -> None:
+    """Stop holding still, because the user said which data to use."""
+
+    def change(state: HostState) -> tuple[HostState, None]:
+        return state.model_copy(update={"replaced": None}), None
+
+    if read_host(folder).replaced is not None:
+        _change(folder, change)
+
+
+def forget_host_keys(folder: Path) -> None:
+    """Delete this computer's credential and backup key of an Engine host, when it leaves."""
+
+    def change(state: HostState) -> tuple[HostState, None]:
+        update = {"offering": False, "backup_key": None, "own": None, "pending": None, "handover": None}
+        return state.model_copy(update=update), None
+
+    if read_host(folder) != HostState():
         _change(folder, change)
 
 
@@ -384,7 +441,7 @@ def backup_key_caller(store: ServiceStore, key: str | None, presented: str) -> C
     return Caller(
         user_id=store.administrator().user_id,
         scopes=frozenset({Scope.READ}),
-        name="backup key",
+        name=BACKUP_KEY_CALLER_NAME,
         operations=BACKUP_OPERATIONS,
     )
 
@@ -404,6 +461,7 @@ def state_computers(state: HostState) -> list[HostComputerDocument]:
 
 
 __all__ = [
+    "BACKUP_KEY_CALLER_NAME",
     "BACKUP_OPERATIONS",
     "HOST_FILE_NAME",
     "HOST_LOCK_FILE_NAME",
@@ -419,9 +477,13 @@ __all__ = [
     "Handover",
     "OwnCredential",
     "PendingRequest",
+    "Replacement",
     "answer_request",
     "backup_key_caller",
     "forget_handover",
+    "forget_host_keys",
+    "forget_replacement",
+    "mark_replaced",
     "caller_of_credential",
     "computer_name",
     "connection_outcome",
