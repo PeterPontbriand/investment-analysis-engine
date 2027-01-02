@@ -16,6 +16,7 @@ from investment_analysis_engine.data.financial.facts import (
 )
 from investment_analysis_engine.data.financial.resolver import EARLIER_BASIS_MESSAGE, LeftOutObservation, LeftOutReason
 from investment_analysis_engine.data.sec_edgar.financial_facts import (
+    SEC_CONTINUING_OPERATING_CASH_FLOW_FIELD,
     SEC_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD,
     SEC_PROVIDER_ID,
 )
@@ -334,3 +335,16 @@ def test_the_intangible_assets_limitation_appears_only_when_the_broader_capex_co
     assert {item.normalized_capital_expenditures.provider_field for item in document.annual_observations} == {
         SEC_PRODUCTIVE_ASSETS_CAPITAL_EXPENDITURES_FIELD
     }
+
+
+def test_years_that_rest_on_continuing_operations_are_named_in_a_limitation() -> None:
+    result = _run({})
+    years = list(result.annual_observations)
+    for index in (-2, -1):
+        flow = replace(years[index].operating_cash_flow, provider_field=SEC_CONTINUING_OPERATING_CASH_FLOW_FIELD)
+        years[index] = replace(years[index], operating_cash_flow=flow)
+    document = build_fcf_growth_document(replace(result, annual_observations=tuple(years)))
+    assert document.limitations[1] == (
+        f"Operating cash flow for {years[-2].fiscal_year}, {years[-1].fiscal_year} is that of continuing operations "
+        "only, because the company's filings state no total for the year."
+    )

@@ -90,6 +90,25 @@ Per-share figures of a company that files form 20-F have this warning: `Figures 
 share may stand for more than one.` Such a company often lists depositary shares, and the application has not checked
 how many ordinary shares one stands for.
 
+### A company that moved to a new holding company
+
+A company can move its shares to a new holding company. Exxon Mobil did this on July 1, 2026. SEC's ticker list then
+names the new company, which has no annual report of its own for up to a year. The application uses the earlier
+company's annual report only when all of these hold:
+
+- The new company has filed no annual report.
+- One quarterly report is filed under both companies.
+- A quarterly report of the new company alone states the same stockholders' equity and the same number of common shares
+  as the earlier company's last annual report, for the date of that report. The business is then the same, and each old
+  share became one new share.
+
+Every strategy then reads the earlier company's reports under its usual rules. The result names both companies and says
+why the earlier report was used. When one of the conditions fails, the result says that the company has filed no annual
+report. A [CIK that you set yourself](GLOSSARY.md#cik) for the ticker is read as you set it.
+
+After the new company files its first annual report, only its own filings are read. A strategy that needs more years than
+those filings state then has fewer years to work with.
+
 ### Missing data
 
 Unknown or unavailable financial data does not silently become zero.
@@ -217,11 +236,21 @@ This is tangible book value per share, because Benjamin Graham did not count int
 
 A BVPS reported by a data source is usable only when its definition is understood. The SEC EDGAR calculation derives fiscal-year-end BVPS from compatible accounting evidence when a safe direct value is unavailable.
 
-A filing that tags no preferred stock concept at all does not by itself show that the company has none, and a missing preferred share count is never assumed to be zero. The SEC EDGAR calculation accepts zero preferred shares from the balance sheet of the filing. It does this when the equity lines that the filing states at the fiscal year-end add up exactly to total stockholders' equity. The lines are common stock (with additional paid-in capital, stated together or as two lines), retained earnings and accumulated other comprehensive income, less treasury stock. The sum is exact, with no tolerance. The calculation refuses zero preferred shares in these cases: a line is missing, a line would be counted twice, the filing states any preferred stock concept, or the lines fall short of total stockholders' equity. The lines fall short when preferred stock is part of the equity. Two other shapes also give zero: a filing that states only how many preferred shares are authorized or their par value, and a filing that states no preferred stock concept but gives both the issued and the treasury common shares. Company Facts leaves out what a filing states for each share class. In these two shapes the calculation therefore also reads the filing's own data file, and it refuses zero when that file shows preferred shares of the company. Noncontrolling interest is not a line, because total stockholders' equity excludes it. This applies to filings tagged in US GAAP only.
+#### Companies without preferred shares
+
+A missing preferred share count is never assumed to be zero. The SEC EDGAR calculation accepts zero preferred shares only on evidence from the newest annual report. A count from an older report is never used. Each of these is evidence:
+
+- **A stated zero.** The report states zero preferred shares outstanding or issued, or a preferred stock amount of zero, at the fiscal year-end. No other line may state preferred shares, an amount for them, or preferred dividends for the year.
+- **Equity lines that add up.** The equity lines at the fiscal year-end add up exactly to total stockholders' equity. The lines are common stock (with additional paid-in capital, stated together or as two lines), retained earnings and accumulated other comprehensive income, less treasury stock. The sum is exact, with no tolerance. It is not used when a line is missing or would be counted twice, or when the filing states any preferred stock concept. Noncontrolling interest is not a line, because total stockholders' equity excludes it.
+- **Authorized shares only.** The filing states only how many preferred shares are authorized, or their par value.
+- **Issued and treasury common shares.** The filing states no preferred stock concept, and gives both the issued and the treasury common shares.
+- **No figure at all.** The filing's own data file gives no figure above zero about preferred shares for the year or its end: no share, no amount and no dividend, for any share class or part of the company. The number of authorized shares and the par value do not count as such a figure.
+
+Company Facts leaves out what a filing states for each share class. Except when the equity lines add up, the calculation therefore also reads the filing's own data file, and it refuses zero when that file shows preferred shares of the company. A line of zero, such as a repurchase of nothing, does not point to preferred shares. The evidence names the rule that was used. This applies to filings tagged in US GAAP only.
 
 #### Companies with preferred shares
 
-Stockholders' equity includes preferred shares, so the SEC EDGAR calculation subtracts them. The preferred equity amount comes from the same annual report as stockholders' equity, for the same date and in US dollars. A filing can state two amounts:
+Stockholders' equity includes preferred shares, so the SEC EDGAR calculation subtracts them. The preferred equity amount comes from the same annual report as stockholders' equity, for the same date and in the same currency. A filing can state two amounts:
 
 - the liquidation preference, which is what preferred shareholders are owed if the company closes; and
 - the balance sheet amount.
@@ -234,12 +263,28 @@ Many companies state these amounts only for each class or series of preferred sh
 - Only the company's own shares count. An amount for a subsidiary, a pension plan or another part of the company is left out.
 - The liquidation preference must cover every class that has shares. It must not be smaller than a balance sheet amount that is not accepted.
 - The plain preferred stock amount of a class is also accepted when it is more than the par value of the shares of that class, by more than the rounding of the filing. It then includes paid-in capital. The shares are those outstanding, or else those issued, or else those authorized.
+- A report can state the liquidation preference of one share and no total. The price is then multiplied by the shares outstanding of each series, and the results are added. Every series that has shares must state its price, in the currency of the report.
+- The plain preferred stock amount is also accepted when the report says that the preferred shares have no par value, because the line then holds what investors paid. The report must also state a redemption price or a liquidation preference per share. The amount must be at least 90 percent of the lowest such price times the shares. The 90 percent leaves room for the costs of issuing the shares, and it rules out a token amount.
 
 The calculation subtracts the larger of the liquidation preference and the accepted balance sheet amount, or the one that is available. The result names the amount that was used. When the filing shows preferred shares and neither amount is available, or the filing states two different values for one amount, there is no book value and the result says that the preferred amount could not be established.
 
 Unpaid cumulative preferred dividends are added to the preferred equity amount, so they are subtracted too. They come from the same annual report, for the same date. Only an amount for the company as a whole is found. When a report states the unpaid dividends of each series of preferred shares and no total, they are not subtracted, and common shareholders' equity is lower than the figure shown. A stated liquidation preference can already include unpaid dividends. They are then subtracted twice, and the book value is lower than it should be.
 
 This applies to filings tagged in US GAAP. IFRS filers have their own rule, described below.
+
+#### Companies with several classes of common stock
+
+Some companies state a share count only for each class of common stock, such as Class A and Class B. Company Facts leaves such counts out, so the calculation reads them from the filing's own data file and adds them up. It does this only when all of these hold:
+
+- The company states one diluted earnings per share for the whole company. Each share then has the same claim on the earnings, whatever its class.
+- The ticker is the company's only common share that is traded, by the rule of [per-share figures of a company with several tickers](#per-share-figures-of-a-company-with-several-tickers).
+- Two or more classes each have one count for that date, and the filing states no count for the whole company.
+
+A count named only "common stock" is the company's whole when it equals the sum of the other classes, and a class of its own otherwise. The evidence lists the count of each class. Market capitalization values all the classes at the price of the traded one.
+
+#### A filing with no share count at the year-end
+
+When the annual report states no share count at the fiscal year-end, in any of the ways above, book value per share uses the count on the cover page of the same report. Its date must be on or after the fiscal year-end, by at most 185 days. The result gives the count's date. Shares bought back or issued between the two dates make the book value per share slightly different from its value at the year-end.
 
 #### Goodwill and other intangible assets
 
@@ -257,16 +302,26 @@ An IFRS filing is read the same way, from its lines for goodwill, for other inta
 
 #### Equity lines that a filing does not tag
 
-A US GAAP filing can tag only one of two equity lines: stockholders' equity, which excludes the noncontrolling interest, or total equity, which includes it. The SEC EDGAR calculation derives the missing line only where the filing's own figures prove it:
+A US GAAP filing can tag only one of two equity lines: stockholders' equity, which excludes the noncontrolling interest, or total equity, which includes it. The SEC EDGAR calculation derives the missing line only where the filing's own figures support it:
 
 ```text
 total equity          = stockholders' equity + noncontrolling interest (0 where none is tagged)
   accepted only when    total liabilities + temporary equity + total equity = total liabilities and equity
 
-stockholders' equity  = total equity - noncontrolling interest (which must be tagged, a zero included)
+stockholders' equity  = total equity - noncontrolling interest (where it is tagged, a zero included)
+                      = total equity                          (where nothing points to outside owners)
 ```
 
-Every figure comes from one filing, for one date, in one currency. The sum is exact, with no tolerance. A tagged line always wins over a derived one. A derived figure lists the figures it comes from. Nothing is derived for IFRS filings, because their lines are often rounded. Stockholders' equity can include preferred stock, so the rules for preferred stock above still apply.
+A filing can also tag no total of its liabilities, and then nothing can prove the sum. In that case, and only when nothing in the filing points to outside owners that the noncontrolling interest does not cover:
+
+```text
+total equity          = stockholders' equity + noncontrolling interest (0 where none is tagged)
+total liabilities     = total liabilities and equity - total equity
+```
+
+A filing points to outside owners when it tags an amount other than zero, at that date or for the year, for a noncontrolling interest, a minority interest, a redeemable interest or temporary equity. The missing line is then `unavailable`.
+
+Every figure comes from one filing, for one date, in one currency. Where a sum is the proof, it is exact, with no tolerance. A tagged line always wins over a derived one. A derived figure lists the figures it comes from. Nothing is derived for IFRS filings, because their lines are often rounded. Stockholders' equity can include preferred stock, so the rules for preferred stock above still apply.
 
 An IFRS filer's book value per share is the ordinary shareholders' equity per ordinary share, read from the XBRL instance of its anchor annual filing, because Company Facts does not keep the share class of an amount. All of these must hold, with exact equality and no tolerance, or the book value is `unavailable` with `unsupported_mapping`:
 
@@ -363,9 +418,14 @@ This section applies to every strategy that compares a calculated reference valu
 
 A compatible current market price is optional to either formula itself.
 
-Automatic share-unit verification currently covers only a single positively
-identified ordinary common-stock class in SEC domestic US GAAP `10-K` evidence
-for current requests, whether the filing calls it common stock or common shares.
+Automatic share-unit verification currently covers only current requests and SEC
+domestic US GAAP `10-K` evidence. The filing must register one class of ordinary
+common stock under the ticker, whether the filing calls it common stock, common
+shares or subordinate voting shares. The company can also have classes of common
+stock that are not traded. The filing must then state one diluted earnings per
+share for the whole company, and no class may state a different one. Each share
+then has the same claim on the earnings. A company with two traded classes, such
+as Alphabet, gets no comparison.
 A Canadian-listed ticker qualifies through its linked listing, when the filing
 registers the class under the linked US ticker. It checks original source values and contexts without
 replacing the financial inputs or changing the formula. Matching the sole
@@ -390,6 +450,17 @@ Interpretation:
 - positive → current price is below the selected reference value;
 - zero → current price equals the reference value;
 - negative → current price exceeds the reference value.
+
+### A stock split after the annual report
+
+Earnings and book value per share count the shares of the day the annual report was filed. A later stock split changes the price and leaves the report as it is. Before the two are compared, the application reads the data source's split history from the filing day to the day of the quote. It uses the same split rule as [market capitalization](#market-capitalization):
+
+- **A stock split:** the quote is multiplied by the split ratio, which puts it on the share basis of the report. After a 10-for-1 split, a quote of 71.00 becomes 710.00. The result shows both prices and the split. The reference value does not change.
+- **Any other adjustment, such as a spin-off:** the value is shown without a price relationship, and the result says why. The company that the report describes is then no longer the company that the price is for.
+- **A split between two of the reports used, or a split when you entered one of the figures yourself:** there is no price relationship, because the figures can be on different share bases.
+- **A split history that cannot be read:** there is no price relationship, and the result says so.
+
+A split is applied before a [currency conversion](#quotes-in-another-currency).
 
 The concise investor report describes this as a **price relationship** (for example, “25.00% below the Graham Number”) rather than requiring a reader to interpret an internal sign convention.
 
@@ -431,9 +502,9 @@ free_cash_flow_per_diluted_share =
     free_cash_flow / weighted_average_diluted_shares
 ```
 
-Operating cash flow is net cash provided by operating activities. Capital expenditures are normalized to a positive expenditure amount before subtraction because data sources may report cash outflows with different sign conventions. The normalization and the data source's original field remain in provenance.
+Operating cash flow is net cash provided by operating activities. A few companies state no total for some years, only the cash flow of their continuing operations. For those years that figure is used, and a limitation names the years. Capital expenditures are normalized to a positive expenditure amount before subtraction because data sources may report cash outflows with different sign conventions. The normalization and the data source's original field remain in provenance.
 
-The SEC concept for capital expenditures is property, plant and equipment purchases. Some filers, such as NVIDIA, report only the broader purchases of productive assets, which includes intangible assets such as software. For each company the analysis uses one of the two, never both: the one the filer reports for the longer run of consecutive recent years, and property and equipment when they tie. When the broader concept is used, the result says so in a limitation, because free cash flow can then be lower than with property and equipment alone.
+The SEC concept for capital expenditures is property, plant and equipment purchases. Some filers, such as NVIDIA, report only the broader purchases of productive assets, which includes intangible assets such as software. For each company the analysis uses one of the two, never both: the one the filer reports for the longer run of consecutive recent years, and property and equipment when they tie. A few filers, such as Verizon, report neither for the newest year, only purchases of other productive assets. That concept is then used, and it counts as a broader one. When a broader concept is used, the result says so in a limitation, because free cash flow can then be lower than with property and equipment alone.
 
 Weighted-average diluted shares must be positive and compatible with the same completed fiscal year. Ending shares outstanding are not silently substituted. A data source's precomputed “free cash flow” is not accepted merely because its label matches; the strategy derives FCF from its resolved components.
 
@@ -567,7 +638,7 @@ X4 = total_equity / total_liabilities                   (Z'')
 X5 = sales / total_assets                               (classic Z only)
 ```
 
-Every balance-sheet value is taken at the anchor filing's fiscal year-end. EBIT is the operating income of that fiscal year and sales is its revenue. Working capital is current assets less current liabilities, not an invested-capital figure. Total equity includes the noncontrolling interest (`StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` in us-gaap, `Equity` in ifrs-full). Where a US GAAP filing does not tag it, it is stockholders' equity plus the noncontrolling interest, where one is tagged, but only when total liabilities, temporary equity and that sum equal total liabilities and equity exactly (see [Equity lines that a filing does not tag](#equity-lines-that-a-filing-does-not-tag)). Total liabilities follow the shared rule of the balance sheet: the tagged total, or total assets less total equity where the filing tags none. The market capitalization is the shared one (see [Market capitalization](#market-capitalization)), which covers common shares. `preferred_equity` is the preferred share amount that the annual report states at its fiscal year-end ([companies with preferred shares](#companies-with-preferred-shares)), because a filing gives no market price for preferred shares. It is zero when the filing shows no preferred shares. When the filing shows preferred shares but no amount that can be relied on, X4 counts common shares only and the result has a warning.
+Every balance-sheet value is taken at the anchor filing's fiscal year-end. EBIT is the operating income of that fiscal year, or pretax income plus interest expense where the filing reports no operating income. Sales is the year's revenue. Working capital is current assets less current liabilities, not an invested-capital figure. Total equity includes the noncontrolling interest (`StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` in us-gaap, `Equity` in ifrs-full). Where a US GAAP filing does not tag it, it is stockholders' equity plus the noncontrolling interest, where one is tagged, and the balance sheet must support it (see [Equity lines that a filing does not tag](#equity-lines-that-a-filing-does-not-tag)). Total liabilities follow the shared rule of the balance sheet: the tagged total, or total assets less total equity where the filing tags none. The market capitalization is the shared one (see [Market capitalization](#market-capitalization)), which covers common shares. `preferred_equity` is the preferred share amount that the annual report states at its fiscal year-end ([companies with preferred shares](#companies-with-preferred-shares)), because a filing gives no market price for preferred shares. It is zero when the filing shows no preferred shares. When the filing shows preferred shares but no amount that can be relied on, X4 counts common shares only and the result has a warning.
 
 ### The models
 
@@ -740,7 +811,7 @@ scaled_share_count = share_count * product of the ratios of the split adjustment
                      of the two windows below, with after < ex_date <= adjustment_date
 ```
 
-- **Share count:** the common shares outstanding at fiscal year-end *t*, reported directly or as shares issued minus treasury shares at the same date. When no balance-sheet path gives a count at *t*, the single non-dimensional cover-page count of the anchor filing is used and the result says so. A year-end count dated other than *t* (an older year's count) is `unavailable` with `incompatible_period` and is never substituted. Conflicting counts, and per-class counts with no total, are `unavailable`. One combined count for several share classes is valued at the requested ticker's price.
+- **Share count:** the common shares outstanding at fiscal year-end *t*, reported directly as shares issued minus treasury shares at the same date, or as the sum of [every class of common stock](#companies-with-several-classes-of-common-stock). When no balance-sheet path gives a count at *t*, the cover-page count of the anchor filing is used, by the same rule for classes, and the result says so. A year-end count dated other than *t* (an older year's count) is `unavailable` with `incompatible_period` and is never substituted. Conflicting counts, and per-class counts that may not be added, are `unavailable`. One combined count for several share classes is valued at the requested ticker's price.
 - **Price:** the split-adjusted close, without dividend adjustment, on the last trading day on or before the boundary whose session had ended when the data source gave the history (see [finished closes](#finished-closes)).
 - **Currency conversion:** `rate` is the Bank of Canada's daily average rate in Canadian dollars per US dollar (`FXUSDCAD`), the newest one dated strictly before the price date, and at most 7 calendar days older. It is the rate rule of the price comparison ([currency conversion](GLOSSARY.md#currency-conversion)). The price date is the session date of the close, or without an as-of date the quote's date. Market capitalization is then in the filing currency. The evidence keeps the price as quoted, the rate, its date, when it was read and the converted price.
 - **Split adjustments in the price history:** `after` is the filing date of the filing that a year-end count was taken from, or the date of the cover page for a cover-page count. `adjustment_date` is the date up to which the data source adjusted the price. The split history of the data source reports splits and other adjustments alike (a spin-off appears as a ratio such as 0.9535). Only a split changes the share count, so the events apply in two windows. An event after the price date is always applied, whatever its ratio: it undoes the data source's adjustment of the historical close and never changes the market cap at the boundary. The application applies an event after `after` and not after the price date only when its ratio is a recognizable split ratio. A recognizable ratio is *p*-for-*q* with *p* in 2 to 10, 15, 20, 25, 30, 40, 50 or 100, *q* in 1 to 4 and *p* greater than *q*, or the reciprocal of one. Any other ratio, such as a spin-off or a stock dividend of 1.05, makes market cap `unavailable` with `ambiguous_fact`, naming the event. Without an as-of date the price date is the quote's date, so every event after the count's date is in the second window. A filing restates its counts for a split effective before it is issued, so such a split is not applied again.
@@ -757,12 +828,12 @@ scaled_share_count = share_count * product of the ratios of the split adjustment
 
 ```text
 gross_profit = reported gross profit, else sales - cost_of_revenue (both reported)
-EBIT         = reported operating income            (may be negative)
+EBIT         = reported operating income, else pretax income + interest expense (both reported; may be negative)
 D&A          = depreciation, depletion and amortization of the cash-flow statement
 EBITDA       = EBIT + D&A
 ```
 
-Gross profit is never taken from operating income; a filer that reports neither form has none. EBIT is never rebuilt from pretax income plus interest. When EBIT or D&A is missing, EBITDA is `unavailable` with `missing_fact`. Critical inputs: operating income (EBIT), D&A (EBITDA), and for gross profit either the reported figure or both sales and cost of revenue.
+Gross profit is never taken from operating income; a filer that reports neither form has none. EBIT is worked out from pretax income and interest expense only when the filing reports no operating income, and the result says so. It is `unavailable` when either part is missing. It then includes income from outside the main business. EBITDA always uses the reported operating income. When that or D&A is missing, EBITDA is `unavailable` with `missing_fact`. Critical inputs: operating income (EBIT), D&A (EBITDA), and for gross profit either the reported figure or both sales and cost of revenue.
 
 ### Total debt
 
@@ -887,11 +958,19 @@ See the [formula](#reference-value-price-comparison).
 
 ### A price is compared only when the share unit is verified
 
-The filing must show one class of ordinary common stock that matches the ticker. Otherwise the value is shown without a price relationship.
+The filing must show that the ticker is the company's only traded class of ordinary common stock, and that every class has the same earnings per share. Otherwise the value is shown without a price relationship.
 
-- **Why:** A depositary receipt or a second class can stand for a different number of shares.
+- **Why:** A depositary receipt or a second class can stand for a different number of shares, or have a different claim on the earnings.
 - **Rejected:** assuming that one quoted unit is one share.
 - **Source:** No published source. This is a project choice.
+
+### After a stock split, the price is put on the share basis of the annual report
+
+After any other adjustment, such as a spin-off, the value is shown without a price relationship. See the [rule](#a-stock-split-after-the-annual-report).
+
+- **Why:** A 10-for-1 split cuts the price to a tenth and leaves the filed earnings per share as they are. Without this step the share would look about 90% cheaper than it is.
+- **Rejected:** changing the filed figures, which are the evidence; and giving no comparison after any split, which would hide it for up to a year.
+- **Source:** [SEC, Stock Split](https://www.investor.gov/introduction-investing/investing-basics/glossary/stock-split): a split is "an increase in the number of shares of a corporation's stock without a change in the shareholders' equity", and its two-for-one example halves the price. Multiplying the quote is a project choice.
 
 ### The price is a recent quote, and a past date gets no comparison
 

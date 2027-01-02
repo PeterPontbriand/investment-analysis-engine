@@ -164,5 +164,5 @@ def test_an_issuer_that_tags_neither_capex_concept_is_typed_unavailable() -> Non
 
     assert result.status is CalculationStatus.INPUT_UNAVAILABLE
     assert result.reason_code is ReasonCode.MISSING_FACT
-    assert result.reason == "No usable capital_expenditures facts were returned."
+    assert result.reason == "The company's filings give no capital expenditures that can be used."
     assert result.observations == ()

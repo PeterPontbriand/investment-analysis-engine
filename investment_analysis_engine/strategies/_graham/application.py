@@ -15,6 +15,7 @@ from investment_analysis_engine.data.exchange_rate import ExchangeRates
 from investment_analysis_engine.data.financial.cache import InMemoryResolvedInputCache, ResolvedInputCacheProtocol
 from investment_analysis_engine.data.financial.quote_freshness import QuoteFreshnessPolicy
 from investment_analysis_engine.data.financial.resolver import InputResolver
+from investment_analysis_engine.data.market_data import DatedSplitAdjustedHistoryProvider
 
 
 def build_graham_resolver[ResolverT: InputResolver](
@@ -22,12 +23,14 @@ def build_graham_resolver[ResolverT: InputResolver](
     *,
     resolver_type: type[ResolverT],
     clock: Callable[[], datetime],
+    split_history: DatedSplitAdjustedHistoryProvider | None = None,
     cache: ResolvedInputCacheProtocol | None = None,
 ) -> ResolverT:
     """Build only the production provider capabilities needed by this invocation.
 
     ``clock`` must resolve to the run's own ``executed_at`` — the sole source for the resolver's quote-freshness
-    evaluation. It is never fed a point-in-time boundary.
+    evaluation. It is never fed a point-in-time boundary. ``split_history`` gives the stock splits since a filing, which
+    a price comparison needs.
     """
     return resolver_type(
         build_sec_production_provider(context),
@@ -35,4 +38,5 @@ def build_graham_resolver[ResolverT: InputResolver](
         clock=clock,
         quote_freshness_policy=QuoteFreshnessPolicy(timedelta(seconds=context.settings.quote_cache_ttl_seconds)),
         exchange_rates=ExchangeRates(BankOfCanadaClient(), context.exchange_rates, clock=clock),
+        split_history=split_history,
     )

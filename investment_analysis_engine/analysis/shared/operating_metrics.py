@@ -1,11 +1,10 @@
 """Gross profit, EBIT, depreciation and amortization, and EBITDA from reported annual figures.
 
 Each function is pure and takes the annual inputs of one fiscal year: a ``ResolvedInput``, or ``None`` when the filings
-report none for that year. None of them rebuilds a figure from another line: gross profit is never taken from operating
-income, and EBIT is never rebuilt from pretax income plus interest.
+report none for that year. Gross profit is never taken from operating income.
 
 - gross profit = the reported gross profit, else sales - cost of revenue when both are reported;
-- EBIT = reported operating income, which may be negative;
+- EBIT = reported operating income, which may be negative, else pretax income + interest expense when both are reported;
 - EBITDA = EBIT + depreciation and amortization.
 """
 
@@ -60,11 +59,35 @@ def compute_gross_profit(gross_profit: AnnualValue, sales: AnnualValue, cost_of_
     )
 
 
-def compute_ebit(operating_income: AnnualValue) -> MetricEvidence:
-    """Return the reported operating income as EBIT; a negative value is a valid number."""
-    if operating_income is None:
+def compute_ebit(
+    operating_income: AnnualValue, pretax_income: AnnualValue = None, interest_expense: AnnualValue = None
+) -> MetricEvidence:
+    """Return earnings before interest and taxes; a negative value is a valid number.
+
+    The reported operating income is EBIT. Where the filings report none, EBIT is what its name says: pretax income
+    plus interest expense, keeping both operands' provenance. Without either of those it is ``unavailable``.
+    """
+    if operating_income is not None:
+        return _finite(operating_income.value, (Operand("operating_income", operating_income),), "EBIT")
+    if pretax_income is None and interest_expense is None:
         return missing_annual("operating_income")
-    return _finite(operating_income.value, (Operand("operating_income", operating_income),), "EBIT")
+    if pretax_income is None or interest_expense is None:
+        absent = "pretax income" if pretax_income is None else "interest expense"
+        return unavailable(
+            ReasonCode.MISSING_FACT,
+            f"Operating income is not reported, and EBIT cannot be worked out without {absent}, which is not reported "
+            "either.",
+        )
+    result = _finite(
+        pretax_income.value + interest_expense.value,
+        (Operand("pretax_income", pretax_income), Operand("interest_expense", interest_expense)),
+        "EBIT",
+    )
+    return MetricEvidence(
+        result=result.result,
+        operands=result.operands,
+        diagnostics=("Operating income is not reported; EBIT is pretax income plus interest expense.",),
+    )
 
 
 def compute_depreciation_and_amortization(depreciation_and_amortization: AnnualValue) -> MetricEvidence:

@@ -289,7 +289,7 @@ def test_m10_an_eps_series_short_because_of_a_restatement_names_each_left_out_ye
     assembly = _assembly(growth, provider)
     assert assembly.status is CalculationStatus.INPUT_UNAVAILABLE
     assert assembly.reason is not None
-    assert "found 2 distinct period(s), need 3" in assembly.reason
+    assert "give only two that can be used" in assembly.reason
     assert f"FY2022 (ended 2022-06-30): {EARLIER_BASIS_MESSAGE}" in assembly.reason
     assert assembly.reason_code is ReasonCode.EARLIER_BASIS
     assert assembly.left_out_years == (

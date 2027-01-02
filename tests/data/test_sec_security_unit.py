@@ -235,16 +235,17 @@ def test_equity_total_is_required_and_conflicting_totals_still_reject() -> None:
         parsed.verify(equity_input())
 
 
-def test_financial_share_class_dimension_still_rejects() -> None:
+def test_an_amount_of_one_share_class_never_stands_for_the_company() -> None:
     markup = filing_markup().replace("g:StatementEquityComponentsAxis", "g:StatementClassOfStockAxis")
-    with pytest.raises(UnitMappingError, match="Class-specific financial input"):
-        parse_unit_document(markup, cik="21344", ticker="KO")
+    parsed = parse_unit_document(markup, cik="21344", ticker="KO")
+    assert parsed.verify(equity_input()) == ("balance",)
+    with pytest.raises(UnitMappingError, match="absent or contradictory"):
+        parsed.verify(replace(equity_input(), value=200))
 
 
 @pytest.mark.parametrize(
     ("old", "new"),
     [
-        ("Common Stock, $0.25 Par Value", "Class A Common Stock"),
         ("Common Stock, $0.25 Par Value", "American Depositary Shares"),
         ("Common Stock, $0.25 Par Value", "Preferred Stock"),
         ("1.875% Notes Due 2026", "Unrecognized Units"),
@@ -497,8 +498,8 @@ def test_the_canadian_wording_of_a_single_common_class_is_accepted(title: str) -
     "title",
     [
         "Common Shares, without par value, of Synthetic Limited",
-        "Class A Subordinate Voting Shares",
-        "Common Shares, $1 par value",
+        "Class A Limited Voting Shares",
+        "Common Shares, par value of some kind",
     ],
 )
 def test_other_share_titles_still_fail_closed(title: str) -> None:
@@ -696,14 +697,11 @@ def test_preferred_and_debt_securities_do_not_make_a_second_class(member: str, t
 @pytest.mark.parametrize(
     ("member", "title"),
     [
-        ("ClassBMember", "Class B Common Stock"),
-        ("OrdinaryMember", "Ordinary Shares"),
         ("AdsMember", "American Depositary Shares, each representing one preferred share"),
         ("PreferredMember", "Participating Preferred Stock"),
         ("RightsMember", "Common Stock Purchase Rights"),
         ("UnitsMember", "Corporate Units"),
         ("SharesMember", "Depositary Shares, each representing a 1/1,000th interest in a share"),
-        ("ClassCMember", "Class C Capital Stock"),
         ("ConvertibleMember", "Notes Convertible into Common Stock"),
     ],
 )
@@ -728,15 +726,203 @@ def test_a_preferred_figure_stated_for_a_preferred_series_is_accepted() -> None:
 
 
 @pytest.mark.parametrize(
-    ("concept", "member"),
+    ("member", "title"),
     [
-        ("CommonStockSharesOutstanding", "SeriesBPreferredStockMember"),
-        ("PreferredStockSharesOutstanding", "ClassBMember"),
+        ("ClassBMember", "Class B Common Stock"),
+        ("OrdinaryMember", "Ordinary Shares"),
+        ("ClassCMember", "Class C Capital Stock"),
     ],
 )
-def test_other_figures_stated_for_one_class_still_reject(concept: str, member: str) -> None:
-    with pytest.raises(UnitMappingError, match="Class-specific financial input"):
-        parse_unit_document(_series_figure(concept, member), cik="21344", ticker="KO")
+def test_a_second_listed_class_of_common_stock_still_rejects(member: str, title: str) -> None:
+    with pytest.raises(UnitMappingError, match="symbol or exchange is unverified"):
+        parse_unit_document(_registering((member, title, "KOX")), cik="21344", ticker="KO")
+    # The same is true when the company lists both classes under one symbol.
+    with pytest.raises(UnitMappingError, match="Single common class is not established"):
+        parse_unit_document(_registering((member, title, "KO")), cik="21344", ticker="KO")
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Common Stock, par value $.01 per share",
+        "Common Stock ($1.00 par value)",
+        "Common Stock, $.005 Par Value",
+        "Common Stock, Par Value $1.00",
+        "Common Stock, without Par Value",
+        "Common Shares (Par Value $1.00 Per Share)",
+        "Class A Common Stock, $0.000006 par value",
+        "Class A Common Stock, par value $0.001 per share",
+        "Class A Subordinate Voting Shares",
+    ],
+)
+def test_the_titles_of_well_known_companies_are_accepted(title: str) -> None:
+    markup = filing_markup().replace("Common Stock, $0.25 Par Value", title)
+    assert parse_unit_document(markup, cik="21344", ticker="KO").class_title == title.lower()
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "5.3% Debentures due September 15, 2035",
+        "1.150% Notes Due November 2028",
+        "3.250% EUR Notes due 2026",
+        "Synthetic Inc. 3.550% Global Notes due November 18, 2025",
+        "2.350% Fixed Rate Notes due 2028",
+        "Depositary Shares, each representing a 1/1000th interest in a share "
+        "of5.000% Perpetual Preferred Stock, Series A",
+    ],
+)
+def test_the_debt_and_preferred_titles_of_well_known_companies_are_passed_over(title: str) -> None:
+    parsed = parse_unit_document(_registering(("OtherMember", title, "KOX")), cik="21344", ticker="KO")
+    assert parsed.class_contexts == ("common",)
+
+
+def test_one_class_listed_on_two_exchanges_is_one_class() -> None:
+    markup = _registering(("CommonMember", "Common Stock, $0.25 Par Value", "KO"))
+    second = (
+        '<d:explicitMember dimension="dei:EntityListingsExchangeAxis">ko:NasdaqMember</d:explicitMember></x:segment>'
+    )
+    head, extra, tail = markup.partition('<x:context id="extra0">')
+    parsed = parse_unit_document(
+        head + extra + tail.replace("</x:segment>", second, 1).replace(">NYSE<", ">NASDAQ<"), cik="21344", ticker="KO"
+    )
+    assert parsed.class_contexts == ("common", "extra0")
+    assert parsed.listing_venue == "NASDAQ; NYSE"
+
+
+def _class_figure(concept: str, member: str, value: str, *, unit: str = "shares", namespace: str = "g") -> str:
+    """Return one figure that a filing states for a class at the balance-sheet date."""
+    context = f"{concept}{member}"
+    return (
+        f'<x:context id="{context}"><x:entity><x:identifier>0000021344</x:identifier>'
+        f'<x:segment><d:explicitMember dimension="g:StatementClassOfStockAxis">g:{member}</d:explicitMember>'
+        "</x:segment></x:entity><x:period><x:instant>2025-12-31</x:instant></x:period></x:context>"
+        f'<i:nonFraction name="{namespace}:{concept}" contextRef="{context}" unitRef="{unit}">{value}</i:nonFraction>'
+    )
+
+
+def _class_eps(value: int) -> str:
+    return (
+        '<x:context id="eps_b"><x:entity><x:identifier>0000021344</x:identifier>'
+        '<x:segment><d:explicitMember dimension="g:StatementClassOfStockAxis">g:CommonClassBMember</d:explicitMember>'
+        "</x:segment></x:entity><x:period><x:startDate>2025-01-01</x:startDate><x:endDate>2025-12-31</x:endDate>"
+        "</x:period></x:context>"
+        f'<i:nonFraction name="g:EarningsPerShareDiluted" contextRef="eps_b" unitRef="per">{value}</i:nonFraction>'
+    )
+
+
+def _two_classes(*more: str) -> str:
+    """Return a filing that counts its shares only for each of two classes, one of them listed."""
+    markup = filing_markup().replace("Common Stock, $0.25 Par Value", "Class A Common Stock")
+    for concept, value in (("CommonStockSharesIssued", 200), ("TreasuryStockCommonShares", 100)):
+        markup = markup.replace(
+            f'<i:nonFraction name="g:{concept}" contextRef="balance" unitRef="shares">{value}</i:nonFraction>', ""
+        )
+    counts = (
+        _class_figure("CommonStockSharesOutstanding", "CommonClassAMember", "90"),
+        _class_figure("CommonStockSharesOutstanding", "CommonClassBMember", "10"),
+    )
+    return markup.replace("</html>", "".join((*counts, *more)) + "</html>")
+
+
+def _class_count(member: str, value: int, concept: str = "us-gaap:CommonStockSharesOutstanding") -> ResolvedInput:
+    return replace(
+        equity_input(),
+        field_name="common_shares_outstanding",
+        value=value,
+        units="shares",
+        currency=None,
+        provider_field=f"{concept}[{member}]",
+    )
+
+
+@pytest.mark.parametrize("more", [(), (_class_eps(4),)])
+def test_several_classes_with_one_eps_and_one_listed_class_are_accepted(more: tuple[str, ...]) -> None:
+    parsed = parse_unit_document(_two_classes(*more), cik="21344", ticker="KO")
+    assert parsed.verify(eps_input()) == ("y2025",)
+    assert parsed.verify(_class_count("CommonClassAMember", 90)) == ("CommonStockSharesOutstandingCommonClassAMember",)
+    assert parsed.verify(_class_count("CommonClassBMember", 10)) == ("CommonStockSharesOutstandingCommonClassBMember",)
+    for wrong in (_class_count("CommonClassAMember", 10), _class_count("CommonClassCMember", 90)):
+        with pytest.raises(UnitMappingError, match="absent or contradictory"):
+            parsed.verify(wrong)
+
+
+def test_several_classes_with_different_earnings_still_reject() -> None:
+    with pytest.raises(UnitMappingError, match="do not share one EPS"):
+        parse_unit_document(_two_classes(_class_eps(5)), cik="21344", ticker="KO")
+    without_company_eps = _two_classes().replace("g:EarningsPerShareDiluted", "g:EarningsPerShareBasic")
+    with pytest.raises(UnitMappingError, match="do not share one EPS"):
+        parse_unit_document(without_company_eps, cik="21344", ticker="KO")
+
+
+def test_a_share_count_of_the_cover_page_is_checked() -> None:
+    cover = (
+        '<i:nonFraction name="dei:EntityCommonStockSharesOutstanding" contextRef="balance" unitRef="shares">'
+        "95</i:nonFraction>"
+    )
+    by_class = _class_figure("EntityCommonStockSharesOutstanding", "CommonClassBMember", "10", namespace="dei")
+    parsed = parse_unit_document(
+        filing_markup().replace("</html>", cover + by_class + "</html>"), cik="21344", ticker="KO"
+    )
+    concept = "dei:EntityCommonStockSharesOutstanding"
+    whole = replace(_class_count("x", 95), provider_field=concept)
+    assert parsed.verify(whole) == ("balance",)
+    assert source_accession(whole) == ACCESSION
+    assert parsed.verify(_class_count("CommonClassBMember", 10, concept)) == (
+        "EntityCommonStockSharesOutstandingCommonClassBMember",
+    )
+    with pytest.raises(UnitMappingError, match="absent or contradictory"):
+        parsed.verify(replace(whole, value=96))
+
+
+_XBRL_FORMATS = "http://www.xbrl.org/inlineXBRL/transformation/2020-02-12"
+_SEC_FORMATS = "http://www.sec.gov/inlineXBRL/transformation/2015-08-31"
+
+
+def _zero_preferred(formats: str, local: str, text: str) -> str:
+    fact = (
+        f'<i:nonFraction xmlns:t="{formats}" name="g:PreferredStockSharesOutstanding" contextRef="balance" '
+        f'unitRef="shares" format="t:{local}">{text}</i:nonFraction>'
+    )
+    return filing_markup().replace("</html>", fact + "</html>")
+
+
+@pytest.mark.parametrize(
+    ("formats", "local", "text"),
+    [
+        (_XBRL_FORMATS, "fixed-zero", "\u2014"),
+        (_XBRL_FORMATS, "fixed-zero", "no"),
+        (_XBRL_FORMATS, "zerodash", "-"),
+        (_XBRL_FORMATS, "numdash", "\u2013"),
+        (_SEC_FORMATS, "numwordsen", "None"),
+        (_SEC_FORMATS, "numwordsen", "no"),
+    ],
+)
+def test_a_zero_shown_as_a_sign_or_a_word_is_zero(formats: str, local: str, text: str) -> None:
+    parsed = parse_unit_document(_zero_preferred(formats, local, text), cik="21344", ticker="KO")
+    none = replace(_class_count("x", 0), provider_field="us-gaap:PreferredStockSharesOutstanding")
+    assert parsed.verify(none) == ("balance",)
+    with pytest.raises(UnitMappingError, match="absent or contradictory"):
+        parsed.verify(replace(none, value=1))
+
+
+@pytest.mark.parametrize(
+    ("formats", "local", "text"),
+    [(_XBRL_FORMATS, "fixed-zero", "12"), (_SEC_FORMATS, "numwordsen", "twelve"), (_SEC_FORMATS, "durwordsen", "no")],
+)
+def test_a_format_that_does_not_give_zero_is_refused(formats: str, local: str, text: str) -> None:
+    parsed = parse_unit_document(_zero_preferred(formats, local, text), cik="21344", ticker="KO")
+    with pytest.raises(UnitMappingError):
+        parsed.verify(replace(_class_count("x", 0), provider_field="us-gaap:PreferredStockSharesOutstanding"))
+
+
+def test_shares_counted_for_a_preferred_series_do_not_make_a_second_class() -> None:
+    for concept, member in (
+        ("CommonStockSharesOutstanding", "SeriesBPreferredStockMember"),
+        ("PreferredStockSharesOutstanding", "PreferenceSharesSeries19Member"),
+    ):
+        parsed = parse_unit_document(_series_figure(concept, member), cik="21344", ticker="KO")
+        assert parsed.class_contexts == ("common",)
 
 
 def _preferred_filing(amount: int, arrears: int = 0) -> str:
@@ -775,6 +961,51 @@ def test_the_preferred_amount_is_checked_against_the_filing(arrears: int) -> Non
         parsed.verify(preferred_input(101, arrears))
     with pytest.raises(UnitMappingError, match="absent or contradictory"):
         parsed.verify(preferred_input(100, arrears + 1))
+
+
+_PER_SHARE = "PreferredStockLiquidationPreference"
+
+
+def _preferred_by_series() -> str:
+    """Return a filing with two preferred series, each with its shares and the amount owed for one share."""
+    facts = "".join(
+        _class_figure("PreferredStockSharesOutstanding", member, str(shares))
+        + _class_figure(_PER_SHARE, member, str(price), unit="per")
+        + _class_figure("PreferredStockValue", member, str(stated), unit="usd")
+        for member, shares, price, stated in (("SeriesAMember", 4, 25, 60), ("SeriesCMember", 6, 50, 70))
+    )
+    return filing_markup().replace("</html>", facts + "</html>")
+
+
+def _series_input(concept: str, value: int, parts: str) -> ResolvedInput:
+    return replace(
+        preferred_input(value),
+        provider_field=f"us-gaap:{concept}",
+        notes=(f"amount_used={concept}", "preferred_dividends_in_arrears=0", f"share_classes[{concept}]={parts}"),
+    )
+
+
+@pytest.mark.parametrize(("concept", "first", "second"), [(_PER_SHARE, 100, 300), ("PreferredStockValue", 60, 70)])
+def test_the_preferred_amounts_of_each_series_are_checked(concept: str, first: int, second: int) -> None:
+    parsed = parse_unit_document(_preferred_by_series(), cik="21344", ticker="KO")
+    parts = f"SeriesAMember={first}; SeriesCMember={second}"
+    assert parsed.verify(_series_input(concept, first + second, parts))
+    with pytest.raises(UnitMappingError, match="do not add up"):
+        parsed.verify(_series_input(concept, first + second + 1, parts))
+    with pytest.raises(UnitMappingError, match="absent or contradictory"):
+        parsed.verify(_series_input(concept, first + second, f"SeriesAMember={second}; SeriesCMember={first}"))
+
+
+def test_one_price_times_all_preferred_shares_is_checked() -> None:
+    facts = (
+        '<i:nonFraction name="g:PreferredStockSharesIssued" contextRef="balance" unitRef="shares">4</i:nonFraction>'
+        f'<i:nonFraction name="g:{_PER_SHARE}" contextRef="balance" unitRef="per">25</i:nonFraction>'
+    )
+    parsed = parse_unit_document(filing_markup().replace("</html>", facts + "</html>"), cik="21344", ticker="KO")
+    source = replace(preferred_input(100), notes=(f"amount_used={_PER_SHARE}", "preferred_dividends_in_arrears=0"))
+    assert parsed.verify(source) == ("balance",)
+    with pytest.raises(UnitMappingError, match="absent or contradictory"):
+        parsed.verify(replace(source, value=99))
 
 
 def test_a_company_with_preferred_stock_gets_its_share_unit_check() -> None:

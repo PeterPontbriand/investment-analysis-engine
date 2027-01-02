@@ -39,9 +39,9 @@ runner = CliRunner()
 
 
 def _resolver_side_effect(
-    _context: object, *, resolver_type: type, cache: object = None, clock: object = None
+    _context: object, *, resolver_type: type, cache: object = None, clock: object = None, split_history: object = None
 ) -> object:
-    del cache, clock
+    del cache, clock, split_history
     if resolver_type is GrahamNumberInputResolver:
         return sec_labeled_number_resolver()
     return sec_labeled_growth_resolver()

@@ -77,16 +77,36 @@ def test_total_equity_adds_a_tagged_noncontrolling_interest_and_proves_temporary
     "values",
     [
         _MSFT | {"LiabilitiesAndStockholdersEquity": 758_377.0},
-        {name: value for name, value in _MSFT.items() if name != "Liabilities"},
         {name: value for name, value in _MSFT.items() if name != "LiabilitiesAndStockholdersEquity"},
     ],
-    ids=["off_by_one", "no_liabilities", "no_total"],
+    ids=["off_by_one", "no_total"],
 )
 def test_total_equity_is_unavailable_when_the_filing_does_not_prove_it(values: dict[str, float]) -> None:
     result = _series(_concepts(values), FinancialField.TOTAL_EQUITY, ends=(_Y25,))
 
     assert result.facts == ()
     assert _reasons(result) == {_Y25: InstantAbsenceReason.NOT_TAGGED}
+
+
+_NO_LIABILITIES = {name: value for name, value in _MSFT.items() if name != "Liabilities"}
+
+
+def test_a_balance_sheet_with_no_total_of_liabilities_gives_both_totals() -> None:
+    equity = _series(_concepts(_NO_LIABILITIES), FinancialField.TOTAL_EQUITY, ends=(_Y25,))
+    liabilities = _series(_concepts(_NO_LIABILITIES), FinancialField.TOTAL_LIABILITIES, ends=(_Y25,))
+    assert [fact.value for fact in equity.facts] == [442_387.0]
+    assert [fact.value for fact in liabilities.facts] == [315_989.0]
+
+    shared = _concepts(_NO_LIABILITIES | {"MinorityInterest": 1_000.0})
+    assert _series(shared, FinancialField.TOTAL_EQUITY, ends=(_Y25,)).facts[0].value == 443_387.0
+    assert _series(shared, FinancialField.TOTAL_LIABILITIES, ends=(_Y25,)).facts[0].value == 314_989.0
+
+
+@pytest.mark.parametrize("name", [_REDEEMABLE, "TemporaryEquityCarryingAmountAttributableToParent"])
+def test_an_amount_of_outside_owners_that_has_no_place_leaves_both_totals_unavailable(name: str) -> None:
+    for field in (FinancialField.TOTAL_EQUITY, FinancialField.TOTAL_LIABILITIES):
+        assert _series(_concepts(_NO_LIABILITIES | {name: 5.0}), field, ends=(_Y25,)).facts == ()
+        assert len(_series(_concepts(_NO_LIABILITIES | {name: 0.0}), field, ends=(_Y25,)).facts) == 1
 
 
 def test_total_equity_terms_come_from_one_filing_in_one_currency_without_a_conflict() -> None:
@@ -139,8 +159,13 @@ def test_stockholders_equity_is_total_equity_less_a_stated_noncontrolling_intere
     ]
 
 
-def test_stockholders_equity_needs_the_noncontrolling_interest_and_a_tagged_line_wins() -> None:
-    assert _equity({_TOTAL: 21_318.0}) == ()
+def test_total_equity_alone_is_stockholders_equity_only_when_nothing_belongs_to_outside_owners() -> None:
+    (alone,) = _equity({_TOTAL: 21_318.0})
+    assert (alone.value, alone.provider_field) == (21_318.0, f"us-gaap:{_TOTAL}")
+    assert _equity({_TOTAL: 21_318.0, "NetIncomeLossAttributableToNoncontrollingInterest": 7.0}) == ()
+
+
+def test_a_tagged_stockholders_equity_wins() -> None:
     tagged = _equity(_CAT | {_PARENT: 21_000.0})
     assert [(fact.value, fact.source_facts) for fact in tagged] == [(21_000.0, ())]
 

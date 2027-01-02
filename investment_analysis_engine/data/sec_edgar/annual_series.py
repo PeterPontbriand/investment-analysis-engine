@@ -54,12 +54,12 @@ US_GAAP_ANNUAL_CONCEPTS: Final[Mapping[FinancialField, tuple[str, ...]]] = {
         "DepreciationAndAmortization",
         "DepreciationAmortizationAndAccretionNet",
     ),
-    FinancialField.INTEREST_EXPENSE: ("InterestExpense", "InterestExpenseNonoperating"),
+    FinancialField.INTEREST_EXPENSE: ("InterestExpense", "InterestExpenseNonoperating", "InterestAndDebtExpense"),
     FinancialField.PRETAX_INCOME: (
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
     ),
     FinancialField.INCOME_TAX_EXPENSE: ("IncomeTaxExpenseBenefit",),
-    FinancialField.NET_INCOME: ("NetIncomeLoss",),
+    FinancialField.NET_INCOME: ("NetIncomeLoss", "NetIncomeLossAvailableToCommonStockholdersBasic"),
 }
 IFRS_ANNUAL_CONCEPTS: Final[Mapping[FinancialField, tuple[str, ...]]] = {
     FinancialField.SALES: ("Revenue", "RevenueFromContractsWithCustomers"),

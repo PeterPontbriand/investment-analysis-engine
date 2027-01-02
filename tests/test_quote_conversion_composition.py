@@ -13,10 +13,12 @@ from investment_analysis_engine.data.exchange_rate import USD_CAD_SERIES, Exchan
 from investment_analysis_engine.data.financial.cache import InMemoryResolvedInputCache
 from investment_analysis_engine.data.financial.facts import FinancialFactRequest, FinancialUnit, ProviderFact
 from investment_analysis_engine.data.financial.production import ProductionFinancialFactsProvider
+from investment_analysis_engine.data.market_data import SplitEvent
 from investment_analysis_engine.data.sec_edgar.financial_facts import SecEdgarFinancialFactsAdapter
 from investment_analysis_engine.strategies.graham_growth.calculation import GrahamGrowthInputResolver
 from investment_analysis_engine.strategies.graham_number.calculation import GrahamNumberInputResolver
 from tests._us_gaap_instance import serve_us_gaap
+from tests.analysis.shared.test_quote_split_adjustment import Splits
 from tests.data.test_exchange_rate import Source
 from tests.data.test_sec_security_unit import NOW, FilingFixture
 
@@ -60,6 +62,7 @@ def _run(
     currency: str = "CAD",
     rates: Source | None = None,
     store: InMemoryRateStore | None = None,
+    splits: Splits | None = None,
 ) -> dict[str, object]:
     fixture = FilingFixture()
     sec = SecEdgarFinancialFactsAdapter(
@@ -73,7 +76,11 @@ def _run(
     resolver_type = GrahamGrowthInputResolver if command == "graham-growth" else GrahamNumberInputResolver
     exchange_rates = ExchangeRates(rates or Source(RATES), store, clock=lambda: NOW)
     resolver = resolver_type(
-        provider, cache=InMemoryResolvedInputCache(clock=lambda: NOW), clock=lambda: NOW, exchange_rates=exchange_rates
+        provider,
+        cache=InMemoryResolvedInputCache(clock=lambda: NOW),
+        clock=lambda: NOW,
+        exchange_rates=exchange_rates,
+        split_history=splits,
     )
     arguments = [command, "KO", "--no-cache", *flags]
     if command == "graham-growth":
@@ -181,3 +188,46 @@ def test_another_currency_stays_unavailable_as_before() -> None:
     assert isinstance(comparison, dict)
     assert (comparison["status"], comparison["reason"]) == ("unavailable", "currency_mismatch")
     assert "valuation and quote currencies differ" in str(_run("graham-number", currency="EUR")["stdout"])
+
+
+@pytest.mark.parametrize("command", ["graham-number", "graham-growth"])
+def test_a_split_after_the_report_puts_the_quote_on_the_basis_of_the_report(command: str) -> None:
+    splits = Splits(SplitEvent(date(2026, 6, 1), 10.0), adjusted=NOW.date())
+    payload = _run(command, "--json", splits=splits)
+    comparison, result, inputs = payload["price_comparison"], payload["result"], payload["inputs"]
+    assert isinstance(comparison, dict)
+    assert isinstance(result, dict)
+    assert isinstance(inputs, dict)
+    reference = result["maximum_indicated_price" if command == "graham-number" else "growth_value"]
+    assert comparison["status"] == "available"
+    assert comparison["percent"] == pytest.approx((reference - 710.0 / 1.42) / reference * 100)
+    notes = inputs["current_price"]["notes"]
+    assert "split_original_quote=71.0" in notes
+    assert "split_applied=2026-06-01 10.0" in notes
+    assert "fx_original_quote=710.0" in notes
+
+
+def test_the_text_says_that_the_quote_was_multiplied_for_a_split() -> None:
+    splits = Splits(SplitEvent(date(2026, 6, 1), 10.0), adjusted=NOW.date())
+    stdout = " ".join(str(_run("graham-number", currency="USD", splits=splits)["stdout"]).split())
+    assert (
+        "Quote multiplied by 10, from 71.00 to 710.00, because the stock split after the annual report was filed: "
+        "2026-06-01 (10-for-1)." in stdout
+    )
+
+
+@pytest.mark.parametrize("command", ["graham-number", "graham-growth"])
+def test_a_spin_off_after_the_report_leaves_the_value_without_a_comparison(command: str) -> None:
+    splits = Splits(SplitEvent(date(2026, 6, 1), 6.665), adjusted=NOW.date())
+    payload = _run(command, "--json", currency="USD", splits=splits)
+    comparison, result = payload["price_comparison"], payload["result"]
+    assert isinstance(comparison, dict)
+    assert isinstance(result, dict)
+    assert (comparison["status"], comparison["reason"], comparison["percent"]) == (
+        "unavailable",
+        "share_basis_changed",
+        None,
+    )
+    assert result["maximum_indicated_price" if command == "graham-number" else "growth_value"] is not None
+    stdout = " ".join(str(_run(command, currency="USD", splits=splits)["stdout"]).split())
+    assert "it may be a spin-off" in stdout

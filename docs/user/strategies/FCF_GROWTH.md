@@ -237,8 +237,8 @@ When evidence from a supported data source supplies an instrument name, the head
 
 The analysis takes annual financial facts from SEC EDGAR. Required evidence includes:
 
-- net cash provided by operating activities;
-- capital expenditures, normalized to a positive expenditure amount: purchases of property and equipment or, for a filer that reports only the broader purchases of productive assets, that concept (the result then states a limitation, because the broader concept includes intangible assets);
+- net cash provided by operating activities, or that of continuing operations for a year with no total (the result then states a limitation that names the year);
+- capital expenditures, normalized to a positive expenditure amount: purchases of property and equipment or, for a filer that reports only the broader purchases of productive assets or of other productive assets, that concept (the result then states a limitation, because a broader concept includes intangible assets);
 - diluted EPS; and
 - weighted-average diluted shares.
 
@@ -302,7 +302,8 @@ These are the choices that can change a pass, a fail or a growth rate or whether
 Capital expenditures are what a company spends on buildings, equipment and similar assets.
 
 - **Why:** This is the usual calculation, and both figures are in every cash flow statement.
-- **Rejected:** a free cash flow figure that a company or a data service calculates in its own way.
+- **Rejected:** a free cash flow figure that a company or a data service calculates in its own way, or refusing a company because it uses another name for one of the two figures.
+- **Limit:** A few companies report a slightly different figure, such as spending that includes software, or cash from continuing operations only. The result then says so.
 - **Source:** [SEC staff, "Non-GAAP Financial Measures"](https://www.sec.gov/corpfin/non-gaap-financial-measures), question 102.07: free cash flow "is typically calculated as cash flows from operating activities" less capital expenditures, and it "does not have a uniform definition."
 
 ### A pass needs growth in both free cash flow and earnings

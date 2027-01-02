@@ -148,7 +148,7 @@ def test_cli_reopens_cache_without_refetch(configured_database: Path, strategy: 
         assert second.exit_code == 0, second.output
     assert not first.stderr
     assert not second.stderr
-    assert len(databases) == (4 if strategy == "fcf-growth" else 2)  # FCF-Growth also opens the historical store
+    assert len(databases) == 4  # the cache of financial inputs and the historical store, for each of the two runs
     for instance in databases:
         with pytest.raises(RuntimeError, match="closed"), instance.read():
             pass
@@ -158,7 +158,7 @@ def test_cli_reopens_cache_without_refetch(configured_database: Path, strategy: 
     assert cached
     for fact in cached:
         assert fact["origin_source_kind"] in ("provider", "derived")
-        assert fact["cache_schema_version"] == (2 if strategy.startswith("graham-") else 4)
+        assert fact["cache_schema_version"] == (3 if strategy.startswith("graham-") else 4)
         original = next(
             node
             for node in first_nodes

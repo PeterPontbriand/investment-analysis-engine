@@ -137,7 +137,8 @@ NUMBER_PATHS: dict[str, tuple[Callable[[], GrahamNumberAnalysis], Path]] = {
         Path(
             CalculationStatus.NOT_APPLICABLE,
             ReasonCode.NONPOSITIVE_INPUT,
-            "Book value per common share is zero (0.00 (currency unspecified)), so the Graham Number does not apply.",
+            "Book value per common share, which leaves out goodwill and other intangible assets, is zero "
+            "(0.00 (currency unspecified)), so the Graham Number does not apply.",
         ),
     ),
     "only_overrides": (
