@@ -34,6 +34,7 @@ from investment_analysis_engine.core.analysis_status import CalculationStatus
 from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.data.repositories.database_identity import read_open_database_id
 from investment_analysis_engine.data.repositories.exchange_rates import SQLiteExchangeRateRepository
+from investment_analysis_engine.data.repositories.filing_facts import SQLiteFilingFactsRepository
 from investment_analysis_engine.data.repositories.listing_links import SQLiteListingLinkRepository
 from investment_analysis_engine.data.repositories.readiness import ensure_database_ready
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
@@ -177,6 +178,7 @@ def execute_portfolio_analysis(
         stored = replace(
             context,
             listing_links=SQLiteListingLinkRepository(database),
+            filing_facts=SQLiteFilingFactsRepository(database),
             exchange_rates=SQLiteExchangeRateRepository(database),
         )
         return _run(stored, prepared, cancellation, on_progress, SQLitePortfolioAnalysisRepository(database))

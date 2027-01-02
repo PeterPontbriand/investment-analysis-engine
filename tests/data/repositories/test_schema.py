@@ -59,6 +59,7 @@ EXPECTED_COLUMNS = {
         "portfolio_analysis_id analysis_id method_id outcome completed_at return_currency run_schema_version "
         "config_schema_version method_version result_schema_version evidence_codec_version envelope_json"
     ),
+    "filing_facts": "accession cik reading_version facts_json",
 }
 
 

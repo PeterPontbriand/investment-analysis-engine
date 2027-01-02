@@ -18,6 +18,7 @@ from investment_analysis_engine.analysis.base_analyzer import AnalysisContext, B
 from investment_analysis_engine.analysis.shared.anchor_filing import (
     AnchorFilingEvidence,
     assess_anchor_filing,
+    filing_source_warnings,
     stale_anchor_warnings,
 )
 from investment_analysis_engine.analysis.shared.applicability import (
@@ -493,6 +494,7 @@ class AltmanAnalyzer(BaseAnalyzer[AltmanResult]):
             input_failure=None,
             warnings=(
                 *stale_anchor_warnings(filing, context.effective_as_of),
+                *filing_source_warnings(inputs),
                 *((_PREFERRED_LEFT_OUT,) if isinstance(preferred, InputUnavailable) else ()),
             ),
             diagnostics=(f"Model {model.value} was selected for the industry class {industry_class.value}.",),

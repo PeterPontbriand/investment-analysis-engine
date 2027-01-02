@@ -391,6 +391,13 @@ PREFERRED_ARREARS_NOTE = "preferred_dividends_in_arrears="
 PREFERRED_CLASSES_NOTE = "preferred_share_classes="
 """The start of the evidence note that says why no share class of a filing holds preferred shares, beside a zero."""
 
+READ_FROM_FILING_NOTE = "source_document=filing_instance"
+EARLIER_COMPANY_NOTE = "earlier_company"
+"""Names the note that says, in one sentence, that a fact comes from the company a new holding company replaced."""
+EARLIER_COMPANY_CIK_NOTE = "earlier_company_cik"
+"""Names the note that gives the ten-digit CIK of that earlier company."""
+"""The note of a fact read from an annual report's own XBRL data because SEC's Company Facts lacked the report."""
+
 UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE: Final = (
     "The company has preferred shares, and the amount of preferred equity could not be established from the annual "
     "report."

@@ -855,3 +855,23 @@ portfolio_analysis_runs = sa.Table(
     ),
     sa.Index("ix_portfolio_analysis_runs_completed_at", "completed_at", "portfolio_analysis_id"),
 )
+
+filing_facts = sa.Table(
+    "filing_facts",
+    metadata,
+    sa.Column("accession", sa.TEXT(), nullable=False),
+    sa.Column("cik", sa.TEXT(), nullable=False),
+    sa.Column("reading_version", sa.INTEGER(), nullable=False),
+    sa.Column("facts_json", sa.TEXT(), nullable=False),
+    sa.PrimaryKeyConstraint("accession", name="pk_filing_facts"),
+    sa.CheckConstraint("length(trim(accession)) > 0", name="ck_filing_facts_accession_nonempty"),
+    sa.CheckConstraint("length(trim(cik)) > 0", name="ck_filing_facts_cik_nonempty"),
+    sa.CheckConstraint(
+        "typeof(reading_version) = 'integer' AND reading_version >= 1",
+        name="ck_filing_facts_reading_version_range",
+    ),
+    sa.CheckConstraint(
+        "json_valid(facts_json) AND json_type(facts_json) = 'object'",
+        name="ck_filing_facts_facts_json_object",
+    ),
+)

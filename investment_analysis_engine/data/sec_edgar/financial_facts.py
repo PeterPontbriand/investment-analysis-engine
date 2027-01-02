@@ -23,8 +23,11 @@ from investment_analysis_engine.data.base_client import DataFetchError
 from investment_analysis_engine.data.financial.facts import (
     ANNUAL_PERIOD_FIELDS,
     COVER_PAGE_BASIS,
+    EARLIER_COMPANY_CIK_NOTE,
+    EARLIER_COMPANY_NOTE,
     PREFERRED_ARREARS_NOTE,
     PREFERRED_CLASSES_NOTE,
+    READ_FROM_FILING_NOTE,
     SHARE_COUNT_SERIES_FIELD,
     UNESTABLISHED_INTANGIBLE_AMOUNT_MESSAGE,
     UNESTABLISHED_PREFERRED_AMOUNT_MESSAGE,
@@ -86,6 +89,12 @@ from investment_analysis_engine.data.sec_edgar.cover_listing import (
     read_cover_listing,
     read_renamed_listing,
 )
+from investment_analysis_engine.data.sec_edgar.earlier_company import (
+    QUARTERLY_FORM,
+    EarlierCompany,
+    candidate_ciks,
+    states_the_same_year_end,
+)
 from investment_analysis_engine.data.sec_edgar.filing_document import (
     FilingFetcher,
     FilingHeaderFetcher,
@@ -95,6 +104,14 @@ from investment_analysis_engine.data.sec_edgar.filing_document import (
     fetch_filing_header,
     filing_header_url,
     filing_url,
+)
+from investment_analysis_engine.data.sec_edgar.filing_facts import (
+    FilingFacts,
+    FilingFactsStore,
+    FilingReference,
+    InMemoryFilingFactsStore,
+    add_filing_facts,
+    read_filing_facts,
 )
 from investment_analysis_engine.data.sec_edgar.filing_header import (
     AsFiledSicResolution,
@@ -565,6 +582,7 @@ class SecEdgarFinancialFactsAdapter:
         listing_source: ListingSource | None = None,
         listing_links: ListingLinkStore | None = None,
         request_limiter: RequestLimiter | None = None,
+        filing_facts: FilingFactsStore | None = None,
     ) -> None:
         """Initialize the adapter with injectable transport, clock, and SEC identity.
 
@@ -575,9 +593,10 @@ class SecEdgarFinancialFactsAdapter:
         ``listing_source`` reads the US listing of a Canadian-listed ticker's share class; with it, a ticker on a
         Canadian venue that neither an override nor SEC's ticker file names is read as the SEC filer of that US
         listing, when SEC's ticker file lists the US ticker under one CIK. ``listing_links`` keeps each answer, and is
-        held in memory when not given. With ``request_limiter``, every SEC request, whichever fetcher makes it, first
-        waits for a slot of that limiter; the composition root gives the limiter that every engine process of the
-        computer shares.
+        held in memory when not given. ``filing_facts`` keeps what was read from an annual report that Company Facts
+        lacks, and is held in memory when not given. With ``request_limiter``, every SEC request, whichever fetcher
+        makes it, first waits for a slot of that limiter; the composition root gives the limiter that every engine
+        process of the computer shares.
         """
         if request_limiter is not None:
             json_fetcher = limited(json_fetcher, request_limiter)
@@ -596,6 +615,9 @@ class SecEdgarFinancialFactsAdapter:
         self._cover_policy = cover_policy or CoverReaderPolicy()
         self._cover_texts: dict[tuple[str, str], tuple[str, str, datetime]] = {}
         self._instance_fetcher = instance_fetcher
+        self._filing_facts: FilingFactsStore = filing_facts if filing_facts is not None else InMemoryFilingFactsStore()
+        self._read_from_filing: set[str] = set()
+        self._no_filing_facts: set[str] = set()
         self._ifrs_evidence: dict[str, IfrsEquityEvidence | IfrsEquityRefusal] = {}
         self._last_instance: tuple[str, bytes | None] | None = None
         self._class_shares: dict[tuple[str, date | None], ClassShareCount | None] = {}
@@ -609,6 +631,8 @@ class SecEdgarFinancialFactsAdapter:
             listing_links if listing_links is not None else InMemoryListingLinkStore()
         )
         self._linked: dict[str, ListingLinkRecord] = {}
+        self._earlier_companies: dict[str, EarlierCompany] = {}
+        """The earlier company of each new holding company found so far, by the new company's CIK."""
         self._ticker_to_cik: dict[str, str] | None = None
         self._ambiguous_tickers: dict[str, tuple[str, ...]] = {}
         self._cik_to_tickers: dict[str, frozenset[str]] | None = None
@@ -635,12 +659,12 @@ class SecEdgarFinancialFactsAdapter:
                 eligible_annual_accessions=(),
                 taxonomy=None,
             )
-        company_facts_raw = self._fetch_registrant_document(_COMPANY_FACTS_URL.format(cik=cik), ticker, cik)
-        submissions_raw = self._fetch_registrant_document(_SUBMISSIONS_URL.format(cik=cik), ticker, cik)
-        accession_taxonomies = _accession_taxonomies(company_facts_raw)
+        cik, company_facts_raw, submissions_raw = self._registrant_documents(ticker, cik)
         pages = _submission_pages(submissions_raw, cik)
         filings = _FilingColumns(submissions_raw)
         anchor_search_message = self._add_anchor_pages(filings, cik=cik, pages=pages, boundary=effective_as_of)
+        company_facts_raw = self._with_filing_facts(company_facts_raw, filings, cik=cik, boundary=effective_as_of)
+        accession_taxonomies = _accession_taxonomies(company_facts_raw)
         acceptance_by_accession = filings.acceptance
         eligible_accessions = _eligible_from(filings.forms, acceptance_by_accession, effective_as_of)
         filing_dates = filings.filing_dates
@@ -681,7 +705,7 @@ class SecEdgarFinancialFactsAdapter:
             filing_forms=MappingProxyType(filings.forms),
             filing_dates=MappingProxyType(filing_dates),
             report_dates=MappingProxyType(filings.report_dates),
-            current_tickers=_submission_tickers(submissions_raw),
+            current_tickers=self._current_tickers(cik, submissions_raw),
             submission_pages=pages,
             cik_source=self._cik_source(ticker),
             linked_us_ticker=self._linked_us_ticker(ticker),
@@ -1139,7 +1163,7 @@ class SecEdgarFinancialFactsAdapter:
             snapshot = _ACTIVE_SNAPSHOT.get()
             if snapshot is None or snapshot.subject_id != request.subject_id:
                 snapshot = self.create_analysis_snapshot(subject_id=request.subject_id, as_of=boundary)
-            if snapshot.cik != cik:
+            if snapshot.cik != self._resolve_cik(request.subject_id):
                 return _all_absent(
                     request, InstantAbsenceReason.UNSUPPORTED, "The analysis snapshot is for another issuer."
                 )
@@ -1183,7 +1207,7 @@ class SecEdgarFinancialFactsAdapter:
             )
             if request.field_name is SHARE_COUNT_SERIES_FIELD and namespaces == frozenset({_US_GAAP}):
                 series = self._with_class_share_counts(series, request, snapshot, cik, cast(str, anchor))
-            return series
+            return replace(series, facts=self._with_filing_note(series.facts))
         except FinancialProviderError:
             raise
         except (KeyError, TypeError, ValueError) as exc:
@@ -1237,7 +1261,7 @@ class SecEdgarFinancialFactsAdapter:
 
     def _listed_ticker_count(self, cik: str, submission_tickers: Sequence[str]) -> int:
         """Return how many tickers SEC lists for the company, by its ticker file or else its submissions data."""
-        listed = (self._cik_to_tickers or {}).get(cik)
+        listed = self._tickers_listed_under(cik)
         return len(listed) if listed else len({item.strip().upper() for item in submission_tickers})
 
     def _filings_reaching_back(
@@ -1336,12 +1360,89 @@ class SecEdgarFinancialFactsAdapter:
             return None
         return identities.get(request.ticker)
 
+    def _with_filing_facts(
+        self, company_facts: object, filings: _FilingColumns, *, cik: str, boundary: datetime
+    ) -> object:
+        """Add the figures of the newest annual report when Company Facts holds none of that fiscal year.
+
+        The filings of the anchor's fiscal year are tried newest first, so an amendment without financial statements
+        gives way to the original. Company Facts is returned unchanged when it holds the year, or when no filing of
+        the year gives the statements.
+
+        Raises:
+            FinancialProviderError: SEC could not be reached or refused the request.
+        """
+        held = _accession_taxonomies(company_facts)
+        anchor = _anchor_accession(filings.forms, filings.acceptance, filings.report_dates, boundary, held.keys())
+        if anchor is None or anchor in held:
+            return company_facts
+        report_date = filings.report_dates.get(anchor)
+        if report_date is None:
+            return company_facts
+        for accession in _eligible_from(filings.forms, filings.acceptance, boundary):
+            filed = filings.filing_dates.get(accession)
+            if filed is None or filings.report_dates.get(accession) != report_date:
+                continue
+            reading = self._filing_reading(
+                FilingReference(cik, accession, filings.forms[accession], filed, report_date)
+            )
+            if reading is not None:
+                self._read_from_filing.add(accession)
+                return add_filing_facts(company_facts, reading, cik=cik)
+        return company_facts
+
+    def _filing_reading(self, filing: FilingReference) -> FilingFacts | None:
+        """Return a filing's whole-company figures, reading its instance when they are not stored.
+
+        A filing whose index or instance is missing, too large or unreadable gives ``None``. A failure to reach SEC
+        is raised, so that it is not mistaken for a filing without figures.
+        """
+        stored = self._filing_facts.get(filing.accession)
+        if stored is not None:
+            return stored
+        if filing.accession in self._no_filing_facts:
+            return None
+        try:
+            instance = self._filing_instance(cik=filing.cik, accession=filing.accession)
+        except FinancialProviderError as error:
+            if error.kind not in {ProviderFailureKind.NO_DATA, ProviderFailureKind.UNEXPECTED_RESPONSE}:
+                raise
+            instance = None
+        reading = None if instance is None else read_filing_facts(instance, filing)
+        if reading is None:
+            self._no_filing_facts.add(filing.accession)
+        else:
+            self._filing_facts.put(filing.accession, filing.cik, reading)
+        return reading
+
+    def _with_filing_note(self, facts: tuple[ProviderFact, ...]) -> tuple[ProviderFact, ...]:
+        """Return ``facts``, each one from a filing's instance or from an earlier company saying so in its notes."""
+        facts = tuple(self._with_earlier_company_note(fact) for fact in facts)
+        return tuple(
+            replace(fact, notes=(*fact.notes, READ_FROM_FILING_NOTE))
+            if any(f"accession={accession}" in fact.notes for accession in self._read_from_filing)
+            else fact
+            for fact in facts
+        )
+
+    def _with_earlier_company_note(self, fact: ProviderFact) -> ProviderFact:
+        """Return the fact, which says so when it comes from the company that the ticker's company replaced."""
+        ticker = normalize_ticker(fact.subject_id)
+        if ticker in self._ticker_overrides or not self._earlier_companies:
+            return fact
+        earlier = self._earlier_companies.get(self._ticker_cik(ticker))
+        if earlier is None:
+            return fact
+        notes = (f"{EARLIER_COMPANY_NOTE}={earlier.explanation}", f"{EARLIER_COMPANY_CIK_NOTE}={earlier.cik}")
+        return replace(fact, notes=(*fact.notes, *notes))
+
     def fetch_facts(self, request: FinancialFactRequest, *, effective_as_of: datetime) -> tuple[ProviderFact, ...]:
         """Return supported SEC facts, or explicit unavailability; a fact of an overridden ticker says so in its notes.
 
         See ``_fetch_facts`` for the arguments.
         """
-        return self._with_override_note(request, self._fetch_facts(request, effective_as_of=effective_as_of))
+        facts = self._with_filing_note(self._fetch_facts(request, effective_as_of=effective_as_of))
+        return self._with_override_note(request, facts)
 
     def fetch_annual_series(self, request: FinancialFactRequest, *, effective_as_of: datetime) -> AnnualSeriesFacts:
         """Return what ``fetch_facts`` returns and, for EPS and diluted shares, the periods left on an earlier basis.
@@ -1355,10 +1456,11 @@ class SecEdgarFinancialFactsAdapter:
         """
         left_out = _SeriesLeftOut()
         facts = self._fetch_facts(request, effective_as_of=effective_as_of, left_out=left_out, missing_cik_stops=True)
+        earlier = tuple(left_out.earlier_basis) if facts else ()
         return AnnualSeriesFacts(
-            facts=self._with_override_note(request, facts),
-            earlier_basis=self._with_override_note(request, tuple(left_out.earlier_basis)) if facts else (),
-            conflicting=self._with_override_note(request, tuple(left_out.conflicting)),
+            facts=self._with_override_note(request, self._with_filing_note(facts)),
+            earlier_basis=self._with_override_note(request, self._with_filing_note(earlier)),
+            conflicting=self._with_override_note(request, self._with_filing_note(tuple(left_out.conflicting))),
         )
 
     def _with_override_note(
@@ -1414,7 +1516,7 @@ class SecEdgarFinancialFactsAdapter:
             sensitive = request.field_name in _SEC_SECURITY_UNIT_SENSITIVE_COMPLETED_ANNUAL_FIELDS
             ticker_text = normalize_ticker(request.subject_id)
             tickers_from_submissions = sensitive and self._names_registrant(ticker_text) and not self._lists_cik(cik)
-            listed_tickers = 0 if tickers_from_submissions else len((self._cik_to_tickers or {}).get(cik, ()))
+            listed_tickers = 0 if tickers_from_submissions else len(self._tickers_listed_under(cik))
             if sensitive and not tickers_from_submissions and listed_tickers == 0:
                 return ()
             snapshot = _ACTIVE_SNAPSHOT.get()
@@ -1440,11 +1542,13 @@ class SecEdgarFinancialFactsAdapter:
                 report_dates = snapshot.report_dates
                 boundary = snapshot.as_of
             else:
-                company_facts = self._fetch_registrant_document(_COMPANY_FACTS_URL.format(cik=cik), ticker_text, cik)
-                submissions = self._fetch_registrant_document(_SUBMISSIONS_URL.format(cik=cik), ticker_text, cik)
+                cik, company_facts, submissions = self._registrant_documents(ticker_text, cik)
                 acceptance_by_accession = _acceptance_times(submissions)
                 provider_now = self._clock()
                 recent_filings = _FilingColumns(submissions)
+                company_facts = self._with_filing_facts(
+                    company_facts, recent_filings, cik=cik, boundary=request.as_of or effective_as_of
+                )
                 anchor_accession = _anchor_accession(
                     recent_filings.forms,
                     acceptance_by_accession,
@@ -1465,7 +1569,7 @@ class SecEdgarFinancialFactsAdapter:
                 )
                 if gap is not None:
                     raise FactsNotAvailableAsOf(gap)
-                submission_tickers = _submission_tickers(submissions)
+                submission_tickers = self._current_tickers(cik, submissions)
                 filing_forms = recent_filings.forms
                 report_dates = recent_filings.report_dates
                 boundary = request.as_of or effective_as_of
@@ -1919,6 +2023,12 @@ class SecEdgarFinancialFactsAdapter:
         return link is not None and link.outcome is ListingLinkOutcome.LINKED
 
     def _resolve_cik(self, ticker: str) -> str:
+        """Return the CIK whose filings stand for a ticker, which is the earlier company's once that is established."""
+        cik = self._ticker_cik(ticker)
+        earlier = None if ticker in self._ticker_overrides else self._earlier_companies.get(cik)
+        return cik if earlier is None else earlier.cik
+
+    def _ticker_cik(self, ticker: str) -> str:
         """Return the CIK a ticker names: its override, else SEC's ticker file, which must list it under one CIK."""
         overridden = self._ticker_overrides.get(ticker)
         if overridden is not None:
@@ -2012,7 +2122,75 @@ class SecEdgarFinancialFactsAdapter:
     def _lists_cik(self, cik: str) -> bool:
         """Return whether SEC's ticker file lists any ticker under the CIK."""
         self._load_ticker_metadata()
-        return bool(self._cik_to_tickers and cik in self._cik_to_tickers)
+        return bool(self._tickers_listed_under(cik))
+
+    def _tickers_listed_under(self, cik: str) -> frozenset[str]:
+        """Return the tickers SEC's ticker file lists under a company, or under the one that replaced it."""
+        successor = next((item.successor_cik for item in self._earlier_companies.values() if item.cik == cik), cik)
+        return (self._cik_to_tickers or {}).get(successor, frozenset())
+
+    def _current_tickers(self, cik: str, submissions: object) -> tuple[str, ...]:
+        """Return the company's tickers in its submissions data, or those of the company that replaced it."""
+        earlier = next((item for item in self._earlier_companies.values() if item.cik == cik), None)
+        return _submission_tickers(submissions) if earlier is None else earlier.tickers
+
+    def _registrant_documents(self, ticker: str, cik: str) -> tuple[str, object, object]:
+        """Return the CIK whose annual reports stand for the ticker, with its Company Facts and submissions data.
+
+        It is the CIK given, unless that company has only just replaced an earlier one and has filed no annual report.
+        """
+        facts = self._fetch_registrant_document(_COMPANY_FACTS_URL.format(cik=cik), ticker, cik)
+        submissions = self._fetch_registrant_document(_SUBMISSIONS_URL.format(cik=cik), ticker, cik)
+        if ticker not in self._ticker_overrides:
+            for candidate in _earlier_company_candidates(facts, submissions, cik):
+                found = self._earlier_company(candidate, facts, submissions, cik)
+                if found is not None:
+                    self._earlier_companies[cik] = found[0]
+                    return found[0].cik, found[1], found[2]
+        return cik, facts, submissions
+
+    def _earlier_company(
+        self, candidate: str, successor_facts: object, successor_submissions: object, successor_cik: str
+    ) -> tuple[EarlierCompany, object, object] | None:
+        """Return the company ``candidate`` with its documents when the filings prove that the successor replaced it."""
+        try:
+            submissions = self._fetch_company_document(_SUBMISSIONS_URL.format(cik=candidate))
+        except FinancialProviderError as exc:
+            if exc.kind is ProviderFailureKind.NO_DATA:
+                return None  # a filing agent, which has no filings of its own
+            raise
+        filings = _FilingColumns(submissions)
+        quarterly = {item for item, form in _submission_strings(successor_submissions, "form").items()} & {
+            item for item, form in filings.forms.items() if form == QUARTERLY_FORM
+        }
+        if not quarterly:
+            return None
+        now = self._clock()
+        self._add_anchor_pages(filings, cik=candidate, pages=_submission_pages(submissions, candidate), boundary=now)
+        annual = next(iter(_eligible_from(filings.forms, filings.acceptance, now)), None)
+        year_end = filings.report_dates.get(annual) if annual is not None else None
+        if annual is None or year_end is None:
+            return None
+        facts = self._fetch_company_document(_COMPANY_FACTS_URL.format(cik=candidate))
+        own = {
+            item
+            for item, form in _submission_strings(successor_submissions, "form").items()
+            if form == QUARTERLY_FORM and item not in filings.forms
+        }
+        if not states_the_same_year_end(
+            successor_facts, facts, own_reports=own, annual_report=annual, year_end=year_end
+        ):
+            return None
+        names = [_document_text(item, "name") for item in (submissions, successor_submissions)]
+        company = EarlierCompany(
+            cik=candidate,
+            name=names[0] or f"CIK {candidate}",
+            successor_cik=successor_cik,
+            successor_name=names[1] or f"CIK {successor_cik}",
+            tickers=_submission_tickers(successor_submissions),
+            year_end=year_end,
+        )
+        return company, facts, submissions
 
     def _fetch_registrant_document(self, url: str, ticker: str, cik: str) -> object:
         """Fetch one document of the registrant a ticker names; an override SEC lacks is named in the error."""
@@ -2183,6 +2361,24 @@ class SecEdgarFinancialFactsAdapter:
         if finding is not CommonShareFinding.ONLY_COMMON_SHARE:
             msg = _SEVERAL_TICKERS + _UNPROVEN_SHARE_MESSAGES[finding].format(ticker=ticker)
             raise UnprovenCommonShareError(msg)
+
+
+def _earlier_company_candidates(company_facts: object, submissions: object, cik: str) -> tuple[str, ...]:
+    """Return the companies that may have come before ``cik``, or nothing when it has filed an annual report itself."""
+    forms = _submission_strings(submissions, "form")
+    if (
+        _submission_pages(submissions, cik)
+        or any(form in _COMPLETED_ANNUAL_FORMS for form in forms.values())
+        or _reports_annual_form(company_facts)
+    ):
+        return ()
+    return candidate_ciks(forms, cik)
+
+
+def _document_text(document: object, name: str) -> str:
+    """Return one text of an SEC document, or an empty one."""
+    value = document.get(name) if isinstance(document, Mapping) else None
+    return " ".join(value.split()) if isinstance(value, str) else ""
 
 
 def _reports_annual_form(company_facts: object) -> bool:

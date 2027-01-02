@@ -18,6 +18,7 @@ from investment_analysis_engine.analysis.base_analyzer import AnalysisContext, B
 from investment_analysis_engine.analysis.shared.anchor_filing import (
     AnchorFilingEvidence,
     assess_anchor_filing,
+    filing_source_warnings,
     stale_anchor_warnings,
 )
 from investment_analysis_engine.analysis.shared.applicability import (
@@ -549,6 +550,7 @@ class PiotroskiAnalyzer(BaseAnalyzer[PiotroskiResult]):
             warnings.append(_FINANCIAL_WARNING)
         if classified.unknown is not None:
             warnings.append(classified.unknown.reason)
+        warnings.extend(filing_source_warnings(years, score))
         reason_code = score.score.reason_code
         reason = score.score.reason
         if reason_code is not None and anchor_reason is not None:

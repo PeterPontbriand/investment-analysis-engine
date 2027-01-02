@@ -460,6 +460,12 @@
           "markdown": "A requested [`as_of`](help:terms/as-of-date) date is a hard information boundary.\n\nA company's fiscal year may end on December 31 while the corresponding filing is not published until weeks or months later. A historical analysis dated January 15 must not use a filing that did not become public until February.\n\nThis distinction helps prevent [look-ahead bias](help:terms/look-ahead-bias)."
         },
         {
+          "heading": "An annual report that SEC's structured data lacks",
+          "id": "an-annual-report-that-secs-structured-data-lacks",
+          "level": 3,
+          "markdown": "SEC publishes the figures of most filings as structured data, called Company Facts. Some annual reports are missing\nfrom it for months, mostly reports of companies that use IFRS (international accounting standards). The report itself\ncarries the same figures in an XBRL data file. When Company Facts holds no figures of the newest fiscal year, the\napplication reads that file:\n\n- It takes only figures stated for the company as a whole, under the `us-gaap` or `ifrs-full` concepts. These are the\n  figures that Company Facts holds.\n- Every strategy then reads them under its usual rules. Older years come from Company Facts.\n- A result that uses them has this warning: `Some figures were read from the company's annual report, because SEC's\n  structured data does not have it yet.`\n- The application does not use the file when it is missing, is larger than 96 MB, is not the only data file of the\n  filing, names another company or period, or states no total assets. A figure that the file states twice with\n  different values is left out. The result then says that the newest annual report is not yet in SEC's structured\n  data. It does not use an earlier year in its place.\n- The database keeps the figures read from a filing, so one read serves later runs."
+        },
+        {
           "heading": "Missing data",
           "id": "missing-data",
           "level": 3,

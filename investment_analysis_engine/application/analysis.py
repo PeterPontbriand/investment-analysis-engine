@@ -29,6 +29,7 @@ from investment_analysis_engine.application.tier import analysis_runner_for
 from investment_analysis_engine.core.clock import utc_now
 from investment_analysis_engine.core.tickers import normalize_ticker
 from investment_analysis_engine.data.repositories.exchange_rates import SQLiteExchangeRateRepository
+from investment_analysis_engine.data.repositories.filing_facts import SQLiteFilingFactsRepository
 from investment_analysis_engine.data.repositories.listing_links import SQLiteListingLinkRepository
 from investment_analysis_engine.data.repositories.readiness import ensure_database_ready
 from investment_analysis_engine.data.repositories.sqlite import SQLiteDatabase
@@ -96,6 +97,7 @@ def _run_and_save(  # noqa: PLR0913
         stored_links = replace(
             context,
             listing_links=SQLiteListingLinkRepository(database),
+            filing_facts=SQLiteFilingFactsRepository(database),
             exchange_rates=SQLiteExchangeRateRepository(database),
         )
         holder: list[StrategyRun] = []

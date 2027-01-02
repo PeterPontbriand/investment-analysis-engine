@@ -13,7 +13,7 @@ from investment_analysis_engine.data.sec_edgar.financial_facts import (
     AnchorYearEndUnavailableReason,
     SecEdgarFinancialFactsAdapter,
 )
-from tests._sec_instants import NOW, FixtureFetcher, load
+from tests._sec_instants import NOW, FixtureFetcher, load, no_filing_instance
 
 _BOUNDARY = datetime(2025, 6, 30, tzinfo=UTC)
 
@@ -43,7 +43,9 @@ def _adapter(*rows: _Row) -> SecEdgarFinancialFactsAdapter:
         },
     }
     fetcher = FixtureFetcher("JPM", companyfacts=load("JPM")["companyfacts"], submissions=submissions)
-    return SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent="Synthetic test")
+    return SecEdgarFinancialFactsAdapter(
+        json_fetcher=fetcher, clock=lambda: NOW, user_agent="Synthetic test", instance_fetcher=no_filing_instance
+    )
 
 
 def _resolution(*rows: _Row, boundary: datetime = _BOUNDARY) -> AnchorYearEndResolution:

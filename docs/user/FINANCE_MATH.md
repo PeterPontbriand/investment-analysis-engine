@@ -60,6 +60,24 @@ A company's fiscal year may end on December 31 while the corresponding filing is
 
 This distinction helps prevent [look-ahead bias](GLOSSARY.md#look-ahead-bias).
 
+### An annual report that SEC's structured data lacks
+
+SEC publishes the figures of most filings as structured data, called Company Facts. Some annual reports are missing
+from it for months, mostly reports of companies that use IFRS (international accounting standards). The report itself
+carries the same figures in an XBRL data file. When Company Facts holds no figures of the newest fiscal year, the
+application reads that file:
+
+- It takes only figures stated for the company as a whole, under the `us-gaap` or `ifrs-full` concepts. These are the
+  figures that Company Facts holds.
+- Every strategy then reads them under its usual rules. Older years come from Company Facts.
+- A result that uses them has this warning: `Some figures were read from the company's annual report, because SEC's
+  structured data does not have it yet.`
+- The application does not use the file when it is missing, is larger than 96 MB, is not the only data file of the
+  filing, names another company or period, or states no total assets. A figure that the file states twice with
+  different values is left out. The result then says that the newest annual report is not yet in SEC's structured
+  data. It does not use an earlier year in its place.
+- The database keeps the figures read from a filing, so one read serves later runs.
+
 ### Missing data
 
 Unknown or unavailable financial data does not silently become zero.

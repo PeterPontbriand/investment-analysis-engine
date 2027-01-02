@@ -7,6 +7,7 @@ from investment_analysis_engine.config import ProjectSettings
 from investment_analysis_engine.data.exchange_rate import RateStore
 from investment_analysis_engine.data.listing_link import ListingLinkStore
 from investment_analysis_engine.data.request_breaker import RequestBreaker
+from investment_analysis_engine.data.sec_edgar.filing_facts import FilingFactsStore
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,8 @@ class ApplicationContext:
             database. The caller sets it from the workspace a request or a command names.
         yahoo_breaker: Set by a refresh, which shares one among its jobs so that a Yahoo Finance that keeps failing
             is not asked again; ``None`` everywhere else.
+        filing_facts: Where the figures read from an annual report are kept, set as ``listing_links`` is; ``None``
+            leaves each SEC adapter to keep its own in memory.
     """
 
     settings: ProjectSettings
@@ -36,6 +39,7 @@ class ApplicationContext:
     environment_sec_identity: bool = True
     sample_workspace: UUID | None = None
     yahoo_breaker: RequestBreaker | None = None
+    filing_facts: FilingFactsStore | None = None
 
 
 __all__ = ["ApplicationContext"]
