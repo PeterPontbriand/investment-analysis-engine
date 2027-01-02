@@ -8,6 +8,7 @@ This index is the entry point for project sequence, status, implementation plans
 - [Milestone v0.3](v0.3/IMPLEMENTATION_PLAN.md) — draft plan for deterministic filing evidence and filters. No item is approved or scheduled.
 - [Market beta plan](strategy-growth/MARKET_BETA_PLAN.md) — the first strategy after release 1.0.0, approved 2026-12-17.
 - [Strategy design decisions plan](strategy-growth/DESIGN_DECISIONS_PLAN.md) — the decisions behind each strategy's calculation, with public sources, shown in the applications, approved 2026-12-31.
+- [Assistant support plan](assistant-support/ASSISTANT_SUPPORT_PLAN.md) — the Engine changes that Investment Analysis Assistant needs, approved 2027-01-01.
 - [Engine host plan](engine-host/ENGINE_HOST_CONTRACT_AND_SLICE_PLAN.md) — an always-on Engine host for the local network, with backups on the other computers and a one-action failover, approved 2026-12-29.
 - [Release 1.1.0 plan](release-1.1/RELEASE_1_1_CONTRACT_AND_SLICE_PLAN.md) — Market beta, the exchange-rate endpoint, agent skills and explanations of unavailable tests, the first release after 1.0.0.
 
