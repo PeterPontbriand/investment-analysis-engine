@@ -36,6 +36,9 @@ class AdapterFailureCode(StrEnum):
     PERSONAL_USE_DATA_WITHHELD = "personal_use_data_withheld"
     """The whole document is data whose terms allow personal use only, and the data-use mode is ``withhold``."""
 
+    RECORDS_HIDDEN = "records_hidden"
+    """The tool reads or returns the investor's own records, and the records setting is ``hide``."""
+
     INVALID_TOOL_INPUT = "invalid_tool_input"
     """The host left out an input the tool needs, or gave one it does not take. The engine checks every value."""
 

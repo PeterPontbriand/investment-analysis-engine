@@ -5,6 +5,7 @@ from dataclasses import replace
 from uuid import UUID
 
 from investment_analysis_mcp.data_use import withhold_personal_use
+from investment_analysis_mcp.records import RecordsAccess
 from investment_analysis_mcp.tool_selection import TOOL_RULES, Change, Scope
 from investment_analysis_mcp.tools import offered_tool_names
 
@@ -38,9 +39,10 @@ def test_the_stored_record_is_not_a_tool() -> None:
 
 
 def test_the_scopes_offer_the_tools_they_allow() -> None:
-    read = offered_tool_names(frozenset({Scope.READ}), can_confirm=False)
-    analyze = offered_tool_names(frozenset({Scope.ANALYZE}), can_confirm=False)
-    with_forms = offered_tool_names(frozenset({Scope.ANALYZE}), can_confirm=True)
+    share = RecordsAccess.SHARE
+    read = offered_tool_names(frozenset({Scope.READ}), can_confirm=False, records=share)
+    analyze = offered_tool_names(frozenset({Scope.ANALYZE}), can_confirm=False, records=share)
+    with_forms = offered_tool_names(frozenset({Scope.ANALYZE}), can_confirm=True, records=share)
 
     assert set(read) >= _READ_TOOLS
     assert not {"start_portfolio_analysis", "stop_portfolio_analysis_job"} & set(read)

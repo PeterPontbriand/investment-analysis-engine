@@ -10,8 +10,8 @@
 
 | Unit | Scope | Status | Completed |
 | :--- | :--- | :--- | :--- |
-| [FA.1](#fa1-the-mcp-adapter-keeps-the-users-records-private) | The MCP adapter hides portfolio analyses, watchlists and saved runs by default | Next | |
-| [FA.2](#fa2-short-text-for-answer-cards) | Short "what it means" and "what it does not show" help text | Planned | |
+| [FA.1](#fa1-the-mcp-adapter-keeps-the-users-records-private) | The MCP adapter hides portfolio analyses, watchlists and saved runs by default | Complete | 2027-01-02 |
+| [FA.2](#fa2-short-text-for-answer-cards) | Short "what it means" and "what it does not show" help text | Next | |
 | [FA.3](#fa3-a-token-scope-for-public-data-only) | A token scope for public data only | Planned | |
 
 ## FA.1: The MCP adapter keeps the user's records private
@@ -19,8 +19,9 @@
 - **Problem:** the adapter starts with the `read` scope. With it, an MCP host with a cloud model can read watchlists and saved runs, which show the companies that interest the user. The default data-use mode withholds a saved portfolio analysis only because it also holds personal-use data. In the `share` mode, the holdings with their values and weights pass. This finding comes from reading the code, and no run has confirmed it.
 - **Decision:** the adapter hides portfolio analyses, watchlists and saved runs until the user turns them on with one command. That command is separate from `ian-mcp data-use share`.
 - **Scope:** the adapter and its guide. The unit does not wait for FA.3.
-- **Branch:** to be named when the unit starts.
-- **Detail:** ⚠ no slice plan yet
+- **Branch:** `feat/fa-1-mcp-private-records`.
+- **Built:** `ian-mcp records [hide|share]` keeps the setting, and `hide` is the default. Hidden tools are those that read or return a watchlist, a schedule, a saved run, a refresh or a portfolio analysis, including the tools that start or change them. `analyze` stays, because it returns only the analysis that the host asked for. A hidden tool answers `records_hidden`. The adapter has no slice plan, because the decision above holds the design.
+- **Detail:** [MCP adapter guide](../../../user/MCP_ADAPTER.md#your-own-records).
 
 ## FA.2: Short text for answer cards
 
