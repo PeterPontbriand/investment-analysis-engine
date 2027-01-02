@@ -15,10 +15,14 @@ a test compares the two.
 """
 
 import calendar
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, fields, is_dataclass
 from datetime import UTC, date, datetime, timedelta
+from enum import Enum
 from typing import Final
 
+from investment_analysis_engine.data.financial.facts import READ_FROM_FILING_NOTE
+from investment_analysis_engine.data.financial.provenance import ResolvedInput
 from investment_analysis_engine.data.sec_edgar.financial_facts import AnchorYearEnd
 
 NEXT_REPORT_SLACK_DAYS: Final = 7
@@ -168,6 +172,36 @@ def stale_anchor_warnings(evidence: AnchorFilingEvidence | None, effective_as_of
     if evidence is None or not evidence.stale:
         return ()
     return (stale_anchor_message(evidence, effective_as_of),)
+
+
+READ_FROM_FILING_WARNING: Final = (
+    "Some figures were read from the company's annual report, because SEC's structured data does not have it yet."
+)
+
+
+def filing_source_warnings(*evidence: object) -> tuple[str, ...]:
+    """Return the warning a result carries when a figure it rests on was read from an annual report's own data.
+
+    Args:
+        evidence: The inputs or results to search. Dataclasses, mappings and sequences are searched for resolved
+            inputs, including the inputs a derived one was computed from.
+    """
+    pending: list[object] = list(evidence)
+    seen: set[int] = set()
+    while pending:
+        value = pending.pop()
+        if value is None or isinstance(value, (str, bytes, int, float, Enum, date)) or id(value) in seen:
+            continue
+        seen.add(id(value))
+        if isinstance(value, ResolvedInput) and READ_FROM_FILING_NOTE in value.notes:
+            return (READ_FROM_FILING_WARNING,)
+        if is_dataclass(value) and not isinstance(value, type):
+            pending.extend(getattr(value, item.name) for item in fields(value))
+        elif isinstance(value, Mapping):
+            pending.extend(value.values())
+        elif isinstance(value, (tuple, list, frozenset, set)):
+            pending.extend(value)
+    return ()
 
 
 def stale_market_cap_reason(boundary: date) -> str:

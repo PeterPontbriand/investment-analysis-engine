@@ -16,7 +16,7 @@ from investment_analysis_engine.data.sec_edgar.financial_facts import (
     AnchorYearEndUnavailableReason,
     SecEdgarFinancialFactsAdapter,
 )
-from tests._sec_instants import NOW, FixtureFetcher, load
+from tests._sec_instants import NOW, FixtureFetcher, load, no_filing_instance
 
 _PRIOR_10K = "0000019617-25-000270"
 _BOUNDARY = datetime(2025, 6, 30, tzinfo=UTC)
@@ -59,13 +59,17 @@ def _synthetic(files: list[dict[str, str]], pages: Mapping[str, Any]) -> Fixture
 
 
 def _snapshot_after(fetcher: FixtureFetcher, boundary: datetime) -> Any:
-    adapter = SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent="Synthetic test")
+    adapter = SecEdgarFinancialFactsAdapter(
+        json_fetcher=fetcher, clock=lambda: NOW, user_agent="Synthetic test", instance_fetcher=no_filing_instance
+    )
     return adapter.create_analysis_snapshot(subject_id="JPM", as_of=boundary)
 
 
 def test_a_boundary_before_the_newest_annual_filing_finds_the_prior_one_through_the_pages() -> None:
     fetcher = FixtureFetcher("JPM")
-    adapter = SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent="Synthetic test")
+    adapter = SecEdgarFinancialFactsAdapter(
+        json_fetcher=fetcher, clock=lambda: NOW, user_agent="Synthetic test", instance_fetcher=no_filing_instance
+    )
     with adapter.analysis_scope(subject_id="JPM", provider_id=SEC_PROVIDER_ID, as_of=_BOUNDARY):
         resolution = adapter.resolve_anchor_year_end(AnchorYearEndRequest("JPM", SEC_PROVIDER_ID))
     assert resolution.anchor is not None
@@ -109,6 +113,7 @@ def test_the_cover_listing_and_the_sic_header_are_read_for_the_anchor_found_on_t
         user_agent="Synthetic test",
         cover_fetcher=cover,
         header_fetcher=header,
+        instance_fetcher=no_filing_instance,
     )
     with adapter.analysis_scope(subject_id="JPM", provider_id=SEC_PROVIDER_ID, as_of=_BOUNDARY):
         snapshot = adapter.create_analysis_snapshot(subject_id="JPM", as_of=_BOUNDARY)
@@ -137,7 +142,9 @@ def test_no_page_is_read_when_the_recent_block_suffices() -> None:
 
 def test_a_page_is_read_once_per_adapter() -> None:
     fetcher = FixtureFetcher("JPM")
-    adapter = SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent="Synthetic test")
+    adapter = SecEdgarFinancialFactsAdapter(
+        json_fetcher=fetcher, clock=lambda: NOW, user_agent="Synthetic test", instance_fetcher=no_filing_instance
+    )
     adapter.create_analysis_snapshot(subject_id="JPM", as_of=_BOUNDARY)
     adapter.create_analysis_snapshot(subject_id="JPM", as_of=_BOUNDARY)
     pages = [url for url in fetcher.calls if "-submissions-" in url]
@@ -182,7 +189,9 @@ def test_the_search_stops_at_the_page_cap_and_the_message_states_how_far_it_reac
         for number in range(1, count + 1)
     ]
     fetcher = _synthetic(files, {item["name"]: _block() for item in files})
-    adapter = SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent="Synthetic test")
+    adapter = SecEdgarFinancialFactsAdapter(
+        json_fetcher=fetcher, clock=lambda: NOW, user_agent="Synthetic test", instance_fetcher=no_filing_instance
+    )
     with adapter.analysis_scope(subject_id="JPM", provider_id=SEC_PROVIDER_ID, as_of=_BOUNDARY):
         resolution = adapter.resolve_anchor_year_end(AnchorYearEndRequest("JPM", SEC_PROVIDER_ID))
     assert len(_pages_read(fetcher)) == _MAX_SUBMISSION_PAGES
@@ -237,7 +246,9 @@ def test_a_page_whose_annual_filing_was_accepted_after_the_boundary_does_not_hol
 def test_the_existing_outcome_stands_when_no_page_read_holds_an_annual_filing() -> None:
     files = [{"name": _PAGE.format(number=1), "filingFrom": "2025-01-01", "filingTo": "2025-06-01"}]
     fetcher = _synthetic(files, {_PAGE.format(number=1): _block()})
-    adapter = SecEdgarFinancialFactsAdapter(json_fetcher=fetcher, clock=lambda: NOW, user_agent="Synthetic test")
+    adapter = SecEdgarFinancialFactsAdapter(
+        json_fetcher=fetcher, clock=lambda: NOW, user_agent="Synthetic test", instance_fetcher=no_filing_instance
+    )
     with adapter.analysis_scope(subject_id="JPM", provider_id=SEC_PROVIDER_ID, as_of=_BOUNDARY):
         resolution = adapter.resolve_cover_listing(CoverListingRequest("JPM", SEC_PROVIDER_ID))
     assert resolution.reason is CoverUnavailableReason.NO_ANCHOR_FILING
@@ -254,7 +265,9 @@ def test_a_page_that_cannot_be_read_is_a_classified_provider_failure() -> None:
             raise FinancialProviderError("down", kind=ProviderFailureKind.UNREACHABLE, provider_id=SEC_PROVIDER_ID)
         return original(url, **kwargs)
 
-    adapter = SecEdgarFinancialFactsAdapter(json_fetcher=failing, clock=lambda: NOW, user_agent="Synthetic test")
+    adapter = SecEdgarFinancialFactsAdapter(
+        json_fetcher=failing, clock=lambda: NOW, user_agent="Synthetic test", instance_fetcher=no_filing_instance
+    )
     with pytest.raises(FinancialProviderError) as raised:
         adapter.create_analysis_snapshot(subject_id="JPM", as_of=_BOUNDARY)
     assert raised.value.kind is ProviderFailureKind.UNREACHABLE

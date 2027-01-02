@@ -58,7 +58,7 @@ from investment_analysis_engine.data.sec_edgar.financial_facts import (
     AnchorYearEnd,
     SecEdgarFinancialFactsAdapter,
 )
-from tests._sec_instants import ANNUAL_FIXTURES, REGRESSION_SET, FixtureFetcher, load
+from tests._sec_instants import ANNUAL_FIXTURES, REGRESSION_SET, FixtureFetcher, load, no_filing_instance
 from tests._sec_ticker_file import one_row_file
 from tests.analysis.shared._issuer_inputs import synthetic
 from tests.analysis.shared._metric_input_rig import (
@@ -1102,7 +1102,11 @@ class _MetaSec:
 def test_a_renamed_ticker_is_affirmed_through_the_assembly_by_the_rename_rule() -> None:
     sec = _MetaSec()
     adapter = SecEdgarFinancialFactsAdapter(
-        json_fetcher=sec.json, cover_fetcher=sec.cover, clock=lambda: LIVE_NOW, user_agent="Synthetic test"
+        json_fetcher=sec.json,
+        cover_fetcher=sec.cover,
+        clock=lambda: LIVE_NOW,
+        user_agent="Synthetic test",
+        instance_fetcher=no_filing_instance,
     )
     production = ProductionFinancialFactsProvider(sec_edgar=adapter, yfinance=FactsStub())
     resolver = InputResolver(production, clock=lambda: LIVE_NOW)

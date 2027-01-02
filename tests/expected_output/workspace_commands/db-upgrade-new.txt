@@ -1,5 +1,5 @@
 exit 0
 --- stdout
-Database: "<database>" State: initialized Revision: 0020_portfolio_analysis_runs; expected: 0020_portfolio_analysis_runs Database is ready.
+Database: "<database>" State: initialized Revision: 0021_filing_facts; expected: 0021_filing_facts Database is ready.
 --- stderr
 

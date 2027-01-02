@@ -15,6 +15,7 @@ from investment_analysis_engine.core.provider_failure_kind import ProviderFailur
 from investment_analysis_engine.data.financial.facts import (
     FinancialFactRequest,
     FinancialField,
+    FinancialProviderError,
     InstantSeriesFacts,
     InstantSeriesRequest,
     ProviderFact,
@@ -133,3 +134,8 @@ def annual_series(
     chosen = adapter or adapter_for(ticker, FixtureFetcher(ticker, folder=ANNUAL_FIXTURES))
     with chosen.analysis_scope(subject_id=ticker, provider_id=SEC_PROVIDER_ID, as_of=None):
         return chosen.fetch_facts(annual_request(ticker, field, count=count), effective_as_of=NOW)
+
+
+def no_filing_instance(url: str, *, not_found: ProviderFailureKind, provider_id: str, **_: object) -> str:
+    """Answer that SEC has no XBRL instance for a filing, for a test whose filings are read from Company Facts only."""
+    raise FinancialProviderError(f"Synthetic 404 for {url}.", kind=not_found, provider_id=provider_id)

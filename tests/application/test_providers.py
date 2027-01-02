@@ -76,7 +76,12 @@ def test_the_adapter_builder_hands_the_identity_and_the_ticker_overrides_to_the_
     given = dict(_Recorder.given)
     assert isinstance(given.pop("listing_source"), OpenFigiClient)
     assert isinstance(given.pop("request_limiter"), RequestLimiter)
-    assert given == {"user_agent": IDENTITY, "ticker_overrides": {"XOM": "0000034088"}, "listing_links": None}
+    assert given == {
+        "user_agent": IDENTITY,
+        "ticker_overrides": {"XOM": "0000034088"},
+        "listing_links": None,
+        "filing_facts": None,
+    }
 
 
 def test_the_adapter_builder_hands_the_context_s_link_store_to_the_adapter(
